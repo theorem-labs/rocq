@@ -8,7 +8,6 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
 ## Table of Contents
 
   - [Non fixed bugs](#non-fixed-bugs)
-      - [buffer overflow on large records and closures (infinite loop with OCaml 5)](#buffer-overflow-on-large-records-and-closures-infinite-loop-with-ocaml-5)
       - [memory corruption by evaluating on ill-typed terms (obtained from unsafe tactics)](#memory-corruption-by-evaluating-on-ill-typed-terms-obtained-from-unsafe-tactics)
       - [kernel and checker accept incorrect name aliasing information](#kernel-and-checker-accept-incorrect-name-aliasing-information)
       - [coqchk checks too little about primitive declarations](#coqchk-checks-too-little-about-primitive-declarations)
@@ -90,6 +89,7 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [Forgotten universe substitution with Register Inline on universe polymorphic definition](#forgotten-universe-substitution-with-register-inline-on-universe-polymorphic-definition)
       - [kernel reduction drops the lift on a primitive array](#kernel-reduction-drops-the-lift-on-a-primitive-array)
       - [VM PUSHACCMANY opcode corrupted stack on overlapping copies](#vm-pushaccmany-opcode-corrupted-stack-on-overlapping-copies)
+      - [buffer overflow on large records and closures (infinite loop with OCaml 5)](#buffer-overflow-on-large-records-and-closures-infinite-loop-with-ocaml-5)
     - [Side-effects](#side-effects)
       - [polymorphic side-effects inside monomorphic definitions incorrectly handled as not inlined](#polymorphic-side-effects-inside-monomorphic-definitions-incorrectly-handled-as-not-inlined)
       - [Section variables used in side effects not checked by Proof using](#section-variables-used-in-side-effects-not-checked-by-proof-using)
@@ -110,18 +110,6 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [bug in 31bit arithmetic](#bug-in-31bit-arithmetic)
 
 ## Non fixed bugs
-
-#### buffer overflow on large records and closures (infinite loop with OCaml 5)
-
-- component: VM reduction machine
-- introduced: 8.1
-- impacted versions: 8.1-NOW
-- impacted coqchk versions: none (no VM in coqchk)
-- fixed in: NONE
-- found by: Dolan, Roux, Melquiond
-- GH issue number: ocaml/ocaml#6385, rocq-prover/rocq#13439
-- exploit: ??
-- risk: requires very large number of arguments, fix block size or nested letins
 
 #### memory corruption by evaluating on ill-typed terms (obtained from unsafe tactics)
 
@@ -1104,6 +1092,18 @@ For instance `α` and `__U03b1_` were the same in the native compiler.
 - exploit: test-suite/bugs/bug_22930.v
 - GH issue number: [#22930](https://github.com/rocq-prover/rocq/issues/22930)
 - risk: low for hand-written terms, at it requires a long sequence of trivial let bindings
+
+#### buffer overflow on large records and closures (infinite loop with OCaml 5)
+
+- component: VM reduction machine
+- introduced: 8.1
+- impacted released versions: V8.1 to V9.3.0
+- impacted coqchk versions: same (only when using -bytecode-compiler yes)
+- fixed in: V9.3.1, V9.4 ([#22793](https://github.com/rocq-prover/rocq/pull/22793), [#22871](https://github.com/rocq-prover/rocq/pull/22871))
+- found by: Dolan, Roux, Melquiond
+- GH issue number: ocaml/ocaml#6385, rocq-prover/rocq#13439
+- exploit: ??
+- risk: requires very large number of arguments, fix block size or nested letins
 
 ### Side-effects
 
