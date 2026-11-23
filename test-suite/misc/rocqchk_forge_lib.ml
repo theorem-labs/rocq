@@ -3,10 +3,11 @@
    misc/rocqchk_inline_hint.sh, misc/rocqchk_primitive_type.sh,
    misc/rocqchk_alias_rewrite_rule.sh, misc/rocqchk_register_type.sh,
    misc/rocqchk_functor_loop_summary.sh,
-   misc/rocqchk_walk_stop_summary.sh, misc/rocqchk_repeated_label.sh and
-   misc/rocqchk_section_lets.sh share: reading and writing the segments
-   of a .vo file, copy-on-write edits of its values, the delta resolver's
-   maps, and the command client. Each of them starts with
+   misc/rocqchk_walk_stop_summary.sh, misc/rocqchk_repeated_label.sh,
+   misc/rocqchk_section_lets.sh and misc/rocqchk_register_ind_canonical.sh
+   share: reading and writing the segments of a .vo file, copy-on-write
+   edits of its values, the delta resolver's maps, and the command client.
+   Each of them starts with
 
      #use "./misc/rocqchk_forge_lib.ml";;
 
