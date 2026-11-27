@@ -76,6 +76,7 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [tactic code could mutate a global cache of values for section variables](#tactic-code-could-mutate-a-global-cache-of-values-for-section-variables)
       - [incorrect handling of universe polymorphism](#incorrect-handling-of-universe-polymorphism)
       - [Forgotten universe substitution with Register Inline on universe polymorphic definition](#forgotten-universe-substitution-with-register-inline-on-universe-polymorphic-definition)
+      - [VM PUSHACCMANY opcode corrupted stack on overlapping copies](#vm-pushaccmany-opcode-corrupted-stack-on-overlapping-copies)
     - [Side-effects](#side-effects)
       - [polymorphic side-effects inside monomorphic definitions incorrectly handled as not inlined](#polymorphic-side-effects-inside-monomorphic-definitions-incorrectly-handled-as-not-inlined)
       - [Section variables used in side effects not checked by Proof using](#section-variables-used-in-side-effects-not-checked-by-proof-using)
@@ -882,6 +883,18 @@ For instance `α` and `__U03b1_` were the same in the native compiler.
 - additional note: does not seem to be exploitable before 8.8 (until 8.6 Register
   Inline fails with anomaly on universe polymorphic constants, and before
   8.8 Register Inline only affects native which fails in ocamlopt)
+
+#### VM PUSHACCMANY opcode corrupted stack on overlapping copies
+
+- component: "virtual machine" (compilation to bytecode ran by a C-interpreter)
+- introduced: V8.20 ([#18967](https://github.com/rocq-prover/rocq/pull/18967))
+- impacted released versions: V8.20 to V9.3.0
+- impacted coqchk versions: same (only when using -bytecode-compiler yes)
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22930.v
+- GH issue number: [#22930](https://github.com/rocq-prover/rocq/issues/22930)
+- risk: low for hand-written terms, at it requires a long sequence of trivial let bindings
 
 ### Side-effects
 
