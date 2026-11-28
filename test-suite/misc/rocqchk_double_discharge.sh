@@ -35,7 +35,9 @@
 # peak RSS of 36 to 38 MB at every K; so about 780 s at K = 18, 13 times
 # the limit. Here, on 07e45e36, rocqchk reaches the limit: 60.00 s of CPU,
 # exit code 137. With the binding, K = 18 takes 0.11 s of CPU (release
-# profile) and 0.16 s (dev profile, as make world builds).
+# profile) and 0.14 s (dev profile, as make world builds), with
+# ROCQCHK_COOK_CROSS_CHECK=1, in the class of builds-bet without gVisor
+# (8 CPUs).
 set -eu
 
 . misc/rocqchk_cpu_limit.bash

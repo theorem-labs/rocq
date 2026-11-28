@@ -11,8 +11,9 @@
 # design (dispatch://BET-1602/artifact/fix-soundness-review-md) lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
 # R, a forged file that it refuses. This test holds those pairs, so it
-# passes on the checker without the binding and must pass on the checker
-# with it.
+# passes on the checker without the binding (with
+# ROCQCHK_SECTION_LETS_NO_TRACE set, see below) and must pass on the
+# checker with it.
 #
 # An R fails here if the check with the bindings accepts it. An A cannot
 # fail by a refusal of that check, since the check without the bindings
@@ -62,10 +63,11 @@
 # the path, not only the verdict: with ROCQCHK_DISCHARGED_TRACE set, the
 # checker prints which check decided each opaque proof
 # (checker/checkDischarged.mli), and check_path asserts that the A takes
-# the check with the bindings and the forgery the stock check. A checker
-# without that trace (07e45e36, or eb190005, which predates it) does not
-# hold the variable's name, and there check_path checks nothing. The cases,
-# by condition of the review:
+# the check with the bindings and the forgery the stock check. With a
+# checker that prints no trace (07e45e36, eb190005), set
+# ROCQCHK_SECTION_LETS_NO_TRACE, and check_path checks nothing; without
+# it, a missing trace line fails the test. The cases, by condition of the
+# review:
 #  (1) C1: rocq refuses typing flags that change inside a section ("Changing
 #      typing flags inside sections is not allowed"), so a section
 #      definition with guard checking off, used by a lemma that checks
@@ -217,9 +219,12 @@
 #  not compile): the review found no honest file that has one.
 #
 # The refusal texts are those that rocqchk prints on 07e45e36 (release
-# profile, OCaml 4.14.2). With the binding (release profile), the whole
-# test, 120 rocqchk runs (109 with ROCQCHK_SECTION_LETS_NO_TRACE set),
-# takes 19.2 s (16.8 s user, 2.0 s sys).
+# profile, OCaml 4.14.2). With the binding (release profile, with
+# ROCQCHK_COOK_CROSS_CHECK=1, in the class of builds-bet without gVisor,
+# 8 CPUs), the whole test, 120 rocqchk runs (109 with
+# ROCQCHK_SECTION_LETS_NO_TRACE set), takes 18.5 s (16.2 s user, 2.1 s
+# sys), compiles and forgeries included: at most 0.14 s of user CPU per
+# rocqchk run on average.
 set -eu
 
 . misc/rocqchk_forge_common.bash

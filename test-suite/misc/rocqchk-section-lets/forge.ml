@@ -180,11 +180,14 @@ let flags src name donor out =
       say "forging: %s gets the typing flags of %s" name donor;
       set 8 donor_flags cb)
 
-(* [ctx ~ind]: of the constants labelled FROM, or with [ind] of the
-   inductives whose mutual inductive is labelled FROM, in the type of VAR
-   in NAME's cooking information. The name TO is taken from that
-   information, or else from the types and bodies of the library's
-   constants. *)
+(* [ctx ~ind good name var from to_ out] writes [out], [good] where, in
+   the type of [var] in [name]'s cooking information, each constant
+   labelled [from] (without [ind]), or each inductive whose mutual
+   inductive is labelled [from] (with [ind]), gets the user name of the
+   constant (or mutual inductive) labelled [to_], its canonical name kept.
+   Without [ind], that name comes from the cooking information, or else
+   from the types and bodies of the library's constants; with [ind], from
+   those types and bodies. *)
 let ctx ~ind good name var from to_ out =
   let struc = root_struc (library_value good) in
   rewrite_constant ~src:good ~dst:out name (fun cb ->
@@ -194,25 +197,29 @@ let ctx ~ind good name var from to_ out =
         List.concat_map (fun info -> List.map (fun d -> field d (size d - 1)) (decls info))
           (list_of (field handle 1))
       in
-      let in_library () =
-        find_kn ?names:(if ind then Some cb_inductives else None) struc ~label:to_ ~in_mp:(fun _ -> true)
-      in
-      let to_kn = match (if ind then None else first_named to_ types) with
-        | Some p -> cst_user (field p 0)
-        | None -> in_library ()
-      in
       let count = ref 0 in
-      let rename name = incr count; dual to_kn name in
-      let fc p =
-        if (not ind) && String.equal (label p) from then
-          Some (block 0 [| rename (cst_user (field p 0)); field p 1 |])
-        else None
-      in
-      let fi p =
-        let mi = field p 0 in
-        if ind && String.equal (kn_label (cst_user (field mi 0))) from then
-          Some (block 0 [| block 0 [| rename (cst_user (field mi 0)); field mi 1 |]; field p 1 |])
-        else None
+      let rename to_kn name = incr count; dual to_kn name in
+      let to_kn, fc, fi =
+        if ind then
+          let to_kn = find_kn ~names:cb_inductives struc ~label:to_ ~in_mp:(fun _ -> true) in
+          let fi p =
+            let mi = field p 0 in
+            if String.equal (kn_label (cst_user (field mi 0))) from then
+              Some (block 0 [| block 0 [| rename to_kn (cst_user (field mi 0)); field mi 1 |]; field p 1 |])
+            else None
+          in
+          to_kn, (fun _ -> None), fi
+        else
+          let to_kn = match first_named to_ types with
+            | Some p -> cst_user (field p 0)
+            | None -> find_kn struc ~label:to_ ~in_mp:(fun _ -> true)
+          in
+          let fc p =
+            if String.equal (label p) from then
+              Some (block 0 [| rename to_kn (cst_user (field p 0)); field p 1 |])
+            else None
+          in
+          to_kn, fc, (fun _ -> None)
       in
       let decl d =
         if not (String.equal (to_str (field (field d 0) 0)) var) then d
