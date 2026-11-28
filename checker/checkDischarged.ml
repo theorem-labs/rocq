@@ -180,11 +180,17 @@ module NamedDecl = Context.Named.Declaration
       shares less. An integer is compared physically (it is unboxed), a
       string by [Pstring.equal], and a float by [Float64.equal], which
       identifies every NaN (kernel/float64_common.ml:125-127); so does
-      everything else in the kernel, which cannot tell NaNs apart
-      (kernel/float64.mli:11-14, float64_common.ml:130-134), so a NaN
-      shared with another changes no step. A [Rel] keeps its index; its uid
-      names its binder by the binder's type, or value and type
-      ([push_assum], [push_letin], kernel/hConstr.ml:268-305), and changes
+      everything else in the kernel (git grep -n at 07e45e36 over kernel/
+      for Float64.sign, bits_of_float, Float64.to_float and
+      Float64.to_string finds only the three printers, kernel/constr.ml:1633,
+      genlambda.ml:168 and vmvalues.ml:163, which print every NaN as "nan",
+      float64_common.ml:26-27, 36): [Float64.to_float] maps every NaN to
+      [nan] (float64_common.ml:46, float64.mli:39-41), [classify] has one
+      NaN class (float64_common.ml:90), and [total_compare] treats NaNs as
+      equal (:136-140). So a NaN shared with another changes no step. A
+      [Rel] keeps its index; its uid names its binder by the binder's type,
+      or value and type ([push_assum], [push_letin],
+      kernel/hConstr.ml:268-305), and changes
       no term. So such a node is replaced by one built from the same
       entries with the same data: the same term.
     - [Typeops.execute] keeps the type of each node of more than one
@@ -210,11 +216,13 @@ module NamedDecl = Context.Named.Declaration
     the body of a global constant, which this check does not read, can
     meet a [c'] where conversion unfolds that constant, and conversion
     compares two constants by their canonical names. With the random
-    module path, a .vo file names a [c'] only by guessing 128 bits; the
-    gate still refuses a leaf that names it. No output, error or verdict
-    depends on these bytes: no message holds the name of a key's constant
-    (an error of the rewritten check falls back), and the test-only trace
-    names the constant checked.
+    module path, a .vo file names a [c'] only by guessing 128 bits: for q
+    distinct guessed paths in one input, the chance that one is the path is
+    at most min(1, q / 2^128), the bytes being uniform and independent of
+    the input; the gate still refuses a leaf that names it. When no input
+    names the path, no output, error or verdict depends on these bytes: no
+    message holds the name of a key's constant (an error of the rewritten
+    check falls back), and the test-only trace names the constant checked.
 
     The steps, in order:
     - [check]: the early exits listed there;
@@ -238,8 +246,9 @@ module NamedDecl = Context.Named.Declaration
       block, the types of the named block, and each key's value and type,
       and [unsplit] gives back the cooked body from the named block and
       the body under it; and the stock check's own [HConstr.of_constr] of
-      the cooked body, in its environment, must give the body back, leaf
-      for leaf (the HConstr cross-check of what the leaf gate admitted);
+      the cooked body, in its environment, must give back a term that
+      [Constr.equal] finds equal to it (canonical names), the HConstr
+      cross-check of what the leaf gate admitted;
     - [check]: [stock], the stock check that [Mod_checking] passes in, runs
       on the rewritten body and statement, in the environment that holds the
       named block and the constants.
@@ -326,6 +335,7 @@ let split decls body rest =
   let is_let i = i >= 0 && RelDecl.is_local_def decls.(i) in
   let mentions_let i t =
     let exception Found in
+    (* a lost entry ([memoized]) walks the node again *)
     let memo = Memo.create ~size:16 () in
     let rec walk k c = match kind c with
       | Rel r -> if r > k && is_let (i - (r - k)) then raise Found
@@ -424,7 +434,9 @@ let statement_in_block env ctx ty =
    return clauses and fixpoint bodies. [spend ()] runs at each node that it
    computes. The memo starts with [size] slots: [prepare] gives few to the
    named block and to the value and type of a key, which are mostly small,
-   and many to the body and the statement. *)
+   and many to the body and the statement; a lost entry ([memoized])
+   computes the same term again, and spends again, which can only make it
+   fall back sooner. *)
 let subst ids n key ~spend ~size =
   let memo = Memo.create ~size mkProp in
   let rec go k c = match kind c with
@@ -453,7 +465,8 @@ let subst ids n key ~spend ~size =
    [n] variables; its memo starts with [size] slots. It is written apart
    from [subst] on purpose, sharing none of its code but the memo,
    [memoized] and [is_leaf]: [put_back_check] uses it as the oracle that
-   [subst]'s result is checked against. *)
+   [subst]'s result is checked against. A lost entry computes the same
+   term again. *)
 let put_back index keys ~size n =
   let memo = Memo.create ~size mkProp in
   let rec go k c = match kind c with
@@ -561,12 +574,13 @@ let key_constant path j =
    depends on no Rel), reads each mutual inductive once, as
    [Inductive.lookup_mind_specif] finds it, and spends one node of
    [budget] for each node it enters; past it, it falls back. It reads more
-   of a declaration than [HConstr.of_constr] enters, which only reads the
-   constructor contexts of the matched packet (kernel/environ.ml:307-315
-   at 07e45e36): every packet of the mutual block, and each constructor's
-   conclusion besides its context. Reading more can only make it fall
-   back more often. A float leaf is entered and spent as the other
-   leaves are, and notes nothing: [of_constr] shares two NaNs, which the
+   of a declaration than [HConstr.of_constr] enters, which reads only the
+   parameters and the matched packet's arity and constructor contexts
+   (kernel/environ.ml:293-315 at 07e45e36): every packet of the mutual
+   block, and each constructor's conclusion besides its context. Reading
+   more can only make it fall back more often. A float leaf is entered
+   and spent as a [Const], [Ind] or [Construct] is (an integer or a string
+   is neither), and notes nothing: [of_constr] shares two NaNs, which the
    kernel cannot tell apart (the header). *)
 module NameTbl = Hashtbl.Make (struct
     type t = KerName.t
@@ -604,6 +618,9 @@ let leaf_gate env ~budget ~in_key_path terms =
     | Ind ((mind, _), _) | Construct (((mind, _), _), _) -> note_mind mind
     | _ -> ()
   in
+  (* a lost entry ([memoized]) walks the node again, and notes again what
+     it has noted, spending again, which can only make it fall back
+     sooner *)
   let memo = Memo.create () in
   let rec walk c = match kind c with
     | Rel _ | Var _ | Meta _ | Sort _ | Int _ | String _ -> ()
@@ -803,7 +820,8 @@ let prepare env path ci n body ty =
    type; [unsplit] gives back the cooked body from the named block and the
    body under it; and, the HConstr cross-check of what the leaf gate
    admitted, the stock check's own [HConstr.of_constr] of the cooked body
-   in [env] must give the body back ([Constr.equal]). *)
+   in [env] must give back a term that [Constr.equal] finds equal to it
+   (canonical names). *)
 let put_back_check env p =
   let keys = CstTbl.create (Array.length p.constants) in
   let () = Array.iteri (fun j c' -> CstTbl.add keys c' p.bindings.(j).key) p.constants in

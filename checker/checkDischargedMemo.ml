@@ -25,27 +25,17 @@ open Constr
    also takes a starting size, and the values are of any type. Exporting
    [ShareMemo] would change kernel/cooking.mli, which this change leaves
    as it is (the kernel, and so what rocq compile links, is P's), so the
-   copy stays. The memo is lossy: a lookup probes a fixed number of slots,
-   and an entry whose slots are all taken overwrites the first of them, so
-   terms that share a hash cost a recomputation, never a long scan.
+   copy stays.
+
+   The memo is lossy: a lookup probes a fixed number of slots, and an entry
+   whose slots are all taken overwrites the first of them, so terms that
+   share a hash cost a recomputation, never a long scan.
    [Constr.hash_bounded] gives one hash to every cell of a long uniform
    chain and to every sibling of a wide node, which a table with buckets
-   would scan whole at each lookup. Losing an entry is safe in each use:
-   [subst_rels] and the substitutions of checkDischarged.ml compute the
-   same term again, [CheckDischargedKeys.holds_key], [cast_gate] and
-   [type_heads] walk the node again, [CheckDischargedKeys.value_heads]
-   makes the node a second vertex, whose paths from the root and those of
-   the first are the paths to the node, [CheckDischarged.leaf_gate] walks
-   the node again and notes again what it has noted, and
-   [CheckDischargedKeys.find_keys] only scans the node again, where it
-   notes again what it has noted and [bind] does nothing for a key it has
-   met already. A pass that counts against the budget
-   ([CheckDischargedKeys.budget_floor]) counts such a node again, which
-   can only make it fall back sooner; the scan of the roots counts it again
-   among the nodes of the roots ([incr root_nodes] in [find_keys]), which
-   can raise the budget by [budget_factor] nodes, and so can only make it
-   fall back later. Neither changes a verdict, and which entries are lost
-   depends on the file only. *)
+   would scan whole at each lookup. So [memoized]'s [f] can run again for
+   a term at a depth that it has met: each caller's [f] must give the same
+   value again, or one that changes no verdict (each caller says why
+   its own does). Which entries are lost depends on the file only. *)
 module Memo = struct
   type 'a t = {
     mutable keys : constr array;
@@ -140,7 +130,8 @@ let is_leaf c = match kind c with
    [k]. This is [Vars.substl] with a memo, so it keeps the sharing of [t].
    [visit c] runs at each compound node [c] of [t] that it computes. Its
    memo starts with [subst_memo_size] slots, as that of
-   [CheckDischargedKeys.value_heads], which so computes the same nodes. *)
+   [CheckDischargedKeys.value_heads], which so computes the same nodes. A
+   lost entry computes the same term again. *)
 let subst_memo_size = 16
 
 let subst_rels ~visit f t =

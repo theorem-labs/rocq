@@ -40,8 +40,10 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     types, the bound applications' values and types, and the cooked body
     from the named variables and the body under them), or when the stock
     check's [HConstr.of_constr] of the cooked body, in [env], gives a term
-    that is not [Constr.equal] to it (which compares canonical names: user
-    names and stored hashes are not compared). With
+    that is not [Constr.equal] to it (it makes no separate assertion that
+    raw names or stored hashes are preserved ([Constr.equal] compares
+    canonical names, and [KerName.equal] can also reject unequal cached
+    hashes)). With
     ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr "rocqchk:
     the rewritten check accepted <kn>" or "rocqchk: the stock check ran
     for <kn>", followed by " (the leaf gate)" when a leaf clash

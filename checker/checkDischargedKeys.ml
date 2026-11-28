@@ -221,7 +221,8 @@ let unfold ~spend (_, args) v =
 (* [holds_key key_of memo k t]: whether a key ([key_of]) occurs in [t] at
    depth [k]. [memo] holds the nodes found to hold none, as a node that
    holds one ends the walk; [has_key] and [cast_gate] share it ([search]),
-   as both ask with the same [key_of]. *)
+   as both ask with the same [key_of]. A lost entry ([memoized]) walks the
+   node again. *)
 let holds_key key_of memo =
   let exception Found in
   let rec walk k c =
@@ -270,7 +271,8 @@ let holds_key key_of memo =
    each of those binders, so the work on the sets can grow as the square
    of the size of [roots] (a cast under thousands of binders whose type
    mentions them all). So each Rel that [free] or [above] moves into a new
-   set costs a node of the budget ([spend], [budget_floor]). *)
+   set costs a node of the budget ([spend], [budget_floor]). A lost memo
+   entry ([memoized]) walks the node again, and spends again. *)
 let cast_gate ~spend holds roots =
   let union = Int.Set.union in
   (* the Rels free in a node, as indices at the node *)
@@ -378,7 +380,12 @@ let has_key s t = s.holds 0 t
    this falls back depends on the file only. The chain gate
    ([chain_gate]) spends from a copy of the same budget, apart, on the
    values that it reads and the heads that it examines, so it is bounded
-   by the roots too.
+   by the roots too. A memo entry that is lost ([memoized]) makes a pass
+   that counts against the budget count its node again, which can only
+   make it fall back sooner; the scan of the roots counts it again among
+   the nodes of the roots ([incr root_nodes] in [find_keys]), which can
+   raise the budget by [budget_factor] nodes, and so can only make it fall
+   back later. Neither changes a verdict.
 
    The leaf gate ([CheckDischarged.leaf_gate]) spends from a budget of its
    own, a fresh copy of [max budget_floor (budget_factor * r)] that
@@ -482,7 +489,9 @@ exception Irregular
    of the order in which they were made, so each after all those above
    it. The walk enters the nodes as [unfold] does, with a memo of the same
    size ([subst_memo_size]), in the same order, so [visit ()], which runs
-   at each vertex made, runs as often as [unfold] spends. *)
+   at each vertex made, runs as often as [unfold] spends. A lost memo entry
+   ([memoized]) makes the node a second vertex, whose paths from the root
+   and those of the first are the paths to the node. *)
 let value_heads ~visit p v =
   let memo = Memo.create ~size:subst_memo_size (-1) in
   (* the vertices, the last made first: those below each, and its head *)
@@ -516,7 +525,8 @@ let value_heads ~visit p v =
     !vertices;
   HeadTbl.fold (fun h n acc -> (h, n) :: acc) heads []
 
-(* [type_heads p t]: the heads of [t], under [p] binders. *)
+(* [type_heads p t]: the heads of [t], under [p] binders. A lost memo
+   entry ([memoized]) walks the node again. *)
 let type_heads p t =
   let memo = Memo.create () in
   let heads = HeadTbl.create 16 in
@@ -771,6 +781,9 @@ let find_keys ks ~in_key_path env ctx roots =
   let root_keys = ref [] in
   let visited = KeyTbl.create 64 in
   let candidates = ref [] in
+  (* a lost entry ([memoized]) scans the node again, where it notes again
+     what it has noted, and [bind] does nothing for a key it has met
+     already *)
   let seen = Memo.create () in
   (* [scan ~root k c] notes what it meets in [c], at depth [k] *)
   let rec scan ~root k c =
@@ -820,6 +833,7 @@ let find_keys ks ~in_key_path env ctx roots =
   if not (List.exists bound !candidates) then raise Fallback;
   if !compiled_casts then cast_gate ~spend holds roots;
   (* The terms that are not rewritten. *)
+  (* a lost entry ([memoized]) reads the node again *)
   let read_seen = Memo.create () in
   let rec read c =
     if not (meet_leaf ~root:false c) then

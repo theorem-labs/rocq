@@ -219,16 +219,18 @@
 #   whole budget, for every lemma; rocqchk finds that big n forms no chain
 #   from what big's value holds, which it reads once for the file
 #   (checker/checkDischargedKeys.ml: chain_gate).
-# - ShapeHeads: GM = 2000 globals g1 .. g2000 (x : nat) := x before the
-#   section, then Variable n, d0 := n, GK = 250 definitions
-#   di := d(i-1) + g1 n + .. + g2000 n, and GL = 3200 lemmas
-#   d250 = d250, each proved by eq_refl. The value of each di holds one
-#   key, d(i-1) n, and 2000 applications of globals to n, so there is no
-#   chain. The chain gate keeps what each value holds, its heads, for the
-#   file; a checker that reads the heads that it has kept without counting
-#   them against the budget reads all those of the 250 values twice for
-#   every lemma, about 1,000,000 reads. rocqchk counts each head that the
-#   gate reads, and gives up on each lemma within the budget
+# - ShapeHeads: GM = 2000 globals g1 .. g2000 (x : nat) := x and
+#   F (y x1 .. x2000 : nat) := y before the section, then Variable n,
+#   d0 := n, GK = 500 definitions di := F d(i-1) (g1 n) .. (g2000 n), and
+#   GL = 3300 lemmas d500 = d500, each proved by eq_refl. The value of each
+#   di holds one key, d(i-1) n, and 2000 applications of globals to n, so
+#   there is no chain; one application of F holds them, rather than a sum,
+#   so that checking the definitions costs little beside the lemmas. The
+#   chain gate keeps what each value holds, its heads, for the file; a
+#   checker that reads the heads that it has kept without counting them
+#   against the budget reads all those of the 500 values twice for every
+#   lemma, about 2,000,000 reads. rocqchk counts each head that the gate
+#   reads, and gives up on each lemma within the budget
 #   (checker/checkDischargedKeys.ml: chain_gate).
 # - CastSets, checked with the VM on only: P (x1 .. xv : bool) := True
 #   before the section, then Variable n, the chain, SV = 6000 variables
@@ -249,25 +251,22 @@
 # the put-back check and the HConstr cross-check of
 # checker/checkDischarged.ml; one run each, in the class of builds-bet
 # without gVisor, 8 CPUs): with this change Hyps takes 3.0 s of CPU,
-# OneKey 1.8 s, ValueCost 2.7 s, ValueCost12 2.1 s, ShapeHeads 5.8 s,
-# CastSets 2.8 s and Big 2.8 s, where rocqchk without the binding
-# (07e45e36) takes 1.6 s, 1.6 s, 2.2 s, 1.5 s, 3.0 s, 2.6 s and 2.7 s.
+# OneKey 1.8 s, ValueCost 2.7 s, ValueCost12 2.1 s, CastSets 2.8 s and
+# Big 2.8 s, where rocqchk without the binding (07e45e36) takes 1.6 s,
+# 1.6 s, 2.2 s, 1.5 s, 2.6 s and 2.7 s. ShapeHeads takes 4.7 s with this
+# change, and 153 s and 161 s with the version that did not count the
+# heads that the gate reads, which it guards against (two runs of each,
+# on one node, an AMD EPYC 9B45, with T lifted to 300 s): more than 2 T.
 # Each is at most T/12 = 5 s, so at most T/4 on a runner three times
-# slower, but ShapeHeads: its checks with this change and with the
-# version it guards against both stop at the budget of each lemma, the
-# first after about 0.9 ms of CPU, the second after about 21 ms, on top
-# of about 3 s that both spend on the rest of the file, so at 5 s the
-# second would stay under T. Its GL keeps the second above T, at 5.8 s
-# with this change. rocq compile takes 6.9 s on Hyps, 6.7 s on OneKey,
-# 8.8 s on ValueCost, 7.6 s on ValueCost12, 16.4 s on ShapeHeads, 18.5 s
+# slower. rocq compile takes 6.9 s on Hyps, 6.7 s on OneKey, 8.8 s on
+# ValueCost, 7.6 s on ValueCost12, 18.9 s to 19.9 s on ShapeHeads, 18.5 s
 # on CastSets and 7.4 s on Big; each other file compiles in under 0.1 s.
 # The earlier versions above reach the CPU limit on each file that they
 # missed; with the limit lifted to 150 s, the version that gave c' the
 # whole block takes more than 150 s on Hyps and on OneKey, 78 s on
 # ValueCost and 94 s on CastSets, the one that decided the chain gate
-# after the keys were bound 119 s on ValueCost12, the one that did not
-# count the heads that the gate reads 75 s on ShapeHeads, and Big more
-# than 150 s on the version without the chain gate.
+# after the keys were bound 119 s on ValueCost12, and Big more than 150 s
+# on the version without the chain gate.
 #
 # Each file is compiled by rocq compile under a CPU limit of its own,
 # C = 600 s, which prints its CPU time, and checked by rocqchk -j 1 -norec
@@ -276,13 +275,12 @@
 # the VM on (-bytecode-compiler yes), and VMLetKey and CastSets with it
 # only. Under make, every check runs with ROCQCHK_COOK_CROSS_CHECK=1, as
 # test-suite/Makefile sets it, so the limit T also bounds the test-only
-# cross-checks.
-# Checking under T with the variable unset, and with it set apart, would
-# lose a red arm: without it, the version that did not count the work of
-# cast_gate accepts CastSets in 20.7 s of CPU (with it, 91 s). The test
-# passes only if rocqchk accepts every file within the limit. For each
-# check it prints which case it is (misc/rocqchk_cpu_limit.bash:
-# cpu_limit_or_refusal).
+# cross-checks. The cross-checks must stay under T: with
+# ROCQCHK_COOK_CROSS_CHECK unset, the version that did not count
+# cast_gate's work accepts CastSets in 20.7 s of CPU, under T (91 s with
+# it set). The test passes only if rocqchk accepts every file within the
+# limit. For each check it prints which case it is
+# (misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal).
 set -eu
 
 . misc/rocqchk_cpu_limit.bash
@@ -309,8 +307,8 @@ CL=24000
 CD12=12
 CL12=24000
 GM=2000
-GK=250
-GL=3200
+GK=500
+GL=3300
 SV=6000
 SB=1000
 SL=24
@@ -585,11 +583,13 @@ EOF
       echo 'End S.'
     ;;
     ShapeHeads)
-      local i sum
-      sum=$(seq -f ' + g%g n' 1 "$GM" | tr -d '\n')
+      local i xs app
+      xs=$(seq -f 'x%g' 1 "$GM" | tr '\n' ' ')
+      app=$(seq -f ' (g%g n)' 1 "$GM" | tr -d '\n')
       for i in $(seq 1 "$GM"); do echo "Definition g$i (x : nat) : nat := x."; done
+      echo "Definition F (y : nat) ($xs: nat) : nat := y."
       printf 'Section S.\nVariable n : nat.\nDefinition d0 : nat := n.\n'
-      for i in $(seq 1 "$GK"); do echo "Definition d$i : nat := d$((i - 1))$sum."; done
+      for i in $(seq 1 "$GK"); do echo "Definition d$i : nat := F d$((i - 1))$app."; done
       for i in $(seq 1 "$GL"); do echo "Lemma L$i : d$GK = d$GK. Proof. exact eq_refl. Qed."; done
       echo 'End S.'
     ;;
@@ -611,8 +611,8 @@ EOF
 
 # rocq compile runs under a CPU limit of its own, C = 600 s, so that a file
 # that it cannot compile fails the test instead of stopping it. T is the
-# limit of rocqchk only. C is about 32 times the largest compile time
-# measured above (18.5 s, CastSets), for CI runners that compile more
+# limit of rocqchk only. C is about 30 times the largest compile time
+# measured above (19.9 s, ShapeHeads), for CI runners that compile more
 # slowly. Each compile prints its CPU time.
 C=600
 for f in "${files[@]}"; do
