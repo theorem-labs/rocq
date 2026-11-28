@@ -261,16 +261,19 @@ let mp_is_bound mp = tag mp = 1
 (* Copy-on-write map of [fc] over the Const nodes of a term, and of [fi] over
    its Ind nodes. [fc] gets the (constant, instance) pair, [fi] the
    ((inductive, index), instance) pair, and each returns its replacement, or
-   None. [fi] leaves every Ind node as it is by default. *)
-let rec map_constr ?(fi = fun _ -> None) fc c =
+   None. [fi] leaves every Ind node as it is by default. [fa] gets each App
+   node before its subterms, and returns its replacement, whose subterms
+   are then left as they are, or None (the default). *)
+let rec map_constr ?(fi = fun _ -> None) ?(fa = fun _ -> None) fc c =
   if Obj.is_int c then c
   else
-    let m = map_constr ~fi fc in
+    let m = map_constr ~fi ~fa fc in
     match tag c with
     | 5 -> c |> upd 0 m |> upd 2 m (* Cast *)
     | 6 | 7 -> c |> upd 1 m |> upd 2 m (* Prod, Lambda *)
     | 8 -> c |> upd 1 m |> upd 2 m |> upd 3 m (* LetIn *)
-    | 9 -> c |> upd 0 m |> upd 1 (map_array m) (* App *)
+    | 9 -> (* App *)
+      (match fa c with Some c' -> c' | None -> c |> upd 0 m |> upd 1 (map_array m))
     | 10 -> (* Const *)
       (match fc (field c 0) with Some p -> block 10 [| p |] | None -> c)
     | 11 -> (* Ind *)

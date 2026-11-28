@@ -16,6 +16,10 @@
 (** Raised wherever the check falls back to the stock check. *)
 exception Fallback
 
+(** Raised by the leaf gate ([leaf_gate], and [find_keys] for the terms
+    that it reads); the check falls back as on [Fallback]. *)
+exception Leaf_clash
+
 module Memo : sig
   type 'a t
   val create : ?size:int -> 'a -> 'a t
@@ -24,7 +28,7 @@ module Memo : sig
 end
 
 val memoized : 'a Memo.t -> int -> Constr.t -> (unit -> 'a) -> 'a
-(** [memoized m k c f]: what [m] holds for the compound term [c] at depth
+(** [memoized m k c f]: what [m] holds for the term [c] at depth
     [k], or else [f ()], which [m] then holds. *)
 
 val is_leaf : Constr.t -> bool
@@ -54,9 +58,13 @@ type binding = {
 type search
 (** The key search of one body. *)
 
-val search : Environ.env -> Cooking.cooking_info list -> int -> search
-(** [search env ci n]: the key search of a body with cooking information
-    [ci], in [env], under a named block of [n] variables. *)
+val search : fresh:(Names.Constant.t -> bool) -> Environ.env -> Cooking.cooking_info list -> int
+  -> search
+(** [search ~fresh env ci n]: the key search of a body with cooking
+    information [ci], in [env], under a named block of [n] variables;
+    [fresh c] tells whether [c] names the module path of the keys'
+    constants, which [find_keys] refuses in the terms that it reads but the
+    roots. *)
 
 val key_of : search -> int -> Constr.t -> key option
 (** [key_of ks k c]: the key that [c], at depth [k], starts with, if any. *)
@@ -65,7 +73,9 @@ val has_key : search -> Constr.t -> bool
 (** Whether a key occurs in a term at depth 0. *)
 
 val find_keys : search -> Environ.env -> Constr.rel_context -> Constr.t list
-  -> int KeyTbl.t * binding array * (unit -> unit)
+  -> int KeyTbl.t * binding array * (unit -> unit) * int
 (** [find_keys ks env ctx roots]: the keys to bind with the index of their
-    binding, the bindings in order, and the [spend] of the budget, for the
-    named block [ctx] (in [env]) and [roots]. Raises [Fallback]. *)
+    binding, the bindings in order, the [spend] of the budget, and a fresh
+    copy of the whole budget, for the leaf gate of [CheckDischarged], for
+    the named block [ctx] (in [env]) and [roots]. Raises [Fallback] or
+    [Leaf_clash]. *)

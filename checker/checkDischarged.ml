@@ -96,6 +96,121 @@ module NamedDecl = Context.Named.Declaration
     [CheckDischargedKeys.chain_gate] counts them (the chain gate, decided
     before any key's value is unfolded); else the stock check runs.
 
+    This check types the pieces apart, where the stock check types the
+    whole cooked body with one [HConstr.of_constr] (kernel/typeops.ml:
+    916-918). That [of_constr] can change a leaf: [HConstr.nonrel_leaf]
+    (kernel/hConstr.ml:399-404, called at :408-409) gives a [Const], [Ind]
+    or [Construct] leaf the earlier entry of its hash that [eq_leaf]
+    (:392-397) identifies with it, by the user name and the universe
+    instance, so a later leaf of the same user name and another canonical
+    name is typed as the earlier one. This check types the named block
+    ([Typeops.infer_type] in [prepare]), each key [c xs] ([find_keys]) and
+    the rewritten body, each with an [of_constr] of its own, and compares
+    the domains of the named block with the statement, and binds the
+    keys, with the terms as they are. A .vo file can make these differ
+    from what the stock check types: a variable of the named block whose
+    domain holds a constant with the user name of a constant in the domain
+    of an earlier variable, and another canonical name. So the leaf gate
+    ([leaf_gate]), once [find_keys] has passed the chain gate (a body with
+    no chain pays nothing for it), falls back unless, among the leaves of
+    the cooked body (the named block included), of the statement, and of
+    the declarations of the inductives that their matches read, no two
+    constants have one user name and two canonical names, no two
+    inductives or constructors have one user mutual inductive and two
+    canonical ones, no constant names the module path of the keys'
+    constants (so no leaf has the user or the canonical name of a [c']),
+    and no two NaN floats differ in their bits.
+
+    The claim: with no pair of leaves among the cooked body, the
+    statement, the named block, the declarations of the inductives that
+    their matches read (their parameters, arity contexts and constructor
+    contexts, and the inductive of each match) and every fresh [c'] that
+    [HConstr.eq_leaf] identifies but [Constr.equal] does not, the stock
+    check's single [of_constr] and the typing of the pieces see the same
+    terms. Why, at 07e45e36, whose kernel this change leaves as it is:
+    - Where [of_constr] enters a term that is not a subterm of the body
+      (git grep -n at 07e45e36 over kernel/hConstr.ml and
+      kernel/typeops.ml for globals, lookup_, expand_, push_, hcons and
+      HConstr.): only at a [Case], where [of_constr_aux] builds the
+      contexts of the return clause and of the branches from the
+      inductive's declaration in the environment ([lookup_mind_specif],
+      [expand_arity], with [mkIndU] of the case info's inductive, and
+      [expand_branch_contexts], kernel/hConstr.ml:477-489, pushed with
+      [of_constr] at :527-532). The gate reads those declarations. [Fix]
+      and [CoFix] push their own types ([push_rec], :279-285, 502-511),
+      [Proj] only hashconses its name (:513-516), primitive values are
+      leaves (:517-525), instances are hashconsed exactly (:467-475, 491,
+      521), [push_assum], [push_letin] and [push_unknown_rel] (:263-305,
+      544) only number binders by entries already made, and typing builds
+      the inductive of a match from its case info outside the table
+      ([of_kind_nohashcons], kernel/typeops.ml:757).
+    - [of_constr] (kernel/hConstr.ml:406-428) changes a term only where it
+      replaces a node by an earlier entry of its table. A leaf goes by
+      [nonrel_leaf] above. [eq_leaf] identifies two [Var]s by [Id.equal],
+      which leaves nothing to change, and two [Const]s (or [Ind]s, or
+      [Construct]s) when their user names are equal and their instances
+      are [UVars.Instance.equal] (kernel/uVars.ml:193-195), which compares
+      levels by their hash and their data (kernel/univ.ml:137-138), so the
+      instance never changes. [Constr.equal] compares the canonical names
+      and the instances (kernel/constr.ml:922-927), so a pair that
+      [eq_leaf] identifies and [Constr.equal] does not is one of the same
+      user name and another canonical name. The gate refuses every such
+      pair whatever their instances, and more: two names of the same
+      structure whose stored hashes differ, which [of_constr] never
+      compares, as it looks a leaf up by the hash of its user name
+      (:326-328, 403). Without such a pair the earlier entry has the same
+      user name, the same canonical name (their stored hashes included) and
+      the same instance: it is the same leaf.
+    - Any other node goes by [raw_equal] (:94-96, called at :420-421): the
+      same binder uid for a [Rel], and [Constr.hasheq_kind]
+      (kernel/constr.ml:1150-1190) on its kind, whose subterms are earlier
+      entries compared physically and whose other data [of_constr_aux]
+      (:430-525) first hashconses in global tables whose equality is
+      exact: names compare their user and their canonical parts
+      (kernel/names.ml:579-584, 720-742, 866-867, 929-930), a case info
+      its inductive, parameters, constructor arities and style
+      (kernel/constr.ml:1333-1338: every field that typing reads), a binder
+      annotation its name and relevance (:1345-1355), an instance its
+      levels (kernel/uVars.ml:126-128); sorts and identifiers are
+      hashconsed as they are, and the relevance of a [Proj] or of a
+      [Case]'s return clause is compared physically, unshared, which only
+      shares less. An integer is compared physically (it is unboxed), a
+      string by [Pstring.equal], and a float by [Float64.equal], which
+      identifies every NaN (kernel/float64_common.ml:125-127): the gate
+      refuses two NaNs of different bits. A [Rel] keeps its index; its uid
+      names its binder by the binder's type, or value and type
+      ([push_assum], [push_letin], kernel/hConstr.ml:268-305), and changes
+      no term. So such a node is replaced by one built from the same
+      entries with the same data: the same term.
+    - [Typeops.execute] keeps the type of each node of more than one
+      occurrence in a table (kernel/typeops.ml:659-667) made for each call
+      (:888-889) and keyed by those entries ([HConstr.Tbl.find_opt] with
+      [equal], kernel/hConstr.ml:84-86, 196-202): it gives an entry the
+      type that typing it computes, that of the same term in the same
+      binders. No two calls share it, so neither do the stock check and
+      this one, nor the pieces.
+    So each [of_constr], the stock check's of the cooked body and this
+    check's of the named block, of each [c xs] and of the rewritten body
+    (whose other leaves are the variables of the named block, compared by
+    [Id.equal], and the [c'], whose names no other leaf has), types its
+    term as it is; [prepare] says why the pieces, typed as they are, are
+    accepted only where the cooked body, typed as it is, is.
+
+    The keys' constants live in a module path that holds 16 bytes of
+    /dev/urandom, read once per process ([key_path]); without them, every
+    body takes the stock check. A .vo file can name any module path, and
+    the stock check accepts a term with a constant of the user name of an
+    existing constant and any canonical name where an earlier leaf of that
+    user name stands for it in its [of_constr] (BET-610). Such a leaf in
+    the body of a global constant, which this check does not read, can
+    meet a [c'] where conversion unfolds that constant, and conversion
+    compares two constants by their canonical names. With the random
+    module path, a .vo file names a [c'] only by guessing 128 bits; the
+    gate still refuses a leaf that names it. No output, error or verdict
+    depends on these bytes: no message holds the name of a key's constant
+    (an error of the rewritten check falls back), and the test-only trace
+    names the constant checked.
+
     The steps, in order:
     - [check]: the early exits listed there;
     - [peel]: the block, the first binders of the body;
@@ -107,6 +222,8 @@ module NamedDecl = Context.Named.Declaration
       variable and gives the statement under the named block;
     - [CheckDischargedKeys.find_keys]: if they form a chain, the keys to
       bind, each with its value and type, within a budget of work;
+    - [CheckDischargedKeys.leaf_gate]: the leaves of the cooked body and of
+      the statement, within the same budget;
     - [prepare]: the named block and the keys' constants, in the
       environment, and [subst] rewrites the body and the statement with
       them;
@@ -137,13 +254,26 @@ let falls_back = function
 
 let attempt f = try Some (f ()) with e when falls_back e -> None
 
-(* Test only, read as [CheckLibrary.cook_cross_check_on] reads it: with
-   ROCQCHK_COOK_CROSS_CHECK set to a non-empty value, [put_back_check] runs
-   on each body that this check rewrites. *)
-let cross_check_on =
-  match Sys.getenv_opt "ROCQCHK_COOK_CROSS_CHECK" with
+(* [env_flag var]: whether the environment variable [var] is set to a
+   non-empty value, as [CheckLibrary.cook_cross_check_on] reads
+   ROCQCHK_COOK_CROSS_CHECK. *)
+let env_flag var = match Sys.getenv_opt var with
   | None | Some "" -> false
   | Some _ -> true
+
+(* Test only: with ROCQCHK_COOK_CROSS_CHECK set, [put_back_check] runs on
+   each body that this check rewrites. *)
+let cross_check_on = env_flag "ROCQCHK_COOK_CROSS_CHECK"
+
+(* Test only: with ROCQCHK_DISCHARGED_TRACE set, [check] prints to stderr,
+   for each opaque body, which check decided it: "rocqchk: the rewritten
+   check accepted <constant>", or "rocqchk: the stock check ran for
+   <constant>", followed by " (the leaf gate)" when the leaf gate made it
+   fall back. A variable of its own: the test suite sets
+   ROCQCHK_COOK_CROSS_CHECK for every test, and some tests compare
+   rocqchk's whole output with a fixed one. Unset, this check prints
+   nothing. *)
+let trace_on = env_flag "ROCQCHK_DISCHARGED_TRACE"
 
 (* [peel n body]: the block, the first [n] binders of the body, as cooking
    puts it there ([Cooking.abstract_as_body]: [it_mkLambda_or_LetIn]); [n]
@@ -373,14 +503,128 @@ let unsplit sp =
         (List.rev (Array.to_list decls)))
     (peel_kept 0 sp.rest)
 
-(* The variable at position [i] (from 0, the outermost) of the named block,
-   and the constant of the [j]th key. *)
+(* The variable at position [i] (from 0, the outermost) of the named block. *)
 let block_id i = Id.of_string ("rocqchk_block_" ^ string_of_int i)
 
-let key_modpath = ModPath.MPfile (DirPath.make [Id.of_string "rocqchk_discharged_keys"])
+(* [key_path]: the module path of the keys' constants,
+   rocqchk_discharged_keys_ followed by 16 bytes of /dev/urandom in hex,
+   read once per process (the header says why); [None] when the read
+   fails or is short, and then [check] runs the stock check on every body.
+   [names_key_path path c]: whether the user or the canonical name of [c]
+   is in [path]. [key_constant path j]: the constant of the [j]th key. *)
+let key_path = lazy (
+  let bytes = 16 in
+  match open_in_bin "/dev/urandom" with
+  | exception Sys_error _ -> None
+  | ic ->
+    let read = try Some (really_input_string ic bytes) with End_of_file | Sys_error _ -> None in
+    let () = close_in_noerr ic in
+    Option.map (fun s ->
+        let hex = Digest.to_hex s in
+        ModPath.MPfile (DirPath.make [Id.of_string ("rocqchk_discharged_keys_" ^ hex)]))
+      read)
 
-let key_constant j =
-  Constant.make1 (KerName.make key_modpath (Id.of_string ("key_" ^ string_of_int j)))
+let names_key_path path c =
+  ModPath.equal (KerName.modpath (Constant.user c)) path
+  || ModPath.equal (KerName.modpath (Constant.canonical c)) path
+
+let key_constant path j =
+  Constant.make1 (KerName.make path (Id.of_string ("key_" ^ string_of_int j)))
+
+(* The leaf gate (the header says why it is there, and why what it reads
+   is enough): [leaf_gate env ~budget ~in_key_path terms] raises
+   [Leaf_clash] when, among the leaves of [terms] and of the declarations
+   of the inductives that their matches read in [env] (the parameters, the
+   arity contexts and the constructor contexts, which [HConstr.of_constr]
+   enters at a match through [Inductive.expand_arity] and
+   [expand_branch_contexts]), the inductive of each match counting as a
+   leaf:
+   - two constants have user names of one structure (the label and the
+     module path, as [KerName.compare] compares them) but not the same
+     user name and the same canonical name ([same_name]: the same
+     structure and the same stored hash);
+   - two inductives or constructors do so for their mutual inductives;
+   - a constant names the module path of the keys' constants
+     ([in_key_path]);
+   - two floats are NaNs of different bits.
+   [NameTbl] hashes a name by its structure and not by its stored hash
+   ([KerName.hash]), so that two names whose stored hashes differ meet in
+   one bucket, where [same_name] tells them apart. The gate enters each
+   node, leaves included, once ([memoized], at depth 0: what it notes
+   depends on no Rel), reads each mutual inductive once, as
+   [Inductive.lookup_mind_specif] finds it, and spends one node of
+   [budget] for each node it enters; past it, it falls back. *)
+module NameTbl = Hashtbl.Make (struct
+    type t = KerName.t
+    let equal a b = Int.equal (KerName.compare a b) 0
+    let hash kn =
+      Hashset.Combine.combine (ModPath.hash (KerName.modpath kn)) (Id.hash (KerName.label kn))
+  end)
+
+module MindTbl = Hashtbl.Make (MutInd.UserOrd)
+
+let same_name a b = Int.equal (KerName.compare a b) 0 && Int.equal (KerName.hash a) (KerName.hash b)
+
+let leaf_gate env ~budget ~in_key_path terms =
+  let left = ref budget in
+  let spend () = if !left <= 0 then raise Fallback else decr left in
+  let constants = NameTbl.create 64 and minds = NameTbl.create 16 in
+  let note names user canonical = match NameTbl.find_opt names user with
+    | Some (u, c) -> if not (same_name u user && same_name c canonical) then raise Leaf_clash
+    | None -> NameTbl.add names user (user, canonical)
+  in
+  let note_mind mind = note minds (MutInd.user mind) (MutInd.canonical mind) in
+  let read = MindTbl.create 16 in
+  let pending = ref [] in
+  let meet_match (mind, _) =
+    note_mind mind;
+    if not (MindTbl.mem read mind) then begin
+      MindTbl.add read mind ();
+      pending := mind :: !pending
+    end
+  in
+  let nan = ref None in
+  let leaf c = match kind c with
+    | Const (cst, _) ->
+      if in_key_path cst then raise Leaf_clash;
+      note constants (Constant.user cst) (Constant.canonical cst)
+    | Ind ((mind, _), _) | Construct (((mind, _), _), _) -> note_mind mind
+    | Float f when Float64.is_nan f ->
+      let bits = Int64.bits_of_float (Float64.to_float f) in
+      begin match !nan with
+      | None -> nan := Some bits
+      | Some b -> if not (Int64.equal b bits) then raise Leaf_clash
+      end
+    | _ -> ()
+  in
+  let memo = Memo.create () in
+  let rec walk c = match kind c with
+    | Rel _ | Var _ | Meta _ | Sort _ | Int _ | String _ -> ()
+    | Const _ | Ind _ | Construct _ | Float _ -> memoized memo 0 c (fun () -> spend (); leaf c)
+    | _ ->
+      memoized memo 0 c (fun () ->
+          spend ();
+          let () = match kind c with
+            | Case (ci, _, _, _, _, _, _) -> meet_match ci.ci_ind
+            | _ -> ()
+          in
+          Constr.iter walk c)
+  in
+  let walk_decl d = RelDecl.iter_constr walk d in
+  let rec drain () = match !pending with
+    | [] -> ()
+    | mind :: rest ->
+      pending := rest;
+      let mib = lookup_mind mind env in
+      List.iter walk_decl mib.mind_params_ctxt;
+      Array.iter (fun mip ->
+          List.iter walk_decl mip.mind_arity_ctxt;
+          Array.iter (fun (ctx, t) -> List.iter walk_decl ctx; walk t) mip.mind_nf_lc)
+        mib.mind_packets;
+      drain ()
+  in
+  List.iter walk terms;
+  drain ()
 
 type prepared = {
   body : constr; (* the cooked body *)
@@ -394,14 +638,15 @@ type prepared = {
   bindings : binding array;
 }
 
-(* [prepare env ci n body ty]: the body and the statement under the named
-   block, rewritten, and the environment in which [check] runs the stock
-   check on them.
+(* [prepare env path ci n body ty]: the body and the statement under the
+   named block, rewritten, and the environment in which [check] runs the
+   stock check on them; [path] is the module path of the keys' constants
+   ([key_path]).
 
    The named block's variable at position [i] (from 0, the outermost)
    becomes the assumption [block_id i] of the environment, with its
    relevance and its type in the named form ([subst]). The [j]th binding
-   becomes the constant [key_constant j]: its section hypotheses are the
+   becomes the constant [key_constant path j]: its section hypotheses are the
    variables that its key applies [c] to, in the order of the named block,
    each the very declaration pushed; its value is the key's value and its
    type the key's type, both in the named form with the keys before it
@@ -415,7 +660,8 @@ type prepared = {
    stock check accepts the cooked body whenever it accepts it: [put_back],
    which puts back the named block's Rels for its variables and [c xs] for
    each [c'], and [unsplit] map each step of the rewritten check to a step
-   of the stock check on the cooked body. Typing [c'] checks that the
+   of the stock check on the cooked body, each check typing its terms as
+   they are (the leaf gate, the header says why). Typing [c'] checks that the
    environment holds its hypotheses ([Typeops.check_hyps_inclusion]), which
    it does: each is a declaration of the named block, which the environment
    holds as it is, so the lookup finds it and its type is compared with
@@ -438,14 +684,19 @@ type prepared = {
    variables or constants. [find_keys] gives up on a [Var] in a term that
    it reads, and on a constant or an inductive whose section hypotheses
    typing would check against the named block. A library that rocqchk
-   checks holds no [Var] (typing one in an empty named context fails), and
-   names no constant that the environment does not hold: rocqchk checks a
-   constant whose canonical name is not its user name as an alias of the
-   environment's constant of that name ([Subtyping.check_constant_alias]).
-   So this gives up when the environment holds the name of a key's
-   constant ([mem_constant]), and [check] gives up on an environment with
-   a named variable. A library that rocqchk admits without checking is
-   trusted here as everywhere.
+   checks holds no [Var] (typing one in an empty named context fails). The
+   keys' constants are in a module path of random bytes ([key_path]), which
+   the leaf gate and [find_keys] refuse in the terms that they read. This
+   gives up when the environment holds the user name of a key's constant
+   ([mem_constant]: [Cmap_env] is keyed by user names, kernel/names.ml:605
+   and kernel/environ.ml:232). A constant of the environment whose
+   canonical name is that of a key's constant and whose user name is not
+   has the same label, and that canonical name is the user name of a
+   constant of the environment: rocqchk checks every such constant as an
+   alias of that one ([Subtyping.check_constant_alias],
+   kernel/subtyping.ml:507-528), so the same test covers it. [check] gives
+   up on an environment with a named variable. A library that rocqchk
+   admits without checking is trusted here as everywhere.
 
    Each key's constant has the default level in the oracle (else this
    gives up). Conversion asks the oracle which of two heads to unfold when
@@ -461,11 +712,11 @@ type prepared = {
    has no value, as its Rel, so every other pair of heads is the stock
    check's. The verdict does not depend on the order anyway
    ([key_values]). *)
-let prepare env ci n body ty =
+let prepare env path ci n body ty =
   let decls, rest = peel n body in
   let sp = split decls body rest in
   let m = Array.length sp.named in
-  let ks = search env ci m in
+  let ks = search ~fresh:(names_key_path path) env ci m in
   let () = if not (has_key ks sp.rest) then raise Fallback in
   (* The named block typed in one pass, as the product of its variables
      over Prop: [Typeops.infer_type] checks the universes of all their
@@ -475,13 +726,19 @@ let prepare env ci n body ty =
      ([sort_of_product]) and the type of Prop refuse nothing. That refuses
      what [Typeops.check_context] refuses, which types each variable apart,
      and whose [HConstr.of_constr] then enters every Rel before it, the
-     square of the size of the block. *)
+     square of the size of the block. The rest of the check reads the
+     named block as it is, not as the judgment gives it: the leaf gate
+     below falls back wherever the two could differ (the header). *)
   let _ : unsafe_type_judgment = Typeops.infer_type env (Term.it_mkProd_or_LetIn mkProp sp.ctx) in
   let env_block = push_rel_context sp.ctx env in
   let concl = statement_in_block env sp.ctx ty in
-  let keys, bindings, spend = find_keys ks env_block sp.ctx [sp.rest; concl] in
+  let keys, bindings, spend, gate_budget = find_keys ks env_block sp.ctx [sp.rest; concl] in
   (* With no key there is nothing to share, and the stock check runs. *)
   let () = if Array.is_empty bindings then raise Fallback in
+  (* The leaf gate, after the chain gate of [find_keys] and within its
+     budget, on the cooked body (the named block included) and the
+     statement. *)
+  let () = leaf_gate env ~budget:gate_budget ~in_key_path:(names_key_path path) [body; ty] in
   let ids = Array.init m block_id in
   let bind_none _ _ = None in
   let block = List.mapi (fun i d ->
@@ -490,7 +747,7 @@ let prepare env ci n body ty =
       (List.rev sp.ctx)
   in
   let env_named = List.fold_left (fun env d -> push_named d env) env block in
-  let constants = Array.init (Array.length bindings) key_constant in
+  let constants = Array.init (Array.length bindings) (key_constant path) in
   let fresh c' =
     not (mem_constant c' env)
     && Conv_oracle.is_transparent (Conv_oracle.get_strategy (oracle env) (Conv_oracle.EvalConstRef c'))
@@ -537,7 +794,7 @@ let prepare env ci n body ty =
    under the named block, the named block itself, and each key's value and
    type; and [unsplit] gives back the cooked body from the named block and
    the body under it. *)
-let put_back_check p =
+let put_back_check env p =
   let keys = CstTbl.create (Array.length p.constants) in
   let () = Array.iteri (fun j c' -> CstTbl.add keys c' p.bindings.(j).key) p.constants in
   let index = Array.fold_left_i (fun i m id -> Id.Map.add id i m) Id.Map.empty p.ids in
@@ -562,11 +819,16 @@ let put_back_check p =
       | _ -> differs "the value or the type of a key")
       p.constants
   in
-  match unsplit p.split with
-  | Some body when Constr.equal body p.body -> ()
-  | Some _ | None -> differs "the body under the named block"
+  let () = match unsplit p.split with
+    | Some body when Constr.equal body p.body -> ()
+    | Some _ | None -> differs "the body under the named block"
+  in
+  (* The leaf gate admitted the body: the stock check's own
+     [HConstr.of_constr] of it, in its environment, must change no leaf. *)
+  if not (Constr.equal (HConstr.self (HConstr.of_constr env p.body)) p.body) then
+    differs "the cooked body, as HConstr.of_constr shares it,"
 
-let check env sub ci body ty ~stock =
+let check env kn sub ci body ty ~stock =
   let n = List.fold_left (fun n info ->
       n + Id.Set.cardinal (Cooking.names_info info)) 0 ci
   in
@@ -582,19 +844,35 @@ let check env sub ci body ty ~stock =
        cooking information does ([CheckLibrary.indirect_accessor]), so
        nothing would be bound;
      - an environment with a named variable is not one that the named block
-       can extend ([prepare]).
+       can extend ([prepare]);
+     - without 16 bytes of /dev/urandom, there is no module path for the
+       keys' constants ([key_path]).
      Otherwise the stock check runs on the cooked body once, unless it
-     accepted the rewritten one. *)
+     accepted the rewritten one. [gate] records, for the test-only trace,
+     that the leaf gate made it fall back. *)
+  let gate = ref false in
   let shared () =
     (typing_flags env).share_reduction && not (rewrite_rules_allowed env) && n > 0
     && List.is_empty sub && List.is_empty (named_context env)
-    && match attempt (fun () -> prepare env ci n body ty) with
+    && match Lazy.force key_path with
     | None -> false
-    | Some p ->
-      let () = if cross_check_on then put_back_check p in
-      (* The very same check as the stock check of the cooked body, run on
-         the rewritten body and statement under the named block ([prepare]
-         says why it accepts only what the stock check accepts). *)
-      Option.has_some (attempt (fun () -> stock p.env' p.rest' p.concl'))
+    | Some path ->
+      match prepare env path ci n body ty with
+      | exception Leaf_clash -> gate := true; false
+      | exception e when falls_back e -> false
+      | p ->
+        let () = if cross_check_on then put_back_check env p in
+        (* The very same check as the stock check of the cooked body, run on
+           the rewritten body and statement under the named block ([prepare]
+           says why it accepts only what the stock check accepts). *)
+        Option.has_some (attempt (fun () -> stock p.env' p.rest' p.concl'))
   in
-  if not (shared ()) then stock env body ty
+  if shared () then begin
+    if trace_on then Printf.eprintf "rocqchk: the rewritten check accepted %s\n%!" (Constant.to_string kn)
+  end
+  else begin
+    if trace_on then
+      Printf.eprintf "rocqchk: the stock check ran for %s%s\n%!" (Constant.to_string kn)
+        (if !gate then " (the leaf gate)" else "");
+    stock env body ty
+  end

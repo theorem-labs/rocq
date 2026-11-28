@@ -5,8 +5,12 @@
 
    - constant_body field 2: OpaqueDef is tag 2 [handle], a handle being
      [substitutions; cooking information; library; index], the index that
-     of the proof in its library's table of opaque proofs; field 8: the
-     typing flags;
+     of the proof in its library's table of opaque proofs; field 3: the
+     type; field 8: the typing flags;
+   - cooking information: a list of [expand info; abstr info], an abstr
+     info being [named context; universe context; instance], and a named
+     declaration LocalAssum (tag 0) [[identifier; relevance]; type] or
+     LocalDef (tag 1) [[identifier; relevance]; value; type];
    - opaques segment: the table, an array of
      Some ((proof, private universes), _) | None.
 
@@ -25,6 +29,24 @@
        counted in a depth-first, left-to-right walk of the proof, a node
        shared by two places once at each: the order in which the binding
        and rocqchk's typing meet them in the cooked proof;
+     forge.ml ctx GOOD.vo NAME VAR FROM TO OUT.vo
+       GOOD where, in the cooking information of NAME's opaque handle, each
+       constant labelled FROM in the type of the section variable VAR gets
+       the user name of the constant labelled TO that the cooking
+       information names, or else that the types and bodies of the
+       library's constants name; its canonical name stays FROM's. Cooking
+       puts that type in the block of binders before the cooked proof;
+     forge.ml ctxind GOOD.vo NAME VAR FROM TO OUT.vo
+       the same for the inductives whose mutual inductive is labelled
+       FROM, which get the user name of the mutual inductive labelled TO
+       that the types and bodies of the library's constants name;
+     forge.ml stmt GOOD.vo NAME N FROM TO DIR LABEL OUT.vo
+       GOOD where, in the statement of NAME, the Nth application of the
+       constant labelled FROM (N from 1, in a depth-first, left-to-right
+       walk) becomes the constant labelled TO that the statement names,
+       with the canonical name LABEL in the library DIR (a name with no
+       dot), its user name kept TO's. That canonical name carries the
+       hash -1, which KerName.equal treats as not computed;
      forge.ml flags SRC.vo NAME DONOR OUT.vo
        SRC with the typing flags of its constant DONOR given to its
        constant NAME. *)
@@ -33,13 +55,28 @@
 
 let cb_of file name = constant_of (root_struc (library_value file)) name
 
-(* The index in its library's table of the opaque proof of a constant_body. *)
-let opaque_index what cb =
+let label p = kn_label (cst_user (field p 0))
+
+(* The first (constant, instance) pair labelled [to_] in [terms], if any. *)
+let first_named to_ terms =
+  let found = ref None in
+  List.iter (fun t ->
+      ignore (map_constr (fun p ->
+          if Option.is_none !found && String.equal (label p) to_ then found := Some p;
+          None) t))
+    terms;
+  !found
+
+(* The opaque handle of a constant_body. *)
+let opaque_handle what cb =
   let body = field cb 2 in
   expect ~size:1 (what ^ "'s body (OpaqueDef)") 2 body;
   let o = field body 0 in
   expect ~size:4 (what ^ "'s opaque handle") 0 o;
-  to_int (field o 3)
+  o
+
+(* The index in its library's table of the opaque proof of a constant_body. *)
+let opaque_index what cb = to_int (field (opaque_handle what cb) 3)
 
 (* The (index, label) of the opaque constants of a library's root
    structure, by index. *)
@@ -114,14 +151,8 @@ let user good name nth from to_ out =
   rewrite_vo ~src:good ~dst:out
     [ ("opaques", fun tbl ->
           let t = entry_term name tbl i in
-          let label p = kn_label (cst_user (field p 0)) in
-          let target = ref None in
-          ignore (map_constr (fun p ->
-              if Option.is_none !target && String.equal (label p) to_ then
-                target := Some (cst_user (field p 0));
-              None) t);
-          let to_kn = match !target with
-            | Some kn -> kn
+          let to_kn = match first_named to_ [t] with
+            | Some p -> cst_user (field p 0)
             | None -> fail "the proof of %s names no %s" name to_
           in
           let seen = ref 0 in
@@ -149,15 +180,97 @@ let flags src name donor out =
       say "forging: %s gets the typing flags of %s" name donor;
       set 8 donor_flags cb)
 
+(* [ctx ~ind]: of the constants labelled FROM, or with [ind] of the
+   inductives whose mutual inductive is labelled FROM, in the type of VAR
+   in NAME's cooking information. The name TO is taken from that
+   information, or else from the types and bodies of the library's
+   constants. *)
+let ctx ~ind good name var from to_ out =
+  let struc = root_struc (library_value good) in
+  rewrite_constant ~src:good ~dst:out name (fun cb ->
+      let handle = opaque_handle name cb in
+      let decls info = list_of (field (field info 1) 0) in
+      let types =
+        List.concat_map (fun info -> List.map (fun d -> field d (size d - 1)) (decls info))
+          (list_of (field handle 1))
+      in
+      let in_library () =
+        find_kn ?names:(if ind then Some cb_inductives else None) struc ~label:to_ ~in_mp:(fun _ -> true)
+      in
+      let to_kn = match (if ind then None else first_named to_ types) with
+        | Some p -> cst_user (field p 0)
+        | None -> in_library ()
+      in
+      let count = ref 0 in
+      let rename name = incr count; dual to_kn name in
+      let fc p =
+        if (not ind) && String.equal (label p) from then
+          Some (block 0 [| rename (cst_user (field p 0)); field p 1 |])
+        else None
+      in
+      let fi p =
+        let mi = field p 0 in
+        if ind && String.equal (kn_label (cst_user (field mi 0))) from then
+          Some (block 0 [| block 0 [| rename (cst_user (field mi 0)); field mi 1 |]; field p 1 |])
+        else None
+      in
+      let decl d =
+        if not (String.equal (to_str (field (field d 0) 0)) var) then d
+        else begin
+          expect ~size:2 (var ^ "'s declaration (LocalAssum)") 0 d;
+          upd 1 (map_constr ~fi fc) d
+        end
+      in
+      let handle = upd 1 (map_list (upd 1 (upd 0 (map_list decl)))) handle in
+      if !count = 0 then fail "the cooking information of %s gives %s no type that names %s" name var from;
+      say "forging: in the cooking information of %s, %d %s in the type of %s %s the user name %s"
+        name !count from var (if !count = 1 then "gets" else "get") (kn_to_string to_kn);
+      set 2 (set 0 handle (field cb 2)) cb)
+
+let stmt good name nth from to_ dir lbl out =
+  rewrite_constant ~src:good ~dst:out name (fun cb ->
+      let ty = field cb 3 in
+      let to_kn, instance = match first_named to_ [ty] with
+        | Some p -> cst_user (field p 0), field p 1
+        | None -> fail "the statement of %s names no %s" name to_
+      in
+      let canonical =
+        block 0 [| block 0 [| block 0 [| Obj.repr dir; empty |] |]; Obj.repr lbl; Obj.repr (-1) |]
+      in
+      let seen = ref 0 in
+      let head_is_from c =
+        let h = field c 0 in
+        is_block h && tag h = 10 && String.equal (label (field h 0)) from
+      in
+      let ty' = map_constr ~fa:(fun c ->
+          if head_is_from c then begin
+            incr seen;
+            if !seen = nth then Some (block 10 [| block 0 [| dual to_kn canonical; instance |] |])
+            else None
+          end
+          else None) (fun _ -> None) ty
+      in
+      if nth < 1 || !seen < nth then
+        fail "the statement of %s applies %s %d times, and has no application number %d" name from !seen nth;
+      say "forging: in the statement of %s, application %d of %d of %s becomes %s, with the canonical name %s.%s"
+        name nth !seen from (kn_to_string to_kn) dir lbl;
+      set 3 ty' cb)
+
 let () =
   match List.tl (Array.to_list Sys.argv) with
   | [ "splice"; good; bad; name; out ] -> splice good bad name out
   | [ "handle"; good; bad; name; out ] -> handle good bad name out
   | [ "user"; good; name; nth; from; to_; out ] -> user good name (int_of_string nth) from to_ out
+  | [ "ctx"; good; name; var; from; to_; out ] -> ctx ~ind:false good name var from to_ out
+  | [ "ctxind"; good; name; var; from; to_; out ] -> ctx ~ind:true good name var from to_ out
+  | [ "stmt"; good; name; nth; from; to_; dir; lbl; out ] ->
+    stmt good name (int_of_string nth) from to_ dir lbl out
   | [ "flags"; src; name; donor; out ] -> flags src name donor out
   | _ ->
     prerr_endline
       "usage: ocaml forge.ml splice GOOD.vo BAD.vo NAME OUT.vo\n\
       \       | handle GOOD.vo BAD.vo NAME OUT.vo | user GOOD.vo NAME N FROM TO OUT.vo\n\
+      \       | ctx GOOD.vo NAME VAR FROM TO OUT.vo | ctxind GOOD.vo NAME VAR FROM TO OUT.vo\n\
+      \       | stmt GOOD.vo NAME N FROM TO DIR LABEL OUT.vo\n\
       \       | flags SRC.vo NAME DONOR OUT.vo";
     exit 2

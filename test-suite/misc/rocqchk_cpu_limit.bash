@@ -1,6 +1,7 @@
-# Shared helpers of the misc tests that time rocqchk under a CPU limit:
-# rocqchk_discharged_global_key.sh and rocqchk_double_discharge.sh. Each
-# sets T, the limit in seconds, and sources it with
+# Shared helpers of the misc tests that time rocqchk, and rocq compile, under
+# a CPU limit: rocqchk_discharged_global_key.sh and
+# rocqchk_double_discharge.sh. Each sets T, rocqchk's limit in seconds, and
+# sources it with
 #
 #   . misc/rocqchk_cpu_limit.bash
 #
@@ -10,20 +11,20 @@
 # rocqchk is spelled "$BIN"rocqchk.
 
 # The time keyword reports the CPU time of what it times, also when the limit
-# kills rocqchk. It times a group that this shell runs, around the subshell
-# that sets the limits: timed directly, that subshell printed no times when
-# the limit killed rocqchk.
+# kills the command. It times a group that this shell runs, around the
+# subshell that sets the limits: timed directly, that subshell printed no
+# times when the limit killed the command.
 TIMEFORMAT='%3U %3S'
 
-# timed_rocqchk <log> <times> [<ulimit argument>...] -- <rocqchk argument>...:
-# runs rocqchk with its output in <log>, with no core file, the CPU limit of
-# T s (ulimit -t) and, if any are given, ulimit <ulimit argument>..., and
-# sets rc to its exit code and cpu to the CPU time (user + sys, in seconds)
-# that bash wrote to <times>. If bash wrote none, prints the failure with
-# <times> and <log>, and returns 1.
-timed_rocqchk() {
-  local log=$1 times=$2 usage
-  shift 2
+# timed_under <limit> <log> <times> [<ulimit argument>...] -- <command>...:
+# runs <command> with its output in <log>, with no core file, the CPU limit
+# of <limit> s (ulimit -t) and, if any are given, ulimit <ulimit
+# argument>..., and sets rc to its exit code and cpu to the CPU time (user +
+# sys, in seconds) that bash wrote to <times>. If bash wrote none, prints
+# the failure with <times> and <log>, and returns 1.
+timed_under() {
+  local limit=$1 log=$2 times=$3 usage
+  shift 3
   local limits=()
   while [ "$1" != -- ]; do limits+=("$1"); shift; done
   shift
@@ -31,17 +32,28 @@ timed_rocqchk() {
   { time { (
       ulimit -c 0
       if [ ${#limits[@]} -gt 0 ]; then ulimit "${limits[@]}"; fi
-      ulimit -t "$T"
-      exec "$BIN"rocqchk "$@" > "$log" 2>&1
+      ulimit -t "$limit"
+      exec "$@" > "$log" 2>&1
     ) ; } ; } 2> "$times" || rc=$?
   # bash may report the signal before the times: the times are the last line.
   usage=$(grep -E '^[0-9]+\.[0-9]+ [0-9]+\.[0-9]+$' "$times" | tail -n 1)
   if [ -z "$usage" ]; then
-    echo "FAILURE: no CPU time for rocqchk $* (exit code $rc):"
+    echo "FAILURE: no CPU time for $* (exit code $rc):"
     cat "$times" "$log"
     return 1
   fi
   cpu=$(awk -v t="$usage" 'BEGIN { split(t, a, " "); printf "%.2f", a[1] + a[2] }')
+}
+
+# timed_rocqchk <log> <times> [<ulimit argument>...] -- <rocqchk argument>...:
+# timed_under with the limit T, on rocqchk.
+timed_rocqchk() {
+  local log=$1 times=$2
+  shift 2
+  local limits=()
+  while [ "$1" != -- ]; do limits+=("$1"); shift; done
+  shift
+  timed_under "$T" "$log" "$times" ${limits[@]+"${limits[@]}"} -- "$BIN"rocqchk "$@"
 }
 
 # cpu_limit_or_refusal <name> <log>: after timed_rocqchk <log> ... exited
