@@ -14,6 +14,7 @@ open Constr
 open Declarations
 open Environ
 open CheckDischargedKeys
+open CheckDischargedMemo
 
 module RelDecl = Context.Rel.Declaration
 module NamedDecl = Context.Named.Declaration
@@ -117,14 +118,14 @@ module NamedDecl = Context.Named.Declaration
     the declarations of the inductives that their matches read, no two
     constants have one user name and two canonical names, no two
     inductives or constructors have one user mutual inductive and two
-    canonical ones, no constant names the module path of the keys'
-    constants (so no leaf has the user or the canonical name of a [c']),
-    and no two NaN floats differ in their bits.
+    canonical ones, and no constant names the module path of the keys'
+    constants (so no leaf has the user or the canonical name of a [c']).
 
     The claim: with no pair of leaves among the cooked body, the
     statement, the named block, the declarations of the inductives that
     their matches read (their parameters, arity contexts and constructor
-    contexts, and the inductive of each match) and every fresh [c'] that
+    contexts, and the inductive of each match; the gate reads more of them,
+    see [leaf_gate]) and every fresh [c'] that
     [HConstr.eq_leaf] identifies but [Constr.equal] does not, the stock
     check's single [of_constr] and the typing of the pieces see the same
     terms. Why, at 07e45e36, whose kernel this change leaves as it is:
@@ -137,11 +138,13 @@ module NamedDecl = Context.Named.Declaration
       [expand_arity], with [mkIndU] of the case info's inductive, and
       [expand_branch_contexts], kernel/hConstr.ml:477-489, pushed with
       [of_constr] at :527-532). The gate reads those declarations. [Fix]
-      and [CoFix] push their own types ([push_rec], :279-285, 502-511),
-      [Proj] only hashconses its name (:513-516), primitive values are
-      leaves (:517-525), instances are hashconsed exactly (:467-475, 491,
-      521), [push_assum], [push_letin] and [push_unknown_rel] (:263-305,
-      544) only number binders by entries already made, and typing builds
+      and [CoFix] push their own types ([push_rec], :279-285, 501-512),
+      [Proj] only hashconses its name (:513-516), primitive integers,
+      floats and strings are leaves (:517-519), and an [Array] holds only
+      subterms and an instance (:520-525); instances are hashconsed
+      exactly (:467-475, 491, 521), [push_assum], [push_letin] and
+      [push_unknown_rel] (:263-305, 544) only number binders by entries
+      already made, and typing builds
       the inductive of a match from its case info outside the table
       ([of_kind_nohashcons], kernel/typeops.ml:757).
     - [of_constr] (kernel/hConstr.ml:406-428) changes a term only where it
@@ -176,8 +179,10 @@ module NamedDecl = Context.Named.Declaration
       [Case]'s return clause is compared physically, unshared, which only
       shares less. An integer is compared physically (it is unboxed), a
       string by [Pstring.equal], and a float by [Float64.equal], which
-      identifies every NaN (kernel/float64_common.ml:125-127): the gate
-      refuses two NaNs of different bits. A [Rel] keeps its index; its uid
+      identifies every NaN (kernel/float64_common.ml:125-127); so does
+      everything else in the kernel, which cannot tell NaNs apart
+      (kernel/float64.mli:11-14, float64_common.ml:130-134), so a NaN
+      shared with another changes no step. A [Rel] keeps its index; its uid
       names its binder by the binder's type, or value and type
       ([push_assum], [push_letin], kernel/hConstr.ml:268-305), and changes
       no term. So such a node is replaced by one built from the same
@@ -222,8 +227,9 @@ module NamedDecl = Context.Named.Declaration
       variable and gives the statement under the named block;
     - [CheckDischargedKeys.find_keys]: if they form a chain, the keys to
       bind, each with its value and type, within a budget of work;
-    - [CheckDischargedKeys.leaf_gate]: the leaves of the cooked body and of
-      the statement, within the same budget;
+    - [leaf_gate]: the leaves of the cooked body, of the statement and of
+      the inductive declarations that their matches read, within its own
+      copy of the budget;
     - [prepare]: the named block and the keys' constants, in the
       environment, and [subst] rewrites the body and the statement with
       them;
@@ -231,7 +237,9 @@ module NamedDecl = Context.Named.Declaration
       rewritten check reads, the body and the statement under the named
       block, the types of the named block, and each key's value and type,
       and [unsplit] gives back the cooked body from the named block and
-      the body under it;
+      the body under it; and the stock check's own [HConstr.of_constr] of
+      the cooked body, in its environment, must give the body back, leaf
+      for leaf (the HConstr cross-check of what the leaf gate admitted);
     - [check]: [stock], the stock check that [Mod_checking] passes in, runs
       on the rewritten body and statement, in the environment that holds the
       named block and the constants.
@@ -268,8 +276,8 @@ let cross_check_on = env_flag "ROCQCHK_COOK_CROSS_CHECK"
 (* Test only: with ROCQCHK_DISCHARGED_TRACE set, [check] prints to stderr,
    for each opaque body, which check decided it: "rocqchk: the rewritten
    check accepted <constant>", or "rocqchk: the stock check ran for
-   <constant>", followed by " (the leaf gate)" when the leaf gate made it
-   fall back. A variable of its own: the test suite sets
+   <constant>", followed by " (the leaf gate)" when a leaf clash
+   ([Leaf_clash]) made it fall back. A variable of its own: the test suite sets
    ROCQCHK_COOK_CROSS_CHECK for every test, and some tests compare
    rocqchk's whole output with a fixed one. Unset, this check prints
    nothing. *)
@@ -545,15 +553,21 @@ let key_constant path j =
      structure and the same stored hash);
    - two inductives or constructors do so for their mutual inductives;
    - a constant names the module path of the keys' constants
-     ([in_key_path]);
-   - two floats are NaNs of different bits.
+     ([in_key_path]).
    [NameTbl] hashes a name by its structure and not by its stored hash
    ([KerName.hash]), so that two names whose stored hashes differ meet in
    one bucket, where [same_name] tells them apart. The gate enters each
    node, leaves included, once ([memoized], at depth 0: what it notes
    depends on no Rel), reads each mutual inductive once, as
    [Inductive.lookup_mind_specif] finds it, and spends one node of
-   [budget] for each node it enters; past it, it falls back. *)
+   [budget] for each node it enters; past it, it falls back. It reads more
+   of a declaration than [HConstr.of_constr] enters, which only reads the
+   constructor contexts of the matched packet (kernel/environ.ml:307-315
+   at 07e45e36): every packet of the mutual block, and each constructor's
+   conclusion besides its context. Reading more can only make it fall
+   back more often. A float leaf is entered and spent as the other
+   leaves are, and notes nothing: [of_constr] shares two NaNs, which the
+   kernel cannot tell apart (the header). *)
 module NameTbl = Hashtbl.Make (struct
     type t = KerName.t
     let equal a b = Int.equal (KerName.compare a b) 0
@@ -583,18 +597,11 @@ let leaf_gate env ~budget ~in_key_path terms =
       pending := mind :: !pending
     end
   in
-  let nan = ref None in
   let leaf c = match kind c with
     | Const (cst, _) ->
       if in_key_path cst then raise Leaf_clash;
       note constants (Constant.user cst) (Constant.canonical cst)
     | Ind ((mind, _), _) | Construct (((mind, _), _), _) -> note_mind mind
-    | Float f when Float64.is_nan f ->
-      let bits = Int64.bits_of_float (Float64.to_float f) in
-      begin match !nan with
-      | None -> nan := Some bits
-      | Some b -> if not (Int64.equal b bits) then raise Leaf_clash
-      end
     | _ -> ()
   in
   let memo = Memo.create () in
@@ -716,7 +723,8 @@ let prepare env path ci n body ty =
   let decls, rest = peel n body in
   let sp = split decls body rest in
   let m = Array.length sp.named in
-  let ks = search ~fresh:(names_key_path path) env ci m in
+  let in_key_path = names_key_path path in
+  let ks = search env ci m in
   let () = if not (has_key ks sp.rest) then raise Fallback in
   (* The named block typed in one pass, as the product of its variables
      over Prop: [Typeops.infer_type] checks the universes of all their
@@ -732,13 +740,13 @@ let prepare env path ci n body ty =
   let _ : unsafe_type_judgment = Typeops.infer_type env (Term.it_mkProd_or_LetIn mkProp sp.ctx) in
   let env_block = push_rel_context sp.ctx env in
   let concl = statement_in_block env sp.ctx ty in
-  let keys, bindings, spend, gate_budget = find_keys ks env_block sp.ctx [sp.rest; concl] in
+  let keys, bindings, spend, gate_budget = find_keys ks ~in_key_path env_block sp.ctx [sp.rest; concl] in
   (* With no key there is nothing to share, and the stock check runs. *)
   let () = if Array.is_empty bindings then raise Fallback in
-  (* The leaf gate, after the chain gate of [find_keys] and within its
-     budget, on the cooked body (the named block included) and the
-     statement. *)
-  let () = leaf_gate env ~budget:gate_budget ~in_key_path:(names_key_path path) [body; ty] in
+  (* The leaf gate, after the chain gate of [find_keys] and within its own
+     copy of the budget, on the cooked body (the named block included) and
+     the statement. *)
+  let () = leaf_gate env ~budget:gate_budget ~in_key_path [body; ty] in
   let ids = Array.init m block_id in
   let bind_none _ _ = None in
   let block = List.mapi (fun i d ->
@@ -792,8 +800,10 @@ let prepare env path ci n body ty =
 (* Test only: [put_back] gives back from what [stock] checks in [check],
    and from what the environment holds for it, the body and the statement
    under the named block, the named block itself, and each key's value and
-   type; and [unsplit] gives back the cooked body from the named block and
-   the body under it. *)
+   type; [unsplit] gives back the cooked body from the named block and the
+   body under it; and, the HConstr cross-check of what the leaf gate
+   admitted, the stock check's own [HConstr.of_constr] of the cooked body
+   in [env] must give the body back ([Constr.equal]). *)
 let put_back_check env p =
   let keys = CstTbl.create (Array.length p.constants) in
   let () = Array.iteri (fun j c' -> CstTbl.add keys c' p.bindings.(j).key) p.constants in
@@ -849,7 +859,7 @@ let check env kn sub ci body ty ~stock =
        keys' constants ([key_path]).
      Otherwise the stock check runs on the cooked body once, unless it
      accepted the rewritten one. [gate] records, for the test-only trace,
-     that the leaf gate made it fall back. *)
+     that a leaf clash ([Leaf_clash]) made it fall back. *)
   let gate = ref false in
   let shared () =
     (typing_flags env).share_reduction && not (rewrite_rules_allowed env) && n > 0

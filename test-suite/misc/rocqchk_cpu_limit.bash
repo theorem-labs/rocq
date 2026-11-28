@@ -16,15 +16,16 @@
 # times when the limit killed the command.
 TIMEFORMAT='%3U %3S'
 
-# timed_under <limit> <log> <times> [<ulimit argument>...] -- <command>...:
-# runs <command> with its output in <log>, with no core file, the CPU limit
-# of <limit> s (ulimit -t) and, if any are given, ulimit <ulimit
-# argument>..., and sets rc to its exit code and cpu to the CPU time (user +
-# sys, in seconds) that bash wrote to <times>. If bash wrote none, prints
-# the failure with <times> and <log>, and returns 1.
+# timed_under <limit> <program> <log> <times> [<ulimit argument>...] --
+# <argument>...: runs <program> <argument>... with its output in <log>,
+# with no core file, the CPU limit of <limit> s (ulimit -t) and, if any
+# are given, ulimit <ulimit argument>..., and sets rc to its exit code and
+# cpu to the CPU time (user + sys, in seconds) that bash wrote to <times>.
+# If bash wrote none, prints the failure with <times> and <log>, and
+# returns 1.
 timed_under() {
-  local limit=$1 log=$2 times=$3 usage
-  shift 3
+  local limit=$1 program=$2 log=$3 times=$4 usage
+  shift 4
   local limits=()
   while [ "$1" != -- ]; do limits+=("$1"); shift; done
   shift
@@ -33,12 +34,12 @@ timed_under() {
       ulimit -c 0
       if [ ${#limits[@]} -gt 0 ]; then ulimit "${limits[@]}"; fi
       ulimit -t "$limit"
-      exec "$@" > "$log" 2>&1
+      exec "$program" "$@" > "$log" 2>&1
     ) ; } ; } 2> "$times" || rc=$?
   # bash may report the signal before the times: the times are the last line.
   usage=$(grep -E '^[0-9]+\.[0-9]+ [0-9]+\.[0-9]+$' "$times" | tail -n 1)
   if [ -z "$usage" ]; then
-    echo "FAILURE: no CPU time for $* (exit code $rc):"
+    echo "FAILURE: no CPU time for $program $* (exit code $rc):"
     cat "$times" "$log"
     return 1
   fi
@@ -48,12 +49,7 @@ timed_under() {
 # timed_rocqchk <log> <times> [<ulimit argument>...] -- <rocqchk argument>...:
 # timed_under with the limit T, on rocqchk.
 timed_rocqchk() {
-  local log=$1 times=$2
-  shift 2
-  local limits=()
-  while [ "$1" != -- ]; do limits+=("$1"); shift; done
-  shift
-  timed_under "$T" "$log" "$times" ${limits[@]+"${limits[@]}"} -- "$BIN"rocqchk "$@"
+  timed_under "$T" "$BIN"rocqchk "$@"
 }
 
 # cpu_limit_or_refusal <name> <log>: after timed_rocqchk <log> ... exited

@@ -29,9 +29,9 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     the leaves of the cooked body, of the statement and of the declarations
     of the inductives that their matches read, no two constants have one
     user name and two canonical names (nor two inductives or constructors
-    one user mutual inductive and two canonical ones), no constant names
-    the module path of those constants, and no two NaN floats differ in
-    their bits; checkDischarged.ml says why that suffices.
+    one user mutual inductive and two canonical ones), and no constant
+    names the module path of those constants; checkDischarged.ml says why
+    that suffices.
 
     An interrupt or memory exhausted ends it as it ends [stock]. With
     ROCQCHK_COOK_CROSS_CHECK set (test only), raises an anomaly when putting
@@ -39,8 +39,10 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     terms (the body and the statement under the named variables, their
     types, the bound applications' values and types, and the cooked body
     from the named variables and the body under them), or when the stock
-    check's [HConstr.of_constr] of the cooked body, in [env], changes it.
-    With ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr
-    "rocqchk: the rewritten check accepted <kn>" or "rocqchk: the stock
-    check ran for <kn>", followed by " (the leaf gate)" when the leaf gate
-    made it fall back; unset, it prints nothing. *)
+    check's [HConstr.of_constr] of the cooked body, in [env], gives a term
+    that is not [Constr.equal] to it (which compares canonical names: user
+    names and stored hashes are not compared). With
+    ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr "rocqchk:
+    the rewritten check accepted <kn>" or "rocqchk: the stock check ran
+    for <kn>", followed by " (the leaf gate)" when a leaf clash
+    ([Leaf_clash]) made it fall back; unset, it prints nothing. *)
