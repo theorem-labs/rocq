@@ -26,6 +26,11 @@ module RelDecl = Context.Rel.Declaration
 
 exception Fallback
 
+(* Raised by the leaf gate ([CheckDischarged.leaf_gate], and [find_keys] for the terms that
+   it reads): the check falls back as on [Fallback]; the test-only trace of
+   [CheckDischarged.check] names it. *)
+exception Leaf_clash
+
 (* A memo from a compound term at a binder depth to a value, the terms
    compared physically. The cooked body is a shared graph whose tree
    unfolding can be exponential (cooking keeps the sharing of the stored
@@ -46,14 +51,15 @@ exception Fallback
    [subst_rels] and the substitutions of checkDischarged.ml compute the
    same term again, [holds_key], [cast_gate] and [type_heads] walk the
    node again, [value_heads] makes the node a second vertex, whose paths
-   from the root and those of the first are the paths to the node, and
-   [find_keys] only scans the node again, where it notes again what it has
-   noted and [bind] does nothing for a key it has met already. A pass that
-   counts against the budget ([budget_floor]) counts such a node again,
-   which can only make it fall back sooner; the scan of the roots counts
-   it again among the nodes of the roots ([incr root_nodes] in
-   [find_keys]), which can raise the budget by [budget_factor] nodes, and
-   so can only make it fall back later. Neither changes a verdict, and
+   from the root and those of the first are the paths to the node,
+   [CheckDischarged.leaf_gate] walks the node again and notes again what it has
+   noted, and [find_keys] only scans the node again, where it notes again
+   what it has noted and [bind] does nothing for a key it has met already.
+   A pass that counts against the budget ([budget_floor]) counts such a
+   node again, which can only make it fall back sooner; the scan of the
+   roots counts it again among the nodes of the roots ([incr root_nodes]
+   in [find_keys]), which can raise the budget by [budget_factor] nodes,
+   and so can only make it fall back later. Neither changes a verdict, and
    which entries are lost depends on the file only. *)
 module Memo = struct
   type 'a t = {
@@ -64,7 +70,7 @@ module Memo = struct
     empty : 'a; (* the value of a free slot *)
   }
 
-  (* never a key: only compound terms are entered *)
+  (* never a key: no pass enters a Sort *)
   let no_key = mkProp
   let probes = 8
   let max_size = 1 lsl 22
@@ -121,7 +127,7 @@ module Memo = struct
     insert m h c k v
 end
 
-(* [memoized m k c f]: what [m] holds for the compound term [c] at depth
+(* [memoized m k c f]: what [m] holds for the term [c] at depth
    [k], or else [f ()], which [m] then holds. Every pass looks its memo up
    through it, so each gives [Memo] the hash it expects, and enters a node
    once [f] has gone through the node's subterms, as
@@ -201,8 +207,8 @@ module CstTbl = Hashtbl.Make (struct
    constant that uses no section variable. A constant that no cooking
    applies to variables is called a global constant below. Each cache is
    made once per check, and each arity computed once. [Cooking.expand_subst]
-   raises on cooking information that a forged file holds, which
-   [CheckDischarged.check] meets inside [attempt]. *)
+   raises on cooking information that a forged file holds, on which
+   [CheckDischarged.check] falls back. *)
 type section = {
   arity : Constant.t -> int;
   inductive : inductive -> bool;
@@ -477,16 +483,20 @@ let cast_gate ~spend holds roots =
   List.iter (fun root -> ignore (feeds 0 root)) roots
 
 (* The key search of one body: its [section], [key_values] and the keys
-   that these bind ([head]), under a named block of [n] variables. *)
+   that these bind ([head]), under a named block of [n] variables; and
+   [fresh], whether a constant names the module path of the keys' constants
+   ([CheckDischarged.prepare]), which every term that [find_keys] reads
+   must not ([CheckDischarged.leaf_gate]). *)
 type search = {
   sec : section;
   values : Constant.t -> constr option;
   is_key : head -> bool;
   key_of : int -> constr -> key option;
   holds : int -> constr -> bool;
+  fresh : Constant.t -> bool;
 }
 
-let search env ci n =
+let search ~fresh env ci n =
   let sec = section ci in
   let values = key_values env sec in
   let is_key (cst, l) =
@@ -499,7 +509,7 @@ let search env ci n =
       Some (cst, Array.init (sec.arity cst) (fun i -> destRel args.(i) - k))
     | Some _ | None -> None
   in
-  { sec; values; is_key; key_of; holds = holds_key key_of (Memo.create ()) }
+  { sec; values; is_key; key_of; holds = holds_key key_of (Memo.create ()); fresh }
 
 let key_of s = s.key_of
 
@@ -525,15 +535,22 @@ let has_key s t = s.holds 0 t
    values that it reads and the heads that it examines, so it is bounded
    by the roots too.
 
+   The leaf gate ([CheckDischarged.leaf_gate]) spends from a budget of its
+   own, a fresh copy of [max budget_floor (budget_factor * r)] that
+   [find_keys] gives it, as the chain gate does: it never makes
+   [find_keys] or [prepare] run out, and it falls back only on a body
+   whose cooked body, statement and the inductive declarations that their
+   matches read hold more nodes, leaves included, than that.
+
    The bound comes from the proofs that take the rewritten check in three
-   grade trees of dispatch://BET-1602, counted without the budget: the
-   curl attempt's libraries AgentChain and AgentChainL (7 proofs), r188's
-   release tree (BET-1599's tree-rel-2, 112 proofs) and the golden
-   submission of the curl task (C_E, 10 proofs). Where the floor decides,
-   the most work outside the roots is 2114 nodes (r188), a margin of 23;
-   past 1000 nodes of roots it is at most 0.547 times the roots, and past
-   5000, where the factor decides, at most 0.355 times (r188), a margin of
-   28. *)
+   grade trees of dispatch://BET-1602, counted without the budget and
+   before the leaf gate: the curl attempt's libraries AgentChain and
+   AgentChainL (7 proofs), r188's release tree (BET-1599's tree-rel-2, 112
+   proofs) and the golden submission of the curl task (C_E, 10 proofs).
+   Where the floor decides, the most work outside the roots is 2114 nodes
+   (r188), a margin of 23; past 1000 nodes of roots it is at most 0.547
+   times the roots, and past 5000, where the factor decides, at most 0.355
+   times (r188), a margin of 28. *)
 let budget_floor = 50_000
 let budget_factor = 10
 
@@ -810,11 +827,14 @@ type to_read =
    It binds nothing, and the stock check runs, on any of these:
    - a [Var] in a term that it reads: a cooked term holds none, and a
      variable of the named block could capture it
-     ([CheckDischarged.prepare]). This one and the next are for the
+     ([CheckDischarged.prepare]). This one and the next two are for the
      verdict;
    - a constant of [roots] with section hypotheses, or an inductive with
      some: typing one checks them against the named context, which is
      empty for the stock check and the named block here;
+   - a constant that names the module path of the keys' constants
+     ([fresh]) in a term that it reads but [roots], which the leaf gate
+     reads: it raises [Leaf_clash] (checkDischarged.ml says why);
    - with the VM or the native compiler on, a VM or native cast in [roots]
      that can reach a key ([cast_gate]), which is for speed, as are the
      next three; [cast_gate] runs once the chain gate has passed;
@@ -838,7 +858,7 @@ type to_read =
    skip checks that the flags of this body make. The relevance is [c]'s,
    which conversion reads from a constant ([irr_flex]). *)
 let find_keys ks env ctx roots =
-  let { sec; values; key_of; holds } = ks in
+  let { sec; values; key_of; holds; fresh; _ } = ks in
   let compiled =
     let flags = typing_flags env in
     flags.enable_VM || flags.enable_native_compiler
@@ -882,7 +902,10 @@ let find_keys ks env ctx roots =
   (* [meet_leaf ~root c]: whether [c] is a leaf, once the leaves that every
      scan and [read] meet are noted; [root] for a leaf of [roots] *)
   let meet_leaf ~root c = match kind c with
-    | Const (cst, _) -> if root then note_root cst; unbind cst; true
+    | Const (cst, _) ->
+      if root then note_root cst else if fresh cst then raise Leaf_clash;
+      unbind cst;
+      true
     | Ind (ind, _) | Construct ((ind, _), _) -> meet_inductive ind; true
     | Var _ -> raise Fallback
     | _ -> is_leaf c
@@ -937,6 +960,7 @@ let find_keys ks env ctx roots =
   in
   List.iter (scan ~root:true 0) roots;
   left := max budget_floor (budget_factor * !root_nodes);
+  let gate_budget = !left in
   chain_gate ks env ~left:!left (List.rev_map fst !root_keys);
   (* [seen] serves the scans of [roots] and of values alike: a node that the
      scan of a value entered first, the scan of [roots] would skip, and lose
@@ -984,4 +1008,4 @@ let find_keys ks env ctx roots =
   let bindings = Array.of_list (List.filter bound (List.rev !candidates)) in
   let keys = KeyTbl.create (Array.length bindings) in
   Array.iteri (fun i b -> KeyTbl.add keys b.key i) bindings;
-  keys, bindings, spend
+  keys, bindings, spend, gate_budget

@@ -376,7 +376,7 @@ let check_constant_declaration env st kn cb =
     CheckWorkers.defer kn (fun () ->
         let c, env = cook o in
         let (sub, ci, _, _) = Opaqueproof.repr o in
-        CheckDischarged.check env sub ci c ty ~stock:check)
+        CheckDischarged.check env kn sub ci c ty ~stock:check)
   in
   retro, st
 

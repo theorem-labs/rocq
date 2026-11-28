@@ -194,13 +194,13 @@
 # and the next one did not count against the budget what the gate reads
 # of the values that it has kept (ShapeHeads).
 # Hyps, OneKey, ValueCost and ValueCost12 use the trees of Big.
-# - Hyps: HV = 3000 variables x1 .. x3000 : nat, c := x1, d := c + c, and
-#   HL = 16 lemmas exists t : tree, True, each using every variable and
+# - Hyps: HV = 6000 variables x1 .. x6000 : nat, c := x1, d := c + c, and
+#   HL = 6 lemmas exists t : tree, True, each using every variable and
 #   proved with grow d HD top (HD = 14), computed by cbv: 16384 leaves
 #   leaf d p. Its keys are d x1 and c x1. Typing the constant of d x1
 #   checks its section hypotheses against the environment at each of the
 #   16384 places that hold it: they are x1 alone, as d's are in the
-#   section, and not the 3000 variables of the block
+#   section, and not the 6000 variables of the block
 #   (checker/checkDischarged.ml: prepare).
 # - OneKey: Hyps with leaf c p, so that c x1, whose value holds no key, is
 #   its one key: rocqchk checks it without the binding (the chain gate).
@@ -219,15 +219,15 @@
 #   whole budget, for every lemma; rocqchk finds that big n forms no chain
 #   from what big's value holds, which it reads once for the file
 #   (checker/checkDischargedKeys.ml: chain_gate).
-# - ShapeHeads: GM = 1000 globals g1 .. g1000 (x : nat) := x before the
+# - ShapeHeads: GM = 2000 globals g1 .. g2000 (x : nat) := x before the
 #   section, then Variable n, d0 := n, GK = 250 definitions
-#   di := d(i-1) + g1 n + .. + g1000 n, and GL = 12000 lemmas
+#   di := d(i-1) + g1 n + .. + g2000 n, and GL = 8000 lemmas
 #   d250 = d250, each proved by eq_refl. The value of each di holds one
-#   key, d(i-1) n, and 1000 applications of globals to n, so there is no
+#   key, d(i-1) n, and 2000 applications of globals to n, so there is no
 #   chain. The chain gate keeps what each value holds, its heads, for the
 #   file; a checker that reads the heads that it has kept without counting
 #   them against the budget reads all those of the 250 values twice for
-#   every lemma, about 500,000 reads. rocqchk counts each head that the
+#   every lemma, about 1,000,000 reads. rocqchk counts each head that the
 #   gate reads, and gives up on each lemma within the budget
 #   (checker/checkDischargedKeys.ml: chain_gate).
 # - CastSets, checked with the VM on only: P (x1 .. xv : bool) := True
@@ -245,21 +245,31 @@
 #   it elaborates such binders in a time that grows as their square too.)
 #
 # Measured (release profile, OCaml 4.14.2, with ROCQCHK_COOK_CROSS_CHECK=1
-# as the test suite sets it; both checkers built and run in one pod, the
-# mean of two runs): with this change Hyps takes 10.5 s of CPU, OneKey
-# 9.9 s, ValueCost 2.6 s, ValueCost12 2.0 s, ShapeHeads 11.7 s and
-# CastSets 2.9 s, where rocqchk without the binding (07e45e36) takes 9.6 s,
-# 9.6 s, 2.1 s, 1.5 s, 1.9 s and 2.6 s; the earlier versions above reached
-# the CPU limit on each file that they missed. Big takes 2.7 s, and 2.6 s
-# without the binding.
+# as the test suite sets it, one run each, in the class of builds-bet
+# without gVisor): with this change Hyps takes 7.8 s of CPU, OneKey 4.4 s,
+# ValueCost 2.8 s, ValueCost12 2.1 s, ShapeHeads 11.0 s and CastSets
+# 2.9 s, where rocqchk without the binding (07e45e36) takes 4.1 s, 4.0 s,
+# 2.2 s, 1.5 s, 3.1 s and 2.6 s; Big takes 2.8 s, and 2.7 s without the
+# binding. In the gVisor class, with this change: 8.4 s, 4.6 s, 3.2 s,
+# 2.3 s, 11.9 s, 2.8 s and Big 3.0 s. Each is at most T/4, for CI runners
+# slower than these. The earlier versions above reach the CPU
+# limit on each file that they missed, in the class without gVisor, where
+# they run faster; with the limit lifted to 150 s, the version that gave
+# c' the whole block takes 78 s on ValueCost and 94 s on CastSets (and,
+# with HL = 8, 118 s on Hyps and 122 s on OneKey), the one that decided
+# the chain gate after the keys were bound 119 s on ValueCost12 and 94 s
+# on ShapeHeads, the one that did not count the heads that the gate reads
+# more than 150 s on ShapeHeads, and Big more than 150 s on the version
+# without the chain gate.
 #
-# Each file is checked by rocqchk -j 1 -norec under a CPU limit of
-# T = 60 s (ulimit -t), with the harness of misc/rocqchk_cpu_limit.bash;
-# Mask and VMDeadBranch are checked again with the VM on
-# (-bytecode-compiler yes), and VMLetKey and CastSets with it only. The test
-# passes only if rocqchk accepts every file within the limit. For each
-# check it prints which case it is (misc/rocqchk_cpu_limit.bash:
-# cpu_limit_or_refusal).
+# Each file is compiled by rocq compile under a CPU limit of its own,
+# C = 600 s, which prints its CPU time, and checked by rocqchk -j 1 -norec
+# under a CPU limit of T = 60 s (ulimit -t), with the harness of
+# misc/rocqchk_cpu_limit.bash; Mask and VMDeadBranch are checked again with
+# the VM on (-bytecode-compiler yes), and VMLetKey and CastSets with it
+# only. The test passes only if rocqchk accepts every file within the
+# limit. For each check it prints which case it is
+# (misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal).
 set -eu
 
 . misc/rocqchk_cpu_limit.bash
@@ -278,16 +288,16 @@ BL=800
 # lemmas; ValueCost's and ValueCost12's depth of the tree and number of
 # lemmas; ShapeHeads' number of globals, of definitions, and of lemmas;
 # CastSets' number of variables, of binders, and of lemmas
-HV=3000
+HV=6000
 HD=14
-HL=16
+HL=6
 CD=14
 CL=24000
 CD12=12
 CL12=24000
-GM=1000
+GM=2000
 GK=250
-GL=12000
+GL=8000
 SV=6000
 SB=1000
 SL=24
@@ -586,8 +596,12 @@ EOF
   esac
 }
 
-# rocq compile runs under the same CPU limit, so that a file that it cannot
-# compile within it fails the test instead of stopping it.
+# rocq compile runs under a CPU limit of its own, C = 600 s, so that a file
+# that it cannot compile fails the test instead of stopping it. T is the
+# limit of rocqchk only: a CI runner that compiles more slowly than the
+# compile times recorded in the test's output must not fail the test on rocq compile. Each compile
+# prints its CPU time.
+C=600
 for f in "${files[@]}"; do
   gen "$f" > "$d/$f.v"
   opts=(-native-compiler no)
@@ -595,12 +609,14 @@ for f in "${files[@]}"; do
     RewriteRules) opts+=(-allow-rewrite-rules) ;;
     VMDeadBranch) opts+=(-bytecode-compiler no) ;;
   esac
-  if ! ( ulimit -c 0; ulimit -t "$T"
-         exec "$BIN"rocq c "${opts[@]}" -R "$d" T "$d/$f.v" > "$d/$f.compile.log" 2>&1 ); then
-    echo "FAILURE: compile failed: $f:"
+  timed_under "$C" "$d/$f.compile.log" "$d/$f.compile.time" -- \
+    "$BIN"rocq c "${opts[@]}" -R "$d" T "$d/$f.v" || exit 1
+  if [ "$rc" != 0 ]; then
+    echo "FAILURE: compile failed: $f (exit code $rc after $cpu s of CPU, limit $C s):"
     cat "$d/$f.compile.log"
     exit 1
   fi
+  echo "rocq compile T.$f in $cpu s of CPU."
 done
 
 # check <file> [<rocqchk option>...]: rocqchk -j 1 checks T.<file> under the

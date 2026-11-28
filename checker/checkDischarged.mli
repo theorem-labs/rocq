@@ -8,24 +8,39 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-val check : Environ.env -> Mod_subst.substitution list -> Cooking.cooking_info list
-  -> Constr.constr -> Constr.types
+val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
+  -> Cooking.cooking_info list -> Constr.constr -> Constr.types
   -> stock:(Environ.env -> Constr.constr -> Constr.types -> unit) -> unit
-(** [check env sub ci body ty ~stock]: [env] is the environment of the
-    opaque (after [push_subgraph]), [body] its cooked body (after
-    [subst_mps_list sub]), [ty] the statement of its constant
-    ([const_type]), [sub] and [ci] its module substitutions and cooking
-    information ([Opaqueproof.repr]). [stock env body ty] is the stock
-    check. Accepts when [stock] accepts the body and the statement with
-    some section variables named and some applications of section
-    constants bound once each, by constants, in the environment
-    (checkDischarged.ml says which, and why the verdict stays [stock]'s).
-    Otherwise runs [stock env body ty] once, whose verdict and error
-    stand; without [share_reduction], with rewrite rules allowed, for a
-    body with no block, with [sub] not empty, or for an [env] with named
-    variables, runs only that. An interrupt or memory exhausted ends it as
-    it ends [stock]. With ROCQCHK_COOK_CROSS_CHECK set (test only), raises
-    an anomaly when putting the variables and those applications back does
-    not give the cooked terms: the body and the statement under the named
-    variables, their types, the bound applications' values and types, and
-    the cooked body from the named variables and the body under them. *)
+(** [check env kn sub ci body ty ~stock]: [env] is the environment of the
+    opaque constant [kn] (after [push_subgraph]), [body] its cooked body
+    (after [subst_mps_list sub]), [ty] its statement ([const_type]), [sub]
+    and [ci] its module substitutions and cooking information
+    ([Opaqueproof.repr]). [stock env body ty] is the stock check. Accepts
+    when [stock] accepts the body and the statement with some section
+    variables named and some applications of section constants bound once
+    each, by constants, in the environment (checkDischarged.ml says which,
+    and why the verdict stays [stock]'s). Otherwise runs [stock env body ty]
+    once, whose verdict and error stand; without [share_reduction], with
+    rewrite rules allowed, for a body with no block, with [sub] not empty,
+    for an [env] with named variables, or without 16 bytes of /dev/urandom
+    for the module path of those constants, runs only that.
+
+    Before the rewritten check runs, the leaf gate falls back unless, among
+    the leaves of the cooked body, of the statement and of the declarations
+    of the inductives that their matches read, no two constants have one
+    user name and two canonical names (nor two inductives or constructors
+    one user mutual inductive and two canonical ones), no constant names
+    the module path of those constants, and no two NaN floats differ in
+    their bits; checkDischarged.ml says why that suffices.
+
+    An interrupt or memory exhausted ends it as it ends [stock]. With
+    ROCQCHK_COOK_CROSS_CHECK set (test only), raises an anomaly when putting
+    the variables and those applications back does not give the cooked
+    terms (the body and the statement under the named variables, their
+    types, the bound applications' values and types, and the cooked body
+    from the named variables and the body under them), or when the stock
+    check's [HConstr.of_constr] of the cooked body, in [env], changes it.
+    With ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr
+    "rocqchk: the rewritten check accepted <kn>" or "rocqchk: the stock
+    check ran for <kn>", followed by " (the leaf gate)" when the leaf gate
+    made it fall back; unset, it prints nothing. *)
