@@ -21,7 +21,10 @@
 # that another structure declares or that is the root of a library of the
 # environment, a module-path key at a strict prefix of its owner, a
 # rewrite-rules key whose target is no rewrite-rules field of its label,
-# and a resolver whose root is not its owner's path.
+# and a resolver whose root is not its owner's path. And it refuses a
+# module-path entry keyed at its owner or at a module nested in it through
+# modules that are no functors (row B9's form), whose target is another
+# path that nothing declares (row B9m).
 #
 # Each honest case is a library compiled by rocq compile ($coqc, with
 # -noinit; rules also with -allow-rewrite-rules; b3, reasonleaf and h7
@@ -29,7 +32,9 @@
 # forged case is a copy of one of them with one resolver entry added or
 # changed, a resolver's root, a module alias's target or a functor
 # application's argument changed, a term leaf given other name parts, or a
-# parameter's type made Omega, by misc/rocqchk-resolver-entries/forge.ml.
+# parameter's type made Omega, or, in the cases of row BS, a term leaf
+# given other name parts and, in all but the -ctl cases, a resolver entry
+# added, by misc/rocqchk-resolver-entries/forge.ml.
 # The rows (names
 # relative to the library RE.Lib, or, after a /, in full):
 #   B1  honest Equiv entries at a declared field, same label, converting:
@@ -121,6 +126,14 @@
 #   B9i identity module-path entries: K.F -> K.F that K := V writes for
 #       V's functor F (B9i-identity, honest), V -> V at the owner V
 #       (B9i-root, forged).
+#   B9m a module-path entry keyed at a module that the structure declares,
+#       to another path, renames the names in that module's functors and
+#       module types too, which no alias check reads: its target must be
+#       declared. Outer2 holds a module type only. In the library's
+#       resolver, Outer2 -> Nowhere, which nothing declares (B9-modtype,
+#       refused), and Outer2 -> Outer3, a declared module
+#       (B9-modtype-declared, accepted: row BS's binding keeps every
+#       reader from the names that it renames).
 #   B10 an Inline entry with a term, R.x for R := F A through T's
 #       Parameter Inline x (honest).
 #   B11 an Inline entry with no term, T.x for T's Parameter Inline x
@@ -140,6 +153,78 @@
 #       module type's (T.zz -> A.zz), a functor's (F.zz -> A.zz), a functor
 #       parameter type's (P.zz -> A.zz), a sealed module's Struct
 #       implementation's (M.zz -> A.zz).
+#   BS  Subtyping.check_subtypes renames the names of a stored module type
+#       with the resolver of the module that it compares it with, and
+#       binds the path of each functor and module type nested in that type
+#       exactly, with the own resolver of the functor or module type that
+#       it compares it with (Subtyping.bind_path_exactly), so that an entry
+#       of the module's resolver keyed below such a path, which rows B7 and
+#       B8m accept, renames nothing there.
+#       Each forged case changes one leaf of a stored term, and all but
+#       the -ctl cases add the entry that would rename that leaf into the
+#       name it replaced:
+#       - N2 := N, N := M, M's functor F holding G (x := true), H (x :=
+#         false) and z := G.x (A2-twin); N2.F.z's stored body made H.x
+#         (A2-ctl), with N.F.H.x -> N2.F.G.x (A2-kn) or N.F.H -> N2.F.G
+#         (A2-mp) in N's resolver, or with N.F.H.x -> N.F.G.x (A2-own-kn)
+#         or N.F.H -> N.F.G (A2-own-mp) in the functor N.F's own resolver;
+#       - M : S, sealed, holding a module type T with N (y := true), y :=
+#         false and q : eq y y (B-twin); the first y of q's type in M's
+#         stored type made N.y (B-ctl), with M.T.N.y -> M.T.y (B-kn) or
+#         M.T.N -> M.T (B-mp) in the resolver of M's implementation, or
+#         with the same entries in the own resolver of the
+#         implementation's module type T (B-own-kn, B-own-mp);
+#       - N2 := N, N := M, M's functor F holding G (x := true) and z :=
+#         G.x, and Other.x := false (A-twin); N2.F.z's stored body made
+#         Other.x, with N.F.G.x -> Other.x (A-kn) or N.F.G -> Other (A-mp)
+#         in N's resolver: the alias N2 := N reads neither
+#         (Mod_declarations.subst_module_body binds the functor's own
+#         path), so P refuses them too.
+#       The entries of the -own- cases are in that own resolver, keyed at
+#       a field of a module that their owner declares: the alias checks
+#       read them. An entry of that own resolver that no alias check
+#       reads is keyed below a functor or a module type nested deeper,
+#       whose path is bound with its own resolver in turn: M : S holding
+#       a module type T that holds a module type U with N, y and q as
+#       above (B-deep-twin); the first y of q's type in M's stored type
+#       made N.y, with M.T.U.N.y -> M.T.U.y (B-deep-kn) or M.T.U.N ->
+#       M.T.U (B-deep-mp) in the own resolver of the implementation's T.
+#       And two honest libraries. BS-with: T' := T with Module F := G,
+#       where the functor G includes B's inductive type I and d : I; A :
+#       T' holds F := G, and L A is checked against L's parameter type,
+#       which declares a functor F with an I of its own and d : I: the
+#       binding's own resolver, A.F's, gives that I the name B.I, where
+#       with an empty resolver coqc refuses to compile the library.
+#       BS-alias: N2 := N, N := M, M's functor F holding an
+#       inductive type I and d : I: without the binding, N2's entry N2.F
+#       -> N.F (row B8m, H1) renames I in N2's stored type and not in the
+#       module that rocqchk computes, and rocqchk refuses the library,
+#       which coqc wrote (P, and the head without the binding).
+#   T1  the subtyping check Subtyping.check_subtypes runs for a functor
+#       application F A, against F's parameter type, binds the path of a
+#       module type nested in that parameter type with the own resolver of
+#       the argument's module type of the same name
+#       (checker/mod_checking.ml's check_mexpr), as the module-type rows
+#       above bind a stored module type's path: F (X : T), T declaring a
+#       module type U with N (y := true), y := false and q : eq y y; A, a
+#       module with its own module type U of the same shape; R := F A
+#       (T1-twin). The first y of q's type in T made the bound parameter's
+#       U.N.y, with A.U.N.y -> A.U.y (T1-kn, row B7) or A.U.N -> A.U (T1-mp,
+#       row B8m) in A's resolver. P renames the leaf back through the whole
+#       argument's resolver and accepts the forged library.
+#   w3, w4, w6  three more honest libraries, in which the base's rocq
+#       compile refuses what the head accepts, because the head's
+#       Subtyping.check_subtypes no longer reads them through the whole
+#       module's resolver. Their "Today at P" is compile-refused, not a rocqchk reading. w3:
+#       M <: S, S declaring a functor F with its own inductive I and d : I,
+#       M's F including B (its own I and d : I); Subtyping.check_subtypes
+#       binds M.F's own resolver (M.F.I -> B.I, row B7). w4: N2 := N,
+#       N := M, M holding a module type U, N2 given to a functor L whose
+#       parameter type declares its own U (N2.U -> N.U, row B8m). w6: M : S
+#       sealed, S holding a module type T with an alias N' := N and a
+#       functor G with an inductive, M2 := M, M3 := M2, M3 given to L
+#       (M3.T -> M2.T, row B8m). The base refuses each at rocq compile;
+#       the head compiles and accepts each.
 #   Reason twins (why rows B7, B8 and B8m accept): a library holding an
 #   accepted entry of each row, as coqc
 #   writes them (TG.F.x -> BX.x, M2.E.extra -> B.extra, N2.F -> N.F), in
@@ -192,7 +277,8 @@
 # the table's "Today at P" column (accepted; refused, as a grader reads the
 # run; anomaly, a first fatal block that starts "Anomaly"; failure, one
 # that starts "Failure: Unknown module"; mismatch, one that ends "is
-# incorrect.", which P prints with no prefix), for the record only. The
+# incorrect.", which P prints with no prefix; compile-refused, the row's
+# honest library does not compile at P), for the record only. The
 # base (P) prints none of these messages but B4-ind-omega's, so there the
 # script reports the other refused cases as mismatches and exits 1. It
 # exits 1 when a RESULT line is a mismatch, when a case's setup
@@ -209,7 +295,8 @@ trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/log" "$d/forge" "$d/count"
 
 # The case table: id, the reading at the head ("At R"), the outcome at P
-# ("Today at P": accepted, refused, anomaly, failure or mismatch), and the
+# ("Today at P": accepted, refused, anomaly, failure, mismatch or
+# compile-refused), and the
 # modes, joined by +.
 case_table='
 # id                  At R      P         modes
@@ -277,6 +364,8 @@ B9-abstract           refused   anomaly   grader+default
 B9-strengthen         accepted  accepted  grader+default
 B9i-identity          accepted  accepted  grader+default
 B9i-root              accepted  accepted  grader+default
+B9-modtype            refused   accepted  grader+default
+B9-modtype-declared   accepted  accepted  grader+default
 B10-inline-term       accepted  accepted  grader+default
 B11-inline-none       accepted  accepted  grader+default
 B12-sealed            accepted  accepted  grader+default
@@ -297,6 +386,32 @@ BK-param              refused   accepted  grader+default
 BK-param-twin         accepted  accepted  grader+default
 BK-impl               refused   accepted  grader+default
 BK-impl-twin          accepted  accepted  grader+default
+A2-twin               accepted  accepted  grader+default
+A2-ctl                refused   anomaly   grader+default
+A2-kn                 refused   accepted  grader+default
+A2-mp                 refused   accepted  grader+default
+A2-own-kn             refused   anomaly   grader+default
+A2-own-mp             refused   anomaly   grader+default
+B-twin                accepted  accepted  grader+default
+B-ctl                 refused   anomaly   grader+default
+B-kn                  refused   accepted  grader+default
+B-mp                  refused   accepted  grader+default
+B-own-kn              refused   anomaly   grader+default
+B-own-mp              refused   anomaly   grader+default
+B-deep-twin           accepted  accepted  grader+default
+B-deep-kn             refused   anomaly   grader+default
+B-deep-mp             refused   anomaly   grader+default
+A-twin                accepted  accepted  grader+default
+A-kn                  refused   anomaly   grader+default
+A-mp                  refused   anomaly   grader+default
+BS-with               accepted  accepted  grader+default
+BS-alias              accepted  anomaly   grader+default
+T1-twin               accepted  accepted  grader+default
+T1-kn                 refused   accepted  grader+default
+T1-mp                 refused   accepted  grader+default
+w3                    accepted  compile-refused  grader+default
+w4                    accepted  compile-refused  grader+default
+w6                    accepted  compile-refused  grader+default
 '
 
 declare -A at_r at_p modes expect_text want_entry want_refused
@@ -347,13 +462,18 @@ want() {
 
 # The messages at the head: alias_text <user> <canonical>, a
 # ModuleTypingError of an alias check, which names the entry and the
-# library, up to its reason; unjustified <owner> <key> <target> <reason>,
+# library, up to its reason; subtypes_text <field> <reason>, a
+# ModuleTypingError of Subtyping.check_subtypes, which names the library,
+# the field and the reason; unjustified <owner> <key> <target> <reason>,
 # the walk's UnjustifiedEntry, with one of the reasons below; unknown_text
 # <user> <canonical>, row A7's refusal of a name the environment does not
 # hold, from the quoted user part on (the kind before it is not fixed
 # there).
 alias_text() {
   printf 'Error: Module typing error: the entry "%s" -> "%s" of library "%s": ' "$(full "$1")" "$(full "$2")" "$lib"
+}
+subtypes_text() {
+  printf 'Error: Module typing error: in library "%s": signature components for field "%s" do not match: %s.' "$lib" "$1" "$2"
 }
 unjustified() {
   printf 'Error: Module typing error: the resolver of "%s" in library "%s" has the entry "%s" -> "%s", which %s.' \
@@ -364,13 +484,14 @@ unknown_text() {
 }
 # The walk's reasons, one for each verdict of count.ml: refused:hash,
 # refused:outside, refused:prefix, refused:label, refused:undeclared,
-# refused:rules.
+# refused:rules, refused:module-target.
 why_hash="has a key whose stored hash is not its name's"
 why_outside="has a key that is declared outside the resolver's owner"
 why_prefix="has a key that is a strict prefix of the resolver's owner"
 why_label="no alias check reads, and has a target with another label"
 why_undeclared="no alias check reads, and has a target that nothing declares"
 why_rules="is keyed at a rewrite-rules field, and has a target that is not one"
+why_module="has a target that nothing declares"
 
 want B1-alias 0 "$(ekn W2 B1 - nested B B.x A.x)"
 want B1-include 0 "$(ekn W2 B1 - nested B B.x A.x)"
@@ -401,7 +522,7 @@ want B4-ind-leaf 0 "$(ekn W2 B1 - nested B B.K A.K)"
 expect B4-ind-leaf "Error: $(full B.K): field mind_nf_lc is incorrect."
 want B4-ind-omega 0 "$(ekn W2 B1 - nested B B.P A.P)"
 expect B4-ind-omega "Type error: CantApplyNonFunctional"
-want B5m-alias 0 "$(emp W8 B9 - nested K K V)"
+want B5m-alias 0 "$(emp W8 B9 ok nested K K V)"
 expect B5m-alias "Error: Module typing error: module \"$(full W)\" is not in the environment, in library \"$lib\"."
 want B6-ok 0 "$(ekn W3 B6 - nested M M.X.c Q.c)"
 want B6-label 0 "$(ekn W3 B6 - nested A A.X.d A.X.c)"
@@ -475,12 +596,15 @@ want B8r-forged 1 "$(ekn W6 - refused:undeclared nested B B.r Z.r)"
 expect B8r-forged "$(unjustified B B.r Z.r "$why_undeclared")"
 want B8r-rules 1 "$(ekn W6 - refused:rules nested B B.r D.r)"
 expect B8r-rules "$(unjustified B B.r D.r "$why_rules")"
-want B9-ok 0 "$(emp W8 B9 - root . K V)"
-want B9-forged 0 "$(emp W8 B9 - nested K K V2)"
+want B9-ok 0 "$(emp W8 B9 ok root . K V)"
+want B9-forged 0 "$(emp W8 B9 ok nested K K V2)"
 expect B9-forged "$(alias_text K.x V2.x)"
-want B9-abstract 0 "$(emp W8 B9 - nested KS KS V3)"
+want B9-abstract 0 "$(emp W8 B9 ok nested KS KS V3)"
 expect B9-abstract "$(alias_text KS.p V3.p)"
-want B9-strengthen 0 "$(emp W8 B9 - root . K V)"
+want B9-strengthen 0 "$(emp W8 B9 ok root . K V)"
+want B9-modtype 1 "$(emp W8 B9 refused:module-target root . Outer2 Nowhere)"
+expect B9-modtype "$(unjustified . Outer2 Nowhere "$why_module")"
+want B9-modtype-declared 0 "$(emp W8 B9 ok root . Outer2 Outer3)"
 want B9i-identity 0 "$(emp W7 - - nested K K.F K.F)"
 want B9i-root 0 "$(emp W7 - - nested V V V)"
 want B10-inline-term 0 "$(eki W1 - - nested R R.x inline-term)"
@@ -508,6 +632,60 @@ want BK-modtype-twin 0 "$(ekn W2 B1 - modtype T T.x A.x)"
 want BK-functor-twin 0 "$(ekn W2 B1 - functor F F.x P.x)"
 want BK-param-twin 0 "$(ekn W2 B1 - param P P.c Q.c)"
 want BK-impl-twin 0 "$(ekn W2 B1 - impl M M.x A.x)"
+# Row BS. The honest libraries and the -ctl cases hold no forged entry:
+# they name an entry, or a resolver with none, of the honest library.
+want A2-twin 0 "$(emp W9 B8m ok nested N2 N2.F N.F)"
+want A2-ctl 0 "$(emp W9 B8m ok nested N2 N2.F N.F)"
+want A2-kn 0 "$(ekn W4:functor B7 ok nested N N.F.H.x N2.F.G.x)"
+want A2-mp 0 "$(emp W10:under-functor B8m ok nested N N.F.H N2.F.G)"
+for c in A2-ctl A2-kn A2-mp; do
+  expect "$c" "$(subtypes_text F.z "the body of definitions differs")"
+done
+want A2-own-kn 0 "$(ekn W3 B6 - functor N.F N.F.H.x N.F.G.x)"
+want A2-own-mp 0 "$(emp W8 B9 ok functor N.F N.F.H N.F.G)"
+for c in A2-own-kn A2-own-mp; do
+  expect "$c" "$(alias_text N.F.H.x N.F.G.x)"
+done
+want B-twin 0 "resolver \"$lib\" W11-empty impl \"$(full M)\""
+want B-ctl 0 "resolver \"$lib\" W11-empty impl \"$(full M)\""
+want B-kn 0 "$(ekn W4:modtype B7 ok impl M M.T.N.y M.T.y)"
+want B-mp 0 "$(emp W10:under-modtype B8m ok impl M M.T.N M.T)"
+for c in B-ctl B-kn B-mp; do
+  expect "$c" "$(subtypes_text T.q "the types differ")"
+done
+want B-own-kn 0 "$(ekn W3 B6 - modtype M.T M.T.N.y M.T.y)"
+want B-own-mp 0 "$(emp W8 B9 ok modtype M.T M.T.N M.T)"
+for c in B-own-kn B-own-mp; do
+  expect "$c" "$(alias_text M.T.N.y M.T.y)"
+done
+want B-deep-twin 0 "resolver \"$lib\" W11-empty impl \"$(full M)\""
+want B-deep-kn 0 "$(ekn W4:modtype B7 ok modtype M.T M.T.U.N.y M.T.U.y)"
+want B-deep-mp 0 "$(emp W10:under-modtype B8m ok modtype M.T M.T.U.N M.T.U)"
+for c in B-deep-kn B-deep-mp; do
+  expect "$c" "$(subtypes_text T.U.q "the types differ")"
+done
+want A-twin 0 "$(emp W9 B8m ok nested N2 N2.F N.F)"
+want A-kn 0 "$(ekn W4:functor B7 ok nested N N.F.G.x Other.x)"
+want A-mp 0 "$(emp W10:under-functor B8m ok nested N N.F.G Other)"
+for c in A-kn A-mp; do
+  expect "$c" "$(subtypes_text F.z "the body of definitions differs")"
+done
+want BS-with 0 "$(ekn W4:functor B7 ok nested A A.F.I B.I)"
+want BS-alias 0 "$(emp W9 B8m ok nested N2 N2.F N.F)"
+want T1-twin 0 "resolver \"$lib\" W11-empty nested \"$(full A)\""
+want T1-kn 0 "$(ekn W4:modtype B7 ok nested A A.U.N.y A.U.y)"
+want T1-mp 0 "$(emp W10:under-modtype B8m ok nested A A.U.N A.U)"
+for c in T1-kn T1-mp; do
+  expect "$c" "$(subtypes_text U.q "the types differ")"
+done
+# Rows w3, w4 and w6: honest libraries the base's
+# rocq compile refuses and the head compiles and accepts. At the head the
+# count lists the entry below; at P the library does not compile and the
+# count is not run (the row's outcome is compile-refused, not a setup
+# failure).
+want w3 0 "$(ekn W2 B1 - functor M.F M.F.I B.I)"
+want w4 0 "$(emp W9 B8m ok root . N2.U N.U)"
+want w6 0 "$(emp W9 B8m ok root . M3.T M2.T)"
 
 # {1 Compiling, forging, counting}
 
@@ -562,6 +740,31 @@ honest() {
   run "$id" "$d/$fam/good" "$libs"
 }
 
+# honest_or_compile_refused <id> <fam>: an honest library of the head's
+# Subtyping.check_subtypes change to what rocq compile accepts. At the
+# head the family's sources compile and the row is an honest library,
+# counted and run (honest), and accepted. At the base (P) the sources do not
+# compile: that is the row's outcome, compile-refused, not a setup failure,
+# so each mode's run is recorded as compile-refused, with the compiler's
+# first error line, and the AT-P line matches the table's compile-refused
+# column. The compile is the family's, with the whole prelude (the caller
+# sets coqc_flags to compile these families with it); its failure at P
+# leaves fam_ok[<fam>] empty.
+honest_or_compile_refused() {
+  local id=$1 fam=$2 mode err
+  if [ -n "${fam_ok[$fam]-}" ]; then
+    honest "$id" "$fam"
+  else
+    err=$(grep -m1 -E 'Error:|Anomaly' "$d/$fam/good/compile.log" 2>/dev/null \
+          | sed 's/^[[:space:]]*//' | cut -c1-300)
+    for mode in ${modes[$id]//+/ }; do
+      grader_reading=compile-refused grader_row=- grader_first_fatal=${err:--}
+      record_obs "$id $mode"
+      echo "CASE $id $mode j1 observed=compile-refused exit=- verdict=absent first-fatal=${err:--} last-fatal=-"
+    done
+  fi
+}
+
 # forged <id> <fam> <forge.ml command> <argument>...: forge.ml <command>
 # $d/<fam>/good/Lib.vo $d/<fam>/<id>/Lib.vo <argument>..., count the copy,
 # keep it as the case's fixture with the family's sources, and run it.
@@ -579,6 +782,38 @@ forged() {
       grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
       if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
         fail_setup "$id" "keep_fixture failed"
+      fi
+    fi
+  fi
+  run "$id" "$out" RE.Lib
+}
+
+# forged_leaf <id> <fam> <decl> <where> <label> <name> [<forge.ml command>
+# <argument>...]: as forged, in two steps: the forge.ml command, when one
+# is given, on the family's honest library; then, on its result, forge.ml
+# leaf <decl> <where> const <label> 1 <name> <name>, which gives the first
+# constant leaf labelled <label> in <where> of <decl> the name <name>.
+forged_leaf() {
+  local id=$1 fam=$2 decl=$3 where=$4 label=$5 name=$6 out=$d/$2/$1 in=$d/$2/good/Lib.vo
+  shift 6
+  if [ -z "${fam_ok[$fam]-}" ]; then
+    fail_setup "$id" "the sources of $fam do not compile"
+  else
+    mkdir -p "$out"
+    : > "$d/forge/$id.log"
+    if [ $# != 0 ] && ! ocaml "$src/forge.ml" "$1" "$in" "$d/forge/$id.entry.vo" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
+      sed "s/^/  forge $id: /" "$d/forge/$id.log"
+      fail_setup "$id" "forge.ml $* failed"
+    else
+      [ $# = 0 ] || in=$d/forge/$id.entry.vo
+      if ! ocaml "$src/forge.ml" leaf "$in" "$out/Lib.vo" "$decl" "$where" const "$label" 1 "$name" "$name" >> "$d/forge/$id.log" 2>&1; then
+        sed "s/^/  forge $id: /" "$d/forge/$id.log"
+        fail_setup "$id" "forge.ml leaf $decl $where const $label 1 $name $name failed"
+      else
+        grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
+        if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
+          fail_setup "$id" "keep_fixture failed"
+        fi
       fi
     fi
   fi
@@ -715,6 +950,9 @@ honest B9-strengthen strengthen "RE.Lib RE.Client"
 family identity RE Lib.v
 honest B9i-identity identity
 forged B9i-root identity add-mp mod:V V V
+family b9modtype RE Lib.v
+forged B9-modtype b9modtype add-mp root Outer2 Nowhere
+forged B9-modtype-declared b9modtype add-mp root Outer2 Outer3
 
 family inlineterm RE Lib.v
 honest B10-inline-term inlineterm
@@ -750,6 +988,49 @@ forged BP-param bkparam add-kn param:F ^F:y A.y
 family bkimpl RE Lib.v
 honest BK-impl-twin bkimpl
 forged BK-impl bkimpl add-kn impl:M M.zz A.zz
+
+family subfunctor RE Lib.v
+honest A2-twin subfunctor
+forged_leaf A2-ctl subfunctor M:N2/F:F/z body x N2.F.H.x
+forged_leaf A2-kn subfunctor M:N2/F:F/z body x N2.F.H.x add-kn mod:N N.F.H.x N2.F.G.x
+forged_leaf A2-mp subfunctor M:N2/F:F/z body x N2.F.H.x add-mp mod:N N.F.H N2.F.G
+forged_leaf A2-own-kn subfunctor M:N2/F:F/z body x N2.F.H.x add-kn mod:N.F N.F.H.x N.F.G.x
+forged_leaf A2-own-mp subfunctor M:N2/F:F/z body x N2.F.H.x add-mp mod:N.F N.F.H N.F.G
+family submodtype RE Lib.v
+honest B-twin submodtype
+forged_leaf B-ctl submodtype M:M/T:T/q type y M.T.N.y
+forged_leaf B-kn submodtype M:M/T:T/q type y M.T.N.y add-kn impl:M M.T.N.y M.T.y
+forged_leaf B-mp submodtype M:M/T:T/q type y M.T.N.y add-mp impl:M M.T.N M.T
+forged_leaf B-own-kn submodtype M:M/T:T/q type y M.T.N.y add-kn mod:S:M/T M.T.N.y M.T.y
+forged_leaf B-own-mp submodtype M:M/T:T/q type y M.T.N.y add-mp mod:S:M/T M.T.N M.T
+family deepmodtype RE Lib.v
+honest B-deep-twin deepmodtype
+forged_leaf B-deep-kn deepmodtype M:M/T:T/T:U/q type y M.T.U.N.y add-kn mod:S:M/T M.T.U.N.y M.T.U.y
+forged_leaf B-deep-mp deepmodtype M:M/T:T/T:U/q type y M.T.U.N.y add-mp mod:S:M/T M.T.U.N M.T.U
+family aliasfunctor RE Lib.v
+honest A-twin aliasfunctor
+forged_leaf A-kn aliasfunctor M:N2/F:F/z body x Other.x add-kn mod:N N.F.G.x Other.x
+forged_leaf A-mp aliasfunctor M:N2/F:F/z body x Other.x add-mp mod:N N.F.G Other
+family withfunctor RE Lib.v
+honest BS-with withfunctor
+family aliasind RE Lib.v
+honest BS-alias aliasind
+family paramtype RE Lib.v
+honest T1-twin paramtype
+forged_leaf T1-kn paramtype P:F/T:U/q type y '^F:U.N.y' add-kn mod:A A.U.N.y A.U.y
+forged_leaf T1-mp paramtype P:F/T:U/q type y '^F:U.N.y' add-mp mod:A A.U.N A.U
+
+# Rows w3, w4 and w6: honest libraries the base's
+# rocq compile refuses and the head compiles and accepts. w4 and w6 use
+# nat and =, so all three compile with the whole prelude (no -noinit).
+coqc_flags=()
+family w3 RE Lib.v
+honest_or_compile_refused w3 w3
+family w4 RE Lib.v
+honest_or_compile_refused w4 w4
+family w6 RE Lib.v
+honest_or_compile_refused w6 w6
+coqc_flags=(-noinit)
 
 # {1 The check: each case ran once in each mode and gave the table's outcome}
 
@@ -800,6 +1081,7 @@ at_p_check() {
       anomaly) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == "Anomaly"* ]] && ok=1 ;;
       failure) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == "Failure: Unknown module"* ]] && ok=1 ;;
       mismatch) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == *"is incorrect." ]] && ok=1 ;;
+      compile-refused) [ "${obs_reading[$key]}" = compile-refused ] && ok=1 ;;
     esac
   fi
   if [ -n "$ok" ]; then

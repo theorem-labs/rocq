@@ -144,5 +144,6 @@ let unjustified dp owner why =
         "no alias check reads, and has a target that nothing declares"
       | CheckResolvers.TargetNotRules ->
         "is keyed at a rewrite-rules field, and has a target that is not one"
+      | CheckResolvers.ModuleTargetUndeclared -> "has a target that nothing declares"
     in
     line (resolver ^ " has the entry " ^ key ^ " -> " ^ target ^ ", which " ^ why)

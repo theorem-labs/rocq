@@ -637,6 +637,39 @@ let check_rewrite_rules trace l info1 rrb2 subst1 subst2 =
   | Some (Constant _ | IndType _ | IndConstr _ | Rules _) | None ->
     error_signature_mismatch trace l NoRewriteRulesSubtyping
 
+(* [subst2] renames the names of the signature into those of the
+   implementation, with a resolver of the implementation: in
+   [check_subtypes], [map_mp mp_super mp_sup (mod_delta sup)], the resolver
+   of the whole module. The names in a functor or in a module type are not
+   that resolver's to rename: each has its own resolver, which coqc does
+   not merge into the resolver of the module that holds it
+   ([Safe_typing.add_module], [add_modtype], [end_module], [end_modtype]),
+   and rocqchk's alias checks read no entry of a module's resolver that is
+   keyed below the path of a functor or module type nested in it
+   (checker/mod_checking.ml). Such an entry, which a file can store, would
+   rename the names of the signature below that path, and could make one of
+   its fields convertible with a field of the implementation that it does
+   not equal. So [check_signatures] binds the path [mp2] of each
+   nested functor and module type of the signature exactly: to the path that
+   [subst2] gives it, with [reso1], the own resolver of the functor or
+   module type of the implementation that it is compared with, as
+   [check_subtypes] binds the path of the signature to the implementation's
+   path with the implementation's resolver. The deeper binding wins
+   ([Mod_subst.subst_mp_opt_flat]), so [reso1] alone renames the names below
+   [mp2]. An empty resolver would not do: [T with Module F := G] gives the
+   entries of the functor [G] to [T]'s resolver too
+   ([Mod_typing.check_with_mod]), and a module of that type is a subtype of
+   a signature that declares the inductive types of [F] itself only when
+   those entries rename them. When [subst2] binds neither [mp2] nor a
+   prefix of it, [Mod_subst.subst_mp] returns [mp2] itself, no resolver of
+   [subst2] reaches [mp2], and [subst2] stays as it is: so in the second
+   direction of a module type's check, where [subst2] is the identity at
+   the top. *)
+let bind_path_exactly mp2 reso1 subst2 =
+  let mp1 = subst_mp subst2 mp2 in
+  if mp1 == mp2 then subst2
+  else add_mp mp2 mp1 reso1 subst2
+
 let rec check_modules state trace env mp1 msb1 mp2 msb2 subst1 subst2 =
   let mty1 = module_type_of_module msb1 in
   let mty2 = module_type_of_module msb2 in
@@ -661,7 +694,12 @@ and check_signatures (cst, ustate) trace env mp1 sig1 dir mp2 sig2 subst1 subst2
             let mp1' = MPdot (mp1, l) in
             let mp2' = MPdot (mp2, l) in
             begin match get_mod env mp1 view l with
-              | Module msb1 -> check_modules (cst, ustate) (Submodule l :: trace) env mp1' msb1 mp2' msb2 subst1 subst2
+              | Module msb1 ->
+                let subst2 = match mod_type msb1 with
+                  | MoreFunctor _ -> bind_path_exactly mp2' (mod_delta msb1) subst2
+                  | NoFunctor _ -> subst2
+                in
+                check_modules (cst, ustate) (Submodule l :: trace) env mp1' msb1 mp2' msb2 subst1 subst2
               | _ -> error_signature_mismatch trace l ModuleFieldExpected
             end
         | SFBmodtype mtb2 ->
@@ -671,6 +709,7 @@ and check_signatures (cst, ustate) trace env mp1 sig1 dir mp2 sig2 subst1 subst2
             in
             let mp1' = MPdot (mp1, l) in
             let mp2' = MPdot (mp2, l) in
+            let subst2 = bind_path_exactly mp2' (mod_delta mtb1) subst2 in
             (* Check for equivalence via subtyping in both directions *)
             let cst =
               let env = add_module mp1' (module_body_of_type mtb1) env in

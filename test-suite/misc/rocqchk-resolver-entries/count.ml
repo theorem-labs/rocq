@@ -63,8 +63,11 @@
    its target has the key's label and is declared, and refused when the
    label differs (refused:label) or nothing declares the target
    (refused:undeclared); an entry of B8m is accepted when its target is
-   declared, whatever its last label, and refused:undeclared otherwise; a
-   target that count.ml cannot place is "unknown". A kernel name is
+   declared, whatever its last label, and refused:undeclared otherwise; an
+   entry of B9 the same, but refused:module-target when nothing declares
+   its target (it renames the names in the functors and module types of
+   the module at its key too, which no alias check reads); a target that
+   count.ml cannot place is "unknown". A kernel name is
    declared when a structure of a library read has an object field of its
    label at its path (a module's, a module type's, a functor's body, or for
    a bound path its functor parameter's type), and cannot be placed in a
@@ -83,7 +86,7 @@
    declared (refused:outside), W10:prefix (refused:prefix) and W11-root
    (refused:root) are refused; a W10:outside key that count.ml cannot
    place is unknown. The walk does not judge the other rows: it skips W1,
-   the alias checks read W2, W3 and W8, and W7 changes no name.
+   the alias checks read W2 and W3, and W7 changes no name.
 
    Output: for each entry the walk refuses, a line
      refused <row> <verdict> library "<lib>" owner "<owner>" kn "<key>" -> "<target>"
@@ -121,11 +124,12 @@ let main_row r = match String.index_opt r ':' with Some i -> String.sub r 0 i | 
 let mp_equal a b = mp_compare a b = 0
 
 (* The reason the walk refuses an entry, printed after "refused:". *)
-type reason = Label | Undeclared | Rules | Hash | Outside | Prefix | Root
+type reason = Label | Undeclared | ModuleTarget | Rules | Hash | Outside | Prefix | Root
 
 let string_of_reason = function
   | Label -> "label"
   | Undeclared -> "undeclared"
+  | ModuleTarget -> "module-target"
   | Rules -> "rules"
   | Hash -> "hash"
   | Outside -> "outside"
@@ -276,6 +280,13 @@ let rules_verdict key target =
 (* A module-path target: declared whatever its last label. *)
 let mp_verdict target = verdict_of_declared (path_declared target)
 
+(* The same for a W8 entry, with its own refusal (CheckResolvers'
+   ModuleTargetUndeclared). *)
+let module_verdict target =
+  match mp_verdict target with
+  | Refused Undeclared -> Refused ModuleTarget
+  | v -> v
+
 (* {1 Placing a name below an owner} *)
 
 (* The structure under a signature's parameters. *)
@@ -417,7 +428,7 @@ let walk_resolver ~kind ~owner ~fields ~algebraic reso =
       let row = mp_row ~owner ~fields k v in
       let cls, verdict =
         match row with
-        | "W8" -> ([ "B9" ], Unjudged)
+        | "W8" -> ([ "B9" ], module_verdict v)
         | "W7" -> ([], Unjudged)
         | "W10:prefix" -> ([], Refused Prefix)
         | "W10:outside" when path_declared k = Some true -> ([], Refused Outside)

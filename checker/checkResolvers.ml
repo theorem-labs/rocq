@@ -39,11 +39,11 @@ open Mod_declarations
     under its parameters) that are no functors.
 
     Accepted as they are: an [Equiv] entry keyed at a constant or inductive
-    field found that way, which the alias checks read; a module-path entry
-    keyed at the owner or at a module found that way, since the
-    declarations that it renames are such fields; and an entry of a path to
-    itself at the path of a nested functor or module type, which renames
-    nothing (coqc writes them, [Modops.strengthen_and_subst_struct]).
+    field found that way, which the alias checks read; and a module-path
+    entry of a path to itself, keyed at the owner, at a module found that
+    way or at the path of a nested functor or module type, which renames
+    nothing (coqc writes them at the path of a nested functor or module
+    type, [Modops.strengthen_and_subst_struct]).
 
     Refused whatever the target: an [Equiv] key whose stored hash is not its
     name's (a resolver is searched by that hash); a key outside the owner
@@ -51,6 +51,17 @@ open Mod_declarations
     environment, and a module-path key at a strict prefix of the owner (a
     resolver renames below its root only); and a resolver whose root is not
     its owner.
+
+    A module-path entry [K -> V], [V] not [K], keyed at the owner or at a
+    module found that way, renames the constant and inductive fields of [K]
+    and of the modules in it that are no functors, which the alias checks
+    read, and also the names in the functors and module types nested in
+    [K], which no alias check reads: a forged [L.Outer2 -> L.Nowhere],
+    where [Outer2] holds a module type only, renames nothing that an alias
+    check reads. coqc writes such entries for a module alias [K := V] (row
+    B9). It is judged by its target as the entries below are, and the third
+    point of their soundness below holds for the names it renames in those
+    functors and module types.
 
     Every other key names no constant or inductive type that the
     environment holds under its user name, nor, for a module path, any name
@@ -64,17 +75,20 @@ open Mod_declarations
     last label); an alias [N2 := N] of an alias [N := M] has [N2.U -> N.U]
     for a module type [U] of [M]; [T with Module F := G] keys the entries of
     the functor [G] below [T.F] (rocq-stdlib 9.2.0 has the first two, in
-    FSets and Structures.OrdersEx). Such an entry is accepted when its
-    target is declared: for a kernel name, with the label of its key, as a
-    constant, inductive or rewrite-rules field at the target's path in a
-    structure of this library or of a library of the environment, the body
-    of a functor, a module type, a [Struct] implementation and the type of
-    a functor's parameter included; for a module path, whatever its last
-    label, as the path of a module, a functor or a module type in such a
-    structure, a functor's parameter, or the root of this library or of a
-    library of the environment. It is refused otherwise. An entry keyed at
-    a rewrite-rules field, which no alias check reads, is judged in the
-    same way, and its target must be a rewrite-rules field.
+    FSets and Structures.OrdersEx).
+
+    Such an entry, and a module-path entry [K -> V] keyed at the owner or at
+    a module found that way, is accepted when its target is declared: for a
+    kernel name, with the label of its key, as a constant, inductive or
+    rewrite-rules field at the target's path in a structure of this library
+    or of a library of the environment, the body of a functor, a module
+    type, a [Struct] implementation and the type of a functor's parameter
+    included; for a module path, whatever its last label, as the path of a
+    module, a functor or a module type in such a structure, a functor's
+    parameter, or the root of this library or of a library of the
+    environment. It is refused otherwise. An entry keyed at a rewrite-rules
+    field, which no alias check reads, is judged in the same way, and its
+    target must be a rewrite-rules field.
 
     Accepting such an entry is sound because:
     - no check of a declared field reads its key. [Modops.add_structure]
@@ -93,11 +107,20 @@ open Mod_declarations
     - a term leaf that carries the key, or a name below it, is refused as a
       name that the environment does not hold ([Typeops.check_constant] and
       [Inductive.lookup_known_mind_key]);
-    - two kernel readers may read such a key, by a reading of their code,
-      while they compare a stored module with the module that the checker
-      builds again: the alias branch of
-      [Modops.strengthen_and_subst_struct] and the module-type branch of
-      [Subtyping.check_subtypes].
+    - [Subtyping.check_subtypes] binds the path of each functor and module
+      type nested in the signature that it compares exactly, with the own
+      resolver of the functor or module type that it compares it with
+      ([Subtyping.bind_path_exactly]), so no reader reads such a key
+      through the resolver of a module that holds the functor or the module
+      type. The alias branch of [Modops.strengthen_and_subst_struct] binds
+      the own path of a nested functor
+      ([Mod_declarations.subst_module_body]) or module type to an empty
+      resolver. Without the binding of [check_subtypes], a key below a
+      nested functor (rows A2-kn and A2-mp of
+      test-suite/misc/rocqchk_resolver_entries.sh) or module type (rows
+      B-kn and B-mp) makes rocqchk accept a file in which a module's stored
+      type and its implementation differ; with it, rocqchk refuses each of
+      them.
     The label of a kernel name's target is the invariant of [Mod_subst]
     that substitution relies on ([Subtyping.same_label]). A module path has
     no such invariant: coqc gives [M.E.K] the target [Q].
@@ -118,6 +141,7 @@ type unjustified_entry =
   | TargetLabel
   | TargetUndeclared
   | TargetNotRules
+  | ModuleTargetUndeclared
 
 type unjustified =
   | Root
@@ -252,7 +276,9 @@ let check_resolvers env library mb =
     let fields = fields_of struc in
     let check_mp key target () =
       let refuse why = refuse (Entry (MpEntry (key, target), why)) in
-      let by_target () = if not (declared_path target) then refuse TargetUndeclared in
+      let by_target ?(why = TargetUndeclared) () =
+        if not (declared_path target) then refuse why
+      in
       match labels_below owner key with
       | None ->
         if ModPath.subpath key owner then refuse AboveOwner
@@ -260,7 +286,8 @@ let check_resolvers env library mb =
         else by_target ()
       | Some labels ->
         match place fields labels with
-        | Structure _ -> ()
+        | Structure _ ->
+          if not (ModPath.equal key target) then by_target ~why:ModuleTargetUndeclared ()
         | OwnPath -> if not (ModPath.equal key target) then by_target ()
         | Nowhere -> by_target ()
     in

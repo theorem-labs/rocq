@@ -16,9 +16,12 @@ type resolver_entry =
 
 (** Why [check_resolvers] refuses an entry: the stored hash of its key is not
     its name's; its key is outside the resolver's owner and declared; its
-    key is a strict prefix of the owner; or no alias check reads it, and its
+    key is a strict prefix of the owner; no alias check reads it, and its
     target has another label, is declared nowhere, or, for a key at a
-    rewrite-rules field, is not a rewrite-rules field. *)
+    rewrite-rules field, is not a rewrite-rules field; or it is a
+    module-path entry keyed at the owner or at a module nested in it through
+    modules that are no functors, whose target is another path, which
+    nothing declares ([ModuleTargetUndeclared]). *)
 type unjustified_entry =
   | StoredHash
   | DeclaredOutside
@@ -26,6 +29,7 @@ type unjustified_entry =
   | TargetLabel
   | TargetUndeclared
   | TargetNotRules
+  | ModuleTargetUndeclared
 
 (** [Root]: the root of the resolver is not its owner. *)
 type unjustified =
@@ -40,8 +44,10 @@ exception UnjustifiedEntry of {
 
 (** [check_resolvers env library mb] refuses with [UnjustifiedEntry] a delta
     resolver that the module [mb] of [library] stores, when its root is not
-    its owner's path or it has an entry that the alias checks of
-    [Mod_checking.check_module] do not read and that the rule written in
-    checkResolvers.ml does not accept. [env] holds the libraries loaded
-    before [library]. *)
+    its owner's path or it has an entry that the rule written in
+    checkResolvers.ml does not accept: one that the alias checks of
+    [Mod_checking.check_module] do not read, or a module-path entry to
+    another path, keyed at the owner or at a module nested in it through
+    modules that are no functors. [env] holds the libraries loaded before
+    [library]. *)
 val check_resolvers : Environ.env -> Names.DirPath.t -> Mod_declarations.module_body -> unit

@@ -41,11 +41,14 @@
          WHERE must hold a term.
 
    RESOLVER is root (the library root module's), mod:PATH (the module,
-   functor or module type at PATH, a dotted path from the library's root:
-   its own resolver), impl:PATH (the Struct implementation's resolver of
-   the module at PATH) or param:PATH (the resolver of the type of the first
-   parameter of the functor at PATH). A module path (a PATH, ROOT, an mp
-   KEY or TARGET) is . for the library's root, a dotted path from it,
+   functor or module type at PATH, a dotted path from the library's root
+   through the signatures of modules, or steps and a field name joined by
+   / as decl_of_string reads them, such as S:M/T for the module type T of
+   the Struct implementation of M: its own resolver), impl:PATH (the
+   Struct implementation's resolver of the module at PATH) or param:PATH
+   (the resolver of the type of the first parameter of the functor at
+   PATH). A module path (a dotted PATH, ROOT, an mp KEY or TARGET) is .
+   for the library's root, a dotted path from it,
    ^FUNCTOR (the bound module of the first parameter of the functor at
    that path) followed by :PATH, or /DIR, the root of the library DIR (a
    dotted dirpath, such as /Corelib.Init.Peano). A kernel name (a kn KEY
@@ -100,7 +103,9 @@ let kn_of disk s =
 (* [disk] with the resolver that [addr] names replaced by [f] of it. *)
 let edit_resolver addr f disk =
   let at path g =
-    let steps, name = path_steps path in
+    let steps, name =
+      if String.contains path '/' then decl_of_string path else path_steps path
+    in
     in_struc steps (fun s -> g s name) disk
   in
   match String.index_opt addr ':' with
