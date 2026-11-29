@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+# The first two cases are BET-1602's tester's, from the break pass of its
+# finding; the last two are BET-1602's implementer's.
+#
+# rocqchk checks an opaque proof made inside sections in its discharged form,
+# and first tries it with some applications of section constants bound
+# (checker/checkDischarged.ml). When that try does not accept, rocqchk runs
+# the stock check, whose verdict and error stand. The try must print nothing
+# of its own: rocqchk's output on a file must be the output of rocqchk
+# without the try.
+#
+# Typing a native cast (<<:) whose two types are not syntactically equal
+# prints the warning "Native compiler is disabled, falling back to VM
+# conversion test." (kernel/nativeconv.ml: native_conv_gen), once each time
+# it is typed. The try types the named block of the body
+# (CheckDischarged.prepare: Typeops.infer_type of the block) before the
+# chain gate decides, and types the rewritten body; when it then falls back,
+# the stock check types the same casts again, and the warning is printed
+# once more than rocqchk without the try prints it.
+#
+# - Honest file: Hypothesis H holds such a cast in its type, k0 := n, and
+#   L1 : True, using n and H, proved with let _ : k0 = k0 := eq_refl in I.
+#   Its body has a key, k0 n, and no chain, so the try types the block and
+#   falls back. L0 is the same lemma proved with I alone: no key, no try.
+#   rocqchk must print the warning as often while checking L1 as while
+#   checking L0.
+# - Forged file: Good has a chain (k2 := k0 + k0) and L : True proved with
+#   let _ : k2 = k2 := eq_refl in I; Bad has b := n instead of b := S n, and
+#   its L holds a native cast that reaches no key, then let _ : a = b :=
+#   eq_refl. R is Good with Bad's table of opaque proofs
+#   (misc/rocqchk-section-lets/forge.ml splice). rocqchk refuses R
+#   (ActualType); it must print the warning as often while checking R's L
+#   as while checking Bad's L, which it accepts.
+#
+# A check of L is the lines between "checking cst:<L>" and the next
+# "checking cst:" line, or the end, in rocqchk -j 1's output.
+set -eu
+
+. misc/rocqchk_forge_common.bash
+
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+
+gen_honest() {
+  cat <<'EOF'
+Section S.
+Variable n : nat.
+Hypothesis H : (fun _ : 2 = 2 => True) (@eq_refl nat 2 <<: 1 + 1 = 2).
+Definition k0 : nat := n.
+Lemma L0 : True. Proof using n H. exact I. Qed.
+Lemma L1 : True. Proof using n H. exact (let _ : k0 = k0 := eq_refl in I). Qed.
+End S.
+EOF
+}
+
+gen_pair() {
+  local B='S n' X='I'
+  if [ "$1" = bad ]; then B='n' X='let _ := (I <<: (fun _ : nat => True) (1 + 1)) in let _ : a = b := eq_refl in I'; fi
+  cat <<EOF
+Section S.
+Variable n : nat.
+Definition k0 : nat := n.
+Definition k2 : nat := k0 + k0.
+Definition a : nat := n.
+Definition b : nat := $B.
+Lemma L : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in $X). Qed.
+End S.
+EOF
+}
+
+compile() { # <dir> <root>
+  if ! "$BIN"rocq c -native-compiler no -R "$1" "$2" "$1/Lib.v" > "$1/compile.log" 2>&1; then
+    echo "FAILURE: compile failed: $1:"
+    cat "$1/compile.log"
+    exit 1
+  fi
+}
+
+# warnings <log> <constant>: the number of native-compiler warnings in the
+# check of <constant> in <log>
+warnings() {
+  awk -v c="  checking cst:$2" '
+    index($0, "  checking cst:") == 1 { p = ($0 == c) }
+    p && /Native compiler is disabled/ { n++ }
+    END { print n + 0 }' "$1"
+}
+
+mkdir -p "$d/H" "$d/G" "$d/B" "$d/R"
+gen_honest > "$d/H/Lib.v"
+gen_pair good > "$d/G/Lib.v"
+gen_pair bad > "$d/B/Lib.v"
+compile "$d/H" H
+compile "$d/G" G
+compile "$d/B" G
+ocaml misc/rocqchk-section-lets/forge.ml splice "$d/G/Lib.vo" "$d/B/Lib.vo" L "$d/R/Lib.vo" > "$d/forge.log" 2>&1 \
+  || { echo "FAILURE: forge.ml splice failed:"; cat "$d/forge.log"; exit 1; }
+
+status=0
+for mode in grader default; do
+  mode_args "$mode" "$d/H" H
+  must_accept "$d/h.log" "FAILURE: rocqchk ($mode) refused the honest file: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+  w0=$(warnings "$d/h.log" H.Lib.L0)
+  w1=$(warnings "$d/h.log" H.Lib.L1)
+  if [ "$w0" != "$w1" ]; then
+    echo "FAILURE: rocqchk ($mode) printed the native-compiler warning $w1 times checking H.Lib.L1, and $w0 times checking H.Lib.L0:"
+    cat "$d/h.log"
+    status=1
+  else
+    echo "  honest file ($mode): $w1 warnings for L1, as for L0"
+  fi
+  mode_args "$mode" "$d/B" G
+  must_accept "$d/b.log" "FAILURE: rocqchk ($mode) refused Bad: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+  wb=$(warnings "$d/b.log" G.Lib.L)
+  mode_args "$mode" "$d/R" G
+  must_refuse "$d/r.log" 'Type error: ActualType' \
+    "FAILURE: rocqchk ($mode) accepted the forgery: rocqchk ${mode_argv[*]}" \
+    "FAILURE: rocqchk ($mode) refused the forgery without ActualType: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+  wr=$(warnings "$d/r.log" G.Lib.L)
+  if [ "$wb" != "$wr" ]; then
+    echo "FAILURE: rocqchk ($mode) printed the native-compiler warning $wr times checking the forged G.Lib.L, and $wb times checking Bad's G.Lib.L:"
+    cat "$d/r.log"
+    status=1
+  else
+    echo "  forged file ($mode): $wr warnings for L, as for Bad's L"
+  fi
+done
+
+# The same honest file with both compiled conversions off (mode grader-novm:
+# -bytecode-compiler no, and the native compiler is disabled in the checker),
+# so that the warning comes from the native conversion alone and no compiled
+# conversion of the VM can raise one. prepare types the named block before
+# find_keys runs any gate, so in every mode the try types H's type, where the
+# cast is, before falling back: this case adds the mode, not another path.
+#
+# Here the counts are pinned, not only compared with each other. Each lemma
+# gets the warning exactly twice: once where rocqchk types the constant's own
+# statement (Mod_checking.check_constant_declaration, outside the discharged
+# check) and once where it types the body. The cases above compare one lemma
+# with another, so they cannot see a loss that takes the same line from both:
+# holding the fallback's output back as well as the try's leaves 1 and 1,
+# which passes every comparison. The pin fails it, and it fails just as well
+# if the warning stops printing at all.
+mode_args grader-novm "$d/H" H
+must_accept "$d/hn.log" "FAILURE: rocqchk (grader-novm) refused the honest file: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+w0=$(warnings "$d/hn.log" H.Lib.L0)
+w1=$(warnings "$d/hn.log" H.Lib.L1)
+if [ "$w0" != 2 ] || [ "$w1" != 2 ]; then
+  echo "FAILURE: rocqchk (grader-novm) printed the native-compiler warning $w1 times checking H.Lib.L1 and $w0 times checking H.Lib.L0, where each must print it twice (the statement and the body):"
+  cat "$d/hn.log"
+  status=1
+else
+  echo "  honest file (grader-novm): 2 warnings for L1 and 2 for L0, the statement's and the body's"
+fi
+
+# A body with a cast that the try accepts. M1 has a key and a chain, so the
+# try decides it, and its cast (I <<: True) is one whose two types are
+# syntactically equal, which conversion answers before the native compiler is
+# reached: nothing is printed, and the try keeps the body. M0 is the same
+# lemma with the same cast and no key, so no try runs for it. Two things must
+# hold: the counts are equal (and nil, as in the base, where the stock check
+# types that cast as silently), and the try still accepted M1. Without the
+# second, a fix that abandoned every try would pass this case while losing
+# the fast path.
+gen_accept() {
+  cat <<'EOF'
+Section S.
+Variable n : nat.
+Definition k0 : nat := n.
+Definition k2 : nat := k0 + k0.
+Lemma M0 : True. Proof using n. exact (let _ := (I <<: True) in I). Qed.
+Lemma M1 : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in let _ := (I <<: True) in I). Qed.
+End S.
+EOF
+}
+mkdir -p "$d/A"
+gen_accept > "$d/A/Lib.v"
+compile "$d/A" A
+mode_args grader "$d/A" A
+must_accept "$d/a.log" "FAILURE: rocqchk refused the file whose try accepts: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+m0=$(warnings "$d/a.log" A.Lib.M0)
+m1=$(warnings "$d/a.log" A.Lib.M1)
+if [ "$m0" != "$m1" ] || [ "$m1" != 0 ]; then
+  echo "FAILURE: rocqchk printed the native-compiler warning $m1 times checking A.Lib.M1, and $m0 times checking A.Lib.M0, where both must be 0:"
+  cat "$d/a.log"
+  status=1
+else
+  echo "  accepted try: no warning for M1, as for M0"
+fi
+ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$d/a-trace.log" 2>&1 \
+  || { echo "FAILURE: rocqchk refused the file whose try accepts, with the trace on:"; cat "$d/a-trace.log"; exit 1; }
+if ! grep -q 'the rewritten check accepted A.Lib.M1' "$d/a-trace.log"; then
+  echo "FAILURE: the try did not accept A.Lib.M1, so the fast path no longer decides a body that holds a silent cast:"
+  cat "$d/a-trace.log"
+  status=1
+else
+  echo "  accepted try: the trace names A.Lib.M1 as accepted by the rewritten check"
+fi
+
+# Each name of the rule, not one of them. With vmbytecode, vmlambda or
+# vmznative on, the try must not run at all, and -debug sets all of them.
+# Holding the try's output back is sound only where its copy of a message is
+# not the only one the run would print, and the VM breaks that: a conversion
+# of the try can be the first to evaluate a global, whose compilation prints
+# under those three components, and the slot it caches then stops the stock
+# check printing the same lines. Other components keep the try, which is
+# abandoned for printing, and then the stock check prints its own copies. M1
+# is the body the try accepts above, so under each of these its trace line
+# must say the stock check ran, and a list that lost one name fails here.
+for dbg in "-d vmbytecode" "-d vmlambda" "-d vmznative" "-debug"; do
+  # shellcheck disable=SC2086
+  ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk $dbg -j 1 "${mode_argv[@]}" > "$d/a-debug.log" 2>&1 \
+    || { echo "FAILURE: rocqchk refused the file whose try accepts, with $dbg:"; tail -20 "$d/a-debug.log"; exit 1; }
+  if ! grep -q 'the stock check ran for A.Lib.M1' "$d/a-debug.log"; then
+    echo "FAILURE: with $dbg the try still decided A.Lib.M1, so a line the VM's compilation printed inside the try can be the only one the run made:"
+    grep 'rocqchk: the' "$d/a-debug.log" || true
+    status=1
+  else
+    echo "  $dbg: the trace names A.Lib.M1 as taking the stock check"
+  fi
+done
+
+# A worker's output. The grader runs rocqchk -j 16, where the deferred checks
+# run in forked workers, and every case above runs at -j 1, in the main
+# process. The count here is of the whole run, not of one constant's part of
+# it: a constant's statement is typed in the main process and its body in a
+# worker, whose output CheckWorkers holds and replays, so a line can be
+# printed after the "checking cst:" line of another constant. What cannot
+# move is how many lines the run prints. The honest file's two lemmas print
+# the warning twice each, so the run prints it four times, at -j 1 as at
+# -j 2, and as a run without the try does.
+# all_warnings <log>: every native-compiler warning of the run
+all_warnings() { grep -c 'Native compiler is disabled' "$1" || true; }
+mode_args grader "$d/H" H
+must_accept "$d/h1.log" "FAILURE: rocqchk (-j 1) refused the honest file: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
+must_accept "$d/hj.log" "FAILURE: rocqchk (-j 2) refused the honest file: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
+a1=$(all_warnings "$d/h1.log"); aj=$(all_warnings "$d/hj.log")
+if [ "$a1" != 4 ] || [ "$aj" != 4 ]; then
+  echo "FAILURE: the honest file's run printed the native-compiler warning $a1 times at -j 1 and $aj times at -j 2, where each run must print it four times, twice for each lemma:"
+  cat "$d/hj.log"
+  status=1
+else
+  echo "  a worker (-j 2): the run prints the warning 4 times, as at -j 1"
+fi
+mode_args grader "$d/B" G
+must_accept "$d/bj.log" "FAILURE: rocqchk (-j 2) refused Bad: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
+wb=$(warnings "$d/bj.log" G.Lib.L)
+mode_args grader "$d/R" G
+must_refuse "$d/rj.log" 'Type error: ActualType' \
+  "FAILURE: rocqchk (-j 2) accepted the forgery: rocqchk ${mode_argv[*]}" \
+  "FAILURE: rocqchk (-j 2) refused the forgery without ActualType: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
+wr=$(warnings "$d/rj.log" G.Lib.L)
+if [ "$wb" != 1 ] || [ "$wr" != 1 ]; then
+  echo "FAILURE: at -j 2 rocqchk printed the native-compiler warning $wr times checking the forged G.Lib.L and $wb times checking Bad's G.Lib.L, where each must print it once:"
+  cat "$d/rj.log"
+  status=1
+else
+  echo "  a worker (-j 2): 1 warning for the forged L, as for Bad's L"
+fi
+
+# The cache path itself, which is the case the cross-family reader found: a
+# try whose conversion is the first to compile a global for the VM. Each file
+# holds a fixpoint g, which the VM compiles rather than inlines, and a lemma
+# whose body casts through g with a VM cast, so that checking it compiles g
+# once. K's lemma also has a chain, k2 := k0 + k0, so the try decides it; NK's
+# has no key, so no try runs. Under vmznative the compilation of a body names
+# its constant, so the two runs can be compared: each must name g the same
+# number of times, and not nil. Without the rule that turns the try off here,
+# K's try would compile g, its line would be held back, and the slot it cached
+# would stop the stock check compiling g again, so K would name g fewer times
+# than NK.
+gen_cache() { # <yes|no: with a key>
+  local pre='' let=''
+  if [ "$1" = yes ]; then
+    pre='Definition k0 : nat := n.
+Definition k2 : nat := k0 + k0.'
+    let='let _ : k2 = k2 := eq_refl in '
+  fi
+  cat <<EOF
+Fixpoint g (x : nat) : nat := match x with O => O | S y => S (g y) end.
+Section S.
+Variable n : nat.
+$pre
+Lemma N : True. Proof using n. exact (${let}let _ := (I <: (fun _ : nat => True) (g 3)) in I). Qed.
+End S.
+EOF
+}
+mkdir -p "$d/K" "$d/NK"
+gen_cache yes > "$d/K/Lib.v"
+gen_cache no > "$d/NK/Lib.v"
+compile "$d/K" K
+compile "$d/NK" K
+# compiled <log>: the lines in which the VM's compilation names this file's g.
+# [Vmznative.pin_of_body] prints "Debug: [vmznative] <constant> interpreted"
+# for a body it compiles, so the tag anchors the count: the walk's own
+# "checking cst:K.Lib.g" line names the same constant and is not a
+# compilation.
+compiled() { grep -c -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$1" || true; }
+for t in K NK; do
+  mode_args grader "$d/$t" K
+  must_accept "$d/c-$t.log" "FAILURE: rocqchk refused the cache fixture $t: rocqchk ${mode_argv[*]}" -d vmznative -j 1 "${mode_argv[@]}"
+done
+ck=$(compiled "$d/c-K.log"); cnk=$(compiled "$d/c-NK.log")
+if [ "$ck" != "$cnk" ] || [ "$cnk" = 0 ]; then
+  echo "FAILURE: under vmznative the VM's compilation named K.Lib.g $ck times checking the file whose try decides its lemma, and $cnk times checking the one with no key, where the two must be equal and not nil:"
+  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-K.log" | head -5
+  echo "--- the file with no key:"
+  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-NK.log" | head -5
+  status=1
+else
+  echo "  the cache path: the VM's compilation named K.Lib.g $ck times in each run, as these lines show:"
+  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-K.log" | sed 's/^/    with a key: /' | head -3
+  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-NK.log" | sed 's/^/    with none:  /' | head -3
+fi
+exit $status
