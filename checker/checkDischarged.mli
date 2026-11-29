@@ -23,8 +23,9 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     once, whose verdict and error stand; without [share_reduction], with
     rewrite rules allowed, for a body with no block, with [sub] not empty,
     for an [env] with named variables, without 16 bytes of /dev/urandom for
-    the module path of those constants, or with a debug component on that
-    this check does not vouch for, runs only that.
+    the module path of those constants, with a debug component on that this
+    check does not vouch for, with ROCQ_VMZNATIVE_DUMP set, or with
+    ROCQ_VM_BINNUM_STATS set to anything but "0", runs only that.
 
     Before the rewritten check runs, the leaf gate falls back unless, among
     the leaves of the cooked body, of the statement and of the declarations
@@ -38,11 +39,25 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     nothing: anything it writes abandons it and is dropped, and [stock]
     then runs on the cooked body and writes its own. So what rocqchk prints
     while it checks a file is what rocqchk without this check prints, with
-    one exception: where the bytecode compiler refuses a body for size, it
-    prints and its slot is still cached, so a rewritten check that is the
-    first to compile such a global holds that line back and nothing prints
-    it again. checkDischarged.ml says why, and which debug components the
-    check vouches for.
+    one exception, stated and not closed (BET-1602): where the bytecode
+    compiler refuses to compile a global for size (kernel/vmerrors.ml), it
+    prints "Cannot compile code for virtual machine..." and its slot is
+    cached anyway, so a rewritten check that is the first to compile such a
+    global holds that line back and nothing prints it again. It removes a
+    line and never adds one, so it cannot push a stream past a reader's
+    limit, and it changes no verdict, exit code or stdout.
+
+    The two environment switches above are the two that write a record of
+    this check's own VM work past the formatter whose output the check
+    captures: ROCQ_VM_BINNUM_STATS, whose counts of the machine's routines
+    an abandoned check's VM work would raise, printed by each process after
+    its checking has ended, which a test of the suite shows; and
+    ROCQ_VMZNATIVE_DUMP, whose file is written to a channel of its own while
+    a body is compiled, so a line only this check wrote would neither be
+    caught nor abandon it - a precaution, with no case known where this
+    check writes a line the stock check does not.
+    checkDischarged.ml says why, which debug components the check vouches
+    for, and which other switches of the VM print nothing and are left out.
 
     An interrupt or memory exhausted ends it as it ends [stock]. With
     ROCQCHK_COOK_CROSS_CHECK set (test only), raises an anomaly when putting
