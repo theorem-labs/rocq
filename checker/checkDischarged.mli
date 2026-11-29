@@ -22,8 +22,9 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     and why the verdict stays [stock]'s). Otherwise runs [stock env body ty]
     once, whose verdict and error stand; without [share_reduction], with
     rewrite rules allowed, for a body with no block, with [sub] not empty,
-    for an [env] with named variables, or without 16 bytes of /dev/urandom
-    for the module path of those constants, runs only that.
+    for an [env] with named variables, without 16 bytes of /dev/urandom for
+    the module path of those constants, or with a debug component on that
+    this check does not vouch for, runs only that.
 
     Before the rewritten check runs, the leaf gate falls back unless, among
     the leaves of the cooked body, of the statement and of the declarations
@@ -40,16 +41,8 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     one exception: where the bytecode compiler refuses a body for size, it
     prints and its slot is still cached, so a rewritten check that is the
     first to compile such a global holds that line back and nothing prints
-    it again (checkDischarged.ml says where, and what the limits are; a
-    64-bit build is not expected to reach them). checkDischarged.ml also
-    says why a rewritten check that accepts without output otherwise stands
-    for a stock check that prints nothing. With the debug component
-    vmbytecode, vmlambda or vmznative on, or all of them through [-debug],
-    the rewritten check does not run at all, because there a message it held
-    back can be the only one the run would print: the compilation of a
-    global prints under those three, and the slot it caches stops [stock]
-    compiling that global again. Every other component of the rocqchk
-    binary keeps it.
+    it again. checkDischarged.ml says why, and which debug components the
+    check vouches for.
 
     An interrupt or memory exhausted ends it as it ends [stock]. With
     ROCQCHK_COOK_CROSS_CHECK set (test only), raises an anomaly when putting
