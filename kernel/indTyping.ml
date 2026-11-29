@@ -628,7 +628,8 @@ let typecheck_inductive env ~sec_univs (mie:mutual_inductive_entry) =
             | QConstant _ -> assert false)
             quals
         in
-        let variances = InferCumulativity.infer_inductive ~env_params ~env_ar_par
+        let nparams = Context.Rel.length params in
+        let variances = InferCumulativity.infer_inductive ~env_params ~env_ar_par ~nparams
             ~arities:(List.map (fun e -> e.mind_entry_arity) mie.mind_entry_inds)
             ~ctors:(List.map (fun e -> e.mind_entry_lc) mie.mind_entry_inds)
             quals univs
