@@ -464,6 +464,57 @@ let cross_check_on = env_flag "ROCQCHK_COOK_CROSS_CHECK"
    nothing. *)
 let trace_on = env_flag "ROCQCHK_DISCHARGED_TRACE"
 
+(* The swap catches what the try writes through [Format.err_formatter], and
+   nothing else. Two switches write a record of the try's own VM work past
+   that formatter, each by a route of its own, so with either of them on
+   this check runs the stock check at once, as it does for a debug
+   component it does not vouch for:
+   - ROCQ_VM_BINNUM_STATS ([Vmbinnum]): the bytecode machine's counters keep
+     an abandoned try's calls, and each process prints them through
+     [Printf.eprintf] after its checking has ended - the main process from
+     [Vmbinnum]'s at_exit, and a worker from the [Vmbinnum.print_stats] it
+     calls itself before [Unix._exit], its at_exit being the main process's
+     ([CheckWorkers]) - so an abandoned try's calls would be counted once
+     more than the base counts them. Read as [Vmbinnum.stats_level] reads
+     it, where unset and "0" are off, and where every other value but "1"
+     and "2" stops the process before this is read.
+   - ROCQ_VMZNATIVE_DUMP ([Vmznative]): the file it names takes a line for
+     each body that reaches [Vmznative.pin_of_body] and encodes (a
+     universe-polymorphic body, and one whose entry function BINNUM already
+     binds, never reach it: [Vmbytegen]'s gate before the call), written
+     while the body is compiled and straight to a channel of its own, so the
+     swap around the try catches none of it and the rule that a try which
+     wrote anything is abandoned cannot see such a line. No case is known
+     where the try writes one the
+     stock check does not: the keys' constants carry no code, so the VM sets
+     them as values rather than compiling them
+     ([Vmsymtable.slot_for_getglobal]), and the cast gate drops the try for
+     every compiled cast that can reach a key, so the VM meets the globals
+     it meets without the try, and a slot one of them compiled is cached for
+     the stock check that follows. This exit is that precaution rather than
+     a known difference, and it costs the fast path only under a switch no
+     grader sets. Read as [Vmznative.dump_channel] reads it, where only
+     unset is off: it passes whatever name is set, the empty one included,
+     to [open_out_gen], which raises on that one when the dump is first
+     reached.
+   Two other switches of the VM, and one counter, are left out on purpose:
+   ROCQ_VM_BINNUM selects which routines run and ROCQ_VM_INLINE what is
+   compiled again, and each prints only an error on a bad value, when its
+   module is initialised and before any body is checked;
+   [Vmsymtable.compiled_again] is a counter that nothing outside its own
+   file and a unit test reads. [-profile] is left out
+   too: it records this checker's own spans, which differ with the fast path
+   whether or not the VM runs, so it is a timing record rather than output.
+   [-m] is left out for the same reason: the try allocates, and that number
+   is a measurement of this run rather than its output. *)
+let binnum_stats_on = match Sys.getenv_opt "ROCQ_VM_BINNUM_STATS" with
+  | None | Some "0" -> false
+  | Some _ -> true
+
+let znative_dump_on = Option.has_some (Sys.getenv_opt "ROCQ_VMZNATIVE_DUMP")
+
+let vm_writes_outside_capture = binnum_stats_on || znative_dump_on
+
 (* [peel n body]: the block, the first [n] binders of the body, as cooking
    puts it there ([Cooking.abstract_as_body]: [it_mkLambda_or_LetIn]); [n]
    is the number of section names that the cookings abstract. Its
@@ -1061,7 +1112,9 @@ let check env kn sub ci body ty ~stock =
        keys' constants ([key_path]);
      - an entry of the debug flags is on that this check does not vouch for,
        where a line the try held back could be the only one the run makes
-       ([vouched_entry_only]).
+       ([vouched_entry_only]);
+     - a switch is on that writes a record of the try's own VM work past the
+       formatter the capture swaps ([vm_writes_outside_capture]).
      Otherwise the stock check runs on the cooked body once, unless it
      accepted the rewritten one and the try wrote nothing
      ([accepted_silently]).
@@ -1084,7 +1137,8 @@ let check env kn sub ci body ty ~stock =
            says why it accepts only what the stock check accepts). *)
         Option.has_some (attempt (fun () -> stock p.env' p.rest' p.concl'))
   in
-  if Lazy.force vouched_entry_only && accepted_silently shared then begin
+  if Lazy.force vouched_entry_only && not vm_writes_outside_capture
+     && accepted_silently shared then begin
     if trace_on then Printf.eprintf "rocqchk: the rewritten check accepted %s\n%!" (Constant.to_string kn)
   end
   else begin

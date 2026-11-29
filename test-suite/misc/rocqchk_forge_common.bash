@@ -4,7 +4,9 @@
 # rocqchk_primitive_type.sh, rocqchk_register_type.sh,
 # rocqchk_repeated_label.sh, rocqchk_register_ind_canonical.sh,
 # rocqchk_register_ind_label.sh, rocqchk_section_lets.sh and
-# rocqchk_discharged_warnings.sh. Each sources it with
+# rocqchk_discharged_warnings.sh, and of
+# rocqchk_discharged_binnum_stats.sh, which forges nothing and sources it
+# for [mode_args] alone. Each sources it with
 #
 #   . misc/rocqchk_forge_common.bash
 #
