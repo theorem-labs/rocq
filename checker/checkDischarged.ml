@@ -300,27 +300,52 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    does not run, so a line it would print would be lost; an abandoned try
    needs no argument of its own, because its text is dropped and [stock]
    then prints the base's lines, with the one exception named at the end of
-   this comment. With the VM or the native compiler on, a
-   warning can also come from the compiler raising, which no comparison of
-   types decides, and there [CheckDischargedKeys.cast_gate] carries it: it
-   falls back for every compiled cast that can reach a key, so a cast the
-   try types holds no [c'] once rewritten and the compiled conversion runs
-   on it as on the cooked one (its comment). With both off, the only
-   warning a cast can make is the native one, which [leq_constr_univs]
-   decides, and [subst] is injective, so two cooked types are equal exactly
-   when their images are. A key is a section constant applied to variables
-   of the block, so a key occurrence holds no cast of its own, and each
-   cast of the cooked body has an image in what the try types: the block's
-   variable types, the rewritten body and the rewritten statement.
+   this comment.
+
+   A cast prints where its conversion does not answer at once. The native
+   compiler is off in rocqchk ([Coqchk_main]), so a [NATIVEcast] warns
+   whenever [leq_constr_univs] does not accept its two types
+   ([Nativeconv.native_conv]), and a compiled cast of either kind can also
+   warn by the compiler raising, since the native one falls back to the VM's
+   conversion ([Nativeconv.native_conv_gen], [Vconv.vm_conv_gen]), which no
+   comparison of types decides. For the second,
+   [CheckDischargedKeys.cast_gate] carries the step: it falls back for every
+   compiled cast of either kind that can reach a key, so a cast the try types
+   holds no [c'] once rewritten, and the compiled conversion runs on it as on
+   the cooked one (its comment). For the first, two premises carry it, and
+   neither is injectivity, which gives only that equal images come from equal
+   cooked terms. The first is [prepare]'s and its comment states it; the
+   second is [subst]'s, and so does its own:
+   - the type the try infers for a cast's term is the image of the type the
+     stock check infers for it, which is what makes the comparison the try
+     makes the image of the comparison the stock check makes, one side of it
+     being inferred rather than a subterm of the body ([Typeops.check_cast]).
+     [prepare] argues that the verdicts correspond, and the types do so for
+     the same reasons it gives there: a named variable's declaration is the
+     image of its Rel's type, and a key's constant has for its type the image
+     of the type inferred for the key in the block
+     ([CheckDischargedKeys]'s [key_term]);
+   - what [subst] leaves alone, which is what makes [leq_constr_univs] accept
+     two cooked types wherever it accepts their images.
+   A key is a section constant applied to variables of the block, so a key
+   occurrence holds no cast of its own, and each cast of the cooked body is
+   compared by the try: those of the body under the block in the image of
+   that body, and those of the block's own variable types as they stand,
+   under the re-indexing of Rels that [split] makes, which is injective and
+   touches no sort either ([prepare] types the block as a product). The
+   statement is not typed by the try at all: [statement_in_block] only
+   converts it, and the comparison [stock] makes against it is the image of
+   the comparison the cooked check makes.
 
    The swap is this process's own: rocqchk runs no thread, its one signal
-   handler only writes to a pipe ([CheckWorkers]), and each try restores
+   handler only writes to a pipe, or outside a worker sets a flag
+   ([CheckWorkers]), and each try restores
    the functions it found, so it nests inside [CheckWorkers.hold_on]'s swap
    of the same formatter ([CheckLibrary]'s walk). [stock] of the cooked
    body runs after this returns ([check]), outside the swap. The test-only
    trace prints after the decision, outside the swap. [put_back_check] makes
-   no message of its own: a difference is an anomaly, which [try_finally]
-   re-raises with the formatter put back; under hconstr its
+   no message of its own: a difference is an anomaly, which the exception
+   branch below re-raises with the formatter put back; under hconstr its
    [HConstr.of_constr] does print, inside the swap, which abandons the try
    and loses nothing, since the stock check prints its own.
 
@@ -330,6 +355,62 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    so a try that is the first to compile such a global holds that line back
    and nothing prints it again. [Vmerrors] gives the two refusals and their
    limits, which a 64-bit build is not expected to reach. *)
+(* Holding the try's output back is sound only where the try's copy of a
+   message is not the only one the run would ever print, and a debug component
+   can break that. A component that prints while a term is typed does not: the
+   try is abandoned for printing, and the stock check of the cooked body
+   prints its own copies, as a run without the try does. The VM does. Where a
+   conversion of the try is the first to evaluate a global, its compilation
+   prints under the components vmbytecode ([Vmbytegen]), vmlambda ([Vmlambda])
+   and vmznative ([Vmznative.pin_of_body], which
+   [Vmbytegen.compile_constant_body] calls), and
+   [Vmsymtable.slot_for_getglobal] caches the slot it built, so the stock
+   check skips that compilation and prints nothing in its place: the try's
+   held-back lines would be the only ones the run ever made.
+
+   So the try runs only while every entry that is on is one of these, none of
+   which prints inside work that is cached across the try and the stock check:
+   - hconstr prints after each [HConstr.of_constr] (kernel/hConstr.ml), whose
+     tables are made per call, so the stock check prints its own;
+   - hcons prints the term table's statistics after each [Constr.hcons]
+     (kernel/constr.ml), which the typing path does not call;
+   - checker-workers prints the walk's scheduling ([CheckWorkers]) and
+     checker-summary the step count of the final environment summary
+     ([Mod_impl], which [Check_stat] reads), neither inside a body's check;
+   - misc (lib/cDebug.ml) prints the load path and the detail of a final
+     error;
+   - native-compiler ([Nativecode]) prints nothing here at all, since rocqchk
+     turns the native compiler off ([Coqchk_main],
+     Safe_typing.set_native_compiler false);
+   - backtrace is no component of the map at all, and prints nothing: it
+     reports whether backtraces are recorded, which [OCAMLRUNPARAM=b] sets
+     too.
+   Every other entry turns the try off, the three VM components above and any
+   component added later, so this stays an argument about the entries this
+   file has read rather than a promise about the ones it has not.
+
+   [CDebug] exports no lookup of a component by its name (some of the flags
+   themselves are exported, as [Vmbytegen.dump_bytecode_flag] and
+   [Vmlambda.dump_lambda_flag] are, and vmznative's is not), so this reads
+   [CDebug.get_flags]. That string is "all" or "-all", then "backtrace" or
+   "-backtrace", then each registered component by its name or its name with
+   a "-" before it: its own documentation gives the first and the components,
+   and [CDebug.get_flags] itself gives the order, backtrace included. So
+   [-debug] and [-d all], which call [CDebug.set_debug_all], turn the try off
+   at the "all" entry
+   before any component is read, and a run that names one VM component turns
+   it off at that name. The flags are set once, in [Coqchk_main]'s argument
+   parsing and before any body is checked, so this is read once. *)
+let keeps_the_try =
+  ["backtrace"; "checker-summary"; "checker-workers"; "hcons"; "hconstr"; "misc"; "native-compiler"]
+
+let vouched_entry_only = lazy
+  (not
+     (List.exists
+        (fun s -> not (String.equal s "") && s.[0] <> '-'
+                  && not (List.exists (String.equal s) keeps_the_try))
+        (String.split_on_char ',' (CDebug.get_flags ()))))
+
 let accepted_silently f =
   let said = ref false in
   let ppf = Format.err_formatter in
@@ -337,49 +418,30 @@ let accepted_silently f =
   let out, flush = Format.pp_get_formatter_output_functions ppf () in
   let () = Format.pp_set_formatter_output_functions ppf
       (fun _ _ len -> if len > 0 then said := true) ignore in
-  let put_back () = Format.pp_set_formatter_output_functions ppf out flush in
-  (* A message the try left pending is its own, and counts. The put-back runs
-     even where that flush raises ([Out_of_memory]): a formatter left swapped
-     would swallow the rest of the run, the fatal error included. *)
-  let restore () = Util.try_finally (fun () -> Format.pp_print_flush ppf ()) () put_back () in
-  Util.try_finally f () restore () && not !said
-
-(* Holding the try's output back is sound only where the try's copy of a
-   message is not the only one the run would ever print. A component that
-   prints while a term is typed does not break that: the try is abandoned for
-   printing, and the stock check of the cooked body prints its own copies, as
-   a run without the try does (hconstr prints once per [HConstr.of_constr],
-   whose tables are made per call). The VM breaks it. Where a conversion of
-   the try is the first to evaluate a global, its compilation prints under
-   the components vmbytecode ([Vmbytegen]), vmlambda ([Vmlambda]) and
-   vmznative ([Vmznative.pin_of_body], which
-   [Vmbytegen.compile_constant_body] calls), and
-   [Vmsymtable.slot_for_getglobal] caches the slot it built, so the stock
-   check skips that compilation and prints nothing in its place: the try's
-   held-back lines would be the only ones the run ever made.
-
-   So with any of those components on, the stock check runs at once ([check])
-   and the try never runs. [CDebug] exports no lookup of a component by its
-   name (some of the flags themselves are exported, as
-   [Vmbytegen.dump_bytecode_flag] and [Vmlambda.dump_lambda_flag] are, and
-   vmznative's is not), so this reads [CDebug.get_flags], whose documented
-   syntax is the components that are on and the ones that are off with a "-"
-   before each; "all" is the name [-debug] sets, which turns all of them on.
-   Every other component that the rocqchk binary can turn on keeps the try,
-   and a run with one prints what a run without the try prints: hcons prints
-   after each [Constr.hcons] call (kernel/constr.ml:1516), which the stock
-   check makes for itself; hconstr after each [HConstr.of_constr]
-   (kernel/hConstr.ml:546), whose tables are made per call; checker-workers
-   prints the walk's scheduling; checker-summary the step count of the final
-   environment summary ([Check_stat]); misc (lib/cDebug.ml:94) the load path
-   and the detail of a final error; and native-compiler prints nothing at all
-   here, since rocqchk turns the native compiler off ([Coqchk_main],
-   Safe_typing.set_native_compiler false). *)
-let vm_compile_printing = ["all"; "vmbytecode"; "vmlambda"; "vmznative"]
-
-let debug_printing () =
-  List.exists (fun s -> List.exists (String.equal s) vm_compile_printing)
-    (String.split_on_char ',' (CDebug.get_flags ()))
+  (* A message the try left pending is its own, and counts, so the formatter
+     is flushed while it is still swapped; then the functions go back,
+     whatever either ended with, since a formatter left swapped would swallow
+     the rest of the run, the fatal error included. The try's own exception is
+     what the run reports: the flush's is dropped on that path, because what
+     it would have attributed is one line of a run that is ending anyway. An
+     exception from the flush where the try returned is re-raised instead.
+     Both go through [Exninfo], as [CheckLibrary] re-raises [Sys.Break],
+     which carries the info of the raise and, where recording was turned on
+     through [Exninfo.record_backtrace], the raw backtrace too: that is
+     [-d backtrace] ([CDebug.set_flags]), which the list above vouches for,
+     and [-debug] or [-d all], which turn the try off. [-d misc] calls
+     [Printexc.record_backtrace] itself ([Coqchk_main]), which [Exninfo] does
+     not see, so [-d misc] by itself keeps the info alone. *)
+  let ran = match f () with v -> Ok v | exception e -> Error (Exninfo.capture e) in
+  let flushed = match Format.pp_print_flush ppf () with
+    | () -> Ok ()
+    | exception e -> Error (Exninfo.capture e)
+  in
+  Format.pp_set_formatter_output_functions ppf out flush;
+  match ran, flushed with
+  | Error e, _ -> Exninfo.iraise e
+  | Ok _, Error e -> Exninfo.iraise e
+  | Ok accepted, Ok () -> accepted && not !said
 
 (* [env_flag var]: whether the environment variable [var] is set to a
    non-empty value, as [CheckLibrary.cook_cross_check_on] reads
@@ -550,10 +612,15 @@ let statement_in_block env ctx ty =
 
    This map is injective: each variable has its own [Var], each key its own
    constant ([key_constant]), and [put_back] is its left inverse, which
-   [put_back_check] tests under ROCQCHK_COOK_CROSS_CHECK. Two cooked terms
-   are therefore equal exactly when their images are, which is what makes a
-   silent try stand for a silent stock check where a cast is compared by
-   [leq_constr_univs] ([accepted_silently]). *)
+   [put_back_check] tests under ROCQCHK_COOK_CROSS_CHECK. So equal images
+   come from equal cooked terms, which is one direction only: two cooked
+   terms that [Constr.equal] finds equal can still get different constants,
+   since a key is told apart by its user name as well as its canonical one
+   ([CheckDischargedKeys]). What [accepted_silently] rests on is not that
+   equivalence but what this map leaves alone: it rewrites the block's Rels
+   and the key occurrences alone, into leaves that no cooked term holds, and
+   touches no sort and no universe instance, so where [leq_constr_univs]
+   accepts two images it accepts the two cooked types. *)
 let subst ids n key ~spend ~size =
   let memo = Memo.create ~size mkProp in
   let rec go k c = match kind c with
@@ -992,15 +1059,18 @@ let check env kn sub ci body ty ~stock =
        can extend ([prepare]);
      - without 16 bytes of /dev/urandom, there is no module path for the
        keys' constants ([key_path]);
-     - with vmbytecode, vmlambda, vmznative or all on, a line the try holds
-       back can be the only one the run makes ([debug_printing]).
+     - an entry of the debug flags is on that this check does not vouch for,
+       where a line the try held back could be the only one the run makes
+       ([vouched_entry_only]).
      Otherwise the stock check runs on the cooked body once, unless it
-     accepted the rewritten one. [gate] records, for the test-only trace,
+     accepted the rewritten one and the try wrote nothing
+     ([accepted_silently]).
+     [gate] records, for the test-only trace,
      that a leaf clash ([Leaf_clash]) made it fall back. *)
   let gate = ref false in
   let shared () =
     (typing_flags env).share_reduction && not (rewrite_rules_allowed env) && n > 0
-    && not (debug_printing ()) && List.is_empty sub && List.is_empty (named_context env)
+    && List.is_empty sub && List.is_empty (named_context env)
     && match Lazy.force key_path with
     | None -> false
     | Some path ->
@@ -1014,7 +1084,7 @@ let check env kn sub ci body ty ~stock =
            says why it accepts only what the stock check accepts). *)
         Option.has_some (attempt (fun () -> stock p.env' p.rest' p.concl'))
   in
-  if accepted_silently shared then begin
+  if Lazy.force vouched_entry_only && accepted_silently shared then begin
     if trace_on then Printf.eprintf "rocqchk: the rewritten check accepted %s\n%!" (Constant.to_string kn)
   end
   else begin

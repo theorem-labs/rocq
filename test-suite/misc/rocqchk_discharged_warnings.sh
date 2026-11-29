@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The first two cases are BET-1602's tester's, from the break pass of its
-# finding; the last two are BET-1602's implementer's.
+# finding, and they stay as it wrote them; every case after the loop over the
+# modes below is BET-1602's implementer's.
 #
 # rocqchk checks an opaque proof made inside sections in its discharged form,
 # and first tries it with some applications of section constants bound
@@ -35,6 +36,12 @@
 # A check of L is the lines between "checking cst:<L>" and the next
 # "checking cst:" line, or the end, in rocqchk -j 1's output.
 set -eu
+
+# The cache case below reads what the VM's compilation of a global prints, and
+# ROCQ_VM_INLINE=0 makes Vmsymtable.compile_again return before it compiles
+# one, so the case would fail on correct code. The sibling tests clear the
+# variables they depend on the same way.
+unset ROCQ_VM_INLINE
 
 . misc/rocqchk_forge_common.bash
 
@@ -197,25 +204,26 @@ else
 fi
 
 # Each name of the rule, not one of them. With vmbytecode, vmlambda or
-# vmznative on, the try must not run at all, and -debug sets all of them.
-# Holding the try's output back is sound only where its copy of a message is
-# not the only one the run would print, and the VM breaks that: a conversion
-# of the try can be the first to evaluate a global, whose compilation prints
-# under those three components, and the slot it caches then stops the stock
-# check printing the same lines. Other components keep the try, which is
-# abandoned for printing, and then the stock check prints its own copies. M1
-# is the body the try accepts above, so under each of these its trace line
-# must say the stock check ran, and a list that lost one name fails here.
-for dbg in "-d vmbytecode" "-d vmlambda" "-d vmznative" "-debug"; do
-  # shellcheck disable=SC2086
-  ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk $dbg -j 1 "${mode_argv[@]}" > "$d/a-debug.log" 2>&1 \
-    || { echo "FAILURE: rocqchk refused the file whose try accepts, with $dbg:"; tail -20 "$d/a-debug.log"; exit 1; }
+# vmznative on, the try must not run at all. Holding the try's output back is
+# sound only where its copy of a message is not the only one the run would
+# print, and the VM breaks that: a conversion of the try can be the first to
+# evaluate a global, whose compilation prints under those three components,
+# and the slot it caches then stops the stock check printing the same lines.
+# M1 is the body the try accepts above, so under each of the three its trace
+# line must say the stock check ran, and a rule that lost one of the names
+# fails here. -debug is not among them: it turns on every component, so the
+# rule stops the try at the "all" entry of CDebug.get_flags before it reads a
+# name, but the try would also be abandoned for printing there (hconstr prints
+# inside it) with no rule at all, so such a run proves nothing.
+for c in vmbytecode vmlambda vmznative; do
+  ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -d "$c" -j 1 "${mode_argv[@]}" > "$d/a-debug.log" 2>&1 \
+    || { echo "FAILURE: rocqchk refused the file whose try accepts, with -d $c:"; cat "$d/a-debug.log"; exit 1; }
   if ! grep -q 'the stock check ran for A.Lib.M1' "$d/a-debug.log"; then
-    echo "FAILURE: with $dbg the try still decided A.Lib.M1, so a line the VM's compilation printed inside the try can be the only one the run made:"
+    echo "FAILURE: with -d $c the try still decided A.Lib.M1, so a line the VM's compilation printed inside the try can be the only one the run made:"
     grep 'rocqchk: the' "$d/a-debug.log" || true
     status=1
   else
-    echo "  $dbg: the trace names A.Lib.M1 as taking the stock check"
+    echo "  -d $c: the trace names A.Lib.M1 as taking the stock check"
   fi
 done
 
@@ -241,33 +249,45 @@ if [ "$a1" != 4 ] || [ "$aj" != 4 ]; then
 else
   echo "  a worker (-j 2): the run prints the warning 4 times, as at -j 1"
 fi
+# The forged pair at -j 2, counted the same way, by the run. Each of those
+# files holds one lemma whose body carries a cast, so its run prints the
+# warning once.
 mode_args grader "$d/B" G
 must_accept "$d/bj.log" "FAILURE: rocqchk (-j 2) refused Bad: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
-wb=$(warnings "$d/bj.log" G.Lib.L)
+wb=$(all_warnings "$d/bj.log")
 mode_args grader "$d/R" G
 must_refuse "$d/rj.log" 'Type error: ActualType' \
   "FAILURE: rocqchk (-j 2) accepted the forgery: rocqchk ${mode_argv[*]}" \
   "FAILURE: rocqchk (-j 2) refused the forgery without ActualType: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
-wr=$(warnings "$d/rj.log" G.Lib.L)
+wr=$(all_warnings "$d/rj.log")
 if [ "$wb" != 1 ] || [ "$wr" != 1 ]; then
-  echo "FAILURE: at -j 2 rocqchk printed the native-compiler warning $wr times checking the forged G.Lib.L and $wb times checking Bad's G.Lib.L, where each must print it once:"
+  echo "FAILURE: at -j 2 the forged file's run printed the native-compiler warning $wr times and Bad's $wb times, where each run must print it once:"
   cat "$d/rj.log"
   status=1
 else
-  echo "  a worker (-j 2): 1 warning for the forged L, as for Bad's L"
+  echo "  a worker (-j 2): the forged file's run prints the warning once, as Bad's does"
 fi
 
 # The cache path itself, which is the case the cross-family reader found: a
 # try whose conversion is the first to compile a global for the VM. Each file
-# holds a fixpoint g, which the VM compiles rather than inlines, and a lemma
-# whose body casts through g with a VM cast, so that checking it compiles g
-# once. K's lemma also has a chain, k2 := k0 + k0, so the try decides it; NK's
-# has no key, so no try runs. Under vmznative the compilation of a body names
-# its constant, so the two runs can be compared: each must name g the same
-# number of times, and not nil. Without the rule that turns the try off here,
-# K's try would compile g, its line would be held back, and the slot it cached
-# would stop the stock check compiling g again, so K would name g fewer times
-# than NK.
+# holds a fixpoint g, which the VM compiles rather than inlines, and a lemma N
+# whose body casts through g with a VM cast whose two types the conversion
+# cannot answer by itself, so that checking N evaluates g and the VM compiles
+# it there. K's lemma also has a chain, k2 := k0 + k0, so the try would decide
+# it with no unvouched debug entry on; NK's has no key, so no try runs for it.
+# Both runs below pass -d vmznative, which is unvouched, so neither file's N is
+# decided by a try here: that is the point, since the count must be the same.
+#
+# The count is of the lines the VM's compilation prints inside N's own check.
+# The cached path compiles with no name (compile_again calls
+# compile_constant_body without ?name, kernel/vmsymtable.ml), so its line reads
+# "<anonymous>", and g's own declaration-time compilation, which names g, is
+# printed before N is reached and happens once per run whatever the try does:
+# a count of the named line alone would be the same in every build and would
+# prove nothing. Each run must print the same number of lines in N's segment,
+# and not nil. Without the rule that turns the try off under vmznative, K's
+# try compiles g, that line is held back, and the slot it cached stops the
+# stock check compiling g again, so K's segment is empty where NK's is not.
 gen_cache() { # <yes|no: with a key>
   local pre='' let=''
   if [ "$1" = yes ]; then
@@ -280,7 +300,7 @@ Fixpoint g (x : nat) : nat := match x with O => O | S y => S (g y) end.
 Section S.
 Variable n : nat.
 $pre
-Lemma N : True. Proof using n. exact (${let}let _ := (I <: (fun _ : nat => True) (g 3)) in I). Qed.
+Lemma N : True. Proof using n. exact (${let}let _ := (I <: (fun x : nat => match x with O => True | S _ => True end) (g 3)) in I). Qed.
 End S.
 EOF
 }
@@ -289,26 +309,29 @@ gen_cache yes > "$d/K/Lib.v"
 gen_cache no > "$d/NK/Lib.v"
 compile "$d/K" K
 compile "$d/NK" K
-# compiled <log>: the lines in which the VM's compilation names this file's g.
-# [Vmznative.pin_of_body] prints "Debug: [vmznative] <constant> interpreted"
-# for a body it compiles, so the tag anchors the count: the walk's own
-# "checking cst:K.Lib.g" line names the same constant and is not a
-# compilation.
-compiled() { grep -c -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$1" || true; }
+# segment <log> <constant>: the lines of <constant>'s own check, by which the
+# lines the VM's compilation printed there are both counted and shown, so that
+# the evidence below is the evidence that was counted
+segment() {
+  awk -v c="  checking cst:$2" '
+    index($0, "  checking cst:") == 1 { p = ($0 == c) }
+    p { print }' "$1"
+}
+compiled() { segment "$1" K.Lib.N | grep -c '\[vmznative\]' || true; }
 for t in K NK; do
   mode_args grader "$d/$t" K
   must_accept "$d/c-$t.log" "FAILURE: rocqchk refused the cache fixture $t: rocqchk ${mode_argv[*]}" -d vmznative -j 1 "${mode_argv[@]}"
 done
 ck=$(compiled "$d/c-K.log"); cnk=$(compiled "$d/c-NK.log")
 if [ "$ck" != "$cnk" ] || [ "$cnk" = 0 ]; then
-  echo "FAILURE: under vmznative the VM's compilation named K.Lib.g $ck times checking the file whose try decides its lemma, and $cnk times checking the one with no key, where the two must be equal and not nil:"
-  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-K.log" | head -5
+  echo "FAILURE: under vmznative the VM compiled $ck times while checking K.Lib.N in the file with a key, and $cnk times in the one with no key, where the two must be equal and not nil:"
+  segment "$d/c-K.log" K.Lib.N | grep '\[vmznative\]' | head -5
   echo "--- the file with no key:"
-  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-NK.log" | head -5
+  segment "$d/c-NK.log" K.Lib.N | grep '\[vmznative\]' | head -5
   status=1
 else
-  echo "  the cache path: the VM's compilation named K.Lib.g $ck times in each run, as these lines show:"
-  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-K.log" | sed 's/^/    with a key: /' | head -3
-  grep -E '\[vmznative\][^A-Za-z]*K\.Lib\.g( |$)' "$d/c-NK.log" | sed 's/^/    with none:  /' | head -3
+  echo "  the cache path: the VM compiled $ck times inside K.Lib.N's own check in each run, as these lines show:"
+  segment "$d/c-K.log" K.Lib.N | grep '\[vmznative\]' | sed 's/^/    with a key: /' | head -3
+  segment "$d/c-NK.log" K.Lib.N | grep '\[vmznative\]' | sed 's/^/    with none:  /' | head -3
 fi
 exit $status
