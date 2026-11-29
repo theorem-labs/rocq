@@ -33,6 +33,24 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     names the module path of those constants; checkDischarged.ml says why
     that suffices.
 
+    The rewritten check is accepted only when it accepted and wrote
+    nothing: anything it writes abandons it and is dropped, and [stock]
+    then runs on the cooked body and writes its own. So what rocqchk prints
+    while it checks a file is what rocqchk without this check prints, with
+    one exception: where the bytecode compiler refuses a body for size, it
+    prints and its slot is still cached, so a rewritten check that is the
+    first to compile such a global holds that line back and nothing prints
+    it again (checkDischarged.ml says where, and what the limits are; a
+    64-bit build is not expected to reach them). checkDischarged.ml also
+    says why a rewritten check that accepts without output otherwise stands
+    for a stock check that prints nothing. With the debug component
+    vmbytecode, vmlambda or vmznative on, or all of them through [-debug],
+    the rewritten check does not run at all, because there a message it held
+    back can be the only one the run would print: the compilation of a
+    global prints under those three, and the slot it caches stops [stock]
+    compiling that global again. Every other component of the rocqchk
+    binary keeps it.
+
     An interrupt or memory exhausted ends it as it ends [stock]. With
     ROCQCHK_COOK_CROSS_CHECK set (test only), raises an anomaly when putting
     the variables and those applications back does not give the cooked
