@@ -30,6 +30,22 @@ let lookup_mind_specif env (kn,tyi) =
     user_err Pp.(str "Inductive.lookup_mind_specif: invalid inductive index");
   (mib, mib.mind_packets.(tyi))
 
+(* The lookups of a name that a .vo file gives: a user part that
+   the environment does not hold, or an index out of the block, is a
+   [Type_errors.NameError], where [lookup_mind_specif] raises an anomaly,
+   a user error or [Invalid_argument]. *)
+let lookup_known_mind_key env mind = match Environ.lookup_mind_key_opt mind env with
+  | Some k -> k
+  | None -> error_name (UnknownInductive mind)
+
+let known_packet mib (_, i as ind) =
+  if i < 0 || i >= Array.length mib.mind_packets then error_name (NoPacket ind);
+  mib.mind_packets.(i)
+
+let lookup_known_mind_specif env (mind, _ as ind) =
+  let mib, _, _ = lookup_known_mind_key env mind in
+  mib, known_packet mib ind
+
 let find_rectype ?evars env c =
   let (t, l) = decompose_app_list (whd_all ?evars env c) in
   match kind t with

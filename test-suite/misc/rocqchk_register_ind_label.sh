@@ -43,7 +43,7 @@ $coqc -noinit -R "$d/forged" RegInd "$d/forged/ClientU.v"
 
 set +e
 
-expected='Fatal Error: User error: RegInd.Lib.B is registered as the primitive inductive type bool, but the registration gives it the canonical name RegInd.Lib.N.B, not RegInd.Lib.B.'
+expected='Fatal Error: Error: "RegInd.Lib.B" is registered as the primitive inductive type bool, but the registration gives it the canonical name "RegInd.Lib.N.B", not "RegInd.Lib.B", in library "RegInd.Lib".'
 fails=0
 for mode in grader default; do
   mode_args "$mode" "$d/honest" RegInd ClientB

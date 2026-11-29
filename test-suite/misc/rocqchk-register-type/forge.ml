@@ -76,34 +76,6 @@
 
 #use "./misc/rocqchk_forge_lib.ml";;
 
-(* The constants that the declarations of a structure name, in its
-   modules, their implementations, module types and functors too; with
-   [~names:cb_inductives], the mutual inductives that they name. A
-   signature is NoFunctor (tag 0) [structure] | MoreFunctor (tag 1) [mbid;
-   module type; signature]; a module, and a module type, has its signature
-   in field 1. *)
-let rec sign_constants ?(names = cb_constants) acc sign =
-  match tag sign with
-  | 0 -> struc_constants ~names acc (field sign 0)
-  | 1 ->
-    sign_constants ~names (sign_constants ~names acc (field (field sign 1) 1)) (field sign 2)
-  | t -> fail "signature tag %d" t
-
-and struc_constants ?(names = cb_constants) acc struc =
-  List.fold_left
-    (fun acc it ->
-      let sfb = item_field it in
-      match tag sfb with
-      | 0 -> List.rev_append (names (field sfb 0)) acc
-      | 3 ->
-        let mb = field sfb 0 in
-        let acc = sign_constants ~names acc (field mb 1) in
-        let i = impl_of mb in
-        if is_block i && tag i = 1 then struc_constants ~names acc (field i 1) else acc
-      | 4 -> sign_constants ~names acc (field (field sfb 0) 1)
-      | _ -> acc)
-    acc (list_of struc)
-
 (* The kernel name, hash included, of [name] in the library: [project] of
    the first name that [names] (struc_constants) lists for a declaration of
    the library and whose [project] prints as [name]. It is taken from the
@@ -130,16 +102,6 @@ let int0 label disk =
   set_root_struc disk (struc_update root label (upd 0 (set 2 (block 1 [| int0 |]))));
   say "forging: %s's body becomes Def (Int 0)" label;
   disk
-
-(* The stored action list of the library. *)
-let retro_of disk =
-  let compiled = field disk 0 in
-  if size compiled <> 7 then fail "compiled_library has %d fields, not 7" (size compiled);
-  field compiled 6
-
-(* [disk] with the action list [retro]; the compiled library is copied, not
-   changed in place. *)
-let with_retro retro disk = upd 0 (set 6 retro) disk
 
 let register name canonical disk =
   let retro = retro_of disk in
@@ -171,15 +133,6 @@ let enum_name what names o =
   let n = to_int o in
   if n < 0 || n >= Array.length names then fail "%s: no value %d" what n;
   names.(n)
-
-(* The (user, canonical) halves of a constant or a mutual inductive: a Same
-   name gives its one name for both. *)
-let halves what m =
-  if Obj.is_int m then fail "%s: expected Same or Dual, found the integer %d" what (to_int m);
-  match tag m, size m with
-  | 0, 1 -> field m 0, field m 0
-  | 1, 2 -> field m 0, field m 1
-  | t, s -> fail "%s: expected Same (tag 0, 1 field) or Dual (tag 1, 2 fields), found tag %d with %d fields" what t s
 
 (* The inductive (mutual inductive, index) of the Register_ind action [a],
    after a check of both layouts. *)
