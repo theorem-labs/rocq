@@ -26,6 +26,18 @@ val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
 
 val check_module : Environ.env -> Names.Cset.t Names.Cmap.t -> Retroknowledge.action list -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t
 
+(** The refusals of [check_module] that name the library it checks.
+    [ModuleTypingRefused]: a module typing error, and when an alias check
+    raised it, the alias: its user name and its canonical name.
+    [UnknownModule]: a module expression names [mp], which the environment
+    does not hold. *)
+exception ModuleTypingRefused of {
+  library : Names.DirPath.t;
+  entry : (Names.KerName.t * Names.KerName.t) option;
+  error : Modops.module_typing_error;
+}
+exception UnknownModule of { library : Names.DirPath.t; mp : Names.ModPath.t }
+
 exception BadConstant of Names.Constant.t * Pp.t
 
 (** The refusal of a stored registration of the primitive inductive type

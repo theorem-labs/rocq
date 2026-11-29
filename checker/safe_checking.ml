@@ -87,6 +87,10 @@ let import senv opac clib digest =
      returns. *)
   let retro = Safe_typing.retroknowledge_of_library clib in
   let env = env_of_library senv clib in
+  (* Before anything reads a resolver of the library: [compile_vm_library]
+     and [Mod_checking.check_module] name its declarations through them. An
+     admitted library ([unsafe_import]) is not walked. *)
+  let () = CheckResolvers.check_resolvers env dp (Safe_typing.module_of_library clib) in
   let vmtab, clib = compile_vm_library env clib in
   let env = Environ.set_vm_library vmtab env in
   let mb = Safe_typing.module_of_library clib in

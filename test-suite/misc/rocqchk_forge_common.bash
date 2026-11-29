@@ -5,8 +5,9 @@
 # rocqchk_repeated_label.sh, rocqchk_section_lets.sh,
 # rocqchk_discharged_warnings.sh, rocqchk_register_ind_canonical.sh,
 # rocqchk_register_ind_label.sh, rocqchk_name_parts.sh,
-# rocqchk_report_names.sh, and of rocqchk_discharged_binnum_stats.sh, which
-# forges nothing and sources it for [mode_args] alone. Each sources it with
+# rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of
+# rocqchk_discharged_binnum_stats.sh, which forges nothing and sources it for
+# [mode_args] alone. Each sources it with
 #
 #   . misc/rocqchk_forge_common.bash
 #
@@ -17,10 +18,15 @@
 # "$BIN"rocqchk. The forgers share misc/rocqchk_forge_lib.ml the same way.
 
 # The refusal the forgeries expect. Upstream's rocqchk prints a module typing
-# error as "Module typing error" (rocq-prover/rocq#22373). 9.2's rocqchk has
-# no printer for it and reports the exception itself,
-# "Modops.ModuleTypingError".
-typing_error="Module typing error|ModuleTypingError"
+# error as "Module typing error" (rocq-prover/rocq#22373); this fork's prints it
+# as "Error: Module typing error: ..." (checker/moduleRefusal.ml, through
+# Coqchk_main.explain_exn), which the substring "Module typing error" matches.
+# Upstream's printer (7084bb54f9) is not an ancestor of 9d6526bb, so a build
+# without the fork's printer does not print that wording: it reports
+# Anomaly "Uncaught exception Modops.ModuleTypingError(_)." instead. So such an
+# anomaly, or any "Uncaught exception" that names Modops.ModuleTypingError, is a
+# regression this pattern no longer accepts.
+typing_error="Module typing error"
 
 # must_accept <log> <message> <rocqchk argument>...: rocqchk, with its output
 # in <log>, must accept the files. If it refuses them, print <message> and
@@ -67,13 +73,16 @@ mode_args() {
 }
 
 # mode_args_libs <mode> <dir> <root> <library>...: mode_args for the
-# libraries named in full (<root>.C3m).
+# libraries named in full (<root>.C3m). In the grader modes each library
+# gets its own -norec: -norec takes one library, and a library named after
+# it without one is checked with its dependencies.
 mode_args_libs() {
-  local mode=$1 dir=$2 root=$3
+  local mode=$1 dir=$2 root=$3 lib norec=()
   shift 3
+  for lib in "$@"; do norec+=(-norec "$lib"); done
   case $mode in
-    grader) mode_argv=(-o -bytecode-compiler yes -R "$dir" "$root" -norec "$@") ;;
-    grader-novm) mode_argv=(-o -bytecode-compiler no -R "$dir" "$root" -norec "$@") ;;
+    grader) mode_argv=(-o -bytecode-compiler yes -R "$dir" "$root" "${norec[@]}") ;;
+    grader-novm) mode_argv=(-o -bytecode-compiler no -R "$dir" "$root" "${norec[@]}") ;;
     default) mode_argv=(-R "$dir" "$root" "$@") ;;
     default-vm) mode_argv=(-bytecode-compiler yes -R "$dir" "$root" "$@") ;;
   esac
@@ -289,11 +298,11 @@ ill() {
 }
 
 # recarg_text <inductive> <label> <label's canonical> <environment's
-# canonical> <library>: RecargLabel's message at the head,
-# for an inductive whose canonical part is its user part.
+# canonical> <library> [<inductive's canonical>]: RecargLabel's message at
+# the head. The inductive's canonical part defaults to its user part.
 recarg_text() {
   printf 'Error: the recursive-argument tree of "%s" (canonical part "%s") in library "%s" names "%s" with the canonical part "%s", where the environment gives "%s".' \
-    "$1" "$1" "$5" "$2" "$3" "$4"
+    "$1" "${6:-$1}" "$5" "$2" "$3" "$4"
 }
 
 # family <fam> <root> <file>...: copy the sources $src/<fam>/<file> to

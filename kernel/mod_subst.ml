@@ -261,6 +261,15 @@ let drop_inline_bodies resolver =
   in
   Deltamap.map_kn drop resolver
 
+(* The entries that rename: an [Inline] hint gives its key no other name
+   ([kn_of_delta]). *)
+let fold_delta_resolver fmp fkn resolver accu =
+  let fkn kn hint accu = match hint with
+    | Equiv kn' -> fkn kn kn' accu
+    | Inline _ -> accu
+  in
+  Deltamap.fold fmp fkn resolver accu
+
 let map_mbid_flat mbid mp resolve =
   let () = assert (ModPath.equal mp (Deltamap.root resolve)) in
   Umap.add_mbi mbid resolve Umap.empty

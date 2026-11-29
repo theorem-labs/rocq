@@ -525,7 +525,13 @@ let check_constant_alias env cst cb =
         error_signature_mismatch [] (KerName.label user) (NotConvertibleBodyField None)
     in
     let target = Constant.make1 canonical in
-    let target_body = Environ.lookup_constant target env in
+    (* An enclosing module's resolver can name a target that is not, or not
+       yet, in the environment: refuse it instead of failing on an anomaly. *)
+    let target_body = match Environ.lookup_constant_opt target env with
+      | Some target_body -> target_body
+      | None ->
+        error_signature_mismatch [] (KerName.label user) (NotConvertibleBodyField None)
+    in
     (* An honest alias is a field that [Modops.strengthen_const] turned
        into [Def target], whatever the target's own body: a parameter, an
        opaque constant, a primitive operator or a symbol. Strengthen the
@@ -553,17 +559,34 @@ let check_constant_alias env cst cb =
     in
     ()
 
-let check_inductive_alias env mind mib =
+(* The part of [check_inductive_alias] that reads no declaration: the labels,
+   and the presence of the target. It runs no conversion, so it can run on a
+   block that is not typed yet. It returns the target the block must compare
+   with ([check_inductive_alias]), or [None] when the names agree. *)
+let check_inductive_alias_name env mind =
   let user = MutInd.user mind in
   let canonical = MutInd.canonical mind in
-  if KerName.equal user canonical then ()
-  else
-    let () =
-      if not (same_label user canonical) then
-        error_signature_mismatch [] (KerName.label user)
-          (NotEqualInductiveAliases (mind, MutInd.make1 canonical))
-    in
+  if KerName.equal user canonical then None
+  else begin
+    if not (same_label user canonical) then
+      error_signature_mismatch [] (KerName.label user)
+        (NotEqualInductiveAliases (mind, MutInd.make1 canonical));
     let target = MutInd.make1 canonical in
+    (* An enclosing module's resolver can name a target that is not, or not
+       yet, in the environment: refuse it instead of failing on an anomaly. *)
+    if not (Environ.mem_mind target env) then
+      error_signature_mismatch [] (KerName.label user)
+        (NotEqualInductiveAliases (mind, target));
+    Some target
+  end
+
+(* Compare the block [mib] of the alias [mind] with [target], the target that
+   [check_inductive_alias_name] returned: the names agree when it is [None]. *)
+let check_inductive_alias env mind mib = function
+  | None -> ()
+  | Some target ->
+    let user = MutInd.user mind in
+    let canonical = MutInd.canonical mind in
     let target_body = Environ.lookup_mind target env in
     (* The labels are equal: [check_inductive] compares [user], which is
        [KerName.make user_mp target_label], and [add_kn_delta_resolver]
@@ -581,6 +604,26 @@ let check_inductive_alias env mind mib =
         target_resolver user_resolver
     in
     ()
+
+exception AliasMismatch of KerName.t * KerName.t * module_typing_error
+
+(* The alias checks as their callers see them: a refusal names the alias it
+   refuses, its user and its canonical name, for rocqchk's message
+   (checker/moduleRefusal.ml). *)
+let as_alias_mismatch user canonical f =
+  try f () with ModuleTypingError e -> raise (AliasMismatch (user, canonical, e))
+
+let check_constant_alias env cst cb =
+  as_alias_mismatch (Constant.user cst) (Constant.canonical cst)
+    (fun () -> check_constant_alias env cst cb)
+
+let check_inductive_alias env mind mib target =
+  as_alias_mismatch (MutInd.user mind) (MutInd.canonical mind)
+    (fun () -> check_inductive_alias env mind mib target)
+
+let check_inductive_alias_name env mind =
+  as_alias_mismatch (MutInd.user mind) (MutInd.canonical mind)
+    (fun () -> check_inductive_alias_name env mind)
 
 (* A rewrite-rule block of the signature is accepted only when the
    implementation has a block with the same label that is equal to it once

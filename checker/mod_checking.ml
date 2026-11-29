@@ -553,10 +553,14 @@ let check_rewrite_rules_body env lab rrb =
     we need to expand it before checking it is indeed a subtype of [mod_type].
     Fortunately, [mod_expr] cannot contain any [MEwith]. *)
 
+(* The module path of a module expression that the environment does not
+   hold, as the target of a module alias: the last [check_module] below
+   refuses the library with it ([UnknownModule]). *)
+exception Unknown_module of ModPath.t
+
 let lookup_module mp env =
   try Environ.lookup_module mp env
-  with Not_found ->
-    failwith ("Unknown module: "^ModPath.to_string mp)
+  with Not_found -> raise (Unknown_module mp)
 
 let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
 
@@ -596,7 +600,9 @@ let check_nested_resolver env res mp mb =
       let kn = KerName.make mp lab in
       let can = Mod_subst.kn_of_delta res kn in
       if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
-        Subtyping.check_inductive_alias env (MutInd.make kn can) mib
+        let mind = MutInd.make kn can in
+        Subtyping.check_inductive_alias env mind mib
+          (Subtyping.check_inductive_alias_name env mind)
     | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
     | SFBmodtype _ | SFBrules _ -> ()
   in
@@ -828,6 +834,16 @@ and check_structure_field env st mp lab res = function
   | SFBmind mib ->
       let kn = KerName.make mp lab in
       let kn = Mod_subst.mind_of_delta_kn res kn in
+      (* Before the check of the block, the part of the alias check that
+         reads no body: a resolver entry that makes the block an alias with
+         another label, or of a target that the environment does not hold, is
+         refused as that entry. [CheckInductive.check_inductive] reads the
+         names that the block stores against [kn], and would report such an
+         entry as an error of the block. The comparison of the block with its
+         target runs conversions on the block's terms, which can run forever
+         on terms that are not typed, so it waits for [check_inductive] to
+         type them: [check_inductive_alias] below. *)
+      let target = Subtyping.check_inductive_alias_name env kn in
       let () =
         let indices_matter = (Environ.typing_flags env).indices_matter in
         Check_stat.record_inductive ~indices_matter kn mib
@@ -842,7 +858,7 @@ and check_structure_field env st mp lab res = function
         retro, st
       in
       let env' = CheckInductive.check_inductive env kn mib retro in
-      let () = Subtyping.check_inductive_alias env kn mib in
+      let () = Subtyping.check_inductive_alias env kn mib target in
       (* [check_inductive] checked the registration, which the types of
          primitive operators may name. *)
       let env' = match retro with
@@ -1041,3 +1057,22 @@ let check_module env opac retro mp mb =
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
     (fun () -> check_module env opac retro mp mb)
     ()
+
+exception ModuleTypingRefused of {
+  library : DirPath.t;
+  entry : (KerName.t * KerName.t) option;
+  error : Modops.module_typing_error;
+}
+
+exception UnknownModule of { library : DirPath.t; mp : ModPath.t }
+
+(* The refusals of a library's modules name the library, [mp]'s
+   ([Safe_checking.import]), and for an alias check the alias it refused. *)
+let check_module env opac retro mp mb =
+  let library = ModPath.dp mp in
+  try check_module env opac retro mp mb with
+  | Subtyping.AliasMismatch (user, canonical, error) ->
+    raise (ModuleTypingRefused { library; entry = Some (user, canonical); error })
+  | Modops.ModuleTypingError error ->
+    raise (ModuleTypingRefused { library; entry = None; error })
+  | Unknown_module mp -> raise (UnknownModule { library; mp })

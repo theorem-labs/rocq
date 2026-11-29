@@ -499,6 +499,18 @@ let rec explain_exn = function
     hov 0 (str "Worker process " ++ int pid ++ spc () ++ status ++ spc () ++
            str "while checking " ++ CheckWorkers.pr_batch batch ++ str ".")
 
+  | Mod_checking.ModuleTypingRefused { library; entry; error } ->
+    ModuleRefusal.typing_refused library entry error
+  (* The check of a library's modules raises
+     [Mod_checking.ModuleTypingRefused] (the arm above), not this one, and no
+     other path of rocqchk is known to raise [ModuleTypingError]. This arm is
+     a defensive printer: such an error prints as a refusal, not as an
+     anomaly. *)
+  | Modops.ModuleTypingError e -> ModuleRefusal.typing e
+  | Mod_checking.UnknownModule { library; mp } -> ModuleRefusal.unknown_module library mp
+  | CheckResolvers.UnjustifiedEntry { library; owner; why } ->
+    ModuleRefusal.unjustified library owner why
+
   | Assert_failure (s,b,e) ->
       hov 0 (anomaly_string () ++ str "assert failure" ++ spc () ++
                (if s = "" then mt ()

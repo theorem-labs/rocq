@@ -5,8 +5,9 @@
    misc/rocqchk_functor_loop_summary.sh,
    misc/rocqchk_walk_stop_summary.sh, misc/rocqchk_repeated_label.sh,
    misc/rocqchk_section_lets.sh, misc/rocqchk_register_ind_canonical.sh,
-   misc/rocqchk_register_ind_label.sh, misc/rocqchk_name_parts.sh and
-   misc/rocqchk_report_names.sh share:
+   misc/rocqchk_register_ind_label.sh, misc/rocqchk_name_parts.sh,
+   misc/rocqchk_report_names.sh and misc/rocqchk_resolver_entries.sh (its
+   forge.ml and count.ml) share:
    reading and writing the segments of a .vo file, copy-on-write edits of
    its values, the names that its terms hold, the declarations of its
    modules, module types and functors, the delta resolver's maps, and the
@@ -300,6 +301,45 @@ let name_of user canonical = if user == canonical then block 0 [| user |] else d
 (* A copy of the kernel name [kn] with the stored hash [h]. *)
 let with_hash h kn = set 2 (Obj.repr h) kn
 
+(* The module path MPdot (mp, label). *)
+let mp_dot mp label = block 2 [| mp; Obj.repr label |]
+
+(* The hashes of kernel/names.ml, with Hashset.Combine's combine and
+   combinesmall (clib/hashset.ml): Id.hash is CString.hash (clib/cString.ml,
+   the characters' codes folded as accu * 19 + c, not the standard
+   library's String.hash), Int.hash keeps the low 30 bits, DirPath.hash
+   folds its identifiers in their stored order (innermost first),
+   MBId.hash combines the number, the identifier and the dirpath,
+   ModPath.hash tags MPfile 1, MPbound 2 and MPdot 3, and KerName.make
+   stores the hash of its module path and label, truncated to 30 bits. *)
+let hash_combine x y = (x * 65599) + y
+let hash_combinesmall x y = (7 * x) + y
+
+let id_hash s =
+  let h = ref 0 in
+  String.iter (fun c -> h := (!h * 19) + Char.code c) s;
+  !h
+
+let dp_hash dp =
+  List.fold_left (fun accu id -> hash_combine (id_hash (to_str id)) accu) 0 (list_of dp)
+
+let rec mp_hash mp =
+  match tag mp with
+  | 0 -> hash_combinesmall 1 (dp_hash (field mp 0))
+  | 1 ->
+    let mbid = field mp 0 in
+    hash_combinesmall 2
+      (hash_combine (to_int (field mbid 0) land 0x3FFFFFFF)
+         (hash_combine (id_hash (to_str (field mbid 1))) (dp_hash (field mbid 2))))
+  | 2 -> hash_combinesmall 3 (hash_combine (mp_hash (field mp 0)) (id_hash (to_str (field mp 1))))
+  | t -> fail "module path with tag %d" t
+
+(* The hash KerName.make stores for the name [mp].[label]. *)
+let kn_refhash mp label = hash_combine (mp_hash mp) (id_hash label) land 0x3FFFFFFF
+
+(* The kernel name [mp].[label], with the hash KerName.make gives it. *)
+let kn_make mp label = block 0 [| mp; Obj.repr label; Obj.repr (kn_refhash mp label) |]
+
 (* Names as rocqchk prints them (kernel/names.ml): DirPath.to_string, which
    prints the empty path as <>; ModPath.to_string, where a bound module path
    prints as MBId.to_string, its dirpath (uniq_ident field 2), a dot and its
@@ -320,12 +360,15 @@ let rocq_kn_to_string kn = rocq_mp_to_string (kn_mp kn) ^ "." ^ kn_label kn
    String.escaped. *)
 let quote s = "\"" ^ String.escaped s ^ "\""
 
+(* A kernel name and a module path as rocqchk prints and quotes them. *)
+let kn_s kn = quote (rocq_kn_to_string kn)
+let mp_s mp = quote (rocq_mp_to_string mp)
+
 (* The user and canonical halves of a constant or mutual inductive name as
    rocqchk prints and quotes them. *)
 let show_name n =
   let user, canonical = halves "the leaf's name" n in
-  Printf.sprintf "user=%s canonical=%s" (quote (rocq_kn_to_string user))
-    (quote (rocq_kn_to_string canonical))
+  Printf.sprintf "user=%s canonical=%s" (kn_s user) (kn_s canonical)
 (* ModPath.compare (kernel/names.ml): two dot paths by their labels first;
    a file path before a bound one, a bound one before a dot path. A dirpath
    is a list of identifiers, compared as DirPath.compare does
@@ -778,6 +821,25 @@ let resolver_update ?(impl = false) struc name f =
           sfb
       | t, _ -> fail "field %s (tag %d) has no such delta resolver" name t)
 
+(* The field [name] of [struc], a functor, with the delta resolver of its
+   first parameter's type (the module_type_body in field 1 of its
+   MoreFunctor signature) replaced by [f] of it. *)
+let param_resolver_update struc name f =
+  struc_update struc name (fun sfb ->
+      expect ~size:1 ("field " ^ name ^ " (a module)") 3 sfb;
+      upd 0
+        (upd 1 (fun sign ->
+             expect ~size:3 (name ^ "'s signature (MoreFunctor)") 1 sign;
+             upd 1 (upd 3 f) sign))
+        sfb)
+
+(* [disk] with the delta resolver of the library's root module replaced by
+   [f] of it; the compiled library is changed in place, as set_root_struc
+   does. *)
+let set_root_resolver disk f =
+  let compiled = field disk 0 in
+  Obj.set_field compiled 1 (upd 3 f (field compiled 1))
+
 (* {1 Terms and names of a declaration} *)
 
 (* The index, in the library's table of opaque proofs, of the proof of the
@@ -1003,6 +1065,49 @@ let add_equiv reso user canonical = upd 2 (hmap_add user (block 1 [| canonical |
 (* The resolver [reso] with the module-path entry [mp] -> [target] (its
    field 1, a ModPath.Map). *)
 let add_mp_equiv reso mp target = upd 1 (map_add mp_compare mp target) reso
+
+(* [f key data] for each binding of the standard library's map [m], in
+   increasing order. *)
+let rec map_iter f m =
+  if is_block m then begin
+    map_iter f (field m 0);
+    f (field m 1) (field m 2);
+    map_iter f (field m 3)
+  end
+
+(* [f kn hint] for each binding of an HMap of kernel names (an Int.Map of
+   KerName.Maps), bucket by bucket. *)
+let hmap_iter f hmap = map_iter (fun _ bucket -> map_iter f bucket) hmap
+
+(* HMap.find: the bucket of the name's stored hash, then the name. *)
+let hmap_find kn hmap =
+  match map_find int_compare (Obj.repr (kn_hash kn)) hmap with
+  | Some bucket -> map_find kn_compare kn bucket
+  | None -> None
+
+(* Mod_subst.find_prefix: the image of [mp] under the module-path entries
+   of [reso], through its longest prefix that has one; [mp] when none
+   does. *)
+let reso_find_prefix reso mp =
+  let mm = field reso 1 in
+  let rec sub mp =
+    match map_find mp_compare mp mm with
+    | Some v -> v
+    | None -> if tag mp = 2 then mp_dot (sub (field mp 0)) (to_str (field mp 1)) else raise Not_found
+  in
+  try sub mp with Not_found -> mp
+
+(* Mod_subst.kn_of_delta: the canonical name that [reso] gives [kn], its
+   Equiv entry's target (an Equiv hint is tag 1 [kn], an Inline hint tag 0
+   [level; term option]), else [kn] under find_prefix of its module
+   path. *)
+let reso_kn_of_delta reso kn =
+  match hmap_find kn (field reso 2) with
+  | Some hint when tag hint = 1 -> field hint 0
+  | Some _ | None ->
+    let mp = kn_mp kn in
+    let mp' = reso_find_prefix reso mp in
+    if mp' == mp then kn else kn_make mp' (kn_label kn)
 
 (* {1 The command client} *)
 
