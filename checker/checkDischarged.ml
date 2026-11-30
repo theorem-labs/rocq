@@ -353,9 +353,11 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
 
    The swap is this process's own: rocqchk runs no thread, its one signal
    handler only writes to a pipe, or outside a worker sets a flag
-   ([CheckWorkers]), and each try restores
-   the functions it found, so it nests inside [CheckWorkers.hold_on]'s swap
-   of the same formatter ([CheckLibrary]'s walk). [stock] of the cooked
+   ([CheckWorkers]), and each try restores the functions it found on every
+   exit from its capture, an exception included, outside a window that
+   [Util.protect_state] leaves open ([accepted_silently] says which), so it
+   nests inside [CheckWorkers.hold_on]'s swap of the same formatter
+   ([CheckLibrary]'s walk). [stock] of the cooked
    body runs after this returns ([check]), outside the swap. The test-only
    trace prints after the decision, outside the swap. [put_back_check] makes
    no message of its own: a difference is an anomaly, which the exception
@@ -501,34 +503,71 @@ let capture_test_at p = match capture_raise with
 let accepted_silently f =
   let said = ref false in
   let ppf = Format.err_formatter in
+  let flushed = ref false in
   let () = Format.pp_print_flush ppf () in
-  let out, flush = Format.pp_get_formatter_output_functions ppf () in
-  let () = Format.pp_set_formatter_output_functions ppf
-      (fun _ _ len -> if len > 0 then said := true) ignore in
-  let () = capture_test_at At_entry in
-  (* A message the try left pending is its own, and counts, so the formatter
-     is flushed while it is still swapped; then the functions go back,
-     whatever either ended with, since a formatter left swapped would swallow
-     the rest of the run, the fatal error included. The try's own exception is
-     what the run reports: the flush's is dropped on that path, because what
-     it would have attributed is one line of a run that is ending anyway. An
-     exception from the flush where the try returned is re-raised instead.
-     Both go through [Exninfo], as [CheckLibrary] re-raises [Sys.Break],
-     which carries the info of the raise and, where recording was turned on
-     through [Exninfo.record_backtrace], the raw backtrace too: that is
-     [-d backtrace] ([CDebug.set_flags]), which the list above vouches for,
-     and [-debug] or [-d all], which turn the try off. [-d misc] calls
+  (* The capture runs through [Util.protect_state]. [freeze] reads the
+     output functions that the capture finds and changes nothing. The scope
+     swaps them as its first act, so an exception that arrives before the
+     scope starts leaves nothing swapped; it runs the try, then flushes the
+     formatter while it is still swapped, since a message the try left
+     pending is its own, and counts. [unfreeze] restores the functions
+     [freeze] read on every exit from the scope, an exception included,
+     since a formatter left swapped would swallow the rest of the run, the
+     fatal error included. Where the scope's flush did not complete,
+     [unfreeze] first flushes while still swapped, so that text the try left
+     pending is dropped rather than written through the functions it
+     restores. It drops any exception of that flush, since the capture then
+     ends with an exception anyway (the one that leaves the scope, or the
+     try's or the scope's flush's, which is raised again below), and so it
+     raises nothing of its own.
+
+     [Util.protect_state] blocks none of the asynchronous exceptions that can
+     reach rocqchk (memory exhausted, a stack overflow): where clib/dune
+     selects clib/memprof_coq.std.ml, without the optional package
+     memprof-limits, it is [Fun.protect], and where it selects
+     clib/memprof_coq.memprof.ml it is [Memprof_limits.Masking.with_resource],
+     whose masking covers only the interrupts that memprof-limits' own
+     callbacks raise (its documentation, "Limitations"). So a window stays
+     open in either build. Where it is [Fun.protect] (OCaml's fun.ml), an
+     asynchronous exception that arrives after the scope has ended, by a
+     return or a raise, and before [unfreeze] runs leaves as itself, and one
+     that arrives in [unfreeze] outside its handler, at the call that
+     restores the functions, leaves as [Fun.Finally_raised]; either way the
+     functions can stay swapped. ROCQCHK_CAPTURE_RAISE has no point there.
+
+     The try's own exception is what the run reports: the flush's is dropped
+     on that path, because what it would have attributed is one line of a
+     run that is ending anyway. An exception from the flush where the try
+     returned is re-raised instead. Both go through [Exninfo], as
+     [CheckLibrary] re-raises [Sys.Break], which carries the info of the
+     raise and, where recording was turned on through
+     [Exninfo.record_backtrace], the raw backtrace too: that is [-d backtrace]
+     ([CDebug.set_flags]), which [keeps_the_try] vouches for, and [-debug] or
+     [-d all], which turn the try off. [-d misc] calls
      [Printexc.record_backtrace] itself ([Coqchk_main]), which [Exninfo] does
      not see, so [-d misc] by itself keeps the info alone. *)
-  let ran = match capture_test_at At_try; f () with v -> Ok v | exception e -> Error (Exninfo.capture e) in
-  let () = capture_test_at At_tried in
-  let flushed = match capture_test_at At_flush; Format.pp_print_flush ppf () with
-    | () -> Ok ()
-    | exception e -> Error (Exninfo.capture e)
+  let freeze () = Format.pp_get_formatter_output_functions ppf () in
+  let unfreeze (out, flush) =
+    if not !flushed then (try Format.pp_print_flush ppf () with _ -> ());
+    Format.pp_set_formatter_output_functions ppf out flush
   in
-  let () = capture_test_at At_exit in
-  Format.pp_set_formatter_output_functions ppf out flush;
-  match ran, flushed with
+  let ran, flush_result = Util.protect_state ~freeze ~unfreeze ~scope:(fun () ->
+      Format.pp_set_formatter_output_functions ppf
+        (fun _ _ len -> if len > 0 then said := true) ignore;
+      capture_test_at At_entry;
+      let ran = match capture_test_at At_try; f () with
+        | v -> Ok v
+        | exception e -> Error (Exninfo.capture e)
+      in
+      capture_test_at At_tried;
+      let flush_result = match capture_test_at At_flush; Format.pp_print_flush ppf () with
+        | () -> flushed := true; Ok ()
+        | exception e -> Error (Exninfo.capture e)
+      in
+      capture_test_at At_exit;
+      ran, flush_result)
+  in
+  match ran, flush_result with
   | Error e, _ -> Exninfo.iraise e
   | Ok _, Error e -> Exninfo.iraise e
   | Ok accepted, Ok () -> accepted && not !said

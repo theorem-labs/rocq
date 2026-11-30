@@ -85,10 +85,11 @@ val accepted_silently : (unit -> bool) -> bool
 (** [accepted_silently f] runs [f] with the output functions of
     [Format.err_formatter] swapped for ones that only note whether a
     character was written, flushes what [f] left pending while they are
-    swapped, and restores the functions it found. It is true when [f]
-    returned true and wrote nothing, false when [f] returned false or wrote;
-    an exception of [f] is raised again in preference to one of that flush,
-    which is raised where [f] returned.
+    swapped, and restores the functions it found on every exit, an
+    exception included, outside a window that checkDischarged.ml names. It
+    is true when [f] returned true and wrote nothing, false when [f]
+    returned false or wrote; an exception of [f] is raised again in
+    preference to one of that flush, which is raised where [f] returned.
     Exported for the unit test of that restore
     (test-suite/unit-tests/checker/checkDischarged_capture_test.ml); [check]
     is its one caller in rocqchk. *)
