@@ -8,7 +8,7 @@
 # checker/checkDischargedKeys.ml: unfold, find_keys). When the check with
 # the bindings does not accept, or on any mismatch, it runs the check
 # without them. The binding must not change a verdict. A review of the
-# design (dispatch://BET-1602/artifact/fix-soundness-review-md) lists 11
+# design lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
 # R, a forged file that it refuses. This test holds those pairs, so it
 # passes on the checker without the binding (with
@@ -59,7 +59,7 @@
 # (misc/rocqchk_forge_common.bash): as a grader runs rocqchk and with the
 # default options, with ROCQCHK_COOK_CROSS_CHECK set. Where the verdict of
 # rocqchk without the binding rests on the leaf sharing of its typing
-# (kernel/hConstr.ml: eq_leaf, which BET-610 is to fix), the test checks
+# (kernel/hConstr.ml: eq_leaf, which compares user names), the test checks
 # the path, not only the verdict: with ROCQCHK_DISCHARGED_TRACE set, the
 # checker prints which check decided each opaque proof
 # (checker/checkDischarged.mli), and check_path asserts that the A takes
@@ -104,8 +104,9 @@
 #      eq_leaf), so a forged c after a d is typed as that d, whose value is
 #      c's, and 07e45e36 accepts such a file. R3d ("user", constant 3) is
 #      that file: the c of A3m's @eq_refl nat c, after the d of d = d, named
-#      d. Its verdict is that of rocqchk without the binding, which the fix
-#      of BET-610 makes a refusal (IllFormedConstant): the test checks that
+#      d. Its verdict is that of rocqchk without the binding, which is a
+#      refusal (IllFormedConstant) where eq_leaf compares canonical names:
+#      the test checks that
 #      it is accepted or refused so, and that the stock check decides A3m
 #      in R3c and R3d (check_path), where it checks A3m with the bindings in
 #      Good.
@@ -169,15 +170,16 @@
 #      summary is the one rocqchk without the binding prints, at -j 1 and at
 #      -j 2 (where the check runs in a worker).
 # Beyond the review's conditions:
-#  (12) C12, the shape of the cross-family review of the change
-#      (dispatch://BET-1602, R5): D : Type := nat and C : Type := bool
+#  (12) C12, a shape where the named block is typed apart from the body:
+#      D : Type := nat and C : Type := bool
 #      before the section, Variables a : D and b : C, k0 : C := b,
 #      k2 : bool := andb k0 k0, and L : True, using every variable, proved
 #      with let _ : k2 = k2 := eq_refl; L binds k2 b and k0 b. R12 ("ctx"):
 #      in L's cooking information, the C of b's type is named D by its user
 #      name. rocqchk's typing of the cooked body shares that constant with
 #      the D of a's type, before it, and refuses k2 b with b : D
-#      (CantApplyBadType; IllFormedConstant once BET-610 is fixed). A check
+#      (CantApplyBadType; IllFormedConstant where HConstr.eq_leaf compares
+#      canonical names). A check
 #      that typed the named block apart and then read b's type as it is,
 #      where conversion compares canonical names, would accept R12, as
 #      eb190005 does; the leaf gate (checker/checkDischarged.ml) makes the
@@ -191,7 +193,8 @@
 #      k2 n, and which it so compared with that constant as equal. rocqchk's
 #      typing of the statement shares it with the first W, and the stock
 #      check of L compares k2 n with it, by unfolding: ActualType
-#      (IllFormedConstant once BET-610 is fixed). The keys' constants now
+#      (IllFormedConstant where HConstr.eq_leaf compares canonical names).
+#      The keys' constants now
 #      live in a random module path, and the leaf gate makes the stock
 #      check decide L, for its two W of one user name (check_path).
 #  (14) C14: C12 with D only in the constructor type of an inductive,
@@ -206,7 +209,8 @@
 #      match x with ii => True end, b : Jj, k0 : Jj := b, and k2 a match on
 #      k0 twice. R15 ("ctxind"): b's type Jj named Ii by its user name.
 #      rocqchk's typing enters Ii at the match (expand_arity) and types b
-#      as Ii: CantApplyBadType (IllFormedInductive once BET-610 is fixed);
+#      as Ii: CantApplyBadType (IllFormedInductive where HConstr.eq_leaf
+#      compares canonical names);
 #      the leaf gate counts the inductive of each match as a leaf.
 # Not here:
 #  (8) memoized traversal: the review sketches no pair. An A for it needs a
@@ -225,7 +229,13 @@
 # ROCQCHK_SECTION_LETS_NO_TRACE set), takes 18.5 s (16.2 s user, 2.1 s
 # sys), compiles and forgeries included: at most 0.14 s of user CPU per
 # rocqchk run on average.
+# rocqchk takes the stock check at once, so the fast path this test
+# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
+# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
+# vm_writes_outside_capture), and the Makefile hands a test the caller's
+# environment, so the test clears both.
 set -eu
+unset ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_forge_common.bash
 
@@ -606,7 +616,8 @@ check_r() {
 # check_base <what> <error> <family> <variant> <mode>...: rocqchk accepts
 # $d/<family>/<variant>/Lib.vo, or refuses it with an error that <error>
 # matches, in each mode of mode_args: for a forgery whose verdict is the
-# stock check's, which the fix of BET-610 changes.
+# stock check's, which changes where HConstr.eq_leaf compares canonical
+# names.
 check_base() {
   local what=$1 error=$2 fam=$3 var=$4 mode
   shift 4
