@@ -8,12 +8,13 @@
 # checker/checkDischargedKeys.ml: unfold, find_keys). When the check with
 # the bindings does not accept, or on any mismatch, it runs the check
 # without them. The binding must not change a verdict. A review of the
-# design (dispatch://BET-1602/artifact/fix-soundness-review-md) lists 11
+# design lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
 # R, a forged file that it refuses. This test holds those pairs, so it
-# passes on the checker without the binding (with
-# ROCQCHK_SECTION_LETS_NO_TRACE set, see below) and must pass on the
-# checker with it.
+# passed on the checker without the binding (with
+# ROCQCHK_SECTION_LETS_NO_TRACE set, see below), before the refusals of R3d
+# and R12 to R15 changed (see the end of this header), and must
+# pass on the checker with it.
 #
 # An R fails here if the check with the bindings accepts it. An A cannot
 # fail by a refusal of that check, since the check without the bindings
@@ -58,8 +59,8 @@
 # without the binding prints, in modes of mode_args
 # (misc/rocqchk_forge_common.bash): as a grader runs rocqchk and with the
 # default options, with ROCQCHK_COOK_CROSS_CHECK set. Where the verdict of
-# rocqchk without the binding rests on the leaf sharing of its typing
-# (kernel/hConstr.ml: eq_leaf, which BET-610 is to fix), the test checks
+# rocqchk without the binding rested on the leaf sharing of its typing
+# (kernel/hConstr.ml: eq_leaf, which the head's checker fixes), the test checks
 # the path, not only the verdict: with ROCQCHK_DISCHARGED_TRACE set, the
 # checker prints which check decided each opaque proof
 # (checker/checkDischarged.mli), and check_path asserts that the A takes
@@ -99,16 +100,16 @@
 #      after the first c n, is named d by its user name:
 #      IllFormedConstant. A binding keyed by the canonical name would bind
 #      it with the first c n, and the body it checks would no longer hold
-#      it. The forged c comes before every d: rocqchk's typing shares a
-#      constant with an earlier one of the same user name (kernel/hConstr.ml,
-#      eq_leaf), so a forged c after a d is typed as that d, whose value is
-#      c's, and 07e45e36 accepts such a file. R3d ("user", constant 3) is
-#      that file: the c of A3m's @eq_refl nat c, after the d of d = d, named
-#      d. Its verdict is that of rocqchk without the binding, which the fix
-#      of BET-610 makes a refusal (IllFormedConstant): the test checks that
-#      it is accepted or refused so, and that the stock check decides A3m
-#      in R3c and R3d (check_path), where it checks A3m with the bindings in
-#      Good.
+#      it. The forged c comes before every d: at 07e45e36 rocqchk's typing
+#      shared a constant with an earlier one of the same user name
+#      (kernel/hConstr.ml, eq_leaf), so a forged c after a d was typed as
+#      that d, whose value is c's, and 07e45e36 accepts such a file. R3d
+#      ("user", constant 3) is that file: the c of A3m's @eq_refl nat c,
+#      after the d of d = d, named d. Its verdict is that of rocqchk without
+#      the binding, which the head's checker makes a refusal: IllFormedConstant, with
+#      the occurrence's names. The test checks that the stock check decides
+#      A3m in R3c and R3d (check_path), where it checks A3m with the
+#      bindings in Good.
 #  (4, 7, 10) AB: SProp variables P, p, q with c : P := p, a := n,
 #      b := S n (Good) or n (Bad), f k := k + n. A4 : sbox P c = sbox P q,
 #      proved by eq_refl (sbox P c), binds c P p, a key of an irrelevant
@@ -169,45 +170,53 @@
 #      summary is the one rocqchk without the binding prints, at -j 1 and at
 #      -j 2 (where the check runs in a worker).
 # Beyond the review's conditions:
-#  (12) C12, the shape of the cross-family review of the change
-#      (dispatch://BET-1602, R5): D : Type := nat and C : Type := bool
+#  (12) C12, a shape where the named block is typed apart from the body:
+#      D : Type := nat and C : Type := bool
 #      before the section, Variables a : D and b : C, k0 : C := b,
 #      k2 : bool := andb k0 k0, and L : True, using every variable, proved
 #      with let _ : k2 = k2 := eq_refl; L binds k2 b and k0 b. R12 ("ctx"):
 #      in L's cooking information, the C of b's type is named D by its user
-#      name. rocqchk's typing of the cooked body shares that constant with
-#      the D of a's type, before it, and refuses k2 b with b : D
-#      (CantApplyBadType; IllFormedConstant once BET-610 is fixed). A check
-#      that typed the named block apart and then read b's type as it is,
-#      where conversion compares canonical names, would accept R12, as
-#      eb190005 does; the leaf gate (checker/checkDischarged.ml) makes the
-#      stock check decide it (check_path). Two runs of rocqchk on Good, and
-#      two on R12, with the trace and without, print the same bytes, none
-#      of them the random module path of the keys' constants (same_output).
+#      name. At 07e45e36 rocqchk's typing of the cooked body shared that
+#      constant with the D of a's type, before it, and refused k2 b with
+#      b : D (CantApplyBadType). At the head, the typing of L's named
+#      block, which the check with the bindings types first, refuses b's
+#      type (IllFormedConstant, with the occurrence's names), and the check
+#      falls back to the stock check without the leaf gate, which refuses it
+#      so too (check_path: stock). A check that typed the named block apart
+#      and then read b's type as it is, where conversion compares canonical
+#      names, would accept R12, as eb190005 does. Two runs of rocqchk on
+#      Good, and two on R12, with the trace and without, print the same
+#      bytes, none of them the random module path of the keys' constants
+#      (same_output).
 #  (13) C13: W : nat := 7 before the section, n and the chain, and
 #      L : W = W -> k2 = k2, which binds k2 n and k0 n. R13 ("stmt"): the
 #      second k2 n of L's statement is W with the canonical name
 #      rocqchk_discharged_keys.key_1, which eb190005 gave the constant of
-#      k2 n, and which it so compared with that constant as equal. rocqchk's
-#      typing of the statement shares it with the first W, and the stock
-#      check of L compares k2 n with it, by unfolding: ActualType
-#      (IllFormedConstant once BET-610 is fixed). The keys' constants now
-#      live in a random module path, and the leaf gate makes the stock
-#      check decide L, for its two W of one user name (check_path).
+#      k2 n, and which it so compared with that constant as equal. At
+#      07e45e36 rocqchk's typing of the statement shared it with the first
+#      W, and the stock check of L compared k2 n with it, by unfolding:
+#      ActualType. At the head, the typing of L's statement, before L's
+#      proof is checked, refuses it (IllFormedConstant, with the
+#      occurrence's names), so no check of L's proof runs and prints a trace
+#      line. The keys' constants now live in a random module path.
 #  (14) C14: C12 with D only in the constructor type of an inductive,
 #      Inductive box : Type := mk : D -> box, and a : forall x : box,
 #      match x with mk _ => True end; dsrc : D only gives the forger D's
-#      name. R14 ("ctx"): b's type C named D. rocqchk's typing of the
-#      cooked body enters the constructor's D in its table at the match
-#      (kernel/hConstr.ml: of_constr_aux of Case, expand_branch_contexts),
-#      and refuses as for R12; the leaf gate reads the declarations of the
-#      inductives that the matches read (check_path).
+#      name. R14 ("ctx"): b's type C named D. At 07e45e36 rocqchk's typing
+#      of the cooked body entered the constructor's D in its table at the
+#      match (kernel/hConstr.ml: of_constr_aux of Case,
+#      expand_branch_contexts), and refused as for R12; at the head it is
+#      refused as R12 is, and the stock check decides it (check_path). The
+#      leaf gate reads the declarations of the inductives that the matches
+#      read.
 #  (15) C15: inductives Ii and Jj, T : Type := Ii, a : forall x : T,
 #      match x with ii => True end, b : Jj, k0 : Jj := b, and k2 a match on
 #      k0 twice. R15 ("ctxind"): b's type Jj named Ii by its user name.
-#      rocqchk's typing enters Ii at the match (expand_arity) and types b
-#      as Ii: CantApplyBadType (IllFormedInductive once BET-610 is fixed);
-#      the leaf gate counts the inductive of each match as a leaf.
+#      At 07e45e36 rocqchk's typing entered Ii at the match (expand_arity)
+#      and typed b as Ii: CantApplyBadType. At the head, the typing of the
+#      named block refuses b's type (IllFormedInductive, with the
+#      occurrence's names), and the stock check decides it (check_path).
+#      The leaf gate counts the inductive of each match as a leaf.
 # Not here:
 #  (8) memoized traversal: the review sketches no pair. An A for it needs a
 #      cooked body whose tree expansion is exponential while its sharing
@@ -218,14 +227,22 @@
 #  The VM fallback of condition 10 (a section constant whose bytecode does
 #  not compile): the review found no honest file that has one.
 #
-# The refusal texts are those that rocqchk prints on 07e45e36 (release
-# profile, OCaml 4.14.2). With the binding (release profile, with
-# ROCQCHK_COOK_CROSS_CHECK=1, in the class of builds-bet without gVisor,
-# 8 CPUs), the whole test, 120 rocqchk runs (109 with
-# ROCQCHK_SECTION_LETS_NO_TRACE set), takes 18.5 s (16.2 s user, 2.1 s
-# sys), compiles and forgeries included: at most 0.14 s of user CPU per
-# rocqchk run on average.
+# The refusal texts are those that rocqchk prints on 07e45e36, but for R3d,
+# R12, R13, R14 and R15, whose refusals changed: the test expects
+# them as the head prints them, so it fails on the base's checker.
+# With the binding (release profile, with ROCQCHK_COOK_CROSS_CHECK=1, in
+# the class of builds-bet without gVisor, 8 CPUs), the whole test, then 120
+# rocqchk runs (109 with ROCQCHK_SECTION_LETS_NO_TRACE set; the head
+# removed one of the others), took 18.5 s (16.2 s user, 2.1 s sys),
+# compiles and forgeries included: at most 0.14 s of user CPU per rocqchk
+# run on average.
+# rocqchk takes the stock check at once, so the fast path this test
+# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
+# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
+# vm_writes_outside_capture), and the Makefile hands a test the caller's
+# environment, so the test clears both.
 set -eu
+unset ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_forge_common.bash
 
@@ -603,22 +620,14 @@ check_r() {
   echo "  R $fam/$var refused ($*): $what"
 }
 
-# check_base <what> <error> <family> <variant> <mode>...: rocqchk accepts
-# $d/<family>/<variant>/Lib.vo, or refuses it with an error that <error>
-# matches, in each mode of mode_args: for a forgery whose verdict is the
-# stock check's, which the fix of BET-610 changes.
-check_base() {
-  local what=$1 error=$2 fam=$3 var=$4 mode
-  shift 4
-  for mode in "$@"; do
-    mode_args "$mode" "$d/$fam/$var" "$fam"
-    if ! "$BIN"rocqchk "${mode_argv[@]}" > "$d/out.log" 2>&1 && ! grep -Eq "$error" "$d/out.log"; then
-      echo "FAILURE: rocqchk ($mode) refused a forgery, $what, without /$error/: rocqchk ${mode_argv[*]}"
-      cat "$d/out.log"
-      exit 1
-    fi
-  done
-  echo "  B $fam/$var: accepted, or refused with /$error/ ($*): $what"
+# ill_re <Constant|Inductive> <user> <canonical> <environment's canonical>
+# <library>: the extended regular expression of the IllFormedConstant
+# or IllFormedInductive refusal of that occurrence, in that library.
+ill_re() {
+  local q=() a
+  for a in "${@:2}"; do q+=("${a//./\\.}"); done
+  printf 'Type error: IllFormed%s: the occurrence "%s" has the canonical part "%s", the environment gives "%s", in library "%s"\\.' \
+    "$1" "${q[@]}"
 }
 
 # The test-only trace (ROCQCHK_DISCHARGED_TRACE, checker/checkDischarged.mli)
@@ -634,7 +643,8 @@ no_trace=${ROCQCHK_SECTION_LETS_NO_TRACE:-}
 # grader runs it, with ROCQCHK_DISCHARGED_TRACE set, prints for
 # <family>.Lib.<constant> in $d/<family>/<variant>/Lib.vo the trace line of
 # <path>: rewritten (the check with the bindings accepted), stock (the stock
-# check ran) or gate (the stock check ran, after the leaf gate).
+# check ran, without the leaf gate) or gate (the stock check ran, after the
+# leaf gate); or, for none, no trace line (no check of its proof ran).
 check_path() {
   local what=$1 fam=$2 var=$3 cst=$4 path=$5 found=0
   if [ -n "$no_trace" ]; then
@@ -644,10 +654,12 @@ check_path() {
   mode_args grader "$d/$fam/$var" "$fam"
   ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$d/path.log" 2>&1 || true
   local ran="rocqchk: the stock check ran for $fam.Lib.$cst"
+  local accepted="rocqchk: the rewritten check accepted $fam.Lib.$cst"
   case $path in
-    rewritten) grep -Fxq "rocqchk: the rewritten check accepted $fam.Lib.$cst" "$d/path.log" && found=1 ;;
-    stock) { grep -Fxq "$ran" "$d/path.log" || grep -Fxq "$ran (the leaf gate)" "$d/path.log"; } && found=1 ;;
+    rewritten) grep -Fxq "$accepted" "$d/path.log" && found=1 ;;
+    stock) grep -Fxq "$ran" "$d/path.log" && found=1 ;;
     gate) grep -Fxq "$ran (the leaf gate)" "$d/path.log" && found=1 ;;
+    none) grep -Fxq -e "$accepted" -e "$ran" -e "$ran (the leaf gate)" "$d/path.log" || found=1 ;;
   esac
   if [ "$found" = 0 ]; then
     echo "FAILURE: rocqchk did not print the trace line of the path $path for $fam.Lib.$cst, $what:"
@@ -725,8 +737,8 @@ case_3() {
   check_r "the second c n of A3m's proof, after the first, named d by its user name" \
     'Type error: IllFormedConstant' C3m r3c "${both[@]}"
   check_path "R3c" C3m r3c A3m stock
-  check_base "the c n of A3m's eq_refl, after the d n of d = d, named d by its user name" \
-    'Type error: IllFormedConstant' C3m r3d "${both[@]}"
+  check_r "the c n of A3m's eq_refl, after the d n of d = d, named d by its user name" \
+    "$(ill_re Constant C3m.Lib.d C3m.Lib.c C3m.Lib.d C3m.Lib)" C3m r3d "${both[@]}"
   check_path "R3d" C3m r3d A3m stock
 }
 
@@ -848,8 +860,8 @@ case_12() {
   check_a "k2 b and k0 b over a : D and b : C" C12 good "${both[@]}"
   check_path "k2 b and k0 b over a : D and b : C" C12 good L rewritten
   check_r "b's type C, in L's cooking information, named D by its user name" \
-    'Type error: (CantApplyBadType|IllFormedConstant)' C12 r12 "${both[@]}"
-  check_path "R12" C12 r12 L gate
+    "$(ill_re Constant C12.Lib.D C12.Lib.C C12.Lib.D C12.Lib)" C12 r12 "${both[@]}"
+  check_path "R12" C12 r12 L stock
   for v in good r12; do
     for t in '' 1; do same_output C12 $v "$t"; done
   done
@@ -862,8 +874,8 @@ case_13() {
   check_a "W = W -> k2 = k2" C13 good "${both[@]}"
   check_path "W = W -> k2 = k2" C13 good L rewritten
   check_r "the second k2 n of L's statement made W, with the canonical name rocqchk_discharged_keys.key_1" \
-    'Type error: (ActualType|IllFormedConstant)' C13 r13 "${both[@]}"
-  check_path "R13" C13 r13 L gate
+    "$(ill_re Constant C13.Lib.W rocqchk_discharged_keys.key_1 C13.Lib.W C13.Lib)" C13 r13 "${both[@]}"
+  check_path "R13, refused at L's statement" C13 r13 L none
 }
 
 case_14() {
@@ -872,8 +884,8 @@ case_14() {
   check_a "a match on box, whose constructor takes a D, in a's type" C14 good "${both[@]}"
   check_path "a match on box in a's type" C14 good L rewritten
   check_r "b's type C named D, D only in box's constructor type" \
-    'Type error: (CantApplyBadType|IllFormedConstant)' C14 r14 "${both[@]}"
-  check_path "R14" C14 r14 L gate
+    "$(ill_re Constant C14.Lib.D C14.Lib.C C14.Lib.D C14.Lib)" C14 r14 "${both[@]}"
+  check_path "R14" C14 r14 L stock
 }
 
 case_15() {
@@ -882,8 +894,8 @@ case_15() {
   check_a "a match on x : T, T := Ii, in a's type" C15 good "${both[@]}"
   check_path "a match on x : T in a's type" C15 good L rewritten
   check_r "b's type Jj named Ii by its user name" \
-    'Type error: (CantApplyBadType|IllFormedInductive)' C15 r15 "${both[@]}"
-  check_path "R15" C15 r15 L gate
+    "$(ill_re Inductive C15.Lib.Ii C15.Lib.Jj C15.Lib.Ii C15.Lib)" C15 r15 "${both[@]}"
+  check_path "R15" C15 r15 L stock
 }
 
 status=0
