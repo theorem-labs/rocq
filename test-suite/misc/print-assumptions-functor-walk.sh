@@ -5,12 +5,11 @@
 # line: the row, the constant its query names, the axioms it must name, and
 # its legs. A "library" row is compiled without its Print Assumptions
 # sentence as the library T.L<row>, then queried from a second file twice:
-# once plainly, with no ROCQ_ASSUMPTIONS_SHARED_DIR, and once with that
-# variable set to a fresh directory, where the shared cache must start and
-# walk the objects itself. An "inline" row queries inside an open functor,
-# which no other file can name, so it is compiled as it is. Each query must
-# exit 0 and name exactly the axioms of expected.tsv, compared as sets
-# without the library prefix.
+# once plainly, and once with ROCQ_ASSUMPTIONS_SHARED_DIR set to a fresh
+# directory, where the shared cache must start and walk the objects itself.
+# An "inline" row queries inside an open functor, which no other file can
+# name, so it is compiled as it is. Each query must exit 0 and name exactly
+# the axioms of expected.tsv, compared as sets without the library prefix.
 #
 # P4 queries inside the functor whose parameter is one of the arguments,
 # before the functor ends: it must name exactly one assumption, R.q or Y.p,
@@ -21,10 +20,14 @@
 
 export PATH=$BIN:$PATH
 export LC_ALL=C
+# Only the shared leg sets this variable.
+unset ROCQ_ASSUMPTIONS_SHARED_DIR
 
 here=misc/print-assumptions-functor-walk
 failed=0
 judged=" "
+required=" P4/inline "
+listed=""
 
 # [names <lib> <file>]: the sorted names of a Print Assumptions answer on
 # stdout <file>, each without the prefix "T.<lib>." or "<lib>.", one per
@@ -35,15 +38,13 @@ names() {
   if [ "$(cat "$2")" = "Closed under the global context" ]; then
     return
   fi
-  if [ "$(head -n 1 "$2")" = "Axioms:" ] && [ "$(wc -l < "$2")" -ge 2 ] \
-     && tail -n +2 "$2" | grep -q -v -E '^[^ ]+ : .+$'; then
+  if [ "$(head -n 1 "$2")" != "Axioms:" ] || [ "$(wc -l < "$2")" -lt 2 ] \
+     || tail -n +2 "$2" | grep -q -v -E '^[^ ]+ : .+$'; then
     echo unreadable
-  elif [ "$(head -n 1 "$2")" = "Axioms:" ] && [ "$(wc -l < "$2")" -ge 2 ]; then
-    tail -n +2 "$2" | sed 's/^\([^ ]*\) : .*/\1/' \
-      | sed -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort
-  else
-    echo unreadable
+    return
   fi
+  tail -n +2 "$2" | sed 's/^\([^ ]*\) : .*/\1/' \
+    | sed -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort
 }
 
 # [judge <row> <leg> <printed> <written>]: one ok or FAIL line, and the case
@@ -61,12 +62,13 @@ judge() {
   fi
 }
 
-# [query <dir> <label> <env...>]: runs Q.v in <dir> with the given
-# environment; stdout to <label>.out, stderr to <label>.err; prints the
-# answer's names, or "exit <n>: <first stderr line>" when rocq fails.
+# [query <dir> <file> <lib> <label> [env...]]: compiles <file> in <dir> with
+# the given environment, stdout to <label>.out and stderr to <label>.err;
+# prints the answer's names on one line, or "exit <n>: <first stderr line>"
+# when rocq fails.
 query() {
-  local d=$1 label=$2; shift 2
-  (cd "$d" && env "$@" rocq c -q -Q . T Q.v) > "$d/$label.out" 2> "$d/$label.err"
+  local d=$1 file=$2 lib=$3 label=$4; shift 4
+  (cd "$d" && env "$@" rocq c -q -Q . T "$file") > "$d/$label.out" 2> "$d/$label.err"
   local rc=$?
   if [ "$rc" != 0 ]; then
     echo "exit $rc: $(head -n 1 "$d/$label.err")"
@@ -75,50 +77,22 @@ query() {
   fi
 }
 
-# The rows: one per output test, each exactly once in expected.tsv.
-rows=$(cd output && ls PrintAssumptionsFunctorWalk_*.v | sed 's/^PrintAssumptionsFunctorWalk_\(.*\)\.v$/\1/' | sort)
-listed=$(grep -v -E '^(#|$)' "$here/expected.tsv" | cut -f1 | sort)
-if [ "$rows" != "$listed" ]; then
-  echo "FAIL expected.tsv: its rows {$(echo $listed)} are not the output tests' rows {$(echo $rows)}"
-  failed=1
-fi
-required=" P4/inline "
-while IFS=$'\t' read -r row query written legs; do
-  case "$row" in ''|'#'*) continue ;; esac
-  case "$legs" in
-    library) required="$required$row/library $row/shared " ;;
-    inline) required="$required$row/inline " ;;
-    *) echo "FAIL expected.tsv: row $row has legs '$legs', neither library nor inline"; failed=1 ;;
-  esac
-done < "$here/expected.tsv"
-
-while IFS=$'\t' read -r row query written legs; do
-  case "$row" in ''|'#'*) continue ;; esac
-  want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
+# [library_legs <row> <constant> <want>]: the plain and the shared leg of a
+# library row.
+library_legs() {
+  local row=$1 constant=$2 want=$3 lib=L$1 d printed other walked
   d=$(mktemp -d)
-  if [ "$legs" = inline ]; then
-    lib=$row
-    cp "output/PrintAssumptionsFunctorWalk_$row.v" "$d/$row.v"
-    if (cd "$d" && env -u ROCQ_ASSUMPTIONS_SHARED_DIR rocq c -q -Q . T "$row.v") > "$d/inline.out" 2> "$d/inline.err"; then
-      judge "$row" inline "$(names "$lib" "$d/inline.out" | tr '\n' ' ')" "$want"
-    else
-      judge "$row" inline "exit $?: $(head -n 1 "$d/inline.err")" "$want"
-    fi
-    rm -rf "$d"
-    continue
-  fi
-  lib=L$row
   sed 's/Print Assumptions [A-Za-z0-9_]*\.//' "output/PrintAssumptionsFunctorWalk_$row.v" > "$d/$lib.v"
-  printf 'Require T.%s.\nPrint Assumptions T.%s.%s.\n' "$lib" "$lib" "$query" > "$d/Q.v"
-  if ! (cd "$d" && env -u ROCQ_ASSUMPTIONS_SHARED_DIR rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1; then
+  printf 'Require T.%s.\nPrint Assumptions T.%s.%s.\n' "$lib" "$lib" "$constant" > "$d/Q.v"
+  if ! (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1; then
     judge "$row" library "compile failed: $(head -c 300 "$d/compile.out")" "$want"
     judge "$row" shared "compile failed" "$want"
     rm -rf "$d"
-    continue
+    return
   fi
-  judge "$row" library "$(query "$d" plain -u ROCQ_ASSUMPTIONS_SHARED_DIR)" "$want"
+  judge "$row" library "$(query "$d" Q.v "$lib" plain)" "$want"
   mkdir "$d/shared"
-  printed=$(query "$d" shared ROCQ_ASSUMPTIONS_SHARED_DIR="$d/shared" ROCQ_DEBUG_ASSUMPTIONS_SHARED=1)
+  printed=$(query "$d" Q.v "$lib" shared ROCQ_ASSUMPTIONS_SHARED_DIR="$d/shared" ROCQ_DEBUG_ASSUMPTIONS_SHARED=1)
   # The shared cache must have run: no line on stderr but its own, none that
   # turns it off, and a walk of at least one object in the fresh directory.
   other=$(grep -v '^\[assumptions-shared\] ' "$d/shared.err")
@@ -129,15 +103,39 @@ while IFS=$'\t' read -r row query written legs; do
   fi
   judge "$row" shared "$printed" "$want"
   rm -rf "$d"
+}
+
+# [inline_leg <row> <want>]: an inline row, compiled as it is.
+inline_leg() {
+  local row=$1 want=$2 d
+  d=$(mktemp -d)
+  cp "output/PrintAssumptionsFunctorWalk_$row.v" "$d/$row.v"
+  judge "$row" inline "$(query "$d" "$row.v" "$row" inline)" "$want"
+  rm -rf "$d"
+}
+
+while IFS=$'\t' read -r row constant written legs; do
+  case "$row" in ''|'#'*) continue ;; esac
+  listed="$listed $row"
+  want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
+  case "$legs" in
+    library) required="$required$row/library $row/shared "; library_legs "$row" "$constant" "$want" ;;
+    inline) required="$required$row/inline "; inline_leg "$row" "$want" ;;
+    *) echo "FAIL expected.tsv: row $row has legs '$legs', neither library nor inline"; failed=1 ;;
+  esac
 done < "$here/expected.tsv"
+
+# The rows: one per output test, each exactly once in expected.tsv.
+rows=$(cd output && ls PrintAssumptionsFunctorWalk_*.v | sed 's/^PrintAssumptionsFunctorWalk_\(.*\)\.v$/\1/' | sort)
+listed=$(printf '%s\n' $listed | sort)
+if [ "$rows" != "$listed" ]; then
+  echo "FAIL expected.tsv: its rows {$(echo $listed)} are not the output tests' rows {$(echo $rows)}"
+  failed=1
+fi
 
 d=$(mktemp -d)
 cp "$here/PrintAssumptionsFunctorWalk_P4.v" "$d/P4.v"
-if (cd "$d" && env -u ROCQ_ASSUMPTIONS_SHARED_DIR rocq c -q -Q . T P4.v) > "$d/P4.out" 2> "$d/P4.err"; then
-  p4=$(names P4 "$d/P4.out" | tr '\n' ' ')
-else
-  p4="exit $?: $(head -n 1 "$d/P4.err")"
-fi
+p4=$(query "$d" P4.v P4 P4)
 case "$p4" in
   'R.q '|'Y.p ') p4_want=$p4 ;;
   *) p4_want="exactly one of R.q, Y.p" ;;
