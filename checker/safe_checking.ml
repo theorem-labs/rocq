@@ -87,6 +87,10 @@ let import senv opac clib digest =
      returns. *)
   let retro = Safe_typing.retroknowledge_of_library clib in
   let env = env_of_library senv clib in
+  (* Before anything reads a resolver of the library: [compile_vm_library]
+     and [Mod_checking.check_module] name its declarations through them. An
+     admitted library ([unsafe_import]) is not walked. *)
+  let () = CheckResolvers.check_resolvers env dp (Safe_typing.module_of_library clib) in
   let vmtab, clib = compile_vm_library env clib in
   let env = Environ.set_vm_library vmtab env in
   let mb = Safe_typing.module_of_library clib in
@@ -116,12 +120,13 @@ let import senv opac clib digest =
   let vmtab = Vmlibrary.inject (Vmlibrary.export vmtab) in
   let (_,senv) = Safe_typing.import clib vmtab digest senv in senv, opac
 
+(* The library is recorded for the messages of a refusal
+   ([Mod_checking.current_library]) around its compile, check and import. *)
 let import senv opac clib digest : _ * _ =
+  let dp = Safe_typing.dirpath_of_library clib in
   NewProfile.profile "import"
-    ~args:(fun () ->
-        let dp = Safe_typing.dirpath_of_library clib in
-        [("name", `String (Names.DirPath.to_string dp))])
-    (fun () ->import senv opac clib digest)
+    ~args:(fun () -> [("name", `String (Names.DirPath.to_string dp))])
+    (fun () -> Mod_checking.with_library (Some dp) (fun () -> import senv opac clib digest))
     ()
 
 (* An admitted library is loaded without being checked. It still takes part
@@ -129,6 +134,7 @@ let import senv opac clib digest : _ * _ =
    merging against it adds no trust, and the grader's invocation leaves our
    own statement library unchecked. *)
 let unsafe_import senv clib digest =
+  Mod_checking.with_library (Some (Safe_typing.dirpath_of_library clib)) @@ fun () ->
   (* The libraries checked after it substitute through its resolvers too. *)
   let clib = drop_inline_bodies clib in
   (* The library's own flags first, as [import] sets them: compiling the
