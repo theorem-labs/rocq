@@ -172,6 +172,12 @@ let register_opacified_constant env opac kn cb =
 
 exception BadConstant of Constant.t * Pp.t
 
+(* The registration refusals of a checked library that [Coqchk_main.explain_exn]
+   prints with [Error: ] and the library. *)
+exception InconsistentPrimitiveRegistration of MutInd.t
+exception UnknownIndRegistration of MutInd.t
+exception UnknownConstRegistration of Constant.t
+
 (* The universe instance at which coqc gives a primitive its type
    ([Constant_typing.infer_primitive]): the abstract instance of the
    constant's universe context, a context of the size of the primitive's own
@@ -961,7 +967,7 @@ let get_retroknowlege env retro =
     (* Tolerate redeclarations because the kernel allows it somehow *)
     let check_prm (CPrimitives.PIE prm') =
       if not (eq_prim_ind prm prm') then
-        CErrors.user_err Pp.(str "Inconsistent primitive registration for inductive " ++ MutInd.print ind ++ str ".")
+        raise (InconsistentPrimitiveRegistration ind)
     in
     (* It is allowed to register inductives coming from another library, so we have
        to account for that. [Environ.mem_mind] looks up the user name, the key
@@ -1046,9 +1052,9 @@ let check_module env opac retro mp mb =
   | Some (_, { declared = Some kn; first; _ }), (None | Some _) ->
     refuse_ind_registration kn first
   | Some (ind, _), (None | Some _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown inductive " ++ MutInd.print ind ++ str ".")
+    raise (UnknownIndRegistration ind)
   | None, Some (cst, _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown constant " ++ Constant.print cst ++ str ".")
+    raise (UnknownConstRegistration cst)
   in
   collect_module_opaques env opac mp mb
 

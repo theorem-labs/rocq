@@ -419,9 +419,9 @@ done
 expect_forged[A7-proj-array]="user=\"$lib.p2\" canonical=\"$lib.p2\" arg=2 projections=3"
 expect A7-proj-array "$(noitem $lib.P $lib.P field 2 $lib)"
 expect_forged[A7-proj-array-record]="user=\"$lib.p2\" canonical=\"$lib.p2\" arg=2 projections=3"
-expect A7-proj-array-record "Error: $lib.P: field mind_record is incorrect."
+expect A7-proj-array-record "Error: \"$lib.P\": field mind_record is incorrect, in library \"$lib\"."
 expect_forged[A7-proj-relabel]='"pX"'
-expect A7-proj-relabel "Error: $lib.P: field mind_record is incorrect."
+expect A7-proj-relabel "Error: \"$lib.P\": field mind_record is incorrect, in library \"$lib\"."
 for v in user can; do
   expect_forged[A7-hash-$v]="user=\"$lib.f\" canonical=\"$lib.f\" hashes="
   expect "A7-hash-$v" "\"$lib.f\"" "in library \"$lib\"."

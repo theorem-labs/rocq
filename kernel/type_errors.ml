@@ -120,6 +120,39 @@ exception NameError of name_error
 
 let error_name e = raise (NameError e)
 
+(* [rocq compile] links this printer, so that an unknown name it reads
+   through a [NameError] prints the name and the kind of error instead of an
+   uncaught exception. [rocqchk] prints these errors itself, with the
+   library ([Coqchk_main.explain_exn], [NameRefusal]). *)
+let pr_name_error =
+  let open Pp in
+  function
+  | UnknownConstant c ->
+    str "Constant " ++ Constant.print c ++ str " does not appear in the environment."
+  | UnknownInductive m ->
+    str "Inductive " ++ MutInd.print m ++ str " does not appear in the environment."
+  | NoPacket (m, i) ->
+    str "Inductive " ++ MutInd.print m ++ str " has no packet " ++ int i ++ str "."
+  | NoConstructor ((m, i), j) ->
+    str "Packet " ++ int i ++ str " of inductive " ++ MutInd.print m ++
+    str " has no constructor " ++ int j ++ str "."
+  | ProjectionParameters (r, n) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " does not have " ++ int n ++ str " parameters."
+  | NotPrimitiveRecord r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not a primitive record projection."
+  | NoProjectionField r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " does not appear in the environment."
+  | ProjectionName (r, lbl) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not the field " ++ Id.print lbl ++ str "."
+
+let () = CErrors.register_handler (function
+    | NameError e -> Some (pr_name_error e)
+    | _ -> None)
+
 let error_unbound_rel env n =
   raise (TypeError (env, UnboundRel n))
 

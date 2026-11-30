@@ -39,6 +39,10 @@
          declaration DECL becomes (fun x : T => x x) (fun x : T => x x),
          Omega: a term that is not typed, and whose reduction does not end.
          WHERE must hold a term.
+     forge.ml setpos IN.vo OUT.vo DECL
+         the inductive DECL (decl_of_string) gets the stored typing flag
+         check_positive set to true, so rocqchk runs positivity on its
+         stored block.
 
    RESOLVER is root (the library root module's), mod:PATH (the module,
    functor or module type at PATH, a dotted path from the library's root
@@ -237,6 +241,19 @@ let omega_decl ~src ~dst decl where =
     terms;
   edit_decl ~src ~dst d where (fun _ t -> omega t)
 
+(* Set the stored [check_positive] flag of the inductive [decl] to true.
+   [mind_typing_flags] is field 12 of the mutual_inductive_body
+   (checker/values.ml v_ind_pack), and [check_positive] is field 1 of the
+   typing_flags (kernel/declarations.mli, v_typing_flags: 0 check_guarded,
+   1 check_positive). A library compiled with positivity checking off stores
+   [false]; with it set to [true], rocqchk runs positivity on the stored
+   block. *)
+let set_positive ~src ~dst decl =
+  let steps, name = decl_of_string decl in
+  rewrite_vo ~src ~dst
+    [ ("library", in_struc steps (ind_edit name (upd 12 (upd 1 (fun _ -> Obj.repr true))))) ];
+  say "forging: %s: mind_typing_flags check_positive set to true" decl
+
 let () =
   let forge src dst edit = rewrite_vo ~src ~dst [ ("library", edit) ] in
   match List.tl (Array.to_list Sys.argv) with
@@ -252,11 +269,12 @@ let () =
   | [ "leaf"; src; dst; decl; where; kind; label; n; user; canonical ] ->
     leaf ~src ~dst decl where kind label (int_of_string n) user canonical
   | [ "omega"; src; dst; decl; where ] -> omega_decl ~src ~dst decl where
+  | [ "setpos"; src; dst; decl ] -> set_positive ~src ~dst decl
   | _ ->
     prerr_endline
       "usage: forge.ml add-kn|set-kn|add-mp|set-mp IN.vo OUT.vo RESOLVER KEY TARGET [HASH-OFFSET]\n\
       \       | root IN.vo OUT.vo RESOLVER ROOT | alias IN.vo OUT.vo MODULE TARGET\n\
       \       | apply IN.vo OUT.vo MODULE ARGUMENT\n\
       \       | leaf IN.vo OUT.vo DECL WHERE KIND LABEL N USER CANONICAL\n\
-      \       | omega IN.vo OUT.vo DECL WHERE";
+      \       | omega IN.vo OUT.vo DECL WHERE | setpos IN.vo OUT.vo DECL";
     exit 2

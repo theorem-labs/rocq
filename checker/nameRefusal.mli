@@ -17,9 +17,10 @@ open Names
     when there is one, and each message is one line. *)
 
 val explain_ill_formed : string -> KerName.t -> KerName.t -> KerName.t -> Pp.t
-(** [explain_ill_formed kind user occ env_can]: the message of
+(** [explain_ill_formed kind user occ env_can]: the body of the message of
     [IllFormedConstant] or [IllFormedInductive] ([kind] is "Constant" or
-    "Inductive"). *)
+    "Inductive"), without the "Type error: " prefix that
+    [Coqchk_main.explain_exn] adds. *)
 
 val explain_name_error : Type_errors.name_error -> Pp.t
 (** The message of a [Type_errors.NameError]. *)
@@ -38,3 +39,31 @@ val explain_registration_refused :
   MutInd.t -> int -> CPrimitives.prim_ind_ex -> Pp.t -> Pp.t
 (** [explain_registration_refused mind packet prim reason]: the message of
     [CheckInductive.RegistrationRefused]. *)
+
+val explain_inconsistent_prim_registration : MutInd.t -> Pp.t
+(** The message of an inconsistent primitive inductive registration
+    ([Mod_checking]). *)
+
+val explain_unknown_ind_registration : MutInd.t -> Pp.t
+(** The message of a retroknowledge registration of an unknown inductive
+    ([Mod_checking]). *)
+
+val explain_unknown_const_registration : Constant.t -> Pp.t
+(** The message of a retroknowledge registration of an unknown constant
+    ([Mod_checking]). *)
+
+val explain_incompatible_declarations :
+  'a Primred.action_kind -> 'a -> 'a -> Pp.t
+(** The message of a [Primred.IncompatibleDeclarations]. *)
+
+val explain_inductive_error : Type_errors.inductive_error -> Pp.t
+(** The message of a [Type_errors.InductiveError], without the environment it
+    carries. *)
+
+val explain_inductive_mismatch : MutInd.t -> string -> Pp.t
+(** [explain_inductive_mismatch mind field]: the message of a
+    [CheckInductive.InductiveMismatch]. *)
+
+val explain_bad_constant : Constant.t -> Pp.t -> Pp.t
+(** [explain_bad_constant cst why]: the message of a
+    [Mod_checking.BadConstant]. *)

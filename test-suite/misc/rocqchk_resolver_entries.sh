@@ -31,10 +31,13 @@
 # import Corelib.Init.Ltac, and h7 requires Corelib.Init.Peano); each
 # forged case is a copy of one of them with one resolver entry added or
 # changed, a resolver's root, a module alias's target or a functor
-# application's argument changed, a term leaf given other name parts, or a
-# parameter's type made Omega, or, in the cases of row BS, a term leaf
-# given other name parts and, in all but the -ctl cases, a resolver entry
-# added, by misc/rocqchk-resolver-entries/forge.ml.
+# application's argument changed, a term leaf given other name parts, a
+# parameter's type made Omega, an inductive's stored check_positive flag set
+# to true (rows IndError and BadConst, which refuse a checked library's
+# content, not a resolver entry: InductiveError and BadConstant), or, in the
+# cases of row BS, a term leaf given other name parts and, in all but the
+# -ctl cases, a resolver entry added, by
+# misc/rocqchk-resolver-entries/forge.ml.
 # The rows (names
 # relative to the library RE.Lib, or, after a /, in full):
 #   B1  honest Equiv entries at a declared field, same label, converting:
@@ -417,6 +420,9 @@ w8                    accepted  accepted  grader+default
 w9                    accepted  accepted  grader+default
 w10                   accepted  accepted  grader+default
 w11                   accepted  accepted  grader+default
+IndError-ok           accepted  accepted  grader+default
+IndError              refused   related   grader+default
+BadConst              refused   relevance grader+default
 '
 
 declare -A at_r at_p modes expect_text want_entry want_refused
@@ -524,7 +530,7 @@ done
 want B4-ind 0 "$(ekn W2 B1 - nested N N.I A.I)"
 expect B4-ind "$(recarg_text "$(full N.I)" "$(full N.I)" "$(full N.I)" "$(full A.I)" "$lib" "$(full A.I)")"
 want B4-ind-leaf 0 "$(ekn W2 B1 - nested B B.K A.K)"
-expect B4-ind-leaf "Error: $(full B.K): field mind_nf_lc is incorrect."
+expect B4-ind-leaf "Error: \"$(full B.K)\": field mind_nf_lc is incorrect, in library \"$lib\"."
 want B4-ind-omega 0 "$(ekn W2 B1 - nested B B.P A.P)"
 expect B4-ind-omega "Type error: CantApplyNonFunctional"
 want B5m-alias 0 "$(emp W8 B9 ok nested K K V)"
@@ -700,6 +706,18 @@ want w8 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
 want w9 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
 want w10 0 "resolver \"$lib\" W11-empty modtype \"$(full F.N)\""
 want w11 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
+
+# Rows IndError and BadConst: the forged libraries that refuse a checked
+# library's content through Type_errors.InductiveError (positivity, forced on
+# by the stored typing flag) and Mod_checking.BadConstant (a constant whose
+# stored relevance no longer matches its forged type). Both name the library.
+# IndError-ok is the honest twin, accepted with positivity off. The honest
+# entry B.x -> A.x of each family is the one count.ml lists.
+want IndError-ok 0 "$(ekn W2 B1 - nested B B.x A.x)"
+want IndError 0 "$(ekn W2 B1 - nested B B.x A.x)"
+expect IndError "Error: a constructor has a non-strictly-positive occurrence of the inductive type, in library \"$lib\"."
+want BadConst 0 "$(ekn W2 B1 - nested B B.x A.x)"
+expect BadConst "Error: \"$(full cc)\" incorrect const_relevance, in library \"$lib\"."
 
 # {1 Compiling, forging, counting}
 
@@ -1059,6 +1077,16 @@ honest w10 w10
 family w11 RE Lib.v
 honest w11 w11
 
+# Rows IndError and BadConst (and the honest twin IndError-ok). badpos is
+# compiled with positivity checking off; setpos forces the stored flag back
+# on. badrel holds an SProp inductive; the leaf forge gives the constant cc
+# that SProp type, so its stored relevance no longer matches.
+family badpos RE Lib.v
+honest IndError-ok badpos
+forged IndError badpos setpos bad
+family badrel RE Lib.v
+forged BadConst badrel leaf cc type ind relind 1 spind spind
+
 # {1 The check: each case ran once in each mode and gave the table's outcome}
 
 mismatches=0
@@ -1108,6 +1136,8 @@ at_p_check() {
       anomaly) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == "Anomaly"* ]] && ok=1 ;;
       failure) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == "Failure: Unknown module"* ]] && ok=1 ;;
       mismatch) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == *"is incorrect." ]] && ok=1 ;;
+      related) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == "Error related to"* ]] && ok=1 ;;
+      relevance) [ "${obs_reading[$key]}" = not-refused ] && [[ ${obs_first[$key]} == *"incorrect const_relevance" ]] && ok=1 ;;
       compile-refused) [ "${obs_reading[$key]}" = compile-refused ] && ok=1 ;;
     esac
   fi

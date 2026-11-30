@@ -46,5 +46,12 @@ exception BadConstant of Names.Constant.t * Pp.t
     declared. *)
 exception IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.t; prim : CPrimitives.prim_ind_ex }
 
+(** The registration refusals of a checked library: an inconsistent
+    primitive inductive registration, a registration of an unknown
+    inductive, and a registration of an unknown constant. *)
+exception InconsistentPrimitiveRegistration of Names.MutInd.t
+exception UnknownIndRegistration of Names.MutInd.t
+exception UnknownConstRegistration of Names.Constant.t
+
 (** Record assumptions hidden by module signatures without type checking. *)
 val collect_module_opaques : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t

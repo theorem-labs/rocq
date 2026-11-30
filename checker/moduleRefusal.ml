@@ -19,11 +19,11 @@ open Modops
    line, which dev/ci/forge-check.sh matches. *)
 
 let quote = CheckNames.quote
-let kn k = quote (KerName.to_string k)
+let kn = CheckNames.quote_kn
 let mp p = quote (ModPath.to_string p)
 let id l = quote (Id.to_string l)
-let library dp = "library " ^ quote (DirPath.to_string dp)
-let mind m = kn (MutInd.user m) ^ " (canonical part " ^ kn (MutInd.canonical m) ^ ")"
+let library dp = "library " ^ CheckNames.quote_dirpath dp
+let mind = CheckNames.mind_parts
 
 let status yes no b =
   "a " ^ (if b then yes else no) ^ " declaration was expected, but a " ^

@@ -18,19 +18,22 @@ open Type_errors
    [CheckNames.quote], the library being checked ([Mod_checking]) when there
    is one, and each message one [str], with no break hint, so that it is
    printed on one line. *)
-let quote_kn kn = CheckNames.quote (KerName.to_string kn)
-let name_parts user can = quote_kn user ^ " (canonical part " ^ quote_kn can ^ ")"
-let mind_parts m = name_parts (MutInd.user m) (MutInd.canonical m)
+let quote_kn = CheckNames.quote_kn
+let name_parts = CheckNames.name_parts
+let mind_parts = CheckNames.mind_parts
 let cst_parts c = name_parts (Constant.user c) (Constant.canonical c)
 let library_name () =
-  Option.map (fun dp -> CheckNames.quote (DirPath.to_string dp)) (Mod_checking.current_library ())
+  Option.map CheckNames.quote_dirpath (Mod_checking.current_library ())
 (* At the end of a sentence, and after a name. *)
 let in_library () = match library_name () with Some l -> ", in library " ^ l | None -> ""
 let of_library () = match library_name () with Some l -> " in library " ^ l | None -> ""
 let one_line s = hov 0 (str s)
 
+(* [IllFormedConstant]/[IllFormedInductive]: the body goes in the inner
+   arms of [Coqchk_main.explain_exn]'s type-error printer, which adds the
+   "Type error: " prefix. *)
 let explain_ill_formed kind user occ env_can =
-  one_line ("Type error: IllFormed" ^ kind ^ ": the occurrence " ^ quote_kn user ^
+  one_line ("IllFormed" ^ kind ^ ": the occurrence " ^ quote_kn user ^
             " has the canonical part " ^ quote_kn occ ^ ", the environment gives " ^
             quote_kn env_can ^ in_library () ^ ".")
 
@@ -93,3 +96,74 @@ let explain_registration_refused m i prim reason =
   one_line ("Error: " ^ user_error_text reason ^ ", so the registration of packet " ^
             string_of_int i ^ " of the inductive " ^ mind_parts m ^
             " as the primitive inductive type " ^ prim_ind_string prim ^ " is refused" ^ in_library () ^ ".")
+
+(* The refusals of a library's primitive registrations that
+   [Mod_checking.get_retroknowlege] and [Mod_checking.check_module] raise. *)
+let explain_inconsistent_prim_registration ind =
+  one_line ("Error: Inconsistent primitive registration for inductive " ^
+            mind_parts ind ^ in_library () ^ ".")
+
+let explain_unknown_ind_registration ind =
+  one_line ("Error: Retroknowledge registration for unknown inductive " ^
+            mind_parts ind ^ in_library () ^ ".")
+
+let explain_unknown_const_registration cst =
+  one_line ("Error: Retroknowledge registration for unknown constant " ^
+            cst_parts cst ^ in_library () ^ ".")
+
+(* The inductive index of an incompatible primitive registration. *)
+let ind_parts (m, i) = mind_parts m ^ " (packet " ^ string_of_int i ^ ")"
+
+(* [Primred.IncompatibleDeclarations]: a primitive type or inductive type
+   registered for two names that differ. *)
+let explain_incompatible_declarations (type a)
+    (kind : a Primred.action_kind) (c1 : a) (c2 : a) =
+  let what, n1, n2 = match kind with
+    | Primred.IncompatTypes typ ->
+      "primitive type " ^ CPrimitives.prim_type_to_string typ,
+      cst_parts c1, cst_parts c2
+    | Primred.IncompatInd pit ->
+      "primitive inductive type " ^ prim_ind_string (CPrimitives.PIE pit),
+      ind_parts c1, ind_parts c2
+  in
+  one_line ("Error: the registration of the " ^ what ^ " gives it " ^ n1 ^
+            ", not " ^ n2 ^ in_library () ^ ".")
+
+(* [Type_errors.InductiveError]: the checker has no environment to print the
+   terms the error carries, so it gives the words of the error's kind, and
+   names the identifiers the payload carries. *)
+let explain_inductive_error e =
+  let id l = CheckNames.quote (Id.to_string l) in
+  let what = match e with
+    | NonPos _ ->
+      "a constructor has a non-strictly-positive occurrence of the inductive type"
+    | NotEnoughArgs _ ->
+      "a recursive occurrence of the inductive type is not applied to enough arguments"
+    | NotConstructor (i, _, _, _, _) ->
+      "a constructor of the inductive type " ^ id i ^ " does not end in it"
+    | NonPar _ -> "a parameter of the inductive type is not uniform"
+    | SameNamesTypes i -> "two inductive types share the name " ^ id i
+    | SameNamesConstructors i -> "two constructors share the name " ^ id i
+    | SameNamesOverlap is ->
+      "a constructor and an inductive type share a name: " ^
+      String.concat ", " (List.map id is)
+    | NotAnArity _ -> "the type of an inductive type is not an arity"
+    | BadEntry -> "the inductive entry is ill-formed"
+    | LargeNonPropInductiveNotInType ->
+      "a large non-propositional inductive type must be in Type"
+    | MissingUnivConstraints _ ->
+      "the universe constraints of the inductive type are incomplete"
+  in
+  one_line ("Error: " ^ what ^ in_library () ^ ".")
+
+(* [CheckInductive.InductiveMismatch]: the stored field differs from the one
+   the checker rebuilds. *)
+let explain_inductive_mismatch mind field =
+  one_line ("Error: " ^ quote_kn (MutInd.user mind) ^ ": field " ^ field ^
+            " is incorrect" ^ in_library () ^ ".")
+
+(* [Mod_checking.BadConstant]: a constant registration or declaration the
+   checker refuses; [why] ends the sentence, without its full stop. *)
+let explain_bad_constant cst why =
+  one_line ("Error: " ^ quote_kn (Constant.user cst) ^ " " ^ user_error_text why ^
+            in_library () ^ ".")
