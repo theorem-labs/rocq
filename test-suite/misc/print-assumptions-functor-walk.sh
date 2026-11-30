@@ -3,10 +3,10 @@
 # file requires, as it does inside the file. Each row has an output test
 # output/PrintAssumptionsFunctorWalk_<row>.v and one line in expected.tsv:
 # the row and the axioms it must name. The output test's own text, which
-# must hold exactly one line with the word Assumptions or Dependencies and
-# on it one Print Assumptions sentence, gives the constant it queries and
-# the row's legs: a row whose sentence is followed by the End of an open
-# module or functor is "inline", every other row is "library".
+# must hold the word Assumptions or Dependencies exactly once, in one Print
+# Assumptions sentence, gives the constant it queries and the row's legs: a
+# row whose sentence is followed by the End of an open module or functor is
+# "inline", every other row is "library".
 #
 # A "library" row is compiled without its Print Assumptions sentence as the
 # library T.L<row>, then queried from a second file twice: once plainly, and
@@ -142,11 +142,12 @@ while IFS=$'\t' read -r row written; do
   want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
   v=output/PrintAssumptionsFunctorWalk_$row.v
   constant=$(grep -o "$sentence" "$v" | sed 's/^Print Assumptions //; s/\.$//')
-  # One line with the word Assumptions or Dependencies, so that no query of
-  # the walk in another form goes unjudged.
-  if [ "$(grep -c -w -E 'Assumptions|Dependencies' "$v")" != 1 ] \
+  # The word Assumptions or Dependencies exactly once, so that no query of
+  # the walk in another form, on another line or the same one, goes unjudged.
+  if [ "$(grep -o -w -E 'Assumptions|Dependencies' "$v" | wc -l)" != 1 ] \
      || [ "$(printf '%s\n' "$constant" | grep -c .)" != 1 ]; then
-    echo "FAIL $row: $v does not hold exactly one Print Assumptions sentence"
+    echo "FAIL $row: $v must hold the word Assumptions or Dependencies" \
+      "exactly once, in one Print Assumptions sentence"
     failed=1
   elif awk -v s="$sentence" '$0 ~ s { found = 1; next } found && NF { print; exit }' "$v" \
        | grep -q '^ *End '; then
