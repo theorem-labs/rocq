@@ -11,3 +11,15 @@ Module PA := Swap Fst.
 Module R.
 Fail Include Swap PA Za Zb.
 End R.
+(* The message must name the parameter X, not the visible module X. *)
+Module X. End X.
+Module R2.
+Fail Include Swap PA Za Zb.
+End R2.
+(* A path under an out-of-scope parameter is named from that parameter. *)
+Module Type HF. Module G (A : FT) (B : FT) : ST. Parameter q : nat. End G. End HF.
+Module H : HF. Module G := Fst. End H.
+Module Swap2 (X : HF) (A : FT) (B : FT) := X.G B A.
+Module R3.
+Fail Include Swap2 H Za Zb.
+End R3.

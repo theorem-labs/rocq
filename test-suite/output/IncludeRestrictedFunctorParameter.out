@@ -1,4 +1,12 @@
 File "./output/IncludeRestrictedFunctorParameter.v", line 12, characters 0-27:
 The command has indeed failed with message:
-Cannot include the functor X since it has a restricted signature. You may
-name first an instance of this functor, and include it.
+Cannot include the functor parameter X since it has a restricted signature.
+You may name first an instance of this functor, and include it.
+File "./output/IncludeRestrictedFunctorParameter.v", line 17, characters 0-27:
+The command has indeed failed with message:
+Cannot include the functor parameter X since it has a restricted signature.
+You may name first an instance of this functor, and include it.
+File "./output/IncludeRestrictedFunctorParameter.v", line 24, characters 0-27:
+The command has indeed failed with message:
+Cannot include the functor parameter X.G since it has a restricted signature.
+You may name first an instance of this functor, and include it.

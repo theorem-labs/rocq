@@ -1196,9 +1196,10 @@ let rec explain_pretype_error env sigma err =
 let rec pr_modpath mp = match Nametab.shortest_qualid_of_module mp with
 | qid -> Libnames.pr_qualid qid
 | exception Not_found ->
-  (* [mp] has no name in scope, e.g. a functor parameter outside its functor *)
+  (* [mp] has no name in scope, e.g. a functor parameter outside its functor.
+     Mark a parameter as such: a module of the same name may be in scope. *)
   match mp with
-  | MPbound mbid -> Id.print (MBId.to_id mbid)
+  | MPbound mbid -> str "parameter " ++ Id.print (MBId.to_id mbid)
   | MPdot (mp', id) -> pr_modpath mp' ++ str "." ++ Id.print id
   | MPfile dp -> DirPath.print dp
 
