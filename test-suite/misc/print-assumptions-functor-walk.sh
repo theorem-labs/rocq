@@ -3,10 +3,14 @@
 # file requires, as it does inside the file. For each output test
 # output/PrintAssumptionsFunctorWalk_<row>.v, expected.tsv holds exactly one
 # line: the row, the constant its query names, the axioms it must name, and
-# its legs. A "library" row is compiled without its Print Assumptions
-# sentence as the library T.L<row>, then queried from a second file twice:
-# once plainly, and once with ROCQ_ASSUMPTIONS_SHARED_DIR set to a fresh
-# directory, where the shared cache must start and walk the objects itself.
+# its legs, which must be what the output test's own text gives (inline
+# when its Print Assumptions sentence is followed by the End of an open
+# module, library otherwise). A "library" row is compiled without its
+# Print Assumptions sentence as the library T.L<row>, then queried from a
+# second file twice: once plainly, and once with ROCQ_ASSUMPTIONS_SHARED_DIR
+# set to a fresh directory, where the shared cache (the member
+# 9.2/print-assumptions-shared-cache, merged into this branch) must start
+# and walk the objects itself.
 # An "inline" row queries inside an open functor, which no other file can
 # name, so it is compiled as it is. Each query must exit 0 and name exactly
 # the axioms of expected.tsv, compared as sets without the library prefix.
@@ -118,6 +122,17 @@ while IFS=$'\t' read -r row constant written legs; do
   case "$row" in ''|'#'*) continue ;; esac
   listed="$listed $row"
   want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
+  # The legs come from the output test's text, never from the table alone.
+  derived=library
+  if awk '/Print Assumptions/ { found = 1; next } found && NF { print; exit }' \
+       "output/PrintAssumptionsFunctorWalk_$row.v" | grep -q '^ *End '; then
+    derived=inline
+  fi
+  if [ "$legs" != "$derived" ]; then
+    echo "FAIL expected.tsv: row $row has legs '$legs', but its output test's query is $derived"
+    failed=1
+    legs=$derived
+  fi
   case "$legs" in
     library) required="$required$row/library $row/shared "; library_legs "$row" "$constant" "$want" ;;
     inline) required="$required$row/inline "; inline_leg "$row" "$want" ;;
