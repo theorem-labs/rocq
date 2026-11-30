@@ -1193,8 +1193,14 @@ let rec explain_pretype_error env sigma err =
 
 (* Module errors *)
 
-let pr_modpath mp =
-  Libnames.pr_qualid (Nametab.shortest_qualid_of_module mp)
+let rec pr_modpath mp = match Nametab.shortest_qualid_of_module mp with
+| qid -> Libnames.pr_qualid qid
+| exception Not_found ->
+  (* [mp] has no name in scope, e.g. a functor parameter outside its functor *)
+  match mp with
+  | MPbound mbid -> Id.print (MBId.to_id mbid)
+  | MPdot (mp', id) -> pr_modpath mp' ++ str "." ++ Id.print id
+  | MPfile dp -> DirPath.print dp
 
 let pr_modtype_subpath upper mp =
   let rec aux mp =
