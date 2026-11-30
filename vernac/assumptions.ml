@@ -68,11 +68,10 @@ let rec lookup_module_in_impl mp =
     | MPfile _ -> Global.lookup_module mp
     | MPbound _ -> Global.lookup_module mp
     | MPdot (mp',lab') ->
-       if ModPath.equal mp' (Global.current_modpath ()) then
-         Global.lookup_module mp
-       else
-         let fields = memoize_fields_of_mp mp' in
-         search_mod_label lab' fields
+      match memoize_fields_of_mp mp' with
+      | fields ->
+        search_mod_label lab' fields
+      | exception Not_found -> Global.lookup_module mp
 
 and memoize_fields_of_mp mp =
   try ModPath.Map.find mp !modcache
@@ -116,9 +115,24 @@ and fields_of_signature x =
 
 and fields_of_expr subs mp0 args = function
   | MEident mp ->
+    (* [subs] binds the parameters of the module expression being walked.
+       [args] holds the arguments of this application: the ones written in
+       it, and the ones the caller passed on, which the caller resolved.
+       Resolve the functor and each argument under [subs] here: a functor
+       entered again binds its parameters anew, and an argument left
+       unresolved that names one of them would resolve through that new
+       binding, not through the caller's. A resolved path names no parameter
+       that [subs] binds, so resolving it again changes nothing. Then walk
+       the functor under a substitution of its own: its body names only its
+       own parameters and paths already resolved. Walked under [subs], a
+       functor entered again would bind keys that [subs] already binds, and
+       once [Mod_subst.join] flattens the composition past 64 leaves, the
+       caller's binding of such a key wins (output test
+       PrintAssumptionsFunctorWalk_P9). *)
     let mp = Mod_subst.subst_mp subs mp in
+    let args = List.map (Mod_subst.subst_mp subs) args in
     let mb = lookup_module_in_impl mp in
-    fields_of_mb subs mp mb args
+    fields_of_mb Mod_subst.empty_subst mp mb args
   | MEapply (me1,mp2) -> fields_of_expr subs mp0 (mp2::args) me1
   | MEwith _ -> assert false (* no 'with' in [mod_expr] *)
 
@@ -245,10 +259,13 @@ let fold_with_full_binders g f n acc c =
     {!assumptions}, a fold over them.
 
     Entries hold for one environment, compared by physical equality of
-    [Global.env ()], plus the current module path (it decides how constants of
-    sealed modules are looked up, see [lookup_module_in_impl]), the
-    opaque-proof accessor, and the generation of the opaque tables of loaded
-    libraries ([Library.opaque_tables_generation]). Those tables are not part
+    [Global.env ()], plus the current module path, which the walk no longer
+    reads since [lookup_module_in_impl] falls back to [Global.lookup_module]
+    (rocq-prover/rocq#22570): it is kept as a precaution, and costs reuse
+    only after a [Module] or [Module Type] starts, which keeps
+    [Global.env ()]; plus the opaque-proof accessor, and the generation of
+    the opaque tables of loaded libraries
+    ([Library.opaque_tables_generation]). Those tables are not part
     of the environment: a Require that fails, because the file it finds holds
     another library, replaces the opaque proofs of that library when it is
     loaded, and leaves [Global.env ()] as it was. Any difference clears every
