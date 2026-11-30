@@ -240,11 +240,12 @@ let holds_key key_of memo =
     | () -> false
     | exception Found -> true
 
-(* [cast_gate ~spend holds roots]: falls back when a cast in [roots] can
-   reach a key ([holds]). Its one caller, [find_keys], calls it only with
-   the VM on, after it has fallen back on every native cast of [roots]
-   ([Native_cast]), so it meets VM casts only and the [NATIVEcast] of its
-   cast pattern never matches. Typing a cast runs the compiled
+(* [cast_gate ~spend holds roots]: falls back when a compiled cast (a VM or
+   native cast) in [roots] can reach a key ([holds]). Its one caller,
+   [find_keys], calls it only with the VM on, after it has fallen back on
+   every native cast of [roots] ([Native_cast]), so of the compiled casts
+   it meets VM casts only, and the [NATIVEcast] of its cast pattern never
+   matches. Typing a compiled cast runs the compiled
    conversion on the type inferred for its term and on its type
    ([Typeops.check_cast]). That keeps a constant with no code, as [c'], as
    an atom ([Vmsymtable.slot_for_getglobal]), and a match on the atom is
