@@ -1,31 +1,31 @@
-# row	query	written names (space separated, without the library prefix; - for none)	legs (library: compiled as a library and queried plainly and shared; inline: queried inside an open module or functor, compiled as it is)
-T01	f	RA.a	library
-T02	h	Zfix.afix	library
-T03	h	-	library
-T04	h	Zfix.afix	library
-T05	h	Za.a	library
-T06	e	Zc.c Zb.b	library
-T07	f1	Z.z	library
-T08	h	Za.a	library
-T09	h	Zb.b	library
-T10	h	-	library
-T11	h	-	library
-T12	h	M.m	library
-T13	h	-	library
-T14	h	Za.a	library
-T15	h	Zfix.afix	library
-P1	h	Za.a	library
-P2	h	Za.a	library
-P3	h	Za.a	library
-P5	h	Za.a	library
-P6	h	Hb.Sub.b	library
-P7	h	Za.a	library
-P8	h	R.q	library
-P9	h	Za.a	library
-P10	h	Y.p	inline
-P11	h	Za.a	inline
-P12	h	Za.a	inline
-P13	h	Za.a	inline
-P14	h	Za.a	library
-P15	f	R.a Z.z	library
-P16	f	R.a Z.z	library
+# row	written names (space separated, without the library prefix; - for none)
+T01	RA.a
+T02	Zfix.afix
+T03	-
+T04	Zfix.afix
+T05	Za.a
+T06	Zc.c Zb.b
+T07	Z.z
+T08	Za.a
+T09	Zb.b
+T10	-
+T11	-
+T12	M.m
+T13	-
+T14	Za.a
+T15	Zfix.afix
+P1	Za.a
+P2	Za.a
+P3	Za.a
+P5	Za.a
+P6	Hb.Sub.b
+P7	Za.a
+P8	R.q
+P9	Za.a
+P10	Y.p
+P11	Za.a
+P12	Za.a
+P13	Za.a
+P14	Za.a
+P15	R.a Z.z
+P16	R.a Z.z

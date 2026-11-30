@@ -2,25 +2,26 @@
 # Print Assumptions follows functor applications through the libraries a
 # file requires, as it does inside the file. For each output test
 # output/PrintAssumptionsFunctorWalk_<row>.v, expected.tsv holds exactly one
-# line: the row, the constant its query names, the axioms it must name, and
-# its legs, which must be what the output test's own text gives (inline
-# when its Print Assumptions sentence is followed by the End of an open
-# module, library otherwise). A "library" row is compiled without its
-# Print Assumptions sentence as the library T.L<row>, then queried from a
-# second file twice: once plainly, and once with ROCQ_ASSUMPTIONS_SHARED_DIR
-# set to a fresh directory, where the shared cache (the member
-# 9.2/print-assumptions-shared-cache, merged into this branch) must start
-# and walk the objects itself.
-# An "inline" row queries inside an open module or functor, which no
-# other file can do, so it is compiled as it is. Each query must exit 0 and name exactly
-# the axioms of expected.tsv, compared as sets without the library prefix.
+# line: the row and the axioms it must name. The output test's own text, which
+# must hold exactly one Print Assumptions sentence, gives the constant it
+# queries and the row's legs: a row whose sentence is followed by the End of
+# an open module or functor is "inline", every other row is "library".
+#
+# A "library" row is compiled without its Print Assumptions sentence as the
+# library T.L<row>, then queried from a second file twice: once plainly, and
+# once with ROCQ_ASSUMPTIONS_SHARED_DIR set to a fresh directory, where the
+# shared cache of Print Assumptions (vernac/assumptionsShared.ml) must start
+# and walk the objects itself. An "inline" row queries inside an open module
+# or functor, which no other file can do, so it is compiled as it is. Each
+# query must exit 0 and name exactly the axioms of expected.tsv, compared as
+# sets without the library prefix.
 #
 # P4 queries inside the functor whose parameter is one of the arguments,
 # before the functor ends: it must name exactly one assumption, R.q or Y.p,
 # and neither Za.a nor Zb.b.
 #
-# The cases judged must be exactly the legs that expected.tsv gives each
-# output test, and P4's one; a missing, extra or repeated case fails.
+# The cases judged must be exactly each row's legs and P4's one; a missing,
+# extra or repeated case fails.
 
 export PATH=$BIN:$PATH
 export LC_ALL=C
@@ -47,8 +48,8 @@ names() {
     echo unreadable
     return
   fi
-  tail -n +2 "$2" | sed 's/^\([^ ]*\) : .*/\1/' \
-    | sed -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort
+  tail -n +2 "$2" \
+    | sed -e 's/^\([^ ]*\) : .*/\1/' -e "s/^T\.$1\.//" -e "s/^$1\.//" | sort
 }
 
 # [judge <row> <leg> <printed> <written>]: one ok or FAIL line, and the case
@@ -118,26 +119,21 @@ inline_leg() {
   rm -rf "$d"
 }
 
-while IFS=$'\t' read -r row constant written legs; do
+while IFS=$'\t' read -r row written; do
   case "$row" in ''|'#'*) continue ;; esac
   listed="$listed $row"
   want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
-  # The legs come from the output test's text, never from the table alone.
-  derived=library
-  if awk '/Print Assumptions/ { found = 1; next } found && NF { print; exit }' \
-       "output/PrintAssumptionsFunctorWalk_$row.v" | grep -q '^ *End '; then
-    derived=inline
-  fi
-  if [ "$legs" != "$derived" ]; then
-    echo "FAIL expected.tsv: row $row has legs '$legs', but its output test's query is $derived"
+  v=output/PrintAssumptionsFunctorWalk_$row.v
+  constant=$(grep -o 'Print Assumptions [A-Za-z0-9_]*\.' "$v" | sed 's/^Print Assumptions //; s/\.$//')
+  if [ "$(printf '%s\n' "$constant" | grep -c .)" != 1 ]; then
+    echo "FAIL $row: $v does not hold exactly one Print Assumptions sentence"
     failed=1
-    legs=$derived
+  elif awk '/Print Assumptions/ { found = 1; next } found && NF { print; exit }' "$v" \
+       | grep -q '^ *End '; then
+    required="$required$row/inline "; inline_leg "$row" "$want"
+  else
+    required="$required$row/library $row/shared "; library_legs "$row" "$constant" "$want"
   fi
-  case "$legs" in
-    library) required="$required$row/library $row/shared "; library_legs "$row" "$constant" "$want" ;;
-    inline) required="$required$row/inline "; inline_leg "$row" "$want" ;;
-    *) echo "FAIL expected.tsv: row $row has legs '$legs', neither library nor inline"; failed=1 ;;
-  esac
 done < "$here/expected.tsv"
 
 # The rows: one per output test, each exactly once in expected.tsv.
