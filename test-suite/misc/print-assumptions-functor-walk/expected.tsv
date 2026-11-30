@@ -1,4 +1,4 @@
-# row	query	written names (space separated, without the library prefix; - for none)	legs (library: compiled as a library and queried plainly and shared; inline: queried inside an open functor, compiled as it is)
+# row	query	written names (space separated, without the library prefix; - for none)	legs (library: compiled as a library and queried plainly and shared; inline: queried inside an open module or functor, compiled as it is)
 T01	f	RA.a	library
 T02	h	Zfix.afix	library
 T03	h	-	library
@@ -23,3 +23,7 @@ P7	h	Za.a	library
 P8	h	R.q	library
 P9	h	Za.a	library
 P10	h	Y.p	inline
+P11	h	Za.a	inline
+P12	h	Za.a	inline
+P13	h	Za.a	inline
+P14	h	Za.a	library

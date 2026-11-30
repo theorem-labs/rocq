@@ -11,8 +11,8 @@
 # set to a fresh directory, where the shared cache (the member
 # 9.2/print-assumptions-shared-cache, merged into this branch) must start
 # and walk the objects itself.
-# An "inline" row queries inside an open functor, which no other file can
-# name, so it is compiled as it is. Each query must exit 0 and name exactly
+# An "inline" row queries inside an open module or functor, which no
+# other file can do, so it is compiled as it is. Each query must exit 0 and name exactly
 # the axioms of expected.tsv, compared as sets without the library prefix.
 #
 # P4 queries inside the functor whose parameter is one of the arguments,
