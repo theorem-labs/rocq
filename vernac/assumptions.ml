@@ -116,9 +116,17 @@ and fields_of_signature x =
 
 and fields_of_expr subs mp0 args = function
   | MEident mp ->
+    (* Resolve the functor and each argument here, where they are written:
+       [subs] binds the parameters of the functors that enclose this
+       application. Then walk the functor under a substitution of its own:
+       its body names only its own parameters and paths already resolved.
+       Under [subs], a functor entered again would bind its parameters anew,
+       and an argument that names one of them would resolve through that new
+       binding, not through the caller's. *)
     let mp = Mod_subst.subst_mp subs mp in
+    let args = List.map (Mod_subst.subst_mp subs) args in
     let mb = lookup_module_in_impl mp in
-    fields_of_mb subs mp mb args
+    fields_of_mb Mod_subst.empty_subst mp mb args
   | MEapply (me1,mp2) -> fields_of_expr subs mp0 (mp2::args) me1
   | MEwith _ -> assert false (* no 'with' in [mod_expr] *)
 
