@@ -1,1 +1,1 @@
-Uncaught exception Modops.ModuleTypingError(_).
+Error: Module typing error: the entry "Forge.A.X.d" -> "Forge.A.X.c" of library "Forge"

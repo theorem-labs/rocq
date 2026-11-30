@@ -52,6 +52,25 @@ val type_of_constant_in : env -> pconstant -> types
 (** {6 type of an applied projection } *)
 val type_of_projection : env -> Projection.t -> constr -> types -> Sorts.relevance * types
 
+(** {6 Names of a term checked against the environment }
+
+    As typing checks them: the user part has a declaration, whose canonical
+    part is the name's ([Type_errors.IllFormedConstant],
+    [Type_errors.IllFormedInductive] if not), and an index or a projection
+    is one of the declaration's ([Type_errors.NameError] if not, as for an
+    unknown user part). *)
+val check_constant : env -> Constant.t -> unit
+val checked_mind_specif : env -> inductive -> Declarations.mind_specif
+val checked_constructor_specif : env -> constructor -> Declarations.mind_specif
+(** The field's relevance and type; the projection's own name is checked too. *)
+val checked_projection : env -> Projection.t -> Sorts.relevance * types
+
+(** Every name of a term checked as above, without typing the term. *)
+val check_names : env -> constr -> unit
+
+(** The user parts and the indices of the names of a term only. *)
+val check_known_names : env -> constr -> unit
+
 (** {6 Type of a product. } *)
 val sort_of_product : env -> Sorts.t -> Sorts.t -> Sorts.t
 

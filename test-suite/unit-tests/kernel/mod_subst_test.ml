@@ -301,4 +301,45 @@ let () = add_test "bounded normalization preserves inline resolver semantics" (f
     assert_bool "normalization did not substitute the inline body"
       (Constr.equal expected body.UVars.univ_abstracted_value))
 
+(* subst_mps_list caches the image of each constant
+   and each mutual inductive of a term. A leaf whose canonical part is
+   another declaration's (a forged leaf (d, c)) must keep it after a leaf
+   (d, d) of the same user part, so that the checker compares it with the
+   environment; a cache keyed by the user part alone makes it the earlier
+   leaf's image. The substitution is not empty and maps a module path that
+   the term does not hold, so that each leaf is its own image. *)
+let () = add_test "subst_mps_list keeps a forged leaf's canonical part after an honest leaf" (fun () ->
+  let a = mp "A" in
+  let subst = empty_map (mp "X") (mp "Y") in
+  let u = UVars.Instance.empty in
+  let honest_c = Constant.make1 (kn a "d") and forged_c = Constant.make (kn a "d") (kn a "c") in
+  let honest_i = MutInd.make1 (kn a "I") and forged_i = MutInd.make (kn a "I") (kn a "J") in
+  let term =
+    Constr.mkApp (Constr.mkConstU (honest_c, u),
+      [| Constr.mkConstU (forged_c, u); Constr.mkIndU ((honest_i, 0), u);
+         Constr.mkIndU ((forged_i, 0), u) |])
+  in
+  let assert_halves msg expected actual =
+    assert_equal ~msg
+      ~cmp:(fun (u, c) (u', c') -> KerName.equal u u' && KerName.equal c c')
+      ~printer:(fun (u, c) -> "user " ^ KerName.to_string u ^ ", canonical " ^ KerName.to_string c)
+      expected actual
+  in
+  let cst msg (user, canonical) c = match Constr.kind c with
+    | Constr.Const (c, _) -> assert_constant ~msg (Constant.make user canonical) c
+    | _ -> assert_failure (msg ^ " is no constant")
+  in
+  let ind msg expected c = match Constr.kind c with
+    | Constr.Ind ((m, _), _) -> assert_halves msg expected (MutInd.user m, MutInd.canonical m)
+    | _ -> assert_failure (msg ^ " is no inductive")
+  in
+  assert_bool "the substitution is empty" (not (is_empty_subst subst));
+  match Constr.kind (subst_mps_list [ subst ] term) with
+  | Constr.App (h, [| c; i; j |]) ->
+    cst "the honest constant leaf" (kn a "d", kn a "d") h;
+    cst "the forged constant leaf" (kn a "d", kn a "c") c;
+    ind "the honest inductive leaf" (kn a "I", kn a "I") i;
+    ind "the forged inductive leaf" (kn a "I", kn a "J") j
+  | _ -> assert_failure "subst_mps_list changed the shape of the term")
+
 let () = run_tests __FILE__ (open_log_out_ch __FILE__) (List.rev !tests)
