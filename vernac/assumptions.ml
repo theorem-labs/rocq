@@ -259,10 +259,9 @@ let fold_with_full_binders g f n acc c =
     {!assumptions}, a fold over them.
 
     Entries hold for one environment, compared by physical equality of
-    [Global.env ()], plus the current module path, which the walk no longer
-    reads since [lookup_module_in_impl] falls back to [Global.lookup_module]
-    (rocq-prover/rocq#22570): it is kept as a precaution, and costs reuse
-    only after a [Module] or [Module Type] starts, which keeps
+    [Global.env ()], plus the current module path, which the walk does not
+    read: it is kept as a precaution and costs reuse only after a [Module]
+    or [Module Type] starts, which keeps
     [Global.env ()]; plus the opaque-proof accessor, and the generation of
     the opaque tables of loaded libraries
     ([Library.opaque_tables_generation]). Those tables are not part

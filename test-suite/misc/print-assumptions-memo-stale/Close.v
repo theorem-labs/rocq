@@ -28,10 +28,10 @@ End M.
 (*NOREUSE*) Print Assumptions M.p.
 
 (* The same query inside another module. Opening a module changes the
-   current module path without changing the environment. Since the fix of
-   rocq-prover/rocq#22533, a sealed constant of the enclosing file is looked
-   up through its module's implementation from inside an open module too, so
-   these queries answer as they do outside it. *)
+   current module path without changing the environment. A sealed
+   constant of the enclosing file is looked up through its module's
+   implementation from inside an open module too, so these queries
+   answer as they do outside it. *)
 Module Inside.
   (*NOREUSE*) Print Assumptions M.p.
   (*NOREUSE*) Print Assumptions M.p.
