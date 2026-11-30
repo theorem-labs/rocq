@@ -6,6 +6,21 @@ open Declarations
 open Mod_declarations
 open Environ
 
+(* The library whose declarations are being checked, for the messages of
+   [Coqchk_main.explain_exn]: [Safe_checking.import] and [unsafe_import]
+   set it around a library's compile, check and import, and the check of an
+   opaque proof sets it again where it runs, in a worker too
+   ([check_constant_declaration]). A check that raises leaves it set, so the
+   printer, which runs after, still reads it. *)
+let current = ref None
+let current_library () = !current
+let with_library lib f =
+  let prev = !current in
+  current := lib;
+  let v = f () in
+  current := prev;
+  v
+
 (** {6 Checking constants } *)
 
 (** {6 Compiling the VM bytecode}
@@ -34,7 +49,29 @@ let push_bytecode vmtab code =
   | Some BCconstant -> vmtab, Some BCconstant
   | Some (BCalias kn) -> vmtab, Some (BCalias kn)
 
+(* [Genlambda] and [Vmbytegen] look up each name of a body by its user
+   part, and a body that [Vmbytegen.alias_target] compiles to an alias by
+   its canonical part, as a user part; a name that the environment does
+   not hold is an anomaly or an assertion there. So this refuses it first.
+   Of the other names it checks the user parts and the indices
+   only: a library is compiled before the merges of earlier libraries
+   rename its inductives ([Safe_checking.import]), and [Typeops] compares
+   canonical parts when it types the body. *)
+let check_bytecode_names env cb =
+  match cb.const_body with
+  | Def body ->
+    Typeops.check_known_names env body;
+    (match Vmbytegen.alias_target cb.const_universes body with
+     | Some kn ->
+       Typeops.check_constant env kn;
+       let alias = Constant.make1 (Constant.canonical kn) in
+       if not (Environ.mem_constant alias env) then
+         Type_errors.error_name (Type_errors.UnknownConstant alias)
+     | None -> ())
+  | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ -> ()
+
 let compile_constant_bytecode env vmtab c cb =
+  check_bytecode_names env cb;
   let code =
     Vmbytegen.compile_constant_body ~name:c ~fail_on_error:false env
       cb.const_universes cb.const_body
@@ -83,8 +120,27 @@ and compile_module_bytecode : 'a. env -> Vmlibrary.t -> ModPath.t ->
   let vmtab, sign = compile_signature env vmtab mp (mod_delta mb) (mod_type mb) in
   vmtab, Mod_declarations.set_signature sign mb
 
+(* A registration of a primitive inductive type as the library stores it:
+   the name of the inductive block, its user and canonical halves both, the
+   index of the inductive type in the block, and the primitive. *)
+type ind_registration = MutInd.t * int * CPrimitives.prim_ind_ex
+
+(* The entries that the library stores for the user name of an inductive
+   type and that no visit of the walk has consumed yet, at least one, in
+   stored order: [first], the first of them, and [later], the others
+   ([get_retroknowlege]); and [declared], the declared name of the last
+   visit that met the user name and left them, or [None] if no visit has
+   met it ([consume_ind_registrations]). *)
+type ind_entries = {
+  declared : MutInd.t option;
+  first : ind_registration;
+  later : ind_registration list;
+}
+
+(* The registrations of the library that the walk has not consumed yet,
+   inductive types by user name. *)
 type check_state = {
-  st_retro : (int * CPrimitives.prim_ind_ex) Mindmap_env.t * CPrimitives.prim_type_ex Cmap_env.t;
+  st_retro : ind_entries Mindmap_env.t * CPrimitives.prim_type_ex Cmap_env.t;
 }
 
 let empty_state = {
@@ -115,6 +171,15 @@ let register_opacified_constant env opac kn cb =
   Cmap.add kn wo_body opac
 
 exception BadConstant of Constant.t * Pp.t
+
+(* The registration refusals of a checked library that [Coqchk_main.explain_exn]
+   prints with [Error: ] and the library. *)
+type registration_error =
+  | InconsistentPrimitiveRegistration of MutInd.t
+  | UnknownIndRegistration of MutInd.t
+  | UnknownConstRegistration of Constant.t
+
+exception RegistrationError of registration_error
 
 (* The universe instance at which coqc gives a primitive its type
    ([Constant_typing.infer_primitive]): the abstract instance of the
@@ -189,19 +254,95 @@ let check_primitive_operator env kn cb op =
   check_primitive_typing refuse env cb (CPrimitives.OT_op op)
     ~mismatch:(str "its type is not the operator's")
 
+(* The refusal of [stored], the first entry of a user name that the walk
+   has left at the end of the library ([consume_ind_registrations]):
+   [declared] is the name that the last visit of the user name declared.
+
+   [Safe_typing.import] puts a stored registration of a primitive inductive
+   type in force for later libraries ([Primred.add_retroknowledge]) with its
+   stored canonical name, which conversion compares: [B] registered as bool
+   under the canonical name of [U := u1 | u2 (_ : False)] would let a
+   primitive [ltb] returning [U] compute [u2] with no argument, a closed
+   proof of False (test-suite/misc/rocqchk_register_ind_canonical.sh).
+   Unlike a primitive type's ([get_retroknowlege]), the user half may
+   differ from the canonical one: through a module alias or an [Include],
+   it is the alias's and the canonical half the original's, as in the
+   declared name where the walk meets the alias.
+
+   So the walk consumes an entry only at the visit of an inductive block
+   whose declared name [kn] has the entry's canonical half
+   ([consume_ind_registrations]), outside any functor body
+   ([check_signature]), module type declaration or functor parameter
+   ([check_module_type]). The visit checks the block under [kn], with the
+   shape of the primitive ([CheckInductive.check_inductive]), and [kn]'s
+   canonical half ([Subtyping.check_inductive_alias]), and an entry that no
+   visit consumes refuses the library: here if a visit left it, and at
+   [check_module]'s refusal of an unknown inductive if no visit met it.
+   So every stored entry that [Safe_typing.import] can put in force
+   names, by its canonical half, an inductive type that the walk checked.
+   coqc stores a registration made twice as two identical entries, which
+   one visit consumes.
+
+   The refusal waits for the end of the library ([check_module]), because
+   an entry that one visit leaves, a later one can consume: [check_module]
+   visits the type of a [Struct] module before its implementation, and the
+   two can give the user name different canonical halves. For
+   [Module M : S. Include N. Register B as kernel.ind_bool. End M.], coqc
+   stores (M.B, N.B), user half first: the visit of M's type, which
+   declares (M.B, M.B), leaves it, and the visit of M's implementation,
+   which declares (M.B, N.B), consumes it. [Register M.B as
+   kernel.ind_bool.] after [End M] stores (M.B, M.B), which the visit of
+   M's type consumes. Each visit passes the index and the primitive of the
+   first entry that it consumes to [CheckInductive.check_inductive], which
+   checks them there. Every entry of a user name has the primitive of the
+   first ([get_retroknowlege]), and [Primred.check_same_inds], which
+   compares the user name and the index, refuses two entries with
+   different indices: at the second [Primred.add_retroknowledge] of the
+   walk, when two visits consume them, and at [Safe_typing.import], which
+   adds every stored entry and which rocqchk runs on the library once it
+   is checked ([Safe_checking.import]). *)
+exception IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
+
+let refuse_ind_registration declared (stored, _, prim) =
+  raise (IndRegistration { declared; stored; prim })
+
+(* The visit of an inductive block declared as [kn], given the entries of
+   [kn]'s user name, consumes those whose canonical half is [kn]'s. It
+   returns the index and the primitive of the first of them in stored
+   order, or [None] if there is none, and the entries that it leaves, in
+   stored order, with [kn] as their declared name, or [None] if it leaves
+   none. An entry still left at the end of the library is refused there:
+   by [refuse_ind_registration] if a visit left it, and by
+   [check_module]'s refusal of an unknown inductive if no visit met it. *)
+let consume_ind_registrations kn { first; later; _ } =
+  let consumed, left =
+    List.partition (fun (stored, _, _) -> MutInd.CanOrd.equal stored kn)
+      (first :: later)
+  in
+  let retro = match consumed with
+  | [] -> None
+  | (_, i, prm) :: _ -> Some (i, prm)
+  in
+  let left = match left with
+  | [] -> None
+  | x :: xs -> Some { declared = Some kn; first = x; later = xs }
+  in
+  retro, left
+
 (* coqc registers a primitive type only in a library, or in a module nested
    in it with no functor parameter ([Safe_typing.add_retroknowledge]), for a
    constant that [Primitive] declares there. So the registered constant is a
    field of the body of its module: of the type of a module that has no
    other implementation ([FullStruct], as a library has), or of the
    implementation of a [Struct] module. Elsewhere, in the type of a sealed,
-   algebraic or declared module, or in the body of a functor, its
-   declaration can be a parameter that an implementation defines: a sealed
-   [int : Set := Empty_set] is [Parameter int : Set] in its module's type.
-   [check_module] therefore checks such a type, and such a functor body,
-   with the constant registrations withheld: [f] gets [st] without them, and
-   the result has them back. A registration that no module body declares is
-   left over, and [check_module] refuses it. *)
+   algebraic or declared module, its declaration can be a parameter that an
+   implementation defines: a sealed [int : Set := Empty_set] is
+   [Parameter int : Set] in its module's type. [check_module] therefore
+   checks such a type with the constant registrations withheld: [f] gets
+   [st] without them, and the result has them back. The body of a functor
+   is checked with no registration pending at all ([check_signature]). A
+   registration that no module body declares is left over, and
+   [check_module] refuses it. *)
 let without_constant_registrations f st =
   let (ind_retro, cst_retro) = st.st_retro in
   let r, st = f { st_retro = (ind_retro, Cmap_env.empty) } in
@@ -281,10 +422,12 @@ let check_constant_declaration env st kn cb =
        closure at once, so the order of effects is as before. Every opaque
        body goes through [CheckDischarged.check] (checkDischarged.mli),
        whose verdict is that of [check] on [c]. *)
+    let lib = current_library () in
     CheckWorkers.defer kn (fun () ->
-        let c, env = cook o in
-        let (sub, ci, _, _) = Opaqueproof.repr o in
-        CheckDischarged.check env kn sub ci c ty ~stock:check)
+        with_library lib (fun () ->
+            let c, env = cook o in
+            let (sub, ci, _, _) = Opaqueproof.repr o in
+            CheckDischarged.check env kn sub ci c ty ~stock:check))
   in
   retro, st
 
@@ -326,11 +469,11 @@ let rec get_holes_profiles env nargs ndecls lincheck el =
 and get_holes_profiles_elim env nargs ndecls lincheck = function
   | PEApp args -> Array.fold_left (get_holes_profiles_parg env nargs ndecls) lincheck args
   | PECase (ind, ret, brs) ->
-      let mib, mip = Inductive.lookup_mind_specif env ind in
+      let mib, mip = Typeops.checked_mind_specif env ind in
       let lincheck = get_holes_profiles_parg env (nargs + mip.mind_nrealargs + 1) (ndecls + mip.mind_nrealdecls + 1) lincheck ret in
       Array.fold_left3 (fun lincheck nargs_b ndecls_b -> get_holes_profiles_parg env (nargs + nargs_b) (ndecls + ndecls_b) lincheck) lincheck mip.mind_consnrealargs mip.mind_consnrealdecls brs
   | PEProj proj ->
-      let () = lookup_projection (Projection.make proj false) env |> ignore in
+      let _ : Sorts.relevance * Constr.types = Typeops.checked_projection env (Projection.make proj false) in
       lincheck
 
 and get_holes_profiles_headelim env nargs ndecls lincheck (h, el) =
@@ -346,13 +489,14 @@ and get_holes_profiles_parg env nargs ndecls lincheck = function
 and get_holes_profiles_head env nargs ndecls lincheck = function
   | PHRel n -> if n <= ndecls then lincheck else Type_errors.error_unbound_rel env n
   | PHSymbol (c, u) ->
+      let () = Typeops.check_constant env c in
       let cb = lookup_constant c env in
       check_instance_mask env cb.const_universes u lincheck
   | PHConstr (c, u) ->
-      let (mib, _) = Inductive.lookup_mind_specif env (inductive_of_constructor c) in
+      let (mib, _) = Typeops.checked_constructor_specif env c in
       check_instance_mask env mib.mind_universes u lincheck
   | PHInd (ind, u) ->
-      let (mib, _) = Inductive.lookup_mind_specif env ind in
+      let (mib, _) = Typeops.checked_mind_specif env ind in
       check_instance_mask env mib.mind_universes u lincheck
   | PHInt _  | PHFloat _ | PHString _ -> lincheck
   | PHSort PSSProp -> if Environ.sprop_allowed env then lincheck else Type_errors.error_not_allowed_sprop env
@@ -390,6 +534,11 @@ let check_rhs env holes_profile rhs =
 let check_rewrite_rule env lab i (symb, rule) =
   Flags.if_verbose Feedback.msg_notice (str "  checking rule:" ++ Id.print lab ++ str"#" ++ Pp.int i);
   let { nvars; lhs_pat; rhs } = rule in
+  (* The symbol, the heads of the pattern ([get_holes_profiles]) and the
+     names of the right-hand side are checked as typing checks a name:
+     conversion matches a rule by the canonical parts of its
+     names, and nothing types the right-hand side. *)
+  let () = Typeops.check_constant env symb in
   let symb_cb = Environ.lookup_constant symb env in
   let () =
     match symb_cb.const_body with Symbol _ -> ()
@@ -400,6 +549,7 @@ let check_rewrite_rule env lab i (symb, rule) =
   let lincheck = get_holes_profiles env 0 0 lincheck (snd lhs_pat) in
   let holes_profile, _, _ = Partial_subst.to_arrays lincheck in
   let () = check_rhs env holes_profile rhs in
+  let () = Typeops.check_names env rhs in
   ()
 
 let check_rewrite_rules_body env lab rrb =
@@ -412,10 +562,15 @@ let check_rewrite_rules_body env lab rrb =
     we need to expand it before checking it is indeed a subtype of [mod_type].
     Fortunately, [mod_expr] cannot contain any [MEwith]. *)
 
+(* The module path of a module expression that the environment does not
+   hold -- the target of a module alias, or the argument of a functor
+   application -- which the last [check_module] below refuses the library
+   with ([UnknownModule]). *)
+exception Unknown_module of ModPath.t
+
 let lookup_module mp env =
   try Environ.lookup_module mp env
-  with Not_found ->
-    failwith ("Unknown module: "^ModPath.to_string mp)
+  with Not_found -> raise (Unknown_module mp)
 
 let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
 
@@ -455,7 +610,9 @@ let check_nested_resolver env res mp mb =
       let kn = KerName.make mp lab in
       let can = Mod_subst.kn_of_delta res kn in
       if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
-        Subtyping.check_inductive_alias env (MutInd.make kn can) mib
+        let mind = MutInd.make kn can in
+        Subtyping.check_inductive_alias env mind mib
+          (Subtyping.check_inductive_alias_name env mind)
     | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
     | SFBmodtype _ | SFBrules _ -> ()
   in
@@ -552,12 +709,15 @@ let rec check_mexpr env mse mp_mse res = match mse with
   | MEapply (f,mp) ->
     let sign, delta = check_mexpr env f mp_mse res in
     let farg_id, farg_b, fbody_b = Modops.destr_functor sign in
+    (* [Subtyping.check_subtypes] asserts false on an argument path the
+       environment does not hold; look it up first, so that [lookup_module]
+       refuses the library with it ([Unknown_module]) instead. *)
+    let arg_mb = lookup_module mp env in
     let state = (Environ.universes env, Conversion.checked_universes) in
     let _ : UGraph.t = Subtyping.check_subtypes state env mp (MPbound farg_id) farg_b in
     let mp_delta =
-      let mb = lookup_module mp env in
-      match mod_type mb with
-      | NoFunctor _ -> mod_delta mb
+      match mod_type arg_mb with
+      | NoFunctor _ -> mod_delta arg_mb
       | MoreFunctor _ -> Mod_subst.empty_delta_resolver mp
     in
     let subst = Mod_subst.map_mbid farg_id mp mp_delta in
@@ -687,20 +847,31 @@ and check_structure_field env st mp lab res = function
   | SFBmind mib ->
       let kn = KerName.make mp lab in
       let kn = Mod_subst.mind_of_delta_kn res kn in
+      (* Before the check of the block, the part of the alias check that
+         reads no body: a resolver entry that makes the block an alias with
+         another label, or of a target that the environment does not hold, is
+         refused as that entry. [CheckInductive.check_inductive] reads the
+         names that the block stores against [kn], and would report such an
+         entry as an error of the block. The comparison of the block with its
+         target runs conversions on the block's terms, which can run forever
+         on terms that are not typed, so it waits for [check_inductive] to
+         type them: [check_inductive_alias] below. *)
+      let target = Subtyping.check_inductive_alias_name env kn in
       let () =
         let indices_matter = (Environ.typing_flags env).indices_matter in
         Check_stat.record_inductive ~indices_matter kn mib
       in
-      let retro = Mindmap_env.find_opt kn (fst st.st_retro) in
-      let st = match retro with
-      | None -> st
-      | Some _ ->
+      let retro, st = match Mindmap_env.find_opt kn (fst st.st_retro) with
+      | None -> None, st
+      | Some entries ->
+        let retro, left = consume_ind_registrations kn entries in
         let (ind_retro, cst_retro) = st.st_retro in
-        let st = { st_retro = (Mindmap_env.remove kn ind_retro, cst_retro) } in
-        st
+        let ind_retro = Mindmap_env.update kn (fun _ -> left) ind_retro in
+        let st = { st_retro = (ind_retro, cst_retro) } in
+        retro, st
       in
       let env' = CheckInductive.check_inductive env kn mib retro in
-      let () = Subtyping.check_inductive_alias env kn mib in
+      let () = Subtyping.check_inductive_alias env kn mib target in
       (* [check_inductive] checked the registration, which the types of
          primitive operators may name. *)
       let env' = match retro with
@@ -724,13 +895,23 @@ and check_structure_field env st mp lab res = function
       Environ.add_rewrite_rules rrb.rewrules_rules env, st
 
 (* The registrations in force after the signature, and the state. A functor
-   makes none ([without_constant_registrations]). *)
+   makes no registration and consumes none: coqc registers nothing inside a
+   functor ([Safe_typing.add_retroknowledge] refuses a registration inside
+   a functor or a module type), and a name that a functor body declares,
+   for example with a canonical half in the functor's parameter, is not an
+   inductive type that a later library sees. So the body is checked with
+   no registration pending ([empty_state]), and the state after the
+   functor is the one before it: an entry whose user name only a functor
+   body declares keeps [declared = None], and [check_module] refuses it as
+   an unknown inductive (the set forged-functor of
+   test-suite/misc/rocqchk_register_ind_canonical.sh), as it refuses a
+   constant registration that only a functor body declares. *)
 and check_signature env st sign mp_mse res = match sign with
   | MoreFunctor (arg_id, mtb, body) ->
       let () = check_module_type env (MPbound arg_id) mtb in
       let env' = Modops.add_module_parameter arg_id mtb env in
-      let (_ : Retroknowledge.retroknowledge), st =
-        without_constant_registrations (fun st -> check_signature env' st body mp_mse res) st
+      let (_ : Retroknowledge.retroknowledge), (_ : check_state) =
+        check_signature env' empty_state body mp_mse res
       in
       Environ.retroknowledge env, st
   | NoFunctor struc ->
@@ -791,23 +972,36 @@ let get_retroknowlege env retro =
   let fold (env', imap, cmap, extind) = function
   | Retroknowledge.Register_ind (prm, (ind, i)) ->
     (* Tolerate redeclarations because the kernel allows it somehow *)
-    let check_prm map = match Mindmap_env.find_opt ind map with
-    | None -> ()
-    | Some (_, CPrimitives.PIE prm') ->
+    let check_prm (CPrimitives.PIE prm') =
       if not (eq_prim_ind prm prm') then
-        CErrors.user_err Pp.(str "Inconsistent primitive registration for inductive " ++ MutInd.print ind ++ str ".")
+        raise (RegistrationError (InconsistentPrimitiveRegistration ind))
     in
-    let () = check_prm imap in
-    let () = check_prm extind in
     (* It is allowed to register inductives coming from another library, so we have
-       to account for that. *)
+       to account for that. [Environ.mem_mind] looks up the user name, the key
+       of [imap] and [extind], in [env], which the fold does not change: every
+       entry of a user name goes to the same map, where [check_prm] compares it
+       with the entries before it. *)
     if Environ.mem_mind ind env then
-      let spec = Inductive.lookup_mind_specif env (ind, i) in
-      let () = Safe_typing.check_register_ind (ind, i) prm spec in
+      let () = Option.iter check_prm (Mindmap_env.find_opt ind extind) in
+      let spec = Inductive.lookup_known_mind_specif env (ind, i) in
+      let () = CheckInductive.check_register_ind (ind, i) prm spec in
       let env' = Primred.add_retroknowledge env' (Retroknowledge.Register_ind (prm, (ind, i))) in
-      (env', imap, cmap, Mindmap_env.add ind (i, CPrimitives.PIE prm) extind)
+      (env', imap, cmap, Mindmap_env.add ind (CPrimitives.PIE prm) extind)
     else
-      (env', Mindmap_env.add ind (i, CPrimitives.PIE prm) imap, cmap, extind)
+      (* [imap] keeps every entry of the user name, with its full name, for
+         [consume_ind_registrations] to compare with the declared one:
+         during the fold, the first entry and the later ones last first,
+         then, as entries that no visit has met, the first entry and the
+         later ones in stored order. The first entry has the primitive of
+         every later one. *)
+      let entry = (ind, i, CPrimitives.PIE prm) in
+      let add = function
+      | None -> Some (entry, [])
+      | Some (((_, _, prm') as first), later) ->
+        let () = check_prm prm' in
+        Some (first, entry :: later)
+      in
+      (env', Mindmap_env.update ind add imap, cmap, extind)
   | Retroknowledge.Register_type (prm, cst) ->
     let () =
       if Cmap_env.mem cst cmap then
@@ -828,14 +1022,15 @@ let get_retroknowlege env retro =
       if not (KerName.equal (Constant.user cst) canonical) then
         raise (bad_registration cst prm
                  (str "the registration gives it another canonical name, " ++
-                  KerName.print canonical))
+                  str (CheckNames.quote (KerName.to_string canonical))))
     in
     (env', imap, Cmap_env.add cst (CPrimitives.PTE prm) cmap, extind)
   in
   let (env, imap, cmap, _) =
     List.fold_left fold (env, Mindmap_env.empty, Cmap_env.empty, Mindmap_env.empty) retro
   in
-  env, (imap, cmap)
+  let in_stored_order (first, later) = { declared = None; first; later = List.rev later } in
+  env, (Mindmap_env.map in_stored_order imap, cmap)
 
 (* A checked library goes through this after its check, and an admitted one
    instead of it under -o ([CheckLibrary.check_one_lib]), so the walk above
@@ -855,12 +1050,18 @@ let check_module env opac retro mp mb =
   let env, retro = get_retroknowlege env retro in
   let st = { st_retro = retro } in
   let (_ : Retroknowledge.retroknowledge), { st_retro = (imap, cmap) } = check_module env st mp mb in
+  (* An inductive entry left with a declared name is one that the visits
+     of its user name did not consume ([consume_ind_registrations]); one
+     left with none is one that no visit met, as a constant left over is
+     one that no module body declares ([without_constant_registrations]). *)
   let () = match Mindmap_env.choose_opt imap, Cmap_env.choose_opt cmap with
   | None, None -> ()
+  | Some (_, { declared = Some kn; first; _ }), (None | Some _) ->
+    refuse_ind_registration kn first
   | Some (ind, _), (None | Some _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown inductive " ++ MutInd.print ind ++ str ".")
+    raise (RegistrationError (UnknownIndRegistration ind))
   | None, Some (cst, _) ->
-    CErrors.user_err Pp.(str "Retroknowledge registration for unknown constant " ++ Constant.print cst ++ str ".")
+    raise (RegistrationError (UnknownConstRegistration cst))
   in
   collect_module_opaques env opac mp mb
 
@@ -869,3 +1070,22 @@ let check_module env opac retro mp mb =
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
     (fun () -> check_module env opac retro mp mb)
     ()
+
+exception ModuleTypingRefused of {
+  library : DirPath.t;
+  entry : (KerName.t * KerName.t) option;
+  error : Modops.module_typing_error;
+}
+
+exception UnknownModule of { library : DirPath.t; mp : ModPath.t }
+
+(* The refusals of a library's modules name the library, [mp]'s
+   ([Safe_checking.import]), and for an alias check the alias it refused. *)
+let check_module env opac retro mp mb =
+  let library = ModPath.dp mp in
+  try check_module env opac retro mp mb with
+  | Subtyping.AliasMismatch (user, canonical, error) ->
+    raise (ModuleTypingRefused { library; entry = Some (user, canonical); error })
+  | Modops.ModuleTypingError error ->
+    raise (ModuleTypingRefused { library; entry = None; error })
+  | Unknown_module mp -> raise (UnknownModule { library; mp })

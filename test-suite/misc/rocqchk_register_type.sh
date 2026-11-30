@@ -87,7 +87,7 @@ forge_client() {
   forge client "$d/$1-int0.vo" "$d/f-$1/Lib.vo" RegType.Lib "$d/f-$1/Client.vo"
 }
 
-not_a_parameter="is registered as the primitive type int63_type, but it is not a parameter"
+not_a_parameter="is registered as the primitive type int63_type, but it is not a parameter, in library \"RegType\.Lib\"\."
 
 mkdir "$d/f-donor"
 forge int0 "$d/donor/Lib.vo" "$d/donor-int0.vo" zero
@@ -105,24 +105,24 @@ mkdir "$d/f-functor"
 forge register "$d/functor/Lib.vo" "$d/f-functor/Lib.vo" RegType.Lib.R.M.int
 forge_client functor
 refuse_case f-functor Client \
-  "Retroknowledge registration for unknown constant RegType\.Lib\.R\.M\.int" \
+  "Retroknowledge registration for unknown constant \"RegType\.Lib\.R\.M\.int\" \(canonical part \"[^\"]*\"\), in library \"RegType\.Lib\"\." \
   "R.M.int, a parameter of a functor application, registered as the int63 type and a closed proof of False"
 
 mkdir "$d/f-dual"
 forge register "$d/dual/Lib.vo" "$d/f-dual/Lib.vo" RegType.Lib.int RegType.Lib.N.int
 forge_client dual
 refuse_case f-dual Client \
-  "is registered as the primitive type int63_type, but the registration gives it another canonical name, RegType\.Lib\.N\.int" \
+  "is registered as the primitive type int63_type, but the registration gives it another canonical name, \"RegType\.Lib\.N\.int\", in library \"RegType\.Lib\"\." \
   "int registered as the int63 type with the canonical name of N.int and a closed proof of False"
 
 mkdir "$d/f-other"
 cp "$d/other/Base.vo" "$d/f-other/"
 forge register "$d/other/Lib.vo" "$d/f-other/Lib.vo" RegType.Base.int
 refuse_case f-other Base \
-  "is registered as the primitive type int63_type, but an earlier library declares it" \
+  "is registered as the primitive type int63_type, but an earlier library declares it, in library \"RegType\.Lib\"\." \
   "the registration of a constant of an earlier library"
 
 mkdir "$d/f-twice"
 forge register "$d/honest/Lib.vo" "$d/f-twice/Lib.vo" RegType.Lib.MI.int
-refuse_case f-twice "" "is registered twice as a primitive type" \
+refuse_case f-twice "" "is registered twice as a primitive type, in library \"RegType\.Lib\"\." \
   "a constant registered twice as a primitive type"
