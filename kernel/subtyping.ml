@@ -657,20 +657,17 @@ let check_rewrite_rules trace l info1 rrb2 subst1 subst2 =
    ([Mod_subst.subst_mp_opt_flat]), so [reso1] alone renames the names below
    [mp2].
 
-
    An empty resolver would not do: [T with Module F := G] gives the
    entries of the functor [G] to [T]'s resolver too
    ([Mod_typing.check_with_mod]), and a module of that type is a subtype of
    a signature that declares the inductive types of [F] itself only when
    those entries rename them.
 
-
    When [subst2] binds neither [mp2] nor a prefix of it,
    [Mod_subst.subst_mp] returns [mp2] itself, no resolver of [subst2]
-   reaches [mp2], and [subst2] stays as it is: so in the second
-   direction of a module type's check, where [subst2] is the identity
-   at the top.
-
+   reaches [mp2], and [subst2] stays as it is. This is the case in the
+   second direction of a module type's check, where [subst2] is the
+   identity at the top.
 
    Under a functor, [check_modtypes] has already renamed the
    implementation's parameter to the signature's in [subst1], but

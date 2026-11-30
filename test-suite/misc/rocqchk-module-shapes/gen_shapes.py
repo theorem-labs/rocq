@@ -32,7 +32,7 @@ import itertools
 import os
 import sys
 
-OUT = "corpus"  # the output directory; set by main().
+OUT = None  # the output directory; main() sets it.
 
 # A parameter/included module type with an abstract carrier and one value.
 T = "Module Type T. Parameter t : Set. Parameter z : t. End T.\n"
@@ -94,7 +94,7 @@ def nested_axes():
                 yield asc, incl, pI, pS, ykind, extra, alias
 
 
-# -- F1: a module type nested in a functor (the probe/R6 family) -------------
+# -- F1: a module type nested in a functor -----------------------------------
 # Functor F(X:T) whose body declares only a nested module type N; its signature
 # functor-type PS(X:T) declares the matching N.  N's field type is written via
 # the included name t or the parameter path X.t -- convertible, so the shapes
@@ -294,14 +294,13 @@ def f5():
 # coverage, so this family generates that step alone.
 def f6():
     for asc in [":", "<:"]:
-        for alias in [2]:
-            name = "Sh_f6_%04d" % len(_names)
-            src = [T, "Module F (X : T).", " Module Type N.",
-                   "  Include X.", "  Parameter y : t.", " End N.", "End F.",
-                   "Module Type PS (X : T).", " Module Type N.",
-                   "  Include X.", "  Parameter y : X.t.", " End N.", "End PS."]
-            src += seal("G", asc, "PS", "F", alias)
-            emit(name, "\n".join(src) + "\n")
+        name = "Sh_f6_%04d" % len(_names)
+        src = [T, "Module F (X : T).", " Module Type N.",
+               "  Include X.", "  Parameter y : t.", " End N.", "End F.",
+               "Module Type PS (X : T).", " Module Type N.",
+               "  Include X.", "  Parameter y : X.t.", " End N.", "End PS."]
+        src += seal("G", asc, "PS", "F", 2)
+        emit(name, "\n".join(src) + "\n")
 
 
 # -- F7: a nested functor whose body includes its own parameter -------------

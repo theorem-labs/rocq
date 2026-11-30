@@ -9,9 +9,10 @@
 # successfully checked" line); the test names each shape that does not and
 # exits non-zero.
 #
-# Two fixes of this change are guarded here, one family each: family f1 guards
-# the transport of the nested resolver, and the f3 alias shapes guard the
-# binding of the nested path (Subtyping.bind_path_exactly).  The f3 alias
+# Two fixes of this change are guarded here.  The transport of the nested
+# resolver is guarded by the shapes that include a functor's parameter in a
+# nested module type (in families f1, f4c and f6).  The binding of the nested path
+# (Subtyping.bind_path_exactly) is guarded by the f3 alias shapes.  The f3 alias
 # shapes (one or two aliasing steps) are the base-refused set, named in
 # base-refused.list: honest Rocq the base release refuses at `rocq compile`
 # and this head accepts.  So at the base those shapes are exactly the ones not
@@ -38,9 +39,7 @@ python3 "$src/gen_shapes.py" "$corpus" > "$d/gen.log" 2>&1 \
 compile_cmd=($coqc)
 success="Modules were successfully checked"
 
-# base-refused.list names the honest shapes the base release refuses at
-# `rocq compile` and this head accepts (gen_shapes.py's f3 alias shapes).  At
-# the base those are exactly the shapes not accepted; this head accepts them.
+# The names of the base-refused shapes (see the header).
 declare -A base_refused=()
 while read -r nm; do base_refused["$nm"]=1; done < "$corpus/base-refused.list"
 
