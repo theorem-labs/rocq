@@ -24,15 +24,15 @@ and small inductive types defined in each file are used, so the corpus is
 self-contained and compiles with ``-noinit``.  No randomness: the output is a
 pure function of this source.
 
-The base-refused family (``f3a``) is honest Rocq that the base release refuses
-at ``rocq compile`` and this build accepts.  Its names are listed in
-``base-refused.list`` beside ``shapes.list``.
+The base-refused shapes (``f3`` with one or two aliasing steps) are honest
+Rocq that the base release refuses at ``rocq compile`` and this build accepts.
+Their names are listed in ``base-refused.list`` beside ``shapes.list``.
 """
+import itertools
 import os
 import sys
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "corpus"
-os.makedirs(OUT, exist_ok=True)
+OUT = "corpus"  # the output directory; set by main().
 
 # A parameter/included module type with an abstract carrier and one value.
 T = "Module Type T. Parameter t : Set. Parameter z : t. End T.\n"
@@ -82,39 +82,45 @@ def seal(gname, asc, signame, implname, alias):
     return out
 
 
+def nested_axes():
+    """The seven axes f1 and f2 iterate, in one place: the ascription, whether
+    X is Included, the path spelling on the implementation and the signature
+    side (both depend on Include), the kind of the y field, the extra fields
+    and the number of aliasing steps."""
+    for asc, incl in itertools.product([":", "<:"], [True, False]):
+        for pI, pS in itertools.product(paths(incl), paths(incl)):
+            for ykind, extra, alias in itertools.product(
+                    ["param", "def"], ["none", "c", "ind"], [0, 1]):
+                yield asc, incl, pI, pS, ykind, extra, alias
+
+
 # -- F1: a module type nested in a functor (the probe/R6 family) -------------
 # Functor F(X:T) whose body declares only a nested module type N; its signature
 # functor-type PS(X:T) declares the matching N.  N's field type is written via
 # the included name t or the parameter path X.t -- convertible, so the shapes
 # are honest; the two sides may spell it differently (resolver transport).
 def f1():
-    for asc in [":", "<:"]:
-        for incl in [True, False]:
-            for pI in paths(incl):
-                for pS in paths(incl):
-                    for ykind in ["param", "def"]:
-                        for extra in ["none", "c", "ind"]:
-                            for alias in [0, 1]:
-                                name = "Sh_f1_%04d" % len(_names)
-                                incl_l = ["Include X."] if incl else []
-                                ex = extra_lines(extra)
-                                if ykind == "param":
-                                    yi = "Parameter y : %s." % pI
-                                    ys = "Parameter y : %s." % pS
-                                else:
-                                    v = zexpr(incl)
-                                    yi = "Definition y : %s := %s." % (pI, v)
-                                    ys = "Definition y : %s := %s." % (pS, v)
-                                nimpl = incl_l + ex + [yi]
-                                nsig = incl_l + ex + [ys]
-                                src = [T, "Module F (X : T).", " Module Type N."]
-                                src += ["  " + l for l in nimpl]
-                                src += [" End N.", "End F.",
-                                        "Module Type PS (X : T).", " Module Type N."]
-                                src += ["  " + l for l in nsig]
-                                src += [" End N.", "End PS."]
-                                src += seal("G", asc, "PS", "F", alias)
-                                emit(name, "\n".join(src) + "\n")
+    for asc, incl, pI, pS, ykind, extra, alias in nested_axes():
+        name = "Sh_f1_%04d" % len(_names)
+        incl_l = ["Include X."] if incl else []
+        ex = extra_lines(extra)
+        if ykind == "param":
+            yi = "Parameter y : %s." % pI
+            ys = "Parameter y : %s." % pS
+        else:
+            v = zexpr(incl)
+            yi = "Definition y : %s := %s." % (pI, v)
+            ys = "Definition y : %s := %s." % (pS, v)
+        nimpl = incl_l + ex + [yi]
+        nsig = incl_l + ex + [ys]
+        src = [T, "Module F (X : T).", " Module Type N."]
+        src += ["  " + l for l in nimpl]
+        src += [" End N.", "End F.",
+                "Module Type PS (X : T).", " Module Type N."]
+        src += ["  " + l for l in nsig]
+        src += [" End N.", "End PS."]
+        src += seal("G", asc, "PS", "F", alias)
+        emit(name, "\n".join(src) + "\n")
 
 
 # -- F2: a functor with a direct (non-nested-module-type) body --------------
@@ -123,45 +129,51 @@ def f1():
 # Parameter (concrete <= abstract).  Exercises Include-of-parameter + path +
 # Parameter/Definition under a functor.
 def f2():
-    for asc in [":", "<:"]:
-        for incl in [True, False]:
-            for pI in paths(incl):
-                for pS in paths(incl):
-                    for ykind in ["param", "def"]:
-                        for extra in ["none", "c", "ind"]:
-                            for alias in [0, 1]:
-                                name = "Sh_f2_%04d" % len(_names)
-                                incl_l = ["Include X."] if incl else []
-                                ex = extra_lines(extra)
-                                # the extra fields must match by subtyping; keep
-                                # them identical on both sides (an Inductive must
-                                # be equal, a Definition c implements itself).
-                                if ykind == "param":
-                                    yi = "Parameter y : %s." % pI
-                                else:
-                                    yi = "Definition y : %s := %s." % (pI, zexpr(incl))
-                                ys = "Parameter y : %s." % pS
-                                bimpl = incl_l + ex + [yi]
-                                bsig = incl_l + ex + [ys]
-                                src = [T, "Module F (X : T)."]
-                                src += [" " + l for l in bimpl]
-                                src += ["End F.", "Module Type PS (X : T)."]
-                                src += [" " + l for l in bsig]
-                                src += ["End PS."]
-                                src += seal("G", asc, "PS", "F", alias)
-                                emit(name, "\n".join(src) + "\n")
+    for asc, incl, pI, pS, ykind, extra, alias in nested_axes():
+        name = "Sh_f2_%04d" % len(_names)
+        incl_l = ["Include X."] if incl else []
+        ex = extra_lines(extra)
+        # the extra fields must match by subtyping; keep them identical on
+        # both sides (an Inductive must be equal, a Definition c implements
+        # itself).
+        if ykind == "param":
+            yi = "Parameter y : %s." % pI
+        else:
+            yi = "Definition y : %s := %s." % (pI, zexpr(incl))
+        ys = "Parameter y : %s." % pS
+        bimpl = incl_l + ex + [yi]
+        bsig = incl_l + ex + [ys]
+        src = [T, "Module F (X : T)."]
+        src += [" " + l for l in bimpl]
+        src += ["End F.", "Module Type PS (X : T)."]
+        src += [" " + l for l in bsig]
+        src += ["End PS."]
+        src += seal("G", asc, "PS", "F", alias)
+        emit(name, "\n".join(src) + "\n")
 
 
-# -- F3: a module type nested in a module type; Include of a module type;
-#        a plain (non-functor) sealed module, no aliasing step --------------
-# The plain sealed module reached directly.  The aliased forms of this shape,
-# which the base release refuses and this build accepts, are family f3a below.
+# -- F3: a module type nested in a module type, Include of a module type, in a
+#        plain (non-functor) module sealed against a signature of the same
+#        shape, reached through zero, one or two aliasing steps -------------
+# Impl's N is word for word S's N, so every shape is honest Rocq.  The aliased
+# forms (one or two aliasing steps) are the base-refused shapes: the base
+# release refuses each at `rocq compile`
+# ("Error: Signature components for field N.z do not match"), because, checking
+# the alias against its signature, it renames the signature's names, including
+# the fields of the nested module type, through the alias's whole delta
+# resolver, which carries an entry at the nested module type's own path, and
+# that entry renames N's field one way on the stored side and another on the
+# signature side, so the two no longer match.  This build binds each nested
+# module type's path to its own resolver, so the whole-module resolver no
+# longer renames the names below it, and accepts the shapes.  The direct form
+# (no aliasing step) the base accepts.  The aliased forms are appended to
+# base-refused.list.
 def f3():
     base = "Module Type Base. Parameter t : Set. Parameter z : t. End Base.\n"
     for asc in [":", "<:"]:
         for ykind in ["param", "def"]:
             for extra in ["none", "c", "ind"]:
-                for alias in [0]:
+                for alias in [0, 1, 2]:
                     name = "Sh_f3_%04d" % len(_names)
                     ex = extra_lines(extra)
                     if ykind == "param":
@@ -177,56 +189,25 @@ def f3():
                     impl += [" End N.", "End Impl."]
                     src = [base] + sig + impl + seal("M", asc, "S", "Impl", alias)
                     emit(name, "\n".join(src) + "\n")
-
-
-# -- F3a: the base-refused family -------------------------------------------
-# The f3 shape (a plain module holding a nested module type that Includes a
-# module type, sealed against a signature of the same shape) reached through
-# one or two aliasing steps.  These are honest Rocq -- Impl's N is word for
-# word S's N -- but the base release refuses each at `rocq compile`
-# ("Error: Signature components for field N.z do not match"): checking the
-# alias against its signature, it renames the signature's names, including the
-# fields of the nested module type, through the alias's whole delta resolver,
-# which carries an entry at the nested module type's own path, and that entry
-# renames N's field one way on the stored side and another on the signature
-# side, so the two no longer match.  This build binds each nested module
-# type's path to its own resolver, so the whole-module resolver no longer
-# renames the names below it, and accepts the shapes.  Marked base-refused.
-def f3a():
-    base = "Module Type Base. Parameter t : Set. Parameter z : t. End Base.\n"
-    for asc in [":", "<:"]:
-        for ykind in ["param", "def"]:
-            for extra in ["none", "c", "ind"]:
-                for alias in [1, 2]:
-                    name = "Sh_f3a_%04d" % len(_names)
-                    ex = extra_lines(extra)
-                    if ykind == "param":
-                        y = "Parameter y : t."
-                    else:
-                        y = "Definition y : t := z."
-                    n = ["Include Base."] + ex + [y]
-                    sig = ["Module Type S.", " Module Type N."]
-                    sig += ["  " + l for l in n]
-                    sig += [" End N.", "End S."]
-                    impl = ["Module Impl.", " Module Type N."]
-                    impl += ["  " + l for l in n]
-                    impl += [" End N.", "End Impl."]
-                    src = [base] + sig + impl + seal("M", asc, "S", "Impl", alias)
-                    emit(name, "\n".join(src) + "\n")
-                    _base_refused.append(name)
+                    if alias >= 1:
+                        _base_refused.append(name)
 
 
 # -- F4: functors of functors ----------------------------------------------
+def yw(ykind):
+    """The y (on X) and w (on Y) fields the two-parameter f4 shapes share."""
+    if ykind == "param":
+        return "Parameter y : X.t.", "Parameter w : Y.t."
+    return "Definition y : X.t := X.z.", "Definition w : Y.t := Y.z."
+
+
 def f4():
     # (a) a two-argument functor; both parameters' carriers named by path.
     for asc in [":", "<:"]:
         for ykind in ["param", "def"]:
             for alias in [0, 1]:
                 name = "Sh_f4a_%04d" % len(_names)
-                if ykind == "param":
-                    yi = "Parameter y : X.t."; wi = "Parameter w : Y.t."
-                else:
-                    yi = "Definition y : X.t := X.z."; wi = "Definition w : Y.t := Y.z."
+                yi, wi = yw(ykind)
                 src = [T, "Module F (X : T) (Y : T).", " " + yi, " " + wi, "End F.",
                        "Module Type PS (X : T) (Y : T).",
                        " Parameter y : X.t.", " Parameter w : Y.t.", "End PS."]
@@ -237,10 +218,7 @@ def f4():
         for ykind in ["param", "def"]:
             for alias in [0, 1]:
                 name = "Sh_f4b_%04d" % len(_names)
-                if ykind == "param":
-                    yi = "Parameter y : X.t."; wi = "Parameter w : Y.t."
-                else:
-                    yi = "Definition y : X.t := X.z."; wi = "Definition w : Y.t := Y.z."
+                yi, wi = yw(ykind)
                 src = [T, "Module F (X : T).", " Module Inner (Y : T).",
                        "  " + yi, "  " + wi, " End Inner.", "End F.",
                        "Module Type PS (X : T).", " Module Inner (Y : T).",
@@ -309,12 +287,14 @@ def f5():
         emit(name, "\n".join(src) + "\n")
 
 
-# -- F6: module aliases and aliases of aliases -------------------------------
+# -- F6: module aliases of aliases ------------------------------------------
 # The functor + nested-module-type structure the base accepts, reached through
-# zero, one or two aliasing steps, so the corpus carries aliases of aliases.
+# two aliasing steps.  The zero- and one-step forms are the f1 shapes with
+# Include (field spelled t against X.t); only the alias of an alias adds
+# coverage, so this family generates that step alone.
 def f6():
     for asc in [":", "<:"]:
-        for alias in [0, 1, 2]:
+        for alias in [2]:
             name = "Sh_f6_%04d" % len(_names)
             src = [T, "Module F (X : T).", " Module Type N.",
                    "  Include X.", "  Parameter y : t.", " End N.", "End F.",
@@ -329,34 +309,37 @@ def f6():
 # transparently ascribed ``<:``, with and without an aliasing step): a nested
 # FUNCTOR H (Y : T) whose body Includes its parameter Y and adds a field named
 # via the included carrier t; the implementation defines the same H, sealed as
-# M : S := Impl.  Also the same H wrapped in an outer functor F (X : T),
-# checked against PS (X : T).  The base release and this build both accept
-# every variant.
+# M : S := Impl (family f7a).  Also the same H wrapped in an outer functor
+# F (X : T), checked against PS (X : T) (family f7b).  The base release and
+# this build both accept every variant.
+_H_BODY = [" Module H (Y : T).", "  Include Y.",
+           "  Parameter y : t.", " End H."]
+
+
 def f7():
     # (a) nested functor including its parameter, as a plain sealed module.
     for asc in [":", "<:"]:
         for alias in [0, 1]:
             name = "Sh_f7a_%04d" % len(_names)
-            body = [" Module H (Y : T).", "  Include Y.",
-                    "  Parameter y : t.", " End H."]
-            sig = ["Module Type S."] + body + ["End S."]
-            impl = ["Module Impl."] + body + ["End Impl."]
+            sig = ["Module Type S."] + _H_BODY + ["End S."]
+            impl = ["Module Impl."] + _H_BODY + ["End Impl."]
             src = [T] + sig + impl + seal("M", asc, "S", "Impl", alias)
             emit(name, "\n".join(src) + "\n")
-    # (a') the same nested functor inside an outer functor F (X : T).
+    # (b) the same nested functor inside an outer functor F (X : T).
     for asc in [":", "<:"]:
         for alias in [0, 1]:
-            name = "Sh_f7a_%04d" % len(_names)
-            body = [" Module H (Y : T).", "  Include Y.",
-                    "  Parameter y : t.", " End H."]
-            impl = ["Module F (X : T)."] + body + ["End F."]
-            sig = ["Module Type PS (X : T)."] + body + ["End PS."]
+            name = "Sh_f7b_%04d" % len(_names)
+            impl = ["Module F (X : T)."] + _H_BODY + ["End F."]
+            sig = ["Module Type PS (X : T)."] + _H_BODY + ["End PS."]
             src = [T] + impl + sig + seal("G", asc, "PS", "F", alias)
             emit(name, "\n".join(src) + "\n")
 
 
 def main():
-    f1(); f2(); f3(); f3a(); f4(); f5(); f6(); f7()
+    global OUT
+    OUT = sys.argv[1] if len(sys.argv) > 1 else "corpus"
+    os.makedirs(OUT, exist_ok=True)
+    f1(); f2(); f3(); f4(); f5(); f6(); f7()
     with open(os.path.join(OUT, "shapes.list"), "w") as f:
         for n in _names:
             f.write(n + "\n")

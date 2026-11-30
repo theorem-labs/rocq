@@ -1,14 +1,7 @@
-(* misc/rocqchk_resolver_entries.sh, row w9 (R6's Q3): an honest library
-   that exercises the transport of a nested module type's own resolver
-   through the functor's parameter renaming (kernel/subtyping.ml
-   bind_path_exactly). Both F (X : T) and PS (X : T) hold a module type N
-   that includes X and declares y : t. G : PS := F checks F against PS, a
-   functor-vs-functor check: Subtyping.check_modtypes renames F's parameter
-   to PS's in subst1, and the nested module type N's own resolver (its
-   Include alias of t) must be transported through subst1 before
-   Subtyping.bind_path_exactly binds N's path. Without the transport the
-   head's rocq compile refuses the library (rc 129); with it the head
-   compiles and rocqchk accepts it, and the base (P) accepts it too. *)
+(* misc/rocqchk_resolver_entries.sh, row w9: an honest library.  Both
+   F (X : T) and PS (X : T) hold a module type N that Includes X and declares
+   y : t.  G : PS := F checks F against PS.  It compiles and is accepted at
+   the head and at the base (P). *)
 Module Type T. Parameter t : Set. End T.
 Module F (X : T). Module Type N. Include X. Parameter y : t. End N. End F.
 Module Type PS (X : T). Module Type N. Include X. Parameter y : t. End N. End PS.

@@ -656,27 +656,27 @@ let check_rewrite_rules trace l info1 rrb2 subst1 subst2 =
    [check_subtypes] binds the path of the signature to the implementation's
    path with the implementation's resolver. The deeper binding wins
    ([Mod_subst.subst_mp_opt_flat]), so [reso1] alone renames the names below
-   [mp2]. Under a functor, [check_modtypes]'s [MoreFunctor] branch has
-   already renamed the implementation's parameter to the signature's in
-   [subst1] ([join (map_mbid arg_id1 mparg2 (mod_delta arg_t2)) subst1]), but
-   [reso1], the stored own resolver, still names the old parameter. So it is
-   transported through [subst1]
-   ([Mod_subst.subst_codom_delta_resolver subst1 reso1]) before it is bound,
-   to live in the same name space as the rest of the check: otherwise the
-   canonical names it computes below [mp2] would mention the implementation's
-   bound parameter while [subst1] renames the implementation side to the
-   signature's, and equal fields could never be recognised as equal (as
-   upstream's 2686357de36 keeps its [delta1] in sync with [subst1]). The
-   transport is computed only when a binding is added (the [mp1 != mp2] case).
+   [mp2].
+
+
    An empty resolver would not do: [T with Module F := G] gives the
    entries of the functor [G] to [T]'s resolver too
    ([Mod_typing.check_with_mod]), and a module of that type is a subtype of
    a signature that declares the inductive types of [F] itself only when
-   those entries rename them. When [subst2] binds neither [mp2] nor a
-   prefix of it, [Mod_subst.subst_mp] returns [mp2] itself, no resolver of
-   [subst2] reaches [mp2], and [subst2] stays as it is: so in the second
-   direction of a module type's check, where [subst2] is the identity at
-   the top. *)
+   those entries rename them.
+
+
+   When [subst2] binds neither [mp2] nor a prefix of it,
+   [Mod_subst.subst_mp] returns [mp2] itself, no resolver of [subst2]
+   reaches [mp2], and [subst2] stays as it is: so in the second
+   direction of a module type's check, where [subst2] is the identity
+   at the top.
+
+
+   Under a functor, [check_modtypes] has already renamed the
+   implementation's parameter to the signature's in [subst1], but
+   [reso1] still names the old parameter, so it is transported through
+   [subst1] ([Mod_subst.subst_codom_delta_resolver]) before binding. *)
 let bind_path_exactly mp2 subst1 reso1 subst2 =
   let mp1 = subst_mp subst2 mp2 in
   if mp1 == mp2 then subst2

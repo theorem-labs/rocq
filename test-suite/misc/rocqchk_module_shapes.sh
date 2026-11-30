@@ -1,34 +1,22 @@
 #!/usr/bin/env bash
 # rocqchk must accept every honest module that this build's `rocq compile`
 # wrote.  misc/rocqchk-module-shapes/gen_shapes.py writes a deterministic
-# corpus of honest Rocq module shapes (module types nested in module types and
-# in functors, Include of a functor parameter and of a module type, functors
-# of functors, with Module and with Definition, module aliases and aliases of
-# aliases, a nested functor that includes its own parameter, under sealing and
-# transparent ascription), each a well-typed library that compiles with
-# -noinit.  For each shape this test runs `rocq compile`, then rocqchk twice:
-# in grader mode (-o -bytecode-compiler yes -norec) and in default mode.  At
-# this head every shape compiles and both modes accept it (exit 0 and the
-# "Modules were successfully checked" line); the test names each shape that
-# does not and exits non-zero.
+# corpus of honest Rocq module shapes (its header lists the families and what
+# each exercises), each a well-typed library that compiles with -noinit.  For
+# each shape this test runs `rocq compile`, then rocqchk twice: in grader mode
+# (-o -bytecode-compiler yes -norec) and in default mode.  At this head every
+# shape compiles and both modes accept it (exit 0 and the "Modules were
+# successfully checked" line); the test names each shape that does not and
+# exits non-zero.
 #
-# The f3a family is the only base-refused family: honest Rocq that the base
-# release refuses at `rocq compile` and this head accepts, with its names in
-# base-refused.list.  It is a plain module holding a nested module type (that
-# Includes a module type), reached through one or two module aliases and sealed
-# against a signature of the same shape.  The base refuses each
-# ("Error: Signature components for field N.z do not match") because, checking
-# the alias against its signature, Subtyping.check_subtypes renames the
-# signature's names through the alias's whole delta resolver, down into the
-# fields of the nested module type, while the implementation's nested module
-# type keeps the names of its own resolver; so the field N.z of the two sides
-# no longer match.  This head binds the path of each nested module type and
-# nested functor to its own resolver (Subtyping.bind_path_exactly), so the
-# whole-module resolver no longer renames the names below it, and accepts the
-# shapes.  The f7a family (a nested functor whose body Includes its own
-# parameter) is accepted by the base and this head alike.  So at the base the
-# f3a family is the only set of shapes not accepted, and the summary there
-# reports exactly its count; at this head every shape is accepted.
+# Two fixes of this change are guarded here, one family each: family f1 guards
+# the transport of the nested resolver, and the f3 alias shapes guard the
+# binding of the nested path (Subtyping.bind_path_exactly).  The f3 alias
+# shapes (one or two aliasing steps) are the base-refused set, named in
+# base-refused.list: honest Rocq the base release refuses at `rocq compile`
+# and this head accepts.  So at the base those shapes are exactly the ones not
+# accepted and the summary reports their count; at this head every shape is
+# accepted.
 set -eu
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 export PATH="$BIN:$PATH"
@@ -50,6 +38,12 @@ python3 "$src/gen_shapes.py" "$corpus" > "$d/gen.log" 2>&1 \
 compile_cmd=($coqc)
 success="Modules were successfully checked"
 
+# base-refused.list names the honest shapes the base release refuses at
+# `rocq compile` and this head accepts (gen_shapes.py's f3 alias shapes).  At
+# the base those are exactly the shapes not accepted; this head accepts them.
+declare -A base_refused=()
+while read -r nm; do base_refused["$nm"]=1; done < "$corpus/base-refused.list"
+
 # first_error <log>: the first error-like line, trimmed; always exits 0 (the
 # pipeline's status is cut's).
 first_error() { grep -m1 -E 'Error|Anomaly|Fatal|Failure' "$1" | tr '\t' ' ' | cut -c1-200; }
@@ -58,8 +52,8 @@ t0=$SECONDS
 total=0
 accepted=0
 not_accepted=()
+br_accepted=0
 while read -r nm; do
-  [ -n "$nm" ] || continue
   total=$((total + 1))
   why=
   if ! "${compile_cmd[@]}" -noinit -R "$corpus" Shapes "$corpus/$nm.v" \
@@ -81,13 +75,17 @@ while read -r nm; do
   fi
   if [ -z "$why" ]; then
     accepted=$((accepted + 1))
+    [ -n "${base_refused[$nm]:-}" ] && br_accepted=$((br_accepted + 1))
   else
-    not_accepted+=("$nm -- $why")
+    tag=
+    [ -n "${base_refused[$nm]:-}" ] && tag=" [base-refused]"
+    not_accepted+=("$nm$tag -- $why")
   fi
 done < "$corpus/shapes.list"
 
 m=${#not_accepted[@]}
 echo "module_shapes: $total shapes, $accepted accepted, $m not accepted"
+echo "module_shapes: ${#base_refused[@]} base-refused, $br_accepted of them accepted"
 echo "module_shapes: ran in $((SECONDS - t0))s"
 if [ "$m" != 0 ]; then
   echo "module_shapes: the following shapes were not accepted:"

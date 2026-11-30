@@ -7,7 +7,8 @@
 # rocqchk_register_ind_label.sh, rocqchk_name_parts.sh,
 # rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of
 # rocqchk_discharged_binnum_stats.sh, which forges nothing and sources it for
-# [mode_args] alone. Each sources it with
+# [mode_args] alone, and rocqchk_module_shapes.sh, which forges nothing and
+# uses only [mode_args_libs]. Each sources it with
 #
 #   . misc/rocqchk_forge_common.bash
 #
