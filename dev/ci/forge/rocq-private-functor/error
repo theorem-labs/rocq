@@ -1,1 +1,1 @@
-Uncaught exception Modops.ModuleTypingError(_).
+Fatal Error: Error: Module typing error: the entry "Forge.B.foo" -> "Forge.Q.foo" of library "Forge": signature components for field "foo" do not match: a non-private declaration was expected.
