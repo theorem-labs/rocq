@@ -5,11 +5,12 @@
 # rocqchk_repeated_label.sh, rocqchk_section_lets.sh,
 # rocqchk_discharged_warnings.sh, rocqchk_register_ind_canonical.sh,
 # rocqchk_register_ind_label.sh, rocqchk_name_parts.sh,
-# rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of
-# rocqchk_discharged_binnum_stats.sh and rocqchk_discharged_native_cast.sh,
-# which forge nothing and source it for [mode_args] alone, and
-# rocqchk_module_shapes.sh, which forges nothing and uses only
-# [mode_args_libs]. Each sources it with
+# rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of three tests
+# that forge nothing: rocqchk_discharged_binnum_stats.sh, which sources it
+# for [mode_args] alone, rocqchk_discharged_native_cast.sh, which uses
+# [mode_args], [compile_files] and [trace_line], and
+# rocqchk_module_shapes.sh, which uses only [mode_args_libs]. Each sources
+# it with
 #
 #   . misc/rocqchk_forge_common.bash
 #
@@ -305,6 +306,21 @@ ill() {
 recarg_text() {
   printf 'Error: the recursive-argument tree of "%s" (canonical part "%s") in library "%s" names "%s" with the canonical part "%s", where the environment gives "%s".' \
     "$1" "${6:-$1}" "$5" "$2" "$3" "$4"
+}
+
+# trace_line <rewritten|stock|gate|native> <constant>: print the line that
+# rocqchk with ROCQCHK_DISCHARGED_TRACE set prints for <constant> when the
+# check of its opaque proof took that path: the rewritten check accepted it
+# (rewritten), or the stock check ran, without the leaf gate or a native
+# cast (stock), after the leaf gate (gate), or for a native cast (native).
+# checker/checkDischarged.mli states the four forms.
+trace_line() {
+  case $1 in
+    rewritten) echo "rocqchk: the rewritten check accepted $2" ;;
+    stock) echo "rocqchk: the stock check ran for $2" ;;
+    gate) echo "rocqchk: the stock check ran for $2 (the leaf gate)" ;;
+    native) echo "rocqchk: the stock check ran for $2 (a native cast)" ;;
+  esac
 }
 
 # family <fam> <root> <file>...: copy the sources $src/<fam>/<file> to

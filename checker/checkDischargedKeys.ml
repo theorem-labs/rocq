@@ -702,18 +702,16 @@ type to_read =
      ([in_key_path]) in a term that it reads but [roots], which the leaf
      gate reads: it raises [Leaf_clash] (checkDischarged.ml says why);
    - a native cast in [roots], on which the scan of [roots] raises
-     [Native_cast], before the chain gate. Typing one compares its two
-     types by [Nativeconv.native_conv] ([Typeops.check_cast]), which,
-     where [leq_constr_univs] does not accept them, closes both over the
-     whole rel context and compares the closures, the bodies of two
-     Lambdas by CONV. At the cast, the stock check's rel context holds the
-     named block, and the rewritten check's does not, as it has the named
-     block as variables of the environment ([CheckDischarged.prepare]); so
-     the stock check can compare by CONV two types that the rewritten check
-     compares by CUMUL;
-   - with the VM or the native compiler on, a VM cast in [roots] that can
-     reach a key ([cast_gate]), which is for speed, as are the next three;
-     [cast_gate] runs once the chain gate has passed;
+     [Native_cast], before the chain gate. In the body under the named
+     block, the stock check closes the cast's two types over a rel context
+     that holds the named block, and the try's does not, so the stock check
+     can compare them by CONV where the try compares them by CUMUL
+     ([CheckDischarged.prepare] says more). One in the statement under the
+     named block falls back by the same rule, which the verdict does not
+     need there: neither check types the statement;
+   - with the VM on, a VM cast in [roots] that can reach a key
+     ([cast_gate]), which is for speed, as are the next three; [cast_gate]
+     runs once the chain gate has passed;
    - no candidate whose value holds keys at least twice, the chain gate
      ([chain_gate]), decided once [roots] are scanned, before any key is
      bound (checkDischarged.ml says why);
@@ -735,10 +733,7 @@ type to_read =
    which conversion reads from a constant ([irr_flex]). *)
 let find_keys ks ~in_key_path env ctx roots =
   let { sec; values; key_of; holds; _ } = ks in
-  let compiled =
-    let flags = typing_flags env in
-    flags.enable_VM || flags.enable_native_compiler
-  in
+  let compiled = (typing_flags env).enable_VM in
   let infos = CstTbl.create 64 in
   let info cst = match CstTbl.find_opt infos cst with
     | Some s -> s

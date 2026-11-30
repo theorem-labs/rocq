@@ -641,12 +641,12 @@ no_trace=${ROCQCHK_SECTION_LETS_NO_TRACE:-}
 
 # check_path <what> <family> <variant> <constant> <path>: rocqchk -j 1, as a
 # grader runs it, with ROCQCHK_DISCHARGED_TRACE set, prints for
-# <family>.Lib.<constant> in $d/<family>/<variant>/Lib.vo the trace line of
-# <path>: rewritten (the check with the bindings accepted), stock (the stock
-# check ran, without the leaf gate or a native cast), gate (the stock check
-# ran, after the leaf gate) or native (the stock check ran, for a native cast
-# in the body or the statement under the named block); or, for none, no
-# trace line (no check of its proof ran).
+# <family>.Lib.<constant> in $d/<family>/<variant>/Lib.vo the trace line
+# (trace_line) of <path>: rewritten (the check with the bindings accepted),
+# stock (the stock check ran, without the leaf gate or a native cast), gate
+# (the stock check ran, after the leaf gate) or native (the stock check ran,
+# for a native cast in the body or the statement under the named block); or,
+# for none, no trace line (no check of its proof ran).
 check_path() {
   local what=$1 fam=$2 var=$3 cst=$4 path=$5 found=0
   if [ -n "$no_trace" ]; then
@@ -655,14 +655,11 @@ check_path() {
   fi
   mode_args grader "$d/$fam/$var" "$fam"
   ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$d/path.log" 2>&1 || true
-  local ran="rocqchk: the stock check ran for $fam.Lib.$cst"
-  local accepted="rocqchk: the rewritten check accepted $fam.Lib.$cst"
+  local c=$fam.Lib.$cst
   case $path in
-    rewritten) grep -Fxq "$accepted" "$d/path.log" && found=1 ;;
-    stock) grep -Fxq "$ran" "$d/path.log" && found=1 ;;
-    gate) grep -Fxq "$ran (the leaf gate)" "$d/path.log" && found=1 ;;
-    native) grep -Fxq "$ran (a native cast)" "$d/path.log" && found=1 ;;
-    none) grep -Fxq -e "$accepted" -e "$ran" -e "$ran (the leaf gate)" -e "$ran (a native cast)" "$d/path.log" || found=1 ;;
+    rewritten|stock|gate|native) grep -Fxq "$(trace_line "$path" "$c")" "$d/path.log" && found=1 ;;
+    none) grep -Fxq -e "$(trace_line rewritten "$c")" -e "$(trace_line stock "$c")" \
+            -e "$(trace_line gate "$c")" -e "$(trace_line native "$c")" "$d/path.log" || found=1 ;;
   esac
   if [ "$found" = 0 ]; then
     echo "FAILURE: rocqchk did not print the trace line of the path $path for $fam.Lib.$cst, $what:"

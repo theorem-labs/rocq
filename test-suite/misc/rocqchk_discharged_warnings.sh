@@ -9,14 +9,14 @@
 # Typing a native cast (<<:) whose two types are not syntactically equal
 # prints the warning "Native compiler is disabled, falling back to VM
 # conversion test." (kernel/nativeconv.ml: native_conv_gen), once each time
-# it is typed. The try types no native cast of the body or of the statement
-# under the named block: CheckDischargedKeys.find_keys falls back on one
-# before any key is bound. It still types those of the named block, which
-# CheckDischarged.prepare types before the chain gate decides
-# (Typeops.infer_type of the block, checkDischarged.ml:1007), and that is
-# the one place where the try types a native cast, so the one place where it
-# can print the warning. The honest file and the forged pair below hold such
-# a cast there, in the type of a section hypothesis. When the try then falls
+# it is typed. The try types no native cast of the body under the named
+# block: CheckDischargedKeys.find_keys falls back on one before any key is
+# bound, as on one of the statement, which the try does not type. It still
+# types those of the named block, which CheckDischarged.prepare types before
+# the chain gate decides (Typeops.infer_type of the block), and that is the
+# one place where the try types a native cast, so the one place where it can
+# print the warning. The honest file and the forged pair below hold such a
+# cast there, in the type of a section hypothesis. When the try then falls
 # back, or is abandoned for printing, the stock check types the same casts
 # again. Without the capture of the try's output
 # (CheckDischarged.accepted_silently), the warning would be printed once
@@ -75,10 +75,7 @@ End S.
 EOF
 }
 
-# The forged pair. H's cast is in the type of a hypothesis that Good and Bad
-# both declare, so that it is in the named block of R's L too, where R's try
-# still types it: forge.ml splice gives R Bad's body, and a native cast in
-# that body would make R's try fall back before it typed any cast.
+# The forged pair: the header's "Forged pair" bullet says what it holds and why.
 gen_pair() {
   local B='S n' X='I'
   if [ "$1" = bad ]; then B='n' X='let _ : a = b := eq_refl in I'; fi
@@ -232,7 +229,7 @@ if ! grep -q 'the rewritten check accepted A.Lib.M1' "$d/a-trace.log"; then
 else
   echo "  accepted try: the trace names A.Lib.M1 as accepted by the rewritten check"
 fi
-if ! grep -Fxq 'rocqchk: the stock check ran for A.Lib.M2 (a native cast)' "$d/a-trace.log"; then
+if ! grep -Fxq "$(trace_line native A.Lib.M2)" "$d/a-trace.log"; then
   echo "FAILURE: the trace does not say that A.Lib.M2 took the stock check for its native cast:"
   cat "$d/a-trace.log"
   status=1

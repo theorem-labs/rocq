@@ -16,27 +16,29 @@
 # Each file below has Variable n and one lemma N : True whose proof holds a VM
 # cast that runs Nat.eqb 2000 2000 once (@eq_refl bool true <: Nat.eqb 2000
 # 2000 = true):
-# - K: a chain, k0 := n and k2 := k0 + k0, and N's proof holds
-#   let _ : k2 = k2 := eq_refl, so without this switch rocqchk would try N;
-#   N also uses a section hypothesis H whose type holds a native cast whose
-#   two types differ, (@eq_refl nat 2 <<: 1 + 1 = 2), which prints "Native
-#   compiler is disabled, falling back to VM conversion test." when it is
-#   typed, and so would abandon that try;
-# - NK: no chain and no let-in, and after the VM cast a native cast,
-#   (I <<: (fun _ : nat => True) (1 + 1)), where no try would run;
+# - K: a section hypothesis H : (fun _ : 2 = 2 => True) (@eq_refl nat 2 <<:
+#   1 + 1 = 2), which N uses, and a chain, k0 := n and k2 := k0 + k0, with
+#   let _ : k2 = k2 := eq_refl in N's proof, so that without this switch
+#   rocqchk would try N;
+# - NK: K without the chain or the let-in, where no try would run; it holds
+#   H, whose cast types 1 + 1 = 2 with no Nat.eqb call, so its count stays
+#   one;
 # - KA: K without H, where the try would run the VM cast once and accept N.
-# K's cast is in a hypothesis, and not in N's body, because the try falls
-# back on a native cast of the body (CheckDischargedKeys.find_keys) before it
-# runs the VM cast: K would then count one call whether or not this switch
-# stops the try, and the test would still pass with binnum_stats_on dropped
-# from vm_writes_outside_capture. H mentions no section Let, so it is in N's
-# named block, whose types the try types first (CheckDischarged.prepare): a
-# try that ran would print there, run the VM cast and be abandoned, and the
-# stock check would run the VM cast again, 2 calls. So K is the file where a
-# try would be abandoned, and its count would differ from NK's without the
-# exit; in KA a try would accept, and the count is one call either way.
-# rocqchk -j 1, as a grader runs it, must print the same Nat.eqb call count
-# for K as for NK and KA, as rocqchk without the try does (one call each).
+# H's native cast has two types that differ, so typing it prints "Native
+# compiler is disabled, falling back to VM conversion test.". H mentions no
+# section Let, so it is in N's named block, whose types the try types first
+# (CheckDischarged.prepare): in K a try that ran would print there, run the
+# VM cast and be abandoned, and the stock check would run the VM cast again,
+# 2 calls. The native cast is in a hypothesis, and not in N's body, because
+# the try falls back on a native cast of the body
+# (CheckDischargedKeys.find_keys) before it runs the VM cast: K would then
+# count one call whether or not this switch stops the try, and the test would
+# still pass with binnum_stats_on dropped from vm_writes_outside_capture. So K
+# is the file where a try would be abandoned, and its count would differ from
+# NK's without the exit; in KA a try would accept, and the count is one call
+# either way. rocqchk -j 1, as a grader runs it, must print the same Nat.eqb
+# call count for K as for NK and KA, as rocqchk without the try does (one call
+# each).
 set -eu
 unset ROCQ_VM_BINNUM ROCQ_VMZNATIVE_DUMP ROCQ_VM_INLINE
 
@@ -46,14 +48,13 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 
 gen() { # <K|NK|KA>
-  local pre='' let='' using='n' warn='let _ := (I <<: (fun _ : nat => True) (1 + 1)) in '
+  local pre='' let='' using='n'
   if [ "$1" != NK ]; then
     pre='Definition k0 : nat := n.
 Definition k2 : nat := k0 + k0.'
     let='let _ : k2 = k2 := eq_refl in '
-    warn=''
   fi
-  if [ "$1" = K ]; then
+  if [ "$1" != KA ]; then
     pre="Hypothesis H : (fun _ : 2 = 2 => True) (@eq_refl nat 2 <<: 1 + 1 = 2).
 $pre"
     using='n H'
@@ -63,7 +64,7 @@ Section S.
 Variable n : nat.
 $pre
 Lemma N : True.
-Proof using $using. exact (${let}let _ := (@eq_refl bool true <: Nat.eqb 2000 2000 = true) in ${warn}I). Qed.
+Proof using $using. exact (${let}let _ := (@eq_refl bool true <: Nat.eqb 2000 2000 = true) in I). Qed.
 End S.
 EOF
 }

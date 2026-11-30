@@ -14,7 +14,8 @@
 # The table below holds one Lib.v per row, each with one opaque lemma L
 # (T.Lib.L), the trace line that each mode must print for L (R: the rewritten
 # check accepted it; S: the stock check ran; SN: the stock check ran for a
-# native cast), rocqchk's verdict, and, for a row whose cast is in a
+# native cast), rocqchk's verdict (accept, or for a refused row the error
+# that its refusal must print), and, for a row whose cast is in a
 # transparent term, the constant whose Print must show it. In each of the
 # modes grader (the VM on) and grader-novm (the VM off), a row passes when:
 #  1. the run with the trace prints the row's line for T.Lib.L, and no other
@@ -22,7 +23,8 @@
 #  2. the same run with the try off prints S for T.Lib.L;
 #  3. with the trace unset, the run with the try on and the run with the try
 #     off exit with the same status, 0 for an accepted row and not 0 for a
-#     refused one, and print the same bytes on stdout and on stderr;
+#     refused one, the run with the try on prints a refused row's error, and
+#     the two print the same bytes on stdout and on stderr;
 #  4. (C4, C5, C6, N7, N9) Print of the row's constant, in a file compiled
 #     after Lib.vo, shows <<:, so the file holds the cast where the row says.
 # The try is off with ROCQ_VMZNATIVE_DUMP set: vm_writes_outside_capture
@@ -45,9 +47,9 @@
 # Lambdas, by CONV, where the rewritten check has the named block as Vars,
 # so that a cast under no other binder, as in S1 and S2, is closed over
 # nothing and compared by CUMUL. S1 and S2 also run at -j 2 in mode grader,
-# with the try on and off, and must be refused with the same exit status
-# both times: the grader runs rocqchk -j 16, where the check runs in a
-# worker.
+# with the try on and off: both runs must exit with the same status, not 0,
+# and a grader must read each of them as refused (refused_as_grader), as the
+# grader runs rocqchk -j 16, where the check runs in a worker.
 set -eu
 
 # rocqchk takes the stock check at once, so the try this test exercises does
@@ -64,17 +66,21 @@ unset ROCQCHK_DISCHARGED_TRACE
 
 . misc/rocqchk_forge_common.bash
 
+# compile_files (misc/rocqchk_forge_common.bash) runs this command per file.
+compile_cmd=("${BIN}rocq" c -native-compiler no)
+
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 
-# row <id> <grader> <grader-novm> <accept|refuse> <constant to Print|-> <Lib.v>
+# row <id> <grader> <grader-novm> <accept|error> <constant to Print|-> <Lib.v>:
+# for a refused row, <error> is the text that its refusal must print
 ids=()
-declare -A want_grader want_novm verdict print_of text
+declare -A want_grader want_novm verdict error_of print_of text
 row() {
   ids+=("$1")
   want_grader[$1]=$2
   want_novm[$1]=$3
-  verdict[$1]=$4
+  if [ "$4" = accept ]; then verdict[$1]=accept; else verdict[$1]=refuse error_of[$1]=$4; fi
   print_of[$1]=$5
   text[$1]=${6#$'\n'}
 }
@@ -222,7 +228,7 @@ Definition k2 : nat := k0 + k0.
 Lemma L : True.
 Proof using n. exact (let _ : k2 = k2 := eq_refl in let _ : (fun _ : True => True) (I <<: True) := I in I). Qed.
 End S.'
-row S1 SN SN refuse - '
+row S1 SN SN 'Type error: ActualType' - '
 Universe v.
 Definition U : Type := Set.
 Section S.
@@ -232,7 +238,7 @@ Definition k2 : nat := k0 + k0.
 Lemma L : (k2 = k2) * Type@{v}.
 Proof using n. exact (eq_refl, ((nat : U) <<: Type@{v})). Qed.
 End S.'
-row S2 SN SN refuse - '
+row S2 SN SN 'Type error: ActualType' - '
 Universe v.
 Definition U : Type := Set.
 Section S.
@@ -247,12 +253,12 @@ End S.'
 # 19 rows in 2 modes, and S1 and S2 at -j 2
 want_ok=40
 
-# line_of <R|S|SN>: the trace line of that path for T.Lib.L
+# line_of <R|S|SN>: the trace line of that path for T.Lib.L (trace_line)
 line_of() {
   case $1 in
-    R) echo 'rocqchk: the rewritten check accepted T.Lib.L' ;;
-    S) echo 'rocqchk: the stock check ran for T.Lib.L' ;;
-    SN) echo 'rocqchk: the stock check ran for T.Lib.L (a native cast)' ;;
+    R) trace_line rewritten T.Lib.L ;;
+    S) trace_line stock T.Lib.L ;;
+    SN) trace_line native T.Lib.L ;;
   esac
 }
 
@@ -279,14 +285,6 @@ first_diff() {
       }
     }
   }'
-}
-
-compile() { # <row>
-  if ! "$BIN"rocq c -native-compiler no -R "$d/$1" T "$d/$1/Lib.v" > "$d/$1/compile.log" 2>&1; then
-    echo "FAILURE: compile failed: $1:"
-    cat "$d/$1/compile.log"
-    exit 1
-  fi
 }
 
 # probe <row>: rule 4, once for the row; sets probe_fail[<row>] to what it
@@ -322,10 +320,24 @@ report() {
   fi
 }
 
+# status_failure <row> <rc_on> <rc_off>: what is wrong with the exit statuses
+# of a run with the try on and of the same run with the try off, or nothing:
+# they differ, or a refused row exited 0, or an accepted row exited non-0
+status_failure() {
+  local id=$1 on=$2 off=$3
+  if [ "$on" != "$off" ]; then
+    echo "the try on exited $on, the try off $off"
+  elif [ "${verdict[$id]}" = accept ] && [ "$on" != 0 ]; then
+    echo "both exited $on, where the row is accepted"
+  elif [ "${verdict[$id]}" = refuse ] && [ "$on" = 0 ]; then
+    echo "both exited 0, where the row is refused"
+  fi
+}
+
 # check_mode <row> <mode>: rules 1 to 3 of <row> in <mode>, and rule 4's
 # result for the row
 check_mode() {
-  local id=$1 mode=$2 kind want seen rc_on=0 rc_off=0 f=$d/$1-$2 fails=()
+  local id=$1 mode=$2 kind want seen rc_on=0 rc_off=0 f=$d/$1-$2 fails=() status
   if [ "$mode" = grader ]; then kind=${want_grader[$id]}; else kind=${want_novm[$id]}; fi
   want=$(line_of "$kind")
   mode_args "$mode" "$d/$id" T
@@ -340,12 +352,11 @@ check_mode() {
   # Rule 3: the stock check's verdict, exit status and output.
   "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$f.on.out" 2> "$f.on.err" || rc_on=$?
   ROCQ_VMZNATIVE_DUMP="$f.dump" "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$f.off.out" 2> "$f.off.err" || rc_off=$?
-  if [ "$rc_on" != "$rc_off" ]; then
-    fails+=("rule 3: the try on exited $rc_on, the try off $rc_off")
-  elif [ "${verdict[$id]}" = accept ] && [ "$rc_on" != 0 ]; then
-    fails+=("rule 3: both exited $rc_on, where the row is accepted")
-  elif [ "${verdict[$id]}" = refuse ] && [ "$rc_on" = 0 ]; then
-    fails+=("rule 3: both exited 0, where the row is refused")
+  status=$(status_failure "$id" "$rc_on" "$rc_off")
+  if [ -n "$status" ]; then
+    fails+=("rule 3: $status")
+  elif [ "${verdict[$id]}" = refuse ] && ! grep -Fq -e "${error_of[$id]}" "$f.on.out" "$f.on.err"; then
+    fails+=("rule 3: the try on printed no \"${error_of[$id]}\", the error of the row's refusal")
   elif ! cmp -s "$f.on.out" "$f.off.out"; then
     fails+=("rule 3: stdout differs, $(first_diff "$f.on.out" "$f.off.out")")
   elif ! cmp -s "$f.on.err" "$f.off.err"; then
@@ -359,28 +370,30 @@ check_mode() {
 for id in "${ids[@]}"; do
   mkdir -p "$d/$id"
   printf '%s\n' "${text[$id]}" > "$d/$id/Lib.v"
-  compile "$id"
+  compile_files "$d/$id" T Lib.v || exit 1
   if [ "${print_of[$id]}" != - ]; then probe "$id"; fi
   for mode in grader grader-novm; do check_mode "$id" "$mode"; done
 done
 
 # S1 and S2 at -j 2, where the check runs in a worker: the try on and the try
-# off exit with the same status, the one of the row's verdict.
+# off exit with the same status, the one of the row's verdict, and a grader
+# reads each run as refused.
 for id in S1 S2; do
   mode_args grader "$d/$id" T
   rc_on=0
   rc_off=0
   "$BIN"rocqchk -j 2 "${mode_argv[@]}" > "$d/$id-j2-on.log" 2>&1 || rc_on=$?
   ROCQ_VMZNATIVE_DUMP="$d/$id-j2.dump" "$BIN"rocqchk -j 2 "${mode_argv[@]}" > "$d/$id-j2-off.log" 2>&1 || rc_off=$?
-  if [ "$rc_on" != "$rc_off" ]; then
-    report "$id" grader-j2 "the try on exited $rc_on, the try off $rc_off"
-  elif [ "${verdict[$id]}" = refuse ] && [ "$rc_on" = 0 ]; then
-    report "$id" grader-j2 "both exited 0, where the row is refused"
-  elif [ "${verdict[$id]}" = accept ] && [ "$rc_on" != 0 ]; then
-    report "$id" grader-j2 "both exited $rc_on, where the row is accepted"
-  else
-    report "$id" grader-j2
+  fails=()
+  status=$(status_failure "$id" "$rc_on" "$rc_off")
+  if [ -n "$status" ]; then fails+=("$status"); fi
+  if ! refused_as_grader "$d/$id-j2-on.log" "$rc_on" - j2; then
+    fails+=("a grader reads the try-on run as $grader_reading (row $grader_row)")
   fi
+  if ! refused_as_grader "$d/$id-j2-off.log" "$rc_off" - j2; then
+    fails+=("a grader reads the try-off run as $grader_reading (row $grader_row)")
+  fi
+  report "$id" grader-j2 ${fails[@]+"${fails[@]}"}
 done
 
 echo "$oks ok, $nfail FAIL; $want_ok ok expected"

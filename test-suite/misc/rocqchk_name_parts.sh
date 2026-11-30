@@ -481,14 +481,12 @@ expect_first[G4b-stray]='Type error: IllFormedConstant while checking the opaque
 
 # trace_path <log> <constant>: the paths that the trace names for
 # <constant>, joined by commas: rewritten, stock, gate (the leaf gate) or
-# native (a native cast), the four forms of the trace line
-# (checkDischarged.mli).
+# native (a native cast), the four forms of the trace line (trace_line).
 trace_path() {
-  local p=()
-  grep -Fxq "rocqchk: the rewritten check accepted $2" "$1" && p+=(rewritten)
-  grep -Fxq "rocqchk: the stock check ran for $2" "$1" && p+=(stock)
-  grep -Fxq "rocqchk: the stock check ran for $2 (the leaf gate)" "$1" && p+=(gate)
-  grep -Fxq "rocqchk: the stock check ran for $2 (a native cast)" "$1" && p+=(native)
+  local p=() k
+  for k in rewritten stock gate native; do
+    grep -Fxq "$(trace_line "$k" "$2")" "$1" && p+=("$k")
+  done
   if [ ${#p[@]} = 0 ]; then echo -; else (IFS=,; echo "${p[*]}"); fi
 }
 
