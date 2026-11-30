@@ -1,7 +1,8 @@
 (* Print Assumptions reuses traversals across queries in one environment.
    A constant sealed by a signature is traversed through its module's
-   implementation, and whether that implementation is visible depends on
-   the module currently open, not only on the global environment. *)
+   implementation. Since the fix of rocq-prover/rocq#22533, that
+   implementation is found from inside an open module too, so a query
+   answers there as it does at the top level. *)
 
 Axiom foo : nat.
 
@@ -32,7 +33,7 @@ Print Assumptions P.bar.
 Print Assumptions use_p.
 
 (* Opening a module changes the current module path while the global
-   environment is unchanged. *)
+   environment is unchanged: the answers must stay those of the top level. *)
 Module Inside.
   Print Assumptions M.bar.
   Print Assumptions use_m.

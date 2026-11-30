@@ -40,5 +40,11 @@ val compile_constant_body : ?name:Names.Constant.t -> ?count:bool -> fail_on_err
 
 val compile_alias : Names.Constant.t -> 'a pbody_code
 
+(** [alias_target univs body]: if [body] is one constant at the instance of the
+    bound qualities and universes of [univs], in order, return that constant.
+    Such a body compiles, in [compile_constant_body], to an alias of the
+    constant that its canonical part names, looked up as a user part. *)
+val alias_target : universes -> constr -> Names.Constant.t option
+
 (** Dump the bytecode after compilation (for debugging purposes) *)
 val dump_bytecode_flag : CDebug.flag

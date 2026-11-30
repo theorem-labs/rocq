@@ -22,12 +22,30 @@ for kind in constant inductive; do
     exit 1
   fi
 
-  # Upstream's rocqchk prints a module typing error as "Module typing error"
-  # (rocq-prover/rocq#22373). 9.2's rocqchk has no printer for it and reports
-  # the exception itself, "Modops.ModuleTypingError".
-  if ! grep -Eq "Module typing error|ModuleTypingError" "$D/out.log"; then
-    echo "unexpected rocqchk failure for a forged $kind alias"
-    cat "$D/out.log"
-    exit 1
+  if [ "$kind" = constant ]; then
+    # Upstream's rocqchk prints a module typing error as "Module typing error"
+    # (rocq-prover/rocq#22373), and so does this fork's
+    # (Coqchk_main.explain_exn). A build without that printer reports the
+    # exception itself, "Modops.ModuleTypingError".
+    if ! grep -Eq "Module typing error|ModuleTypingError" "$D/out.log"; then
+      echo "unexpected rocqchk failure for a forged $kind alias"
+      cat "$D/out.log"
+      exit 1
+    fi
+  else
+    # The alias B.inhabited -> A.inhabited keeps its label and its target is
+    # declared, so rocqchk compares the two blocks only after the check of
+    # B.inhabited's block (Mod_checking.check_structure_field: a comparison
+    # converts the block's terms, which are typed only then), and that
+    # check refuses first: the stored recursive-argument tree of the donor's
+    # block names B.inhabited with the canonical part B.inhabited, where
+    # the block is checked as B.inhabited with the canonical part
+    # A.inhabited (CheckInductive.RecargLabel).
+    want='Fatal Error: Error: the recursive-argument tree of "DeltaAlias.Attack.B.inhabited" (canonical part "DeltaAlias.Attack.A.inhabited") in library "DeltaAlias.Attack" names "DeltaAlias.Attack.B.inhabited" with the canonical part "DeltaAlias.Attack.B.inhabited", where the environment gives "DeltaAlias.Attack.A.inhabited".'
+    if ! grep -Fxq -- "$want" "$D/out.log"; then
+      echo "unexpected rocqchk failure for a forged $kind alias: no line $want"
+      cat "$D/out.log"
+      exit 1
+    fi
   fi
 done
