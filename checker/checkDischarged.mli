@@ -35,6 +35,13 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     names the module path of those constants; checkDischarged.ml says why
     that suffices.
 
+    A native cast in the body or the statement under the named variables
+    makes [check] fall back too, before the rewritten check runs: where
+    [leq_constr_univs] does not accept the cast's two types, the stock
+    check compares them closed over the whole rel context, the block
+    included, where the rewritten check has the named variables in the
+    environment instead.
+
     The rewritten check is accepted only when it accepted and wrote
     nothing: anything it writes abandons it and is dropped, and [stock]
     then runs on the cooked body and writes its own. So what rocqchk prints
@@ -73,4 +80,5 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr "rocqchk:
     the rewritten check accepted <kn>" or "rocqchk: the stock check ran
     for <kn>", followed by " (the leaf gate)" when a leaf clash
-    ([Leaf_clash]) made it fall back; unset, it prints nothing. *)
+    ([Leaf_clash]) made it fall back, or by " (a native cast)" when a
+    native cast ([Native_cast]) did; unset, it prints nothing. *)
