@@ -412,6 +412,11 @@ T1-mp                 refused   accepted  grader+default
 w3                    accepted  compile-refused  grader+default
 w4                    accepted  compile-refused  grader+default
 w6                    accepted  compile-refused  grader+default
+w7                    accepted  accepted  grader+default
+w8                    accepted  accepted  grader+default
+w9                    accepted  accepted  grader+default
+w10                   accepted  accepted  grader+default
+w11                   accepted  accepted  grader+default
 '
 
 declare -A at_r at_p modes expect_text want_entry want_refused
@@ -686,6 +691,17 @@ done
 want w3 0 "$(ekn W2 B1 - functor M.F M.F.I B.I)"
 want w4 0 "$(emp W9 B8m ok root . N2.U N.U)"
 want w6 0 "$(emp W9 B8m ok root . M3.T M2.T)"
+# Rows w7 to w11 (R6's Q1 to Q5): honest libraries that exercise the
+# transport of a nested module type's own resolver through a functor's
+# parameter renaming (kernel/subtyping.ml bind_path_exactly). They compile
+# and are accepted at the head and at P. The Include in the nested module
+# type N gives N's own resolver the alias of the included field at N's own
+# field (row W2, class B1); w10 has no Include.
+want w7 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
+want w8 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
+want w9 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
+want w10 0 'resolver "'"$lib"'" W11-empty modtype "'"$(full F.N)"'"'
+want w11 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
 
 # {1 Compiling, forging, counting}
 
@@ -1030,6 +1046,21 @@ family w4 RE Lib.v
 honest_or_compile_refused w4 w4
 family w6 RE Lib.v
 honest_or_compile_refused w6 w6
+# Rows w7 to w11 (R6's Q1 to Q5): honest libraries that compile and are
+# accepted at the head and at P, exercising the transport of a nested
+# module type's own resolver through a functor's parameter renaming
+# (kernel/subtyping.ml bind_path_exactly). They use only Set and Parameter
+# or Definition, so they compile with the whole prelude like w3, w4 and w6.
+family w7 RE Lib.v
+honest w7 w7
+family w8 RE Lib.v
+honest w8 w8
+family w9 RE Lib.v
+honest w9 w9
+family w10 RE Lib.v
+honest w10 w10
+family w11 RE Lib.v
+honest w11 w11
 coqc_flags=(-noinit)
 
 # {1 The check: each case ran once in each mode and gave the table's outcome}
