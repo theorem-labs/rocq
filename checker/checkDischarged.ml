@@ -87,7 +87,7 @@ module NamedDecl = Context.Named.Declaration
     value holds keys twice, nothing doubles: the binding shares only the
     reduction of a key's value between the places where one conversion
     unfolds it, and that has cost more than it saved. On r188's release
-    tree (BET-1599's tree-rel-2, a grade tree of dispatch://BET-1602), a
+    tree, a grade tree of 4,178 libraries, a
     version of this check that bound keys whether or not they formed a
     chain checked the 939 proofs with one key in 78.6 s, with their key
     search and rewritten checks, where the stock check took 66.1 s; those
@@ -212,7 +212,7 @@ module NamedDecl = Context.Named.Declaration
     body takes the stock check. A .vo file can name any module path, and
     the stock check accepts a term with a constant of the user name of an
     existing constant and any canonical name where an earlier leaf of that
-    user name stands for it in its [of_constr] (BET-610). Such a leaf in
+    user name stands for it in its [of_constr]. Such a leaf in
     the body of a global constant, which this check does not read, can
     meet a [c'] where conversion unfolds that constant, and conversion
     compares two constants by their canonical names. With the random
@@ -349,12 +349,13 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    [HConstr.of_constr] does print, inside the swap, which abandons the try
    and loses nothing, since the stock check prints its own.
 
-   The exception, which this check does not close (BET-1602): the bytecode
+   The exception, which this check does not close: the bytecode
    compiler refusing a body for size prints [warn_compile_error]
    ([Vmbytegen]) and [Vmsymtable.slot_for_getglobal] still caches the slot,
    so a try that is the first to compile such a global holds that line back
    and nothing prints it again. [Vmerrors] gives the two refusals and their
-   limits, which a 64-bit build is not expected to reach. *)
+   limits, and a forged file reaches one: a .vo whose inductive is widened
+   to more than 16,777,216 constant constructors. *)
 (* Holding the try's output back is sound only where the try's copy of a
    message is not the only one the run would ever print, and a debug component
    can break that. A component that prints while a term is typed does not: the
@@ -1086,8 +1087,9 @@ let put_back_check env p =
     | Some body when Constr.equal body p.body -> ()
     | Some _ | None -> differs "the body under the named block"
   in
-  (* The leaf gate admitted the body: the stock check's own
-     [HConstr.of_constr] of it, in its environment, must change no leaf. *)
+  (* The leaf gate admitted the body: the term that the stock check's own
+     [HConstr.of_constr] of it, in its environment, gives back must be
+     [Constr.equal] to the cooked body, which compares canonical names. *)
   if not (Constr.equal (HConstr.self (HConstr.of_constr env p.body)) p.body) then
     differs "the cooked body, as HConstr.of_constr shares it,"
 
