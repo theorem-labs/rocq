@@ -87,7 +87,7 @@ module NamedDecl = Context.Named.Declaration
     value holds keys twice, nothing doubles: the binding shares only the
     reduction of a key's value between the places where one conversion
     unfolds it, and that has cost more than it saved. On r188's release
-    tree (BET-1599's tree-rel-2, a grade tree of dispatch://BET-1602), a
+    tree, a grade tree of 4,178 libraries, a
     version of this check that bound keys whether or not they formed a
     chain checked the 939 proofs with one key in 78.6 s, with their key
     search and rewritten checks, where the stock check took 66.1 s; those
@@ -98,28 +98,33 @@ module NamedDecl = Context.Named.Declaration
     before any key's value is unfolded); else the stock check runs.
 
     This check types the pieces apart, where the stock check types the
-    whole cooked body with one [HConstr.of_constr] (kernel/typeops.ml:
-    916-918). That [of_constr] can change a leaf: [HConstr.nonrel_leaf]
-    (kernel/hConstr.ml:399-404, called at :408-409) gives a [Const], [Ind]
-    or [Construct] leaf the earlier entry of its hash that [eq_leaf]
-    (:392-397) identifies with it, by the user name and the universe
-    instance, so a later leaf of the same user name and another canonical
-    name is typed as the earlier one. This check types the named block
-    ([Typeops.infer_type] in [prepare]), each key [c xs] ([find_keys]) and
-    the rewritten body, each with an [of_constr] of its own, and compares
-    the domains of the named block with the statement, and binds the
-    keys, with the terms as they are. A .vo file can make these differ
-    from what the stock check types: a variable of the named block whose
-    domain holds a constant with the user name of a constant in the domain
-    of an earlier variable, and another canonical name. So the leaf gate
-    ([leaf_gate]), once [find_keys] has passed the chain gate (a body with
-    no chain pays nothing for it), falls back unless, among the leaves of
-    the cooked body (the named block included), of the statement, and of
-    the declarations of the inductives that their matches read, no two
-    constants have one user name and two canonical names, no two
-    inductives or constructors have one user mutual inductive and two
-    canonical ones, and no constant names the module path of the keys'
-    constants (so no leaf has the user or the canonical name of a [c']).
+    whole cooked body with one [HConstr.of_constr] ([Typeops.infer]). That
+    [of_constr] gives a [Const], [Ind] or [Construct] leaf the earlier
+    entry of its hash that [HConstr.eq_leaf] identifies with it
+    ([HConstr.nonrel_leaf]). At 07e45e36 [eq_leaf] compared the user name
+    and the universe instance, so a later leaf of the same user name and
+    another canonical name was typed as the earlier one; it now
+    compares the canonical name too, so each leaf is typed as it is. This
+    check types the named block ([Typeops.infer_type] in [prepare]), each
+    key [c xs] ([find_keys]) and the rewritten body, each with an
+    [of_constr] of its own, and compares the domains of the named block
+    with the statement, and binds the keys, with the terms as they are. At
+    07e45e36 a .vo file could make these differ from what the stock check
+    typed: a variable of the named block whose domain holds a constant with
+    the user name of a constant in the domain of an earlier variable, and
+    another canonical name. So the leaf gate ([leaf_gate]), once
+    [find_keys] has passed the chain gate (a body with no chain pays
+    nothing for it), falls back unless, among the leaves of the cooked body
+    (the named block included), of the statement, and of the declarations
+    of the inductives that their matches read, no two constants have one
+    user name and two canonical names, no two inductives or constructors
+    have one user mutual inductive and two canonical ones, and no constant
+    names the module path of the keys' constants (so no leaf has the user
+    or the canonical name of a [c']). The stock check refuses
+    a body with such a pair of names: [Typeops.check_constant] and
+    [checked_mind_specif] compare the canonical name of each leaf that it
+    types with the one that the environment gives its user name, and two
+    canonical names of one user name are not both that one.
 
     The claim: with no pair of leaves among the cooked body, the
     statement, the named block, the declarations of the inductives that
@@ -128,7 +133,13 @@ module NamedDecl = Context.Named.Declaration
     see [leaf_gate]) and every fresh [c'] that
     [HConstr.eq_leaf] identifies but [Constr.equal] does not, the stock
     check's single [of_constr] and the typing of the pieces see the same
-    terms. Why, at 07e45e36, whose kernel this change leaves as it is:
+    terms. [eq_leaf] identifies no such pair, so the claim
+    holds of every term. Why, at 07e45e36 (the line numbers below are at
+    07e45e36; the current code changes [eq_leaf], above, and the lookup of a
+    [Case]'s inductive in [of_constr_aux],
+    [Inductive.lookup_known_mind_specif], which raises
+    [Type_errors.NameError] where [lookup_mind_specif] raised an anomaly or
+    a user error, and changes no term):
     - Where [of_constr] enters a term that is not a subterm of the body
       (git grep -n at 07e45e36 over kernel/hConstr.ml and
       kernel/typeops.ml for globals, lookup_, expand_, push_, hcons and
@@ -209,10 +220,13 @@ module NamedDecl = Context.Named.Declaration
 
     The keys' constants live in a module path that holds 16 bytes of
     /dev/urandom, read once per process ([key_path]); without them, every
-    body takes the stock check. A .vo file can name any module path, and
-    the stock check accepts a term with a constant of the user name of an
-    existing constant and any canonical name where an earlier leaf of that
-    user name stands for it in its [of_constr] (BET-610). Such a leaf in
+    body takes the stock check. A .vo file can name any module path. At
+    07e45e36 the stock check accepted a term with a constant of the user
+    name of an existing constant and any canonical name where an earlier
+    leaf of that user name stood for it in its [of_constr]; it now
+    compares the canonical name of every leaf with the one that
+    the environment gives its user name, and the environment's canonical
+    names come from the delta resolvers of .vo files. Such a name in
     the body of a global constant, which this check does not read, can
     meet a [c'] where conversion unfolds that constant, and conversion
     compares two constants by their canonical names. With the random
@@ -349,12 +363,13 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    [HConstr.of_constr] does print, inside the swap, which abandons the try
    and loses nothing, since the stock check prints its own.
 
-   The exception, which this check does not close (BET-1602): the bytecode
+   The exception, which this check does not close: the bytecode
    compiler refusing a body for size prints [warn_compile_error]
    ([Vmbytegen]) and [Vmsymtable.slot_for_getglobal] still caches the slot,
    so a try that is the first to compile such a global holds that line back
    and nothing prints it again. [Vmerrors] gives the two refusals and their
-   limits, which a 64-bit build is not expected to reach. *)
+   limits, and a forged file reaches one: a .vo whose inductive is widened
+   to more than 16,777,216 constant constructors. *)
 (* Holding the try's output back is sound only where the try's copy of a
    message is not the only one the run would ever print, and a debug component
    can break that. A component that prints while a term is typed does not: the
@@ -1086,8 +1101,9 @@ let put_back_check env p =
     | Some body when Constr.equal body p.body -> ()
     | Some _ | None -> differs "the body under the named block"
   in
-  (* The leaf gate admitted the body: the stock check's own
-     [HConstr.of_constr] of it, in its environment, must change no leaf. *)
+  (* The leaf gate admitted the body: the term that the stock check's own
+     [HConstr.of_constr] of it, in its environment, gives back must be
+     [Constr.equal] to the cooked body, which compares canonical names. *)
   if not (Constr.equal (HConstr.self (HConstr.of_constr env p.body)) p.body) then
     differs "the cooked body, as HConstr.of_constr shares it,"
 
