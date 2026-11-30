@@ -39,6 +39,14 @@ val add_kn_delta_resolver :
     [t]. It returns [reso] itself when no hint carries a term. *)
 val drop_inline_bodies : delta_resolver -> delta_resolver
 
+(** [fold_delta_resolver fmp fkn reso accu] folds [fmp] over the module
+    equivalences of [reso], key and target, and [fkn] over its [Equiv] hints,
+    key and canonical name, as [reso] stores them. An [Inline] hint is not
+    visited: it gives its key no other name. *)
+val fold_delta_resolver :
+  (ModPath.t -> ModPath.t -> 'a -> 'a) -> (KerName.t -> KerName.t -> 'a -> 'a) ->
+  delta_resolver -> 'a -> 'a
+
 (** [add_inline_delta_resolver kn v reso] assumes that root(reso) ⊆ modpath(kn). *)
 val add_inline_delta_resolver :
   KerName.t -> (int * constr UVars.univ_abstracted option) -> delta_resolver -> delta_resolver

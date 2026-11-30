@@ -2,8 +2,9 @@
 # rocqchk -o: rocqchk_admitted_summary.sh, rocqchk_sealed_axiom_summary.sh,
 # rocqchk_ascribed_axiom_summary.sh, rocqchk_application_axiom_summary.sh,
 # rocqchk_application_bound_summary.sh, rocqchk_functor_loop_summary.sh,
-# rocqchk_walk_stop_summary.sh, rocqchk_cook.sh, rocqchk_primitive_type.sh
-# and rocqchk_register_ind_canonical.sh. Each sources it with
+# rocqchk_walk_stop_summary.sh, rocqchk_cook.sh, rocqchk_primitive_type.sh,
+# rocqchk_register_ind_canonical.sh and rocqchk_report_names.sh. Each sources
+# it with
 #
 #   . misc/rocqchk_summary_common.bash
 #

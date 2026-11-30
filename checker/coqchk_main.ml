@@ -438,6 +438,17 @@ let rec explain_exn = function
       else
         mt() in
     hov 0 (str "Error: Elimination error" ++ msg ++ str ".")
+  | TypeError (_, IllFormedConstant (cst, can)) ->
+    NameRefusal.explain_ill_formed "Constant" (Constant.user cst) (Constant.canonical cst) can
+  | TypeError (_, IllFormedInductive (mind, can)) ->
+    NameRefusal.explain_ill_formed "Inductive" (MutInd.user mind) (MutInd.canonical mind) can
+  | NameError e -> NameRefusal.explain_name_error e
+  | CheckInductive.RecargLabel { block; label_user; label_can; env_can } ->
+    NameRefusal.explain_recarg_label block label_user label_can env_can
+  | Mod_checking.IndRegistration { declared; stored; prim } ->
+    NameRefusal.explain_ind_registration declared stored prim
+  | CheckInductive.RegistrationRefused { ind = (m, i); prim; reason } ->
+    NameRefusal.explain_registration_refused m i prim reason
   | TypeError(ctx,te) ->
       hov 0 (str "Type error: " ++
       (match te with
@@ -501,10 +512,10 @@ let rec explain_exn = function
         (str "Error:" ++ spc () ++ Himsg.explain_inductive_error ctx e)*)
 
   | CheckInductive.InductiveMismatch (mind,field) ->
-    hov 0 (MutInd.print mind ++ str ": field " ++ str field ++ str " is incorrect.")
+    hov 0 (str "Error: " ++ MutInd.print mind ++ str ": field " ++ str field ++ str " is incorrect.")
 
   | Mod_checking.BadConstant (cst, why) ->
-    hov 0 (Constant.print cst ++ spc() ++ why)
+    hov 0 (str "Error: " ++ Constant.print cst ++ str " " ++ why)
 
   | CheckWorkers.CheckError (job, e) ->
     explain_exn e ++ fnl () ++
@@ -518,6 +529,18 @@ let rec explain_exn = function
     in
     hov 0 (str "Worker process " ++ int pid ++ spc () ++ status ++ spc () ++
            str "while checking " ++ CheckWorkers.pr_batch batch ++ str ".")
+
+  | Mod_checking.ModuleTypingRefused { library; entry; error } ->
+    ModuleRefusal.typing_refused library entry error
+  (* The check of a library's modules raises
+     [Mod_checking.ModuleTypingRefused] (the arm above), not this one, and no
+     other path of rocqchk is known to raise [ModuleTypingError]. This arm is
+     a defensive printer: such an error prints as a refusal, not as an
+     anomaly. *)
+  | Modops.ModuleTypingError e -> ModuleRefusal.typing e
+  | Mod_checking.UnknownModule { library; mp } -> ModuleRefusal.unknown_module library mp
+  | CheckResolvers.UnjustifiedEntry { library; owner; why } ->
+    ModuleRefusal.unjustified library owner why
 
   | Assert_failure (s,b,e) ->
       hov 0 (anomaly_string () ++ str "assert failure" ++ spc () ++

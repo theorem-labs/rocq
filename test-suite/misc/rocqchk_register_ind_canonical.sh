@@ -277,8 +277,8 @@ error_line() {
 # table says), none (no error line) or unclassified.
 classify() {
   local t=$1
-  local d3='RegInd.Lib.B is registered as the primitive inductive type bool, but the registration gives it the canonical name RegInd.Lib.U, not RegInd.Lib.B.'
-  local d3_names='is registered as the primitive inductive type [^ ,]+, but the registration gives it the canonical name [^ ,]+, not [^ ]+\.'
+  local d3='"RegInd.Lib.B" is registered as the primitive inductive type bool, but the registration gives it the canonical name "RegInd.Lib.U", not "RegInd.Lib.B", in library "RegInd.Lib".'
+  local d3_names='is registered as the primitive inductive type [^ ,]+, but the registration gives it the canonical name "[^"]+", not "[^"]+", in library "[^"]+"\.'
   local operator="is the primitive operator [^ ,]+, but its type is not the operator's"
   local unknown_fb='Retroknowledge registration for unknown inductive RegInd.Lib.F.B.'
   local unknown='Retroknowledge registration for unknown inductive'
@@ -286,7 +286,7 @@ classify() {
   local inconsistent='Inconsistent primitive registration for inductive'
   if [ -z "$t" ]; then
     row=none check=none
-  elif [ "$t" = "Fatal Error: User error: $d3" ]; then
+  elif [ "$t" = "Fatal Error: Error: $d3" ]; then
     row=d3 check="checker/mod_checking.ml, refuse_ind_registration (from check_module)"
   elif [[ $t =~ $d3_names ]]; then
     row=d3-names check="checker/mod_checking.ml, refuse_ind_registration (from check_module)"

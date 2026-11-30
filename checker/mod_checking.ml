@@ -6,6 +6,21 @@ open Declarations
 open Mod_declarations
 open Environ
 
+(* The library whose declarations are being checked, for the messages of
+   [Coqchk_main.explain_exn]: [Safe_checking.import] and [unsafe_import]
+   set it around a library's compile, check and import, and the check of an
+   opaque proof sets it again where it runs, in a worker too
+   ([check_constant_declaration]). A check that raises leaves it set, so the
+   printer, which runs after, still reads it. *)
+let current = ref None
+let current_library () = !current
+let with_library lib f =
+  let prev = !current in
+  current := lib;
+  let v = f () in
+  current := prev;
+  v
+
 (** {6 Checking constants } *)
 
 (** {6 Compiling the VM bytecode}
@@ -27,7 +42,29 @@ let push_bytecode vmtab code =
   | Some BCconstant -> vmtab, Some BCconstant
   | Some (BCalias kn) -> vmtab, Some (BCalias kn)
 
+(* [Genlambda] and [Vmbytegen] look up each name of a body by its user
+   part, and a body that [Vmbytegen.alias_target] compiles to an alias by
+   its canonical part, as a user part; a name that the environment does
+   not hold is an anomaly or an assertion there. So this refuses it first.
+   Of the other names it checks the user parts and the indices
+   only: a library is compiled before the merges of earlier libraries
+   rename its inductives ([Safe_checking.import]), and [Typeops] compares
+   canonical parts when it types the body. *)
+let check_bytecode_names env cb =
+  match cb.const_body with
+  | Def body ->
+    Typeops.check_known_names env body;
+    (match Vmbytegen.alias_target cb.const_universes body with
+     | Some kn ->
+       Typeops.check_constant env kn;
+       let alias = Constant.make1 (Constant.canonical kn) in
+       if not (Environ.mem_constant alias env) then
+         Type_errors.error_name (Type_errors.UnknownConstant alias)
+     | None -> ())
+  | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ -> ()
+
 let compile_constant_bytecode env vmtab c cb =
+  check_bytecode_names env cb;
   let code =
     Vmbytegen.compile_constant_body ~name:c ~fail_on_error:false env
       cb.const_universes cb.const_body
@@ -248,14 +285,10 @@ let check_primitive_operator env kn cb op =
    walk, when two visits consume them, and at [Safe_typing.import], which
    adds every stored entry and which rocqchk runs on the library once it
    is checked ([Safe_checking.import]). *)
-let refuse_ind_registration declared (stored, _, CPrimitives.PIE prm) =
-  CErrors.user_err
-    (KerName.print (MutInd.user declared) ++
-     str " is registered as the primitive inductive type " ++
-     str (CPrimitives.prim_ind_to_string prm) ++
-     str ", but the registration gives it the canonical name " ++
-     KerName.print (MutInd.canonical stored) ++ str ", not " ++
-     KerName.print (MutInd.canonical declared) ++ str ".")
+exception IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
+
+let refuse_ind_registration declared (stored, _, prim) =
+  raise (IndRegistration { declared; stored; prim })
 
 (* The visit of an inductive block declared as [kn], given the entries of
    [kn]'s user name, consumes those whose canonical half is [kn]'s. It
@@ -373,10 +406,12 @@ let check_constant_declaration env st kn cb =
        closure at once, so the order of effects is as before. Every opaque
        body goes through [CheckDischarged.check] (checkDischarged.mli),
        whose verdict is that of [check] on [c]. *)
+    let lib = current_library () in
     CheckWorkers.defer kn (fun () ->
-        let c, env = cook o in
-        let (sub, ci, _, _) = Opaqueproof.repr o in
-        CheckDischarged.check env kn sub ci c ty ~stock:check)
+        with_library lib (fun () ->
+            let c, env = cook o in
+            let (sub, ci, _, _) = Opaqueproof.repr o in
+            CheckDischarged.check env kn sub ci c ty ~stock:check))
   in
   retro, st
 
@@ -418,11 +453,11 @@ let rec get_holes_profiles env nargs ndecls lincheck el =
 and get_holes_profiles_elim env nargs ndecls lincheck = function
   | PEApp args -> Array.fold_left (get_holes_profiles_parg env nargs ndecls) lincheck args
   | PECase (ind, ret, brs) ->
-      let mib, mip = Inductive.lookup_mind_specif env ind in
+      let mib, mip = Typeops.checked_mind_specif env ind in
       let lincheck = get_holes_profiles_parg env (nargs + mip.mind_nrealargs + 1) (ndecls + mip.mind_nrealdecls + 1) lincheck ret in
       Array.fold_left3 (fun lincheck nargs_b ndecls_b -> get_holes_profiles_parg env (nargs + nargs_b) (ndecls + ndecls_b) lincheck) lincheck mip.mind_consnrealargs mip.mind_consnrealdecls brs
   | PEProj proj ->
-      let () = lookup_projection (Projection.make proj false) env |> ignore in
+      let _ : Sorts.relevance * Constr.types = Typeops.checked_projection env (Projection.make proj false) in
       lincheck
 
 and get_holes_profiles_headelim env nargs ndecls lincheck (h, el) =
@@ -438,13 +473,14 @@ and get_holes_profiles_parg env nargs ndecls lincheck = function
 and get_holes_profiles_head env nargs ndecls lincheck = function
   | PHRel n -> if n <= ndecls then lincheck else Type_errors.error_unbound_rel env n
   | PHSymbol (c, u) ->
+      let () = Typeops.check_constant env c in
       let cb = lookup_constant c env in
       check_instance_mask env cb.const_universes u lincheck
   | PHConstr (c, u) ->
-      let (mib, _) = Inductive.lookup_mind_specif env (inductive_of_constructor c) in
+      let (mib, _) = Typeops.checked_constructor_specif env c in
       check_instance_mask env mib.mind_universes u lincheck
   | PHInd (ind, u) ->
-      let (mib, _) = Inductive.lookup_mind_specif env ind in
+      let (mib, _) = Typeops.checked_mind_specif env ind in
       check_instance_mask env mib.mind_universes u lincheck
   | PHInt _  | PHFloat _ | PHString _ -> lincheck
   | PHSort PSSProp -> if Environ.sprop_allowed env then lincheck else Type_errors.error_not_allowed_sprop env
@@ -482,6 +518,11 @@ let check_rhs env holes_profile rhs =
 let check_rewrite_rule env lab i (symb, rule) =
   Flags.if_verbose Feedback.msg_notice (str "  checking rule:" ++ Id.print lab ++ str"#" ++ Pp.int i);
   let { nvars; lhs_pat; rhs } = rule in
+  (* The symbol, the heads of the pattern ([get_holes_profiles]) and the
+     names of the right-hand side are checked as typing checks a name:
+     conversion matches a rule by the canonical parts of its
+     names, and nothing types the right-hand side. *)
+  let () = Typeops.check_constant env symb in
   let symb_cb = Environ.lookup_constant symb env in
   let () =
     match symb_cb.const_body with Symbol _ -> ()
@@ -492,6 +533,7 @@ let check_rewrite_rule env lab i (symb, rule) =
   let lincheck = get_holes_profiles env 0 0 lincheck (snd lhs_pat) in
   let holes_profile, _, _ = Partial_subst.to_arrays lincheck in
   let () = check_rhs env holes_profile rhs in
+  let () = Typeops.check_names env rhs in
   ()
 
 let check_rewrite_rules_body env lab rrb =
@@ -504,10 +546,14 @@ let check_rewrite_rules_body env lab rrb =
     we need to expand it before checking it is indeed a subtype of [mod_type].
     Fortunately, [mod_expr] cannot contain any [MEwith]. *)
 
+(* The module path of a module expression that the environment does not
+   hold, as the target of a module alias: the last [check_module] below
+   refuses the library with it ([UnknownModule]). *)
+exception Unknown_module of ModPath.t
+
 let lookup_module mp env =
   try Environ.lookup_module mp env
-  with Not_found ->
-    failwith ("Unknown module: "^ModPath.to_string mp)
+  with Not_found -> raise (Unknown_module mp)
 
 let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
 
@@ -547,7 +593,9 @@ let check_nested_resolver env res mp mb =
       let kn = KerName.make mp lab in
       let can = Mod_subst.kn_of_delta res kn in
       if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
-        Subtyping.check_inductive_alias env (MutInd.make kn can) mib
+        let mind = MutInd.make kn can in
+        Subtyping.check_inductive_alias env mind mib
+          (Subtyping.check_inductive_alias_name env mind)
     | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
     | SFBmodtype _ | SFBrules _ -> ()
   in
@@ -779,6 +827,16 @@ and check_structure_field env st mp lab res = function
   | SFBmind mib ->
       let kn = KerName.make mp lab in
       let kn = Mod_subst.mind_of_delta_kn res kn in
+      (* Before the check of the block, the part of the alias check that
+         reads no body: a resolver entry that makes the block an alias with
+         another label, or of a target that the environment does not hold, is
+         refused as that entry. [CheckInductive.check_inductive] reads the
+         names that the block stores against [kn], and would report such an
+         entry as an error of the block. The comparison of the block with its
+         target runs conversions on the block's terms, which can run forever
+         on terms that are not typed, so it waits for [check_inductive] to
+         type them: [check_inductive_alias] below. *)
+      let target = Subtyping.check_inductive_alias_name env kn in
       let () =
         let indices_matter = (Environ.typing_flags env).indices_matter in
         Check_stat.record_inductive ~indices_matter kn mib
@@ -793,7 +851,7 @@ and check_structure_field env st mp lab res = function
         retro, st
       in
       let env' = CheckInductive.check_inductive env kn mib retro in
-      let () = Subtyping.check_inductive_alias env kn mib in
+      let () = Subtyping.check_inductive_alias env kn mib target in
       (* [check_inductive] checked the registration, which the types of
          primitive operators may name. *)
       let env' = match retro with
@@ -905,8 +963,8 @@ let get_retroknowlege env retro =
        with the entries before it. *)
     if Environ.mem_mind ind env then
       let () = Option.iter check_prm (Mindmap_env.find_opt ind extind) in
-      let spec = Inductive.lookup_mind_specif env (ind, i) in
-      let () = Safe_typing.check_register_ind (ind, i) prm spec in
+      let spec = Inductive.lookup_known_mind_specif env (ind, i) in
+      let () = CheckInductive.check_register_ind (ind, i) prm spec in
       let env' = Primred.add_retroknowledge env' (Retroknowledge.Register_ind (prm, (ind, i))) in
       (env', imap, cmap, Mindmap_env.add ind (CPrimitives.PIE prm) extind)
     else
@@ -944,7 +1002,7 @@ let get_retroknowlege env retro =
       if not (KerName.equal (Constant.user cst) canonical) then
         raise (bad_registration cst prm
                  (str "the registration gives it another canonical name, " ++
-                  KerName.print canonical))
+                  str (CheckNames.quote (KerName.to_string canonical))))
     in
     (env', imap, Cmap_env.add cst (CPrimitives.PTE prm) cmap, extind)
   in
@@ -992,3 +1050,22 @@ let check_module env opac retro mp mb =
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
     (fun () -> check_module env opac retro mp mb)
     ()
+
+exception ModuleTypingRefused of {
+  library : DirPath.t;
+  entry : (KerName.t * KerName.t) option;
+  error : Modops.module_typing_error;
+}
+
+exception UnknownModule of { library : DirPath.t; mp : ModPath.t }
+
+(* The refusals of a library's modules name the library, [mp]'s
+   ([Safe_checking.import]), and for an alias check the alias it refused. *)
+let check_module env opac retro mp mb =
+  let library = ModPath.dp mp in
+  try check_module env opac retro mp mb with
+  | Subtyping.AliasMismatch (user, canonical, error) ->
+    raise (ModuleTypingRefused { library; entry = Some (user, canonical); error })
+  | Modops.ModuleTypingError error ->
+    raise (ModuleTypingRefused { library; entry = None; error })
+  | Unknown_module mp -> raise (UnknownModule { library; mp })

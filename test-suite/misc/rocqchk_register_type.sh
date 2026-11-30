@@ -112,7 +112,7 @@ mkdir "$d/f-dual"
 forge register "$d/dual/Lib.vo" "$d/f-dual/Lib.vo" RegType.Lib.int RegType.Lib.N.int
 forge_client dual
 refuse_case f-dual Client \
-  "is registered as the primitive type int63_type, but the registration gives it another canonical name, RegType\.Lib\.N\.int" \
+  "is registered as the primitive type int63_type, but the registration gives it another canonical name, \"RegType\.Lib\.N\.int\"" \
   "int registered as the int63 type with the canonical name of N.int and a closed proof of False"
 
 mkdir "$d/f-other"

@@ -1,8 +1,10 @@
 diff --git a/checker/mod_checking.ml b/checker/mod_checking.ml
-index 1cc47c9752..e3f947a8dd 100644
+index b023c41..f5bc3e7 100644
 --- a/checker/mod_checking.ml
 +++ b/checker/mod_checking.ml
-@@ -409,43 +409,9 @@ let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
+@@ -564,49 +564,13 @@ let lookup_module mp env =
+ 
+ let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
  
 -(** A module [X] at path [mp], a field of a structure whose delta resolver
 -    is [res], has a resolver of its own, [mod_delta X], and so has each module
@@ -40,7 +42,9 @@ index 1cc47c9752..e3f947a8dd 100644
 -      let kn = KerName.make mp lab in
 -      let can = Mod_subst.kn_of_delta res kn in
 -      if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
--        Subtyping.check_inductive_alias env (MutInd.make kn can) mib
+-        let mind = MutInd.make kn can in
+-        Subtyping.check_inductive_alias env mind mib
+-          (Subtyping.check_inductive_alias_name env mind)
 -    | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
 -    | SFBmodtype _ | SFBrules _ -> ()
 -  in
@@ -53,6 +57,8 @@ index 1cc47c9752..e3f947a8dd 100644
 +   releases, so that a hunk deleting it would not apply to both. *)
 +let check_nested_resolver _env _res _mp _mb = ()
  
+ let rec collect_constants_without_body sign mp accu =
+   let collect_field s lab = function
 diff --git a/kernel/mod_declarations.ml b/kernel/mod_declarations.ml
 index 93abee57fe..3cc6e9de59 100644
 --- a/kernel/mod_declarations.ml
