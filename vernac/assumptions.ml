@@ -265,10 +265,10 @@ let fold_with_full_binders g f n acc c =
     Those tables are not part of the environment: a Require that fails,
     because the file it finds holds another library, replaces the opaque
     proofs of that library when it is loaded, and leaves [Global.env ()] as
-    it was. The walk does not read the current module path; no input is
-    known where it changes an answer in one environment, so keying on it is
-    a precaution that costs reuse only after a [Module] or [Module Type]
-    starts, which keeps [Global.env ()].
+    it was. The walk does not read the current module path, and no input is
+    known where the path changes an answer in one environment, so keying on
+    the path is a precaution that costs reuse only after a [Module] or
+    [Module Type] starts, which keeps [Global.env ()].
 
     The entries are also cleared, at the start of a query, when they weigh
     more than [memo_factor] times the heaviest query so far in the

@@ -23,11 +23,12 @@
 # In a copy of a file of the tree (each library, each inline row's copy,
 # P4's copy) the bound and one space come before that file's first line,
 # on the same line, so a line that a FAIL reason names in the copy is the
-# same line of the file in the tree (on line 1 its characters count from
-# the start of the bound). The second file, which the script writes itself,
-# holds the bound, the Require and the query on its lines 1, 2 and 3. The
-# files in the tree hold no bound. Each query must exit 0 and name exactly
-# the axioms of expected.tsv, compared as sets without the library prefix.
+# same line of the file in the tree (on line 1, the characters that a reason
+# names count from the start of the bound). The second file, which the
+# script writes itself, holds the bound, the Require and the query on its
+# lines 1, 2 and 3. The files in the tree hold no bound. Each query must
+# exit 0 and name exactly the axioms of expected.tsv, compared as sets
+# without the library prefix.
 #
 # Each case gives one line, the first of these whose condition holds:
 #
@@ -77,10 +78,13 @@ unset ROCQ_ASSUMPTIONS_SHARED_DIR
 here=misc/print-assumptions-functor-walk
 # A Print Assumptions sentence, as this test reads, counts and removes it.
 sentence='Print Assumptions [A-Za-z0-9_]*[.]'
-# The bound of each command of every file the script compiles, in seconds,
-# and the text that starts each such file (see the header).
+# The limit of each command of every file the script compiles, in seconds,
+# and the bound, the text that starts each such file (see the header).
 limit=60
 bound="Set Default Timeout $limit."
+# [bounded <file>]: <file> after the bound and one space, on its line 1, so
+# each line of <file> keeps its number (see the header).
+bounded() { printf '%s ' "$bound"; cat "$1"; }
 failed=0
 judged=" "
 # The pin: the rows, and of them the inline ones. P4 is no row but the one
@@ -174,7 +178,7 @@ query() {
 library_legs() {
   local row=$1 constant=$2 want=$3 lib=L$1 d rc at why why_shared printed status other walked
   d=$(mktemp -d)
-  { printf '%s ' "$bound"; sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$lib.v"
+  bounded "output/PrintAssumptionsFunctorWalk_$row.v" | sed "s/$sentence//" > "$d/$lib.v"
   printf '%s\nRequire T.%s.\nPrint Assumptions T.%s.%s.\n' \
     "$bound" "$lib" "$lib" "$constant" > "$d/Q.v"
   (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1
@@ -218,7 +222,7 @@ library_legs() {
 inline_leg() {
   local row=$1 want=$2 d printed
   d=$(mktemp -d)
-  { printf '%s ' "$bound"; cat "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$row.v"
+  bounded "output/PrintAssumptionsFunctorWalk_$row.v" > "$d/$row.v"
   printed=$(query "$d" "$row.v" "$row" inline)
   judge "$row" inline $? "$printed" "$want"
   rm -rf "$d"
@@ -257,7 +261,7 @@ done
 
 # P4, compiled as it is after the bound.
 d=$(mktemp -d)
-{ printf '%s ' "$bound"; cat "$here/PrintAssumptionsFunctorWalk_P4.v"; } > "$d/P4.v"
+bounded "$here/PrintAssumptionsFunctorWalk_P4.v" > "$d/P4.v"
 p4=$(query "$d" P4.v P4 P4)
 p4_status=$?
 case "$p4" in
