@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Print Assumptions follows functor applications through the libraries a
-# file requires, as it does inside the file. For each output test
-# output/PrintAssumptionsFunctorWalk_<row>.v, expected.tsv holds exactly one
-# line: the row and the axioms it must name. The output test's own text, which
-# must hold exactly one Print Assumptions sentence, gives the constant it
-# queries and the row's legs: a row whose sentence is followed by the End of
-# an open module or functor is "inline", every other row is "library".
+# file requires, as it does inside the file. Each row has an output test
+# output/PrintAssumptionsFunctorWalk_<row>.v and one line in expected.tsv:
+# the row and the axioms it must name. The output test's own text, which
+# must hold exactly one line with the word Assumptions or Dependencies and
+# on it one Print Assumptions sentence, gives the constant it queries and
+# the row's legs: a row whose sentence is followed by the End of an open
+# module or functor is "inline", every other row is "library".
 #
 # A "library" row is compiled without its Print Assumptions sentence as the
 # library T.L<row>, then queried from a second file twice: once plainly, and
@@ -20,8 +21,12 @@
 # before the functor ends: it must name exactly one assumption, R.q or Y.p,
 # and neither Za.a nor Zb.b.
 #
-# The cases judged must be exactly each row's legs and P4's one; a missing,
-# extra or repeated case fails.
+# The rows, and which of them are inline, are pinned in this script, not
+# read from the files, so that deleting a row's output test and its line of
+# expected.tsv together fails instead of leaving the test with fewer cases.
+# The pin gives the required cases: each row's legs and P4's one. A judged
+# case that is not required, a required case not judged or a case judged
+# twice fails, and so does an output test whose row is not pinned.
 
 export PATH=$BIN:$PATH
 export LC_ALL=C
@@ -33,8 +38,19 @@ here=misc/print-assumptions-functor-walk
 sentence='Print Assumptions [A-Za-z0-9_]*[.]'
 failed=0
 judged=" "
+# The pin: the rows, and of them the inline ones. P4 is no row but the one
+# case P4/inline. A library row has the cases <row>/library and
+# <row>/shared, an inline row the case <row>/inline.
+pinned="T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15"
+pinned="$pinned P1 P2 P3 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15 P16"
+inline_rows="P10 P11 P12 P13"
 required=" P4/inline "
-listed=""
+for row in $pinned; do
+  case " $inline_rows " in
+    *" $row "*) required="$required$row/inline " ;;
+    *) required="$required$row/library $row/shared " ;;
+  esac
+done
 
 # [names <lib> <file>]: the sorted names of a Print Assumptions answer on
 # stdout <file>, each without the prefix "T.<lib>." or "<lib>.", one per
@@ -123,28 +139,33 @@ inline_leg() {
 
 while IFS=$'\t' read -r row written; do
   case "$row" in ''|'#'*) continue ;; esac
-  listed="$listed $row"
   want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
   v=output/PrintAssumptionsFunctorWalk_$row.v
   constant=$(grep -o "$sentence" "$v" | sed 's/^Print Assumptions //; s/\.$//')
-  if [ "$(printf '%s\n' "$constant" | grep -c .)" != 1 ]; then
+  # One line with the word Assumptions or Dependencies, so that no query of
+  # the walk in another form goes unjudged.
+  if [ "$(grep -c -w -E 'Assumptions|Dependencies' "$v")" != 1 ] \
+     || [ "$(printf '%s\n' "$constant" | grep -c .)" != 1 ]; then
     echo "FAIL $row: $v does not hold exactly one Print Assumptions sentence"
     failed=1
   elif awk -v s="$sentence" '$0 ~ s { found = 1; next } found && NF { print; exit }' "$v" \
        | grep -q '^ *End '; then
-    required="$required$row/inline "; inline_leg "$row" "$want"
+    inline_leg "$row" "$want"
   else
-    required="$required$row/library $row/shared "; library_legs "$row" "$constant" "$want"
+    library_legs "$row" "$constant" "$want"
   fi
 done < "$here/expected.tsv"
 
-# The rows: one per output test, each exactly once in expected.tsv.
-rows=$(cd output && ls PrintAssumptionsFunctorWalk_*.v | sed 's/^PrintAssumptionsFunctorWalk_\(.*\)\.v$/\1/' | sort)
-listed=$(printf '%s\n' $listed | sort)
-if [ "$rows" != "$listed" ]; then
-  echo "FAIL expected.tsv: its rows {$(echo $listed)} are not the output tests' rows {$(echo $rows)}"
-  failed=1
-fi
+# An output test whose row is not pinned fails, even with no line in
+# expected.tsv to run it.
+outputs=$(cd output && ls PrintAssumptionsFunctorWalk_*.v \
+  | sed 's/^PrintAssumptionsFunctorWalk_\(.*\)\.v$/\1/')
+for row in $outputs; do
+  case " $pinned " in
+    *" $row "*) ;;
+    *) echo "FAIL $row: an output test of no pinned row"; failed=1 ;;
+  esac
+done
 
 d=$(mktemp -d)
 cp "$here/PrintAssumptionsFunctorWalk_P4.v" "$d/P4.v"
@@ -165,7 +186,7 @@ done
 for key in $judged; do
   case "$required" in
     *" $key "*) ;;
-    *) echo "FAIL ${key%/*} ${key#*/}: not a case of the output tests"; failed=1 ;;
+    *) echo "FAIL ${key%/*} ${key#*/}: not a case of the matrix"; failed=1 ;;
   esac
 done
 echo "cases required: $(echo $required | wc -w)"
