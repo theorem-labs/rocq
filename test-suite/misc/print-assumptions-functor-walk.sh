@@ -29,6 +29,8 @@ export LC_ALL=C
 unset ROCQ_ASSUMPTIONS_SHARED_DIR
 
 here=misc/print-assumptions-functor-walk
+# A Print Assumptions sentence, as this test reads, counts and removes it.
+sentence='Print Assumptions [A-Za-z0-9_]*[.]'
 failed=0
 judged=" "
 required=" P4/inline "
@@ -87,7 +89,7 @@ query() {
 library_legs() {
   local row=$1 constant=$2 want=$3 lib=L$1 d printed other walked
   d=$(mktemp -d)
-  sed 's/Print Assumptions [A-Za-z0-9_]*\.//' "output/PrintAssumptionsFunctorWalk_$row.v" > "$d/$lib.v"
+  sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v" > "$d/$lib.v"
   printf 'Require T.%s.\nPrint Assumptions T.%s.%s.\n' "$lib" "$lib" "$constant" > "$d/Q.v"
   if ! (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1; then
     judge "$row" library "compile failed: $(head -c 300 "$d/compile.out")" "$want"
@@ -124,11 +126,11 @@ while IFS=$'\t' read -r row written; do
   listed="$listed $row"
   want=$(printf '%s\n' $written | grep -v '^-$' | sort | tr '\n' ' ')
   v=output/PrintAssumptionsFunctorWalk_$row.v
-  constant=$(grep -o 'Print Assumptions [A-Za-z0-9_]*\.' "$v" | sed 's/^Print Assumptions //; s/\.$//')
+  constant=$(grep -o "$sentence" "$v" | sed 's/^Print Assumptions //; s/\.$//')
   if [ "$(printf '%s\n' "$constant" | grep -c .)" != 1 ]; then
     echo "FAIL $row: $v does not hold exactly one Print Assumptions sentence"
     failed=1
-  elif awk '/Print Assumptions/ { found = 1; next } found && NF { print; exit }' "$v" \
+  elif awk -v s="$sentence" '$0 ~ s { found = 1; next } found && NF { print; exit }' "$v" \
        | grep -q '^ *End '; then
     required="$required$row/inline "; inline_leg "$row" "$want"
   else
