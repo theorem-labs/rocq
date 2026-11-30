@@ -259,17 +259,16 @@ let fold_with_full_binders g f n acc c =
     {!assumptions}, a fold over them.
 
     Entries hold for one environment, compared by physical equality of
-    [Global.env ()], plus the current module path, which the walk does not
-    read; no input is known where it changes an answer in one environment, so
-    keying on it is a precaution that costs reuse only after a [Module] or
-    [Module Type] starts, which keeps
-    [Global.env ()]; plus the opaque-proof accessor, and the generation of
-    the opaque tables of loaded libraries
-    ([Library.opaque_tables_generation]). Those tables are not part
-    of the environment: a Require that fails, because the file it finds holds
-    another library, replaces the opaque proofs of that library when it is
-    loaded, and leaves [Global.env ()] as it was. Any difference clears every
-    entry.
+    [Global.env ()], plus the current module path, the opaque-proof
+    accessor, and the generation of the opaque tables of loaded libraries
+    ([Library.opaque_tables_generation]); any difference clears every entry.
+    Those tables are not part of the environment: a Require that fails,
+    because the file it finds holds another library, replaces the opaque
+    proofs of that library when it is loaded, and leaves [Global.env ()] as
+    it was. The walk does not read the current module path; no input is
+    known where it changes an answer in one environment, so keying on it is
+    a precaution that costs reuse only after a [Module] or [Module Type]
+    starts, which keeps [Global.env ()].
 
     The entries are also cleared, at the start of a query, when they weigh
     more than [memo_factor] times the heaviest query so far in the

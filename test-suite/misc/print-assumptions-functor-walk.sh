@@ -16,14 +16,18 @@
 # or functor, which no other file can do, so its own file is compiled, with
 # its sentence.
 #
-# Every file the script compiles (each library, each second file, each
-# inline row's copy and P4's copy) starts with Set Default Timeout 60.,
+# Every file the script compiles starts with Set Default Timeout 60.,
 # Rocq's own bound on each command of the file (each sentence of a library
 # or an inline row, the Require, the query), which stops no process: a
 # command that reaches the limit fails its case with the limit's reason.
-# The files in the tree hold no bound. Each query must exit 0 and name
-# exactly the axioms of expected.tsv, compared as sets without the library
-# prefix.
+# In a copy of a file of the tree (each library, each inline row's copy,
+# P4's copy) the bound and one space come before that file's first line,
+# on the same line, so a line that a FAIL reason names in the copy is the
+# same line of the file in the tree (on line 1 its characters count from
+# the start of the bound). The second file, which the script writes itself,
+# holds the bound, the Require and the query on its lines 1, 2 and 3. The
+# files in the tree hold no bound. Each query must exit 0 and name exactly
+# the axioms of expected.tsv, compared as sets without the library prefix.
 #
 # Each case gives one line, the first of these whose condition holds:
 #
@@ -74,7 +78,7 @@ here=misc/print-assumptions-functor-walk
 # A Print Assumptions sentence, as this test reads, counts and removes it.
 sentence='Print Assumptions [A-Za-z0-9_]*[.]'
 # The bound of each command of every file the script compiles, in seconds,
-# and the first line of each such file.
+# and the text that starts each such file (see the header).
 limit=60
 bound="Set Default Timeout $limit."
 failed=0
@@ -170,7 +174,7 @@ query() {
 library_legs() {
   local row=$1 constant=$2 want=$3 lib=L$1 d rc at why why_shared printed status other walked
   d=$(mktemp -d)
-  { echo "$bound"; sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$lib.v"
+  { printf '%s ' "$bound"; sed "s/$sentence//" "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$lib.v"
   printf '%s\nRequire T.%s.\nPrint Assumptions T.%s.%s.\n' \
     "$bound" "$lib" "$lib" "$constant" > "$d/Q.v"
   (cd "$d" && rocq c -q -Q . T "$lib.v") > "$d/compile.out" 2>&1
@@ -214,7 +218,7 @@ library_legs() {
 inline_leg() {
   local row=$1 want=$2 d printed
   d=$(mktemp -d)
-  { echo "$bound"; cat "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$row.v"
+  { printf '%s ' "$bound"; cat "output/PrintAssumptionsFunctorWalk_$row.v"; } > "$d/$row.v"
   printed=$(query "$d" "$row.v" "$row" inline)
   judge "$row" inline $? "$printed" "$want"
   rm -rf "$d"
@@ -253,7 +257,7 @@ done
 
 # P4, compiled as it is after the bound.
 d=$(mktemp -d)
-{ echo "$bound"; cat "$here/PrintAssumptionsFunctorWalk_P4.v"; } > "$d/P4.v"
+{ printf '%s ' "$bound"; cat "$here/PrintAssumptionsFunctorWalk_P4.v"; } > "$d/P4.v"
 p4=$(query "$d" P4.v P4 P4)
 p4_status=$?
 case "$p4" in
