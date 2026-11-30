@@ -1,8 +1,10 @@
 diff --git a/checker/mod_checking.ml b/checker/mod_checking.ml
-index a482196971..3b6a02b20f 100644
+index b023c41..f5bc3e7 100644
 --- a/checker/mod_checking.ml
 +++ b/checker/mod_checking.ml
-@@ -319,43 +319,9 @@ let rec collect_constants_without_body sign mp accu =
+@@ -564,49 +564,13 @@ let lookup_module mp env =
+ 
+ let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
  
 -(** A module [X] at path [mp], a field of a structure whose delta resolver
 -    is [res], has a resolver of its own, [mod_delta X], and so has each module
@@ -40,7 +42,9 @@ index a482196971..3b6a02b20f 100644
 -      let kn = KerName.make mp lab in
 -      let can = Mod_subst.kn_of_delta res kn in
 -      if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
--        Subtyping.check_inductive_alias env (MutInd.make kn can) mib
+-        let mind = MutInd.make kn can in
+-        Subtyping.check_inductive_alias env mind mib
+-          (Subtyping.check_inductive_alias_name env mind)
 -    | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
 -    | SFBmodtype _ | SFBrules _ -> ()
 -  in
@@ -53,11 +57,15 @@ index a482196971..3b6a02b20f 100644
 +   releases, so that a hunk deleting it would not apply to both. *)
 +let check_nested_resolver _env _res _mp _mb = ()
  
+ let rec collect_constants_without_body sign mp accu =
+   let collect_field s lab = function
 diff --git a/kernel/safe_typing.ml b/kernel/safe_typing.ml
-index b28e32f9cd..2a67fe58f4 100644
+index 24e1312..9e766a1 100644
 --- a/kernel/safe_typing.ml
 +++ b/kernel/safe_typing.ml
-@@ -1636,2 +1636,35 @@ let start_library dir senv =
+@@ -1696,12 +1696,46 @@ let start_library dir senv =
+     opaquetab = Opaqueproof.empty_opaquetab;
+   }
  
 +(* Forge rows dev/ci/forge/rocq-fdelta-*: this code exists only in the
 +   reverted build, which writes the forged .vo. The library is the variant
@@ -93,9 +101,13 @@ index b28e32f9cd..2a67fe58f4 100644
 +    List.map forge struc
 +
  let export ~output_native_objects senv dir =
-@@ -1641,3 +1674,4 @@ let export ~output_native_objects senv dir =
+   let () = check_current_library dir senv in
+   let mp = senv.modpath in
+   (* With -merge-inductives, undo every merge this process made, so that the
       .vo carries only names its reader can justify for itself. *)
 -  let str = NoFunctor (Indmerge.unmerge_exported (List.rev senv.revstruct)) in
 +  let str = Indmerge.unmerge_exported (List.rev senv.revstruct) |> forge_fdelta mp in
 +  let str = NoFunctor str in
    let mb =
+     Mod_declarations.make_module_body str
+       (Indmerge.unmerge_delta senv.modresolver)

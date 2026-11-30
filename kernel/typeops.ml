@@ -123,13 +123,29 @@ let instantiate_context env u subst nas ctx =
   in
   instantiate (Array.length nas - 1) ctx
 
+(* The checks of a name of a term against the environment: its user part
+   has a declaration ([Type_errors.NameError] if not), whose
+   canonical part is the name's ([IllFormedConstant], [IllFormedInductive]
+   if not), and an index is one of the declaration's. *)
 let check_constant env cst =
-  let _, _, can = Environ.lookup_constant_key cst env in
-  if not (KerName.equal can (Constant.canonical cst)) then error_ill_formed_constant env cst can
+  match Environ.lookup_constant_key_opt cst env with
+  | None -> error_name (UnknownConstant cst)
+  | Some (_, _, can) ->
+    if not (KerName.equal can (Constant.canonical cst)) then error_ill_formed_constant env cst can
 
-let check_mind env mind =
-  let _, _, can = Environ.lookup_mind_key mind env in
-  if not (KerName.equal can (MutInd.canonical mind)) then error_ill_formed_inductive env mind can
+(* The block and the packet of [ind], in one lookup. *)
+let checked_mind_specif env (mind, _ as ind) =
+  let mib, _, can = Inductive.lookup_known_mind_key env mind in
+  if not (KerName.equal can (MutInd.canonical mind)) then error_ill_formed_inductive env mind can;
+  mib, Inductive.known_packet mib ind
+
+let known_constructor (_, mip) (_, j as c) =
+  if j < 1 || j > Array.length mip.mind_consnames then error_name (NoConstructor c)
+
+let checked_constructor_specif env (ind, _ as c) =
+  let spec = checked_mind_specif env ind in
+  let () = known_constructor spec c in
+  spec
 
 (************************************************)
 (* Incremental typing rules: builds a typing judgment given the *)
@@ -431,8 +447,7 @@ let make_param_univs env indu spec args argtys =
     argtys
 
 let type_of_inductive_knowing_parameters env (ind,u as indu) args argst =
-  let () = check_mind env (fst ind) in
-  let (mib,_mip) as spec = lookup_mind_specif env ind in
+  let (mib,_mip) as spec = checked_mind_specif env ind in
   let () = assert (Option.has_some mib.mind_template) in
   let () = check_hyps_inclusion env (GlobRef.IndRef ind) mib.mind_hyps in
   let param_univs = make_param_univs env indu spec args argst in
@@ -441,8 +456,7 @@ let type_of_inductive_knowing_parameters env (ind,u as indu) args argst =
   t
 
 let type_of_inductive env (ind,u) =
-  let () = check_mind env (fst ind) in
-  let (mib,mip) = lookup_mind_specif env ind in
+  let (mib,mip) = checked_mind_specif env ind in
   check_hyps_inclusion env (GlobRef.IndRef ind) mib.mind_hyps;
   let t,cst = Inductive.constrained_type_of_inductive ((mib,mip),u) in
   check_poly_constraints cst env;
@@ -451,20 +465,16 @@ let type_of_inductive env (ind,u) =
 (* Constructors. *)
 
 let type_of_constructor_knowing_parameters env (c, u as cu) args argst =
-  let ind = inductive_of_constructor c in
-  let () = check_mind env (fst ind) in
-  let (mib, _ as spec) = lookup_mind_specif env ind in
+  let (mib, _ as spec) = checked_constructor_specif env c in
   let () = assert (Option.has_some mib.mind_template) in
   let () = check_hyps_inclusion env (GlobRef.ConstructRef c) mib.mind_hyps in
-  let param_univs = make_param_univs env (ind, u) spec args argst in
+  let param_univs = make_param_univs env (inductive_of_constructor c, u) spec args argst in
   let t, cst = Inductive.type_of_constructor_knowing_parameters cu spec param_univs in
   let () = check_poly_constraints cst env in
   t
 
 let type_of_constructor env (c,_u as cu) =
-  let ind = inductive_of_constructor c in
-  let () = check_mind env (fst ind) in
-  let (mib, _ as specif) = lookup_mind_specif env ind in
+  let (mib, _ as specif) = checked_constructor_specif env c in
   let () = check_hyps_inclusion env (GlobRef.ConstructRef c) mib.mind_hyps in
   let t,cst = constrained_type_of_constructor cu specif in
   let () = check_poly_constraints cst env in
@@ -582,8 +592,41 @@ let type_of_case env (mib, mip as specif) ci u pms (pctx, pnas, p, rp, pt) iv c 
   let () = check_branch_types env (mib, mip) ci u pms c ct lft (pctx, p) in
   rslty
 
-let type_of_projection env p c ct =
-  let pr, pty = lookup_projection p env in
+let mind_specif ~canonical env ind =
+  if canonical then checked_mind_specif env ind else Inductive.lookup_known_mind_specif env ind
+
+(* The relevance and the type of the field of [p] in its record, as
+   [Environ.lookup_projection] gives them, with each of its reads checked:
+   the inductive (as [checked_mind_specif] does with [~canonical], else its
+   user part and index only), the parameter count, the record and the field
+   ([Type_errors.NameError]); and with [~canonical], the projection's own
+   name, the field's label in the inductive's module path on each
+   part, as [Projection.Repr.make] builds it. *)
+let projection_field ~canonical env p =
+  let r = Projection.repr p in
+  let (mind, _ as ind) = Projection.Repr.inductive r in
+  let mib, mip = mind_specif ~canonical env ind in
+  if not (Int.equal mib.mind_nparams (Projection.Repr.npars r)) then
+    error_name (ProjectionParameters (r, mib.mind_nparams));
+  match mip.mind_record with
+  | NotRecord | FakeRecord -> error_name (NotPrimitiveRecord r)
+  | PrimRecord { projections; relevances; tys; _ } ->
+    let arg = Projection.Repr.arg r in
+    if arg < 0 || arg >= Array.length projections
+       || arg >= Array.length relevances || arg >= Array.length tys
+    then error_name (NoProjectionField r);
+    let () = if canonical then
+        let lbl = projections.(arg) and name = Projection.Repr.constant r in
+        let at kn mp = Id.equal (KerName.label kn) lbl && ModPath.equal (KerName.modpath kn) mp in
+        if not (at (Constant.user name) (KerName.modpath (MutInd.user mind))
+                && at (Constant.canonical name) (KerName.modpath (MutInd.canonical mind)))
+        then error_name (ProjectionName (r, lbl))
+    in
+    relevances.(arg), tys.(arg)
+
+let checked_projection env p = projection_field ~canonical:true env p
+
+let type_of_projection_at env (pr, pty) p c ct =
   let (ind,u), args =
     try find_rectype env ct
     with Not_found -> error_case_not_inductive env (make_judge c ct)
@@ -595,6 +638,28 @@ let type_of_projection env p c ct =
   let pr = UVars.subst_instance_relevance u pr in
   let ty = Vars.subst_instance_constr u pty in
   pr, substl (c :: CList.rev args) ty
+
+let type_of_projection env p c ct =
+  type_of_projection_at env (lookup_projection p env) p c ct
+
+(* Every name of [t] checked as typing checks it, without typing [t]: with
+   [~canonical], as [check_constant], [checked_mind_specif],
+   [checked_constructor_specif] and [checked_projection] do; without, the
+   user parts and the indices only. *)
+let rec check_names_gen ~canonical env t =
+  (match Constr.kind t with
+   | Const (cst, _) ->
+     if canonical then check_constant env cst
+     else if not (Environ.mem_constant cst env) then error_name (UnknownConstant cst)
+   | Ind (ind, _) -> ignore (mind_specif ~canonical env ind)
+   | Construct (c, _) -> known_constructor (mind_specif ~canonical env (fst c)) c
+   | Case (ci, _, _, _, _, _, _) -> ignore (mind_specif ~canonical env ci.ci_ind)
+   | Proj (p, _, _) -> ignore (projection_field ~canonical env p)
+   | _ -> ());
+  Constr.iter (check_names_gen ~canonical env) t
+
+let check_names env t = check_names_gen ~canonical:true env t
+let check_known_names env t = check_names_gen ~canonical:false env t
 
 
 (* Fixpoints. *)
@@ -655,6 +720,10 @@ let push_rec_types (lna,typarray,_) env =
   let ctxt = Array.map2_i (fun i na t -> RelDecl.LocalAssum (na, lift i t)) lna typarray in
   Array.fold_left (fun e assum -> push_rel assum e) env ctxt
 
+(* Whether [ind] is template polymorphic, as [Environ.template_polymorphic_ind]
+   says, with [ind] checked as typing an inductive checks it. *)
+let template_mind env ind = Option.has_some (fst (checked_mind_specif env ind)).mind_template
+
 (* The typing machine. *)
 let rec execute tbl env cstr =
   if Int.equal (HConstr.refcount cstr) 1 then execute_aux tbl env cstr
@@ -689,7 +758,7 @@ and execute_aux tbl env cstr =
 
     | Proj (p, r, c) ->
       let ct = execute tbl env c in
-      let r', ty = type_of_projection env p (self c) ct in
+      let r', ty = type_of_projection_at env (checked_projection env p) p (self c) ct in
       assert (check_relevance env r r');
       ty
 
@@ -699,9 +768,9 @@ and execute_aux tbl env cstr =
       let args = snd @@ destApp (self cstr) in
         let ft =
           match HConstr.kind f with
-          | Ind ind when Environ.template_polymorphic_pind ind env ->
-            type_of_inductive_knowing_parameters env ind args argst
-          | Construct ((ind, _), _ as cstr) when Environ.template_polymorphic_ind ind env ->
+          | Ind (ind, u as pind) when UVars.Instance.is_empty u && template_mind env ind ->
+            type_of_inductive_knowing_parameters env pind args argst
+          | Construct ((ind, _), _ as cstr) when template_mind env ind ->
             type_of_constructor_knowing_parameters env cstr args argst
           | _ ->
             (* No template polymorphism *)
@@ -763,8 +832,7 @@ and execute_aux tbl env cstr =
             | Result.Error () -> error_bad_invert env (* TODO: more informative message *)
 
         in
-        let () = check_mind env (fst ci.ci_ind) in
-        let mib, mip = Inductive.lookup_mind_specif env ci.ci_ind in
+        let mib, mip = checked_mind_specif env ci.ci_ind in
         let pmst = execute_array tbl env pms in
         let pms = Array.map self pms in
         let cst, params = match mib.mind_template with
