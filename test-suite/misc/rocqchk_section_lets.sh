@@ -646,7 +646,8 @@ no_trace=${ROCQCHK_SECTION_LETS_NO_TRACE:-}
 # stock (the stock check ran, without the leaf gate or a native cast), gate
 # (the stock check ran, after the leaf gate) or native (the stock check ran,
 # for a native cast in the body or the statement under the named block); or,
-# for none, no trace line (no check of its proof ran).
+# for none, none of those four lines (trace_path prints "-": no check of its
+# proof ran).
 check_path() {
   local what=$1 fam=$2 var=$3 cst=$4 path=$5 found=0
   if [ -n "$no_trace" ]; then
@@ -658,8 +659,7 @@ check_path() {
   local c=$fam.Lib.$cst
   case $path in
     rewritten|stock|gate|native) grep -Fxq "$(trace_line "$path" "$c")" "$d/path.log" && found=1 ;;
-    none) grep -Fxq -e "$(trace_line rewritten "$c")" -e "$(trace_line stock "$c")" \
-            -e "$(trace_line gate "$c")" -e "$(trace_line native "$c")" "$d/path.log" || found=1 ;;
+    none) [ "$(trace_path "$d/path.log" "$c")" = - ] && found=1 ;;
   esac
   if [ "$found" = 0 ]; then
     echo "FAILURE: rocqchk did not print the trace line of the path $path for $fam.Lib.$cst, $what:"

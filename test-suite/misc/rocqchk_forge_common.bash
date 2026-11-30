@@ -8,7 +8,7 @@
 # rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of three tests
 # that forge nothing: rocqchk_discharged_binnum_stats.sh, which sources it
 # for [mode_args] alone, rocqchk_discharged_native_cast.sh, which uses
-# [mode_args], [compile_files] and [trace_line], and
+# [mode_args], [compile_files], [trace_line] and [refused_as_grader], and
 # rocqchk_module_shapes.sh, which uses only [mode_args_libs]. Each sources
 # it with
 #
@@ -321,6 +321,18 @@ trace_line() {
     gate) echo "rocqchk: the stock check ran for $2 (the leaf gate)" ;;
     native) echo "rocqchk: the stock check ran for $2 (a native cast)" ;;
   esac
+}
+
+# trace_path <log> <constant>: the paths that the trace names for
+# <constant>, joined by commas: rewritten, stock, gate (the leaf gate) or
+# native (a native cast), the four forms of the trace line (trace_line);
+# or "-" when it names none of them, as for a missing <log>.
+trace_path() {
+  local p=() k
+  for k in rewritten stock gate native; do
+    grep -Fxq "$(trace_line "$k" "$2")" "$1" && p+=("$k")
+  done
+  if [ ${#p[@]} = 0 ]; then echo -; else (IFS=,; echo "${p[*]}"); fi
 }
 
 # family <fam> <root> <file>...: copy the sources $src/<fam>/<file> to

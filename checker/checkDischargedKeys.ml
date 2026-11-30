@@ -240,13 +240,11 @@ let holds_key key_of memo =
     | () -> false
     | exception Found -> true
 
-(* [cast_gate ~spend holds roots]: falls back when a VM or native cast in
-   [roots] can reach a key ([holds]), with the VM or the native compiler on
-   (native conversion runs the VM when the native compiler is off,
-   [Nativeconv.native_conv_gen]). Its one caller, [find_keys], falls back
-   on every native cast of [roots] before it calls this ([Native_cast]),
-   so this meets VM casts only, and its arm for a native cast is never
-   reached. Typing a cast runs the compiled
+(* [cast_gate ~spend holds roots]: falls back when a cast in [roots] can
+   reach a key ([holds]). Its one caller, [find_keys], calls it only with
+   the VM on, after it has fallen back on every native cast of [roots]
+   ([Native_cast]), so it meets VM casts only and the [NATIVEcast] of its
+   cast pattern never matches. Typing a cast runs the compiled
    conversion on the type inferred for its term and on its type
    ([Typeops.check_cast]). That keeps a constant with no code, as [c'], as
    an atom ([Vmsymtable.slot_for_getglobal]), and a match on the atom is
@@ -706,9 +704,9 @@ type to_read =
      block, the stock check closes the cast's two types over a rel context
      that holds the named block, and the try's does not, so the stock check
      can compare them by CONV where the try compares them by CUMUL
-     ([CheckDischarged.prepare] says more). One in the statement under the
-     named block falls back by the same rule, which the verdict does not
-     need there: neither check types the statement;
+     ([CheckDischarged.prepare] says more); one in the statement falls
+     back too, though the verdict does not need it there
+     ([CheckDischarged.prepare] says why);
    - with the VM on, a VM cast in [roots] that can reach a key
      ([cast_gate]), which is for speed, as are the next three; [cast_gate]
      runs once the chain gate has passed;

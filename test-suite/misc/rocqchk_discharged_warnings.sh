@@ -222,7 +222,7 @@ else
 fi
 ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$d/a-trace.log" 2>&1 \
   || { echo "FAILURE: rocqchk refused the file whose try accepts, with the trace on:"; cat "$d/a-trace.log"; exit 1; }
-if ! grep -q 'the rewritten check accepted A.Lib.M1' "$d/a-trace.log"; then
+if ! grep -Fxq "$(trace_line rewritten A.Lib.M1)" "$d/a-trace.log"; then
   echo "FAILURE: the try did not accept A.Lib.M1, so the fast path no longer decides a body that holds a silent cast:"
   cat "$d/a-trace.log"
   status=1
@@ -252,7 +252,7 @@ fi
 for c in vmbytecode vmlambda vmznative; do
   ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -d "$c" -j 1 "${mode_argv[@]}" > "$d/a-debug.log" 2>&1 \
     || { echo "FAILURE: rocqchk refused the file whose try accepts, with -d $c:"; cat "$d/a-debug.log"; exit 1; }
-  if ! grep -q 'the stock check ran for A.Lib.M1' "$d/a-debug.log"; then
+  if ! grep -Fxq "$(trace_line stock A.Lib.M1)" "$d/a-debug.log"; then
     echo "FAILURE: with -d $c the try still decided A.Lib.M1, so a line the VM's compilation printed inside the try can be the only one the run made:"
     grep 'rocqchk: the' "$d/a-debug.log" || true
     status=1

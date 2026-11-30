@@ -40,9 +40,8 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     body, where [leq_constr_univs] does not accept the cast's two types,
     the stock check compares them closed over the whole rel context, the
     block included, where the rewritten check has the named variables in
-    the environment instead. One in the statement falls back by the same
-    rule, which the verdict does not need there: neither check types the
-    statement.
+    the environment instead. checkDischarged.ml says why one in the
+    statement falls back too.
 
     The rewritten check is accepted only when it accepted and wrote
     nothing: anything it writes abandons it and is dropped, and [stock]

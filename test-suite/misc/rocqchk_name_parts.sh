@@ -479,17 +479,6 @@ expect_first[G3-error]='Error: the occurrence "T.Lib.f" (canonical part "T.Lib.g
 expect_first[G4]='Type error: IllFormedConstant while checking the opaque proof of T.C3m.A3m.'
 expect_first[G4b-stray]='Type error: IllFormedConstant while checking the opaque proof of T.Lib.a.'
 
-# trace_path <log> <constant>: the paths that the trace names for
-# <constant>, joined by commas: rewritten, stock, gate (the leaf gate) or
-# native (a native cast), the four forms of the trace line (trace_line).
-trace_path() {
-  local p=() k
-  for k in rewritten stock gate native; do
-    grep -Fxq "$(trace_line "$k" "$2")" "$1" && p+=("$k")
-  done
-  if [ ${#p[@]} = 0 ]; then echo -; else (IFS=,; echo "${p[*]}"); fi
-}
-
 # record <CASE|TWIN> <id> <mode> <j1|j2> <log> <exit> <verdict-file>
 # [<trace constant>]: read the run, print its line, and keep a case's
 # reading.

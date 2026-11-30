@@ -66,7 +66,8 @@ unset ROCQCHK_DISCHARGED_TRACE
 
 . misc/rocqchk_forge_common.bash
 
-# compile_files (misc/rocqchk_forge_common.bash) runs this command per file.
+# compile_files (misc/rocqchk_forge_common.bash) runs this command per file,
+# and probe runs it on Probe.v.
 compile_cmd=("${BIN}rocq" c -native-compiler no)
 
 d=$(mktemp -d)
@@ -294,7 +295,7 @@ probe() {
   local id=$1 c=${print_of[$1]} p=$d/$1-probe rc=0
   mkdir -p "$p"
   printf 'Require T.Lib.\nPrint %s.\n' "$c" > "$p/Probe.v"
-  "$BIN"rocq c -native-compiler no -R "$d/$id" T "$p/Probe.v" > "$p/out.log" 2>&1 || rc=$?
+  "${compile_cmd[@]}" -R "$d/$id" T "$p/Probe.v" > "$p/out.log" 2>&1 || rc=$?
   if [ "$rc" != 0 ]; then
     probe_fail[$id]="the file that prints $c exited $rc: $(head -n 2 "$p/out.log" | tr '\n' ' ')"
   elif ! grep -Fq '<<:' "$p/out.log"; then
