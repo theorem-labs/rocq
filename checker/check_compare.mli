@@ -16,8 +16,10 @@
     module loads the challenge into a second environment without a check,
     compares every declaration of the challenge files' closure, but those of
     the pre-checked libraries and of the shared libraries they rest on, with
-    the answer declaration of the same canonical kernel name, computes each
-    named theorem's axiom closure and writes a JSON verdict.
+    the answer declaration of the same user kernel name (for a module type,
+    of the same module path), computes the axiom closure of the answer's
+    constant of each named theorem's user kernel name and writes a JSON
+    verdict. References inside terms are compared by canonical name.
 
     The comparison is structural after a one-to-one renaming of universe
     levels and, inside the signature of a functor, of its parameters: no
@@ -55,8 +57,7 @@
     that file has the pinned sha256 ([run]). A library that passes is shared
     by where its file is, not by who wrote it. What is left -- the
     environment the grader hands the process, and so who can write a
-    trusted directory -- is the grader's to get right, and
-    dispatch://BET-894's R5 and R1 are where it is written down.
+    trusted directory -- is the grader's to get right.
 
     The test suite stands in for the image with [ROCQPATH], because a test
     must not write into the installation it runs against. *)
@@ -74,19 +75,21 @@ val read_config : string -> config
 
     A permitted axiom is named by the name it prints, and is the task's
     declaration of that name: an axiom a theorem's proof reaches passes only
-    when its name is in the theorem's permitted list AND the constant of
-    that kernel name lives under a pre-checked library or a shared one (a
-    library outside every root the challenge stands in for: the image's own),
-    exported or a field of a sealed module it hides, or the challenge and
-    the answer both export it. A module path and a library path print
-    alike (the constant [g] of a module [Q] of the library [R.P] prints
-    [R.P.Q.g]), so a constant that only prints a permitted name fails with
-    the reason that it is not the task's declaration of that name, followed
-    by where the reached object lives and why it is not the task's.
+    when its name is in the theorem's permitted list AND the reached
+    constant, by its user kernel name, lives under a pre-checked library or
+    a shared one (a library outside every root the challenge stands in for:
+    the image's own), exported or a field of a sealed module it hides, or
+    the challenge and the answer both export it. A module path and a
+    library path print alike (the constant [g] of a module [Q] of the
+    library [R.P] prints [R.P.Q.g]), so a constant that only prints a
+    permitted name fails with the reason that it is not the task's
+    declaration of that name, followed by where the reached object lives
+    and why it is not the task's.
 
-    A theorem the config names is read by the kernel name of the challenge's
-    constant of that printed name (two challenge constants printing it is an
-    error), and a theorem whose name two answer constants print fails.
+    A theorem the config names is read by the user kernel name of the
+    challenge's constant of that printed name (two challenge constants
+    printing it is an error), and a theorem whose name two answer constants
+    print fails.
 
     A tolerated flag with an [object] tolerates that kind on that object
     alone, matched by the name it prints AND, by the rule for permitted

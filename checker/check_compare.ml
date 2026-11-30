@@ -16,9 +16,11 @@
     kernel as it does today; this module loads the challenge into a second
     environment without a check, compares every declaration of the challenge
     files' closure, but those of the pre-checked libraries and of the shared
-    libraries they rest on, with the answer declaration of the same kernel
-    name, computes each named theorem's axiom closure, and writes a JSON
-    verdict.
+    libraries they rest on, with the answer declaration of the same user
+    kernel name (for a module type, of the same module path), computes the
+    axiom closure of the answer's constant of each named theorem's user
+    kernel name, and writes a JSON verdict. References inside terms are
+    compared by canonical name.
 
     The comparison is structural: two declarations are equal when their terms
     are the same after a one-to-one renaming of universe levels and, inside
@@ -922,11 +924,11 @@ let map_annot a1 a2 =
 (** {6 Structural equality of terms}
 
     No conversion, no reduction, and no constant is unfolded: two terms are
-    equal when they have the same shape, the same kernel names (a challenge
-    name under a functor parameter renamed to the answer's parameter first,
-    [rename]) and universes the map pairs. Binder names are not compared,
-    their relevance is. A [Cast] is a type ascription the kernel has already
-    used, so it is stripped on both sides. *)
+    equal when they have the same shape, the same canonical kernel names (a
+    challenge name under a functor parameter renamed to the answer's
+    parameter first, [rename]) and universes the map pairs. Binder names are
+    not compared, their relevance is. A [Cast] is a type ascription the
+    kernel has already used, so it is stripped on both sides. *)
 
 let rec eq_constr m c1 c2 =
   let open Constr in
@@ -1986,9 +1988,9 @@ let check_same_files t libs =
    they do. A shared library carries universe constraints, and some of them
    relate levels of OTHER shared libraries, which both sides do know; loading
    one more of the image is not something the answer asserted, so the
-   challenge environment loads the same shared libraries the answer did
-   (dispatch://BET-901). What is left for the constraint check to catch is a
-   constraint the answer's OWN libraries add, which is the answer's doing.
+   challenge environment loads the same shared libraries the answer did.
+   What is left for the constraint check to catch is a constraint the
+   answer's OWN libraries add, which is the answer's doing.
 
    Only the challenge files' closure is compared declaration by declaration.
 
@@ -2103,7 +2105,7 @@ let summarize ?(around = Fun.id) items =
    LinuxProcessSemantics.LinuxProcessSem.Fs.33 <= Stdlib.Logic.Classical_Pred_Type.21
    and the untouched control on Fs.33 < Corelib.Init.Logic.22, each between
    two of the image's levels, every theorem of both runs failing on that
-   one line (dispatch://BET-901).
+   one line.
 
    Every other pair is compared, the challenge's own levels to each other
    AND to the image's. An answer that relates one of the challenge's own
@@ -2112,7 +2114,7 @@ let summarize ?(around = Fun.id) items =
    statement that injects Type@{u} into a type at an image level is not
    provable while u and that level are apart, and is provable once the
    answer puts u below it. That is a forgery, and it carries no Constraint
-   command -- the Qed records it (the adversarial review of 0de0865d26).
+   command -- the Qed records it.
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has
@@ -2288,9 +2290,9 @@ let rec signature_names acc = function
   | MoreFunctor (_, mtb, sign) ->
     signature_names (signature_names acc (Mod_declarations.mod_type mtb)) sign
 
-(* Every challenge declaration, in the order the name sorts. A declaration the
-   answer does not hold is a failure; a declaration only the answer holds is
-   not visited.
+(* Every challenge constant, inductive block and module type of the
+   libraries [libs]. A declaration the answer does not hold is a failure; a
+   declaration only the answer holds is not visited.
 
    A constant is compared in three steps: whether the answer holds it at
    all, the primitive type each side registers it as ([eq_primitive_type],
@@ -2408,7 +2410,6 @@ let constant_index env =
         (fun l -> Some (c :: Option.default [] l)) acc)
     env CString.Map.empty
 
-(* Every constant of [env] under its kernel name. *)
 let kernel_index env =
   Environ.fold_constants (fun c _ acc -> KerName.Map.add (Constant.user c) c acc) env KerName.Map.empty
 
@@ -2473,11 +2474,11 @@ let answer_rewrite_rule env libs =
     libs
 
 (* A permitted axiom is a declaration the task hands the agent, so it is
-   matched by its kernel name, not by the name it prints: a module path and
-   a library path can print alike, and the constant [g] of a module [Q] of
-   the library [R.P] prints [R.P.Q.g], the name of the constant [g] of the
-   library [R.P.Q]. An axiom constant the answer's proof reaches is the
-   task's declaration when either
+   matched by the name it prints and by its user kernel name, not by the
+   name it prints alone: a module path and a library path can print alike,
+   and the constant [g] of a module [Q] of the library [R.P] prints
+   [R.P.Q.g], the name of the constant [g] of the library [R.P.Q]. An axiom
+   constant the answer's proof reaches is the task's declaration when either
    - its module path, followed through every [MPdot] to its [MPfile], is
      rooted at a library that is one file for both sides ([one_file]): a
      pre-checked library, whose bytes the config pins by their sha256, or a
@@ -2491,7 +2492,7 @@ let answer_rewrite_rule env libs =
      where no environment lookup sees it, and it is still the library's own;
      or
    - both the challenge environment and the answer environment declare the
-     same kernel name (the challenge's own files, which the declaration
+     same user kernel name (the challenge's own files, which the declaration
      comparison holds the answer to, and the libraries both sides read from
      one file). These lookups see only exported fields. Requiring the
      answer's to export it keeps the constant under that comparison: an
@@ -2501,12 +2502,12 @@ let answer_rewrite_rule env libs =
      fail-closed, since the comparison does not see such a field.
    A forged constant declared in a changed file has a module path rooted
    at that file, which lies under a root the challenge stands in for, so
-   its kernel name is neither under a one-file [MPfile] nor one the
+   its user kernel name is neither under a one-file [MPfile] nor one the
    challenge declares.
-   The same rule, on the inductive block's kernel name, decides whether a
-   tolerated flag's object is the task's own. An axiom that is no constant
-   is reached only when no library declares it, so the verdict counts it
-   as no declaration of the task's without asking this rule. *)
+   The same rule, on the inductive block's user kernel name, decides
+   whether a tolerated flag's object is the task's own. An axiom that is no
+   constant is reached only when no library declares it, so the verdict
+   counts it as no declaration of the task's without asking this rule. *)
 let task_declares t ~challenge_env ~answer_env = function
   | GlobRef.ConstRef c ->
     rooted_one_file t (Constant.modpath c)
@@ -2597,14 +2598,14 @@ let run t env access senv0 ~answer_deps ~admitted =
     List.fold_left (fun acc f -> CString.Map.add f.f_name f.f_reason acc) CString.Map.empty failures
   in
   (* The theorem a verdict reads is the answer's constant of the challenge
-     theorem's kernel name, not whichever answer constant prints its name:
-     a module Q of the library R.P holding a constant thm prints R.P.Q.thm,
-     the name of the theorem thm of the library R.P.Q. When the answer holds
-     both, the theorem fails as declared twice under one name; when it lacks
-     the theorem's kernel name, it fails as missing (the declaration
-     comparison, which matches by kernel name too, says the same). Either
-     way the verdict's axioms and flags are the kernel-name constant's, never
-     the other's. *)
+     theorem's user kernel name, not whichever answer constant prints its
+     name: a module Q of the library R.P holding a constant thm prints
+     R.P.Q.thm, the name of the theorem thm of the library R.P.Q. When the
+     answer holds both, the theorem fails as declared twice under one name;
+     when it lacks the theorem's user kernel name, it fails as missing (the
+     declaration comparison, which matches by user kernel name too, says the
+     same). Either way the verdict's axioms and flags are those of the
+     constant of that user kernel name, never the other's. *)
   let an_index = constant_index env in
   let an_kernel = kernel_index env in
   (* Every library the answer loaded is the answer's to answer for, except
