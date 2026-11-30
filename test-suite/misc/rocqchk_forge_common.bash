@@ -5,7 +5,8 @@
 # rocqchk_repeated_label.sh, rocqchk_section_lets.sh,
 # rocqchk_discharged_warnings.sh, rocqchk_register_ind_canonical.sh,
 # rocqchk_register_ind_label.sh, rocqchk_name_parts.sh,
-# rocqchk_resolver_entries.sh, rocqchk_report_names.sh, and of
+# rocqchk_resolver_entries.sh, rocqchk_report_names.sh,
+# rocqchk_capture_restore.sh, and of
 # rocqchk_discharged_binnum_stats.sh, which forges nothing and sources it for
 # [mode_args] alone, and rocqchk_module_shapes.sh, which forges nothing and
 # uses only [mode_args_libs]. Each sources it with

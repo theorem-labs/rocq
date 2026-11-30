@@ -426,6 +426,78 @@ let vouched_entry_only = lazy
                   && not (List.exists (String.equal s) keeps_the_try))
         (String.split_on_char ',' (CDebug.get_flags ()))))
 
+(* Test only: ROCQCHK_CAPTURE_RAISE makes [accepted_silently] raise, or
+   write, at a point of its capture, so that a test can end the capture at
+   each point on purpose, with no timing, as ROCQCHK_WORKER_RELEASE_AT opens
+   each race window of [CheckWorkers]. Nothing else can: rocqchk never calls
+   [Sys.catch_break], so an interrupt kills it, its one signal handler raises
+   nothing, and memory exhausted or a stack overflow arrive where they
+   arrive.
+
+   The value is a comma-separated list of <point>:<kind> entries. The
+   points, in the order the capture meets them: entry (right after the
+   output functions are swapped), try (the start of the try, inside its
+   capture), tried (after the try, before the flush), flush (inside the
+   flush's capture, before the flush call) and exit (after the flush, the
+   capture's last act). The kinds: break raises [Sys.Break], oom raises
+   [Out_of_memory], failure raises [Failure "rocqchk capture test: <point>"],
+   and print, at try alone, writes "rocqchk capture test: try" to
+   [Format.err_formatter] with no flush and raises nothing. At each point the
+   entries that name it act in their order. An entry that names no point or
+   kind of these, or print at another point, does nothing: a name is matched
+   as it is written, with no trimming and no case folding.
+
+   No kind makes [accepted_silently] true: each one raises out of it, or
+   writes, which makes the try count as not accepted. So where an entry
+   acts, a run ends with the exception, or falls back to the stock check
+   where the try wrote, and never accepts a body that the stock check
+   refuses. At try the switch stands for an exception that leaves [shared]
+   ([check]): [Sys.Break], which rocqchk itself never raises, memory
+   exhausted, or the cross-check's anomaly; a [Failure] of the try's own
+   typing falls back inside [attempt] and never reaches the capture. Read
+   once, when this module loads, as ROCQCHK_COOK_CROSS_CHECK is
+   ([cross_check_on]); unset or empty, each point costs a call that tests
+   an empty list, and the switch changes no output, verdict or exit
+   status. *)
+type capture_point = At_entry | At_try | At_tried | At_flush | At_exit
+
+type capture_kind = Raise_break | Raise_oom | Raise_failure | Print
+
+let capture_points =
+  ["entry", At_entry; "try", At_try; "tried", At_tried; "flush", At_flush; "exit", At_exit]
+
+let capture_kinds =
+  ["break", Raise_break; "oom", Raise_oom; "failure", Raise_failure; "print", Print]
+
+let parse_capture_raise = function
+  | None -> []
+  | Some s ->
+    List.filter_map (fun entry ->
+        match String.split_on_char ':' entry with
+        | [p; k] ->
+          begin match List.assoc_opt p capture_points, List.assoc_opt k capture_kinds with
+            | Some p, Some Print when p <> At_try -> None
+            | Some p, Some k -> Some (p, k)
+            | _ -> None
+          end
+        | _ -> None)
+      (String.split_on_char ',' s)
+
+let capture_raise = parse_capture_raise (Sys.getenv_opt "ROCQCHK_CAPTURE_RAISE")
+
+(* Never inlined, so that a backtrace names it as the raise of the switch. *)
+let[@inline never] capture_act p k =
+  let text = "rocqchk capture test: " ^ fst (List.find (fun (_, q) -> q = p) capture_points) in
+  match k with
+  | Raise_break -> raise Sys.Break
+  | Raise_oom -> raise Out_of_memory
+  | Raise_failure -> raise (Failure text)
+  | Print -> Format.pp_print_string Format.err_formatter text
+
+let capture_test_at p = match capture_raise with
+  | [] -> ()
+  | l -> List.iter (fun (q, k) -> if q = p then capture_act p k) l
+
 let accepted_silently f =
   let said = ref false in
   let ppf = Format.err_formatter in
@@ -433,6 +505,7 @@ let accepted_silently f =
   let out, flush = Format.pp_get_formatter_output_functions ppf () in
   let () = Format.pp_set_formatter_output_functions ppf
       (fun _ _ len -> if len > 0 then said := true) ignore in
+  let () = capture_test_at At_entry in
   (* A message the try left pending is its own, and counts, so the formatter
      is flushed while it is still swapped; then the functions go back,
      whatever either ended with, since a formatter left swapped would swallow
@@ -447,11 +520,13 @@ let accepted_silently f =
      and [-debug] or [-d all], which turn the try off. [-d misc] calls
      [Printexc.record_backtrace] itself ([Coqchk_main]), which [Exninfo] does
      not see, so [-d misc] by itself keeps the info alone. *)
-  let ran = match f () with v -> Ok v | exception e -> Error (Exninfo.capture e) in
-  let flushed = match Format.pp_print_flush ppf () with
+  let ran = match capture_test_at At_try; f () with v -> Ok v | exception e -> Error (Exninfo.capture e) in
+  let () = capture_test_at At_tried in
+  let flushed = match capture_test_at At_flush; Format.pp_print_flush ppf () with
     | () -> Ok ()
     | exception e -> Error (Exninfo.capture e)
   in
+  let () = capture_test_at At_exit in
   Format.pp_set_formatter_output_functions ppf out flush;
   match ran, flushed with
   | Error e, _ -> Exninfo.iraise e
