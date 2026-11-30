@@ -259,9 +259,10 @@ let fold_with_full_binders g f n acc c =
     {!assumptions}, a fold over them.
 
     Entries hold for one environment, compared by physical equality of
-    [Global.env ()], plus the current module path (it decides how constants of
-    sealed modules are looked up, see [lookup_module_in_impl]), the
-    opaque-proof accessor, and the generation of the opaque tables of loaded
+    [Global.env ()], plus the current module path (the modules still open on
+    it are not in the environment yet, which changes how
+    [lookup_module_in_impl] finds a path through them), the opaque-proof
+    accessor, and the generation of the opaque tables of loaded
     libraries ([Library.opaque_tables_generation]). Those tables are not part
     of the environment: a Require that fails, because the file it finds holds
     another library, replaces the opaque proofs of that library when it is
