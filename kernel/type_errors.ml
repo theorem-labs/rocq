@@ -106,6 +106,20 @@ type inductive_error =
 
 exception InductiveError of env * inductive_error
 
+type name_error =
+  | UnknownConstant of Constant.t
+  | UnknownInductive of MutInd.t
+  | NoPacket of inductive
+  | NoConstructor of constructor
+  | ProjectionParameters of Projection.Repr.t * int
+  | NotPrimitiveRecord of Projection.Repr.t
+  | NoProjectionField of Projection.Repr.t
+  | ProjectionName of Projection.Repr.t * Id.t
+
+exception NameError of name_error
+
+let error_name e = raise (NameError e)
+
 let error_unbound_rel env n =
   raise (TypeError (env, UnboundRel n))
 

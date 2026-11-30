@@ -281,7 +281,13 @@
 # it set). The test passes only if rocqchk accepts every file within the
 # limit. For each check it prints which case it is
 # (misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal).
+# rocqchk takes the stock check at once, so the fast path this test
+# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
+# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
+# vm_writes_outside_capture), and the Makefile hands a test the caller's
+# environment, so the test clears both.
 set -eu
+unset ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_cpu_limit.bash
 

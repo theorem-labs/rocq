@@ -38,7 +38,13 @@
 # profile) and 0.14 s (dev profile, as make world builds), with
 # ROCQCHK_COOK_CROSS_CHECK=1, in the class of builds-bet without gVisor
 # (8 CPUs).
+# rocqchk takes the stock check at once, so the fast path this test
+# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
+# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
+# vm_writes_outside_capture), and the Makefile hands a test the caller's
+# environment, so the test clears both.
 set -eu
+unset ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_cpu_limit.bash
 

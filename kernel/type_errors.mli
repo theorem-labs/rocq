@@ -111,6 +111,33 @@ type inductive_error =
 
 exception InductiveError of env * inductive_error
 
+(** A name of a term that the environment gives no declaration for, or
+    whose own parts do not agree with the declaration: rocqchk reads such
+    names from a .vo file. Raised where a lookup would otherwise
+    end in an anomaly, a user error or [Invalid_argument]. *)
+type name_error =
+  | UnknownConstant of Constant.t
+  (** the environment has no constant of this user part *)
+  | UnknownInductive of MutInd.t
+  (** the environment has no inductive block of this user part *)
+  | NoPacket of inductive
+  (** the index is not one of a packet of the block *)
+  | NoConstructor of constructor
+  (** the index is not one of a constructor of the packet *)
+  | ProjectionParameters of Projection.Repr.t * int
+  (** the projection's parameter count is not the block's, the [int] *)
+  | NotPrimitiveRecord of Projection.Repr.t
+  (** the projection's packet is not a primitive record *)
+  | NoProjectionField of Projection.Repr.t
+  (** the projection's field index is not one of the record's *)
+  | ProjectionName of Projection.Repr.t * Id.t
+  (** the projection's own name is not the field's, whose label is the
+      [Id.t], in the inductive's module path, on each of its parts *)
+
+exception NameError of name_error
+
+val error_name : name_error -> 'a
+
 (** Raising functions *)
 
 val error_unbound_rel : env -> int -> 'a
