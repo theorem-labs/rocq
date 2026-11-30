@@ -47,9 +47,7 @@ let push_bytecode vmtab code =
    its canonical part, as a user part; a name that the environment does
    not hold is an anomaly or an assertion there. So this refuses it first.
    Of the other names it checks the user parts and the indices
-   only: a library is compiled before the merges of earlier libraries
-   rename its inductives ([Safe_checking.import]), and [Typeops] compares
-   canonical parts when it types the body. *)
+   only: [Typeops] compares canonical parts when it types the body. *)
 let check_bytecode_names env cb =
   match cb.const_body with
   | Def body ->
