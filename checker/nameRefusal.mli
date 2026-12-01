@@ -31,20 +31,13 @@ val explain_recarg_label :
 (** [explain_recarg_label block label_user label_can env_can]: the message of
     [CheckInductive.RecargLabel]. *)
 
-val explain_ind_registration :
-  MutInd.t -> MutInd.t -> CPrimitives.prim_ind_ex -> Pp.t
-(** [explain_ind_registration declared stored prim]: the message of
-    [Mod_checking.IndRegistration]. *)
-
 val explain_registration_refused :
   MutInd.t -> int -> CPrimitives.prim_ind_ex -> Pp.t -> Pp.t
 (** [explain_registration_refused mind packet prim reason]: the message of
     [CheckInductive.RegistrationRefused]. *)
 
 val explain_registration_error : Mod_checking.registration_error -> Pp.t
-(** The message of a [Mod_checking.RegistrationError]: an inconsistent
-    primitive inductive registration, a retroknowledge registration of an
-    unknown inductive, or one of an unknown constant. *)
+(** The message of a [Mod_checking.RegistrationError]. *)
 
 val explain_incompatible_declarations :
   'a Primred.action_kind -> 'a -> 'a -> Pp.t

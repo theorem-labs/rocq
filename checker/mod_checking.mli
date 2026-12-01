@@ -40,19 +40,24 @@ exception UnknownModule of { library : Names.DirPath.t; mp : Names.ModPath.t }
 
 exception BadConstant of Names.Constant.t * Pp.t
 
-(** The refusal of a stored registration of the primitive inductive type
-    [prim] that no visit of its user part consumed: [stored] is the name it
-    stores, [declared] the name that the last visit of that user part
-    declared. *)
-exception IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.t; prim : CPrimitives.prim_ind_ex }
-
-(** The registration refusals of a checked library: an inconsistent
-    primitive inductive registration, a registration of an unknown
-    inductive, and a registration of an unknown constant. *)
+(** The refusals that [check_module] raises as [RegistrationError], of a
+    library's stored registrations of an inductive or a constant: an
+    inconsistent primitive inductive registration, a registration of an
+    unknown inductive, a registration of an unknown constant, and a stored
+    registration of a primitive inductive type that no visit of its user
+    part consumed. The other registration refusals go elsewhere: a primitive
+    type's registration as [BadConstant], a second registration of a
+    primitive type or inductive type that differs from the first as
+    [Primred.IncompatibleDeclarations], and a registered block's shape as
+    [CheckInductive.RegistrationRefused]. *)
 type registration_error =
   | InconsistentPrimitiveRegistration of Names.MutInd.t
   | UnknownIndRegistration of Names.MutInd.t
   | UnknownConstRegistration of Names.Constant.t
+  | IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.t; prim : CPrimitives.prim_ind_ex }
+      (** [stored] is the name it stores, [declared] the name that the last
+          visit of that user part declared, [prim] the primitive inductive
+          type. *)
 
 exception RegistrationError of registration_error
 

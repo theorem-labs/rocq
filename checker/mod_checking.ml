@@ -178,6 +178,7 @@ type registration_error =
   | InconsistentPrimitiveRegistration of MutInd.t
   | UnknownIndRegistration of MutInd.t
   | UnknownConstRegistration of Constant.t
+  | IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
 
 exception RegistrationError of registration_error
 
@@ -301,10 +302,9 @@ let check_primitive_operator env kn cb op =
    walk, when two visits consume them, and at [Safe_typing.import], which
    adds every stored entry and which rocqchk runs on the library once it
    is checked ([Safe_checking.import]). *)
-exception IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
 
 let refuse_ind_registration declared (stored, _, prim) =
-  raise (IndRegistration { declared; stored; prim })
+  raise (RegistrationError (IndRegistration { declared; stored; prim }))
 
 (* The visit of an inductive block declared as [kn], given the entries of
    [kn]'s user name, consumes those whose canonical half is [kn]'s. It
@@ -1022,7 +1022,7 @@ let get_retroknowlege env retro =
       if not (KerName.equal (Constant.user cst) canonical) then
         raise (bad_registration cst prm
                  (str "the registration gives it another canonical name, " ++
-                  str (CheckNames.quote (KerName.to_string canonical))))
+                  str (CheckNames.quote_kn canonical)))
     in
     (env', imap, Cmap_env.add cst (CPrimitives.PTE prm) cmap, extind)
   in

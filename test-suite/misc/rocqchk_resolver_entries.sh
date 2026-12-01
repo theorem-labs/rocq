@@ -242,15 +242,20 @@
 #       functor G with an inductive, M2 := M, M3 := M2, M3 given to L
 #       (M3.T -> M2.T, row B8m). The base refuses each at rocq compile;
 #       the head compiles and accepts each.
-#   IndError, IndError-ok, BadConst  forgeries that refuse a checked
-#       library's content, not a resolver entry, and name the library.
-#       IndError sets an inductive's stored check_positive flag back on, so
-#       the stored block fails positivity (Type_errors.InductiveError);
-#       IndError-ok is its honest twin, compiled with positivity off and
-#       accepted. BadConst gives the constant cc an SProp inductive type
-#       through a leaf forge, so its stored relevance no longer matches
-#       (Mod_checking.BadConstant). The entry count.ml lists is each
-#       family's honest B.x -> A.x.
+#   IndError, IndError-ok, BadConst, NotCtor, NotCtor-ok  forgeries that
+#       refuse a checked library's content, not a resolver entry, and name
+#       the library. IndError sets an inductive's stored check_positive flag
+#       back on, so the stored block fails positivity
+#       (Type_errors.InductiveError); IndError-ok is its honest twin,
+#       compiled with positivity off and accepted. BadConst gives the
+#       constant cc an SProp inductive type through a leaf forge, so its
+#       stored relevance no longer matches (Mod_checking.BadConstant).
+#       NotCtor renames, through a leaf forge of user_lc1, the inductive in
+#       its constructor c's stored type to the second inductive other, so the
+#       stored block's constructor no longer ends in its inductive type
+#       (Type_errors.InductiveError (NotConstructor)); NotCtor-ok is its
+#       honest twin, whose constructor still ends in its inductive type. The
+#       entry count.ml lists is each family's honest B.x -> A.x.
 #   Reason twins (why rows B7, B8 and B8m accept): a library holding an
 #   accepted entry of each row, as coqc
 #   writes them (TG.F.x -> BX.x, M2.E.extra -> B.extra, N2.F -> N.F), in
@@ -454,6 +459,8 @@ w11                   accepted  accepted  grader+default
 IndError-ok           accepted  accepted  grader+default
 IndError              refused   related   grader+default
 BadConst              refused   relevance grader+default
+NotCtor-ok            accepted  accepted  grader+default
+NotCtor               refused   related   grader+default
 '
 
 declare -A at_r at_p modes expect_text want_entry want_refused
@@ -768,17 +775,23 @@ want w9 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
 want w10 0 "resolver \"$lib\" W11-empty modtype \"$(full F.N)\""
 want w11 0 "$(ekn W2 B1 - modtype F.N F.N.t X.t)"
 
-# Rows IndError and BadConst: the forged libraries that refuse a checked
-# library's content through Type_errors.InductiveError (positivity, forced on
-# by the stored typing flag) and Mod_checking.BadConstant (a constant whose
-# stored relevance no longer matches its forged type). Both name the library.
-# IndError-ok is the honest twin, accepted with positivity off. The honest
+# Rows IndError, BadConst and NotCtor: the forged libraries that refuse a
+# checked library's content through Type_errors.InductiveError (positivity,
+# forced on by the stored typing flag), Mod_checking.BadConstant (a constant
+# whose stored relevance no longer matches its forged type), and
+# Type_errors.InductiveError (NotConstructor) (a constructor's stored type
+# renamed so it no longer ends in its inductive type). All name the library.
+# IndError-ok is the honest twin accepted with positivity off, NotCtor-ok the
+# honest twin whose constructor still ends in its inductive type. The honest
 # entry B.x -> A.x of each family is the one count.ml lists.
 want IndError-ok 0 "$(ekn W2 B1 - nested B B.x A.x)"
 want IndError 0 "$(ekn W2 B1 - nested B B.x A.x)"
 expect IndError "Error: a constructor has a non-strictly-positive occurrence of the inductive type, in library \"$lib\"."
 want BadConst 0 "$(ekn W2 B1 - nested B B.x A.x)"
 expect BadConst "Error: \"$(full cc)\" incorrect const_relevance, in library \"$lib\"."
+want NotCtor-ok 0 "$(ekn W2 B1 - nested B B.x A.x)"
+want NotCtor 0 "$(ekn W2 B1 - nested B B.x A.x)"
+expect NotCtor "Error: the type of the constructor \"c\" does not end in its inductive type, in library \"$lib\"."
 
 # {1 Compiling, forging, counting}
 
@@ -1168,6 +1181,15 @@ honest IndError-ok badpos
 forged IndError badpos setpos bad
 family badrel RE Lib.v
 forged BadConst badrel leaf cc type ind relind 1 spind spind
+
+# Row NotCtor (and the honest twin NotCtor-ok). notctor holds the inductive
+# ind whose one constructor c ends in ind; the leaf forge renames ind in c's
+# stored constructor type to the second inductive other, so the stored
+# block's constructor no longer ends in its inductive type, and rocqchk
+# refuses it with Type_errors.InductiveError (NotConstructor).
+family notctor RE Lib.v
+honest NotCtor-ok notctor
+forged NotCtor notctor leaf ind user_lc1 ind ind 1 other other
 
 # {1 The check: each case ran once in each mode and gave the table's outcome}
 

@@ -13,6 +13,12 @@
   a projection of a field or record that does not exist is refused with an
   ``Error:`` message, where ``rocqchk`` stopped with an anomaly or a user
   error. Each of these refusals quotes the name, both of its parts, and the
-  library being checked. Files written by coqc pass
+  library being checked. ``rocqchk`` likewise prints an inductive-type
+  error, an inductive mismatch and a refused constant it meets while
+  checking a library as an ``Error: ..., in library ...`` (a kernel typing
+  error, such as ``Type error: CantApplyNonFunctional``, keeps its words),
+  and ``rocq compile`` reports a name whose parts do not match as a named
+  error (the name and its kind) instead of an uncaught exception. Files
+  written by coqc pass
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

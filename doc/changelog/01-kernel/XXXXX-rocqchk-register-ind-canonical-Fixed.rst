@@ -11,6 +11,15 @@
   of an inductive type that only the body of a functor declares, which
   coqc never writes. Files written by coqc pass, including an identical
   registration stored twice, a registration through a module alias or an
-  ``Include``, and one made inside a module sealed by a module type
+  ``Include``, and one made inside a module sealed by a module type.
+  The refusals this entry adds -- a registration under another canonical
+  name, and one declared only in a functor body -- it used to accept.
+  ``rocqchk`` now prints every fatal registration refusal as an
+  ``Error: ..., in library ...``: both these new ones and the refusals it
+  already made but printed otherwise -- a ``User error:`` for an
+  inconsistent primitive inductive registration and for the registration of
+  an unknown inductive or constant, and an anomaly for an incompatible
+  registration of a primitive type or a primitive inductive type, which it
+  meets both while it checks a library and while it loads one
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
