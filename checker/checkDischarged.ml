@@ -150,20 +150,29 @@ module NamedDecl = Context.Named.Declaration
       [Id.equal], and two [Const]s (or [Ind]s, or [Construct]s) when both
       parts of their names are equal ([Constant.UserOrd.equal] and
       [Constant.CanOrd.equal], through [KerName.equal]) and their instances
-      are [UVars.Instance.equal]. [KerName.equal] holds of two names of one
-      structure only when their stored hashes agree, so the earlier entry
-      has the same user name, the same canonical name and the same
-      instance: it is the same leaf, and the replacement changes no term.
-      Because [eq_leaf] compares the canonical parts too, every pair it
-      identifies [Constr.equal] identifies; the only pairs it keeps apart
-      that [Constr.equal] would merge are two names of one structure whose
-      stored hashes differ (the stored-hash case), told apart by the user
-      part. The gate refuses a body whose leaves hold one user name by
-      structure that is not the same by structure and stored hash
-      ([same_name]), or one user name with two canonical names, so that
-      this check and the stock check (which compares each leaf's canonical
-      name with the one the environment gives its user name) treat such
-      names alike.
+      are [UVars.Instance.equal]. [KerName.equal] returns false for two names
+      whose stored hashes are both non-negative and differ, and otherwise
+      compares the structure, the label and the module path, alone
+      (kernel/names.ml); so the entry [eq_leaf] identifies has the same user
+      and canonical structure and the same instance as the leaf. The kernel
+      reads a name by that structure and its canonical part, not by its
+      stored hash, so the replacement changes no term.
+      [Constr.equal] compares the canonical parts of a name only, so every
+      pair [eq_leaf] identifies [Constr.equal] identifies too. The pairs
+      [eq_leaf] keeps apart that [Constr.equal] would merge are two names
+      with one canonical structure but different user parts ([B.x] and [A.x]
+      of canonical [A.x], as an [Include] writes them), told apart by the
+      user part, and two names of one structure whose stored hashes are both
+      non-negative and differ, told apart by [KerName.equal]'s hash; keeping
+      either pair apart only shares less. [eq_leaf] shares two names of one
+      structure one of whose stored hashes is negative, where [KerName.equal]
+      compares the structure alone, but the gate's [same_name] compares the
+      stored hashes with [Int.equal] and tells those apart too. The gate
+      refuses a body whose leaves hold one user name by structure that is not
+      the same by structure and stored hash ([same_name]), or one user name
+      with two canonical names, so that this check and the stock check (which
+      compares each leaf's canonical name with the one the environment gives
+      its user name) treat such names alike.
     - Any other node goes by [raw_equal]: the same binder uid for a [Rel],
       and [Constr.hasheq_kind] on its kind, whose subterms are earlier
       entries compared physically and whose other data [of_constr_aux]
@@ -800,8 +809,8 @@ let key_constant path j =
    [Inductive.lookup_mind_specif] finds it, and spends one node of
    [budget] for each node it enters; past it, it falls back. It reads more
    of a declaration than [HConstr.of_constr] enters, which reads only the
-   parameters and the matched packet's arity and constructor contexts
-   (kernel/environ.ml:293-315 at 07e45e36): every packet of the mutual
+   parameters and the matched packet's arity and constructor contexts:
+   every packet of the mutual
    block, and each constructor's conclusion besides its context. Reading
    more can only make it fall back more often. A float leaf is entered
    and spent as a [Const], [Ind] or [Construct] is (an integer or a string

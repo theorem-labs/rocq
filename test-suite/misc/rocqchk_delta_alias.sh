@@ -28,8 +28,8 @@ for kind in constant inductive; do
     # library. A build without the fork's printer raises the anomaly
     # "Uncaught exception Modops.ModuleTypingError(_).", which holds
     # "ModuleTypingError" but not "Module typing error"
-    # (rocqchk_forge_common.bash): the old loose check matched that anomaly
-    # only through a "ModuleTypingError" alternative, so this requires the
+    # (rocqchk_forge_common.bash): a looser pattern such as
+    # "ModuleTypingError" also matches that anomaly, so this requires the
     # whole refusal line, which only the fork's printer writes.
     want='Fatal Error: Error: Module typing error: the entry "DeltaAlias.Attack.B.x" -> "DeltaAlias.Attack.A.x" of library "DeltaAlias.Attack": signature components for field "x" do not match: the body of definitions differs.'
     if ! grep -Fxq -- "$want" "$D/out.log"; then

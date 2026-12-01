@@ -11,9 +11,7 @@
 # design lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
 # R, a forged file that it refuses. This test holds those pairs and must
-# pass on the checker with the binding. On a checker that prints no trace
-# (ROCQCHK_SECTION_LETS_NO_TRACE set, see below) check_path checks nothing
-# and R3d is accepted, so the test does not pass there.
+# pass on the checker with the binding.
 #
 # An R fails here if the check with the bindings accepts it. An A cannot
 # fail by a refusal of that check, since the check without the bindings
@@ -54,7 +52,7 @@
 #   made another constant, its user name kept and its canonical name given;
 # - flags: a file with the typing flags of one constant taken from another
 #   (used for one A, see (1)).
-# Every A is accepted, and every R (but R3d, see (3)) refused with the error that rocqchk
+# Every A is accepted, and every R refused with the error that rocqchk
 # without the binding prints, in modes of mode_args
 # (misc/rocqchk_forge_common.bash): as a grader runs rocqchk and with the
 # default options, with ROCQCHK_COOK_CROSS_CHECK set. Where the verdict of
@@ -781,8 +779,8 @@ case_9() {
   check_r "ap F m in a fix, in L, which checks guards" 'Type error: IllFormedRecBody' C9 r9 "${both[@]}"
 }
 
-# The -o summary of C11, as rocqchk without the binding prints it on
-# 07e45e36, up to the libraries admitted without checking (Corelib's, under
+# The -o summary of C11, as rocqchk without the binding prints it, up to
+# the libraries admitted without checking (Corelib's, under
 # -norec), trailing blanks removed. Sealed.sv's proof uses C11.Lib.used_ax;
 # under -o the main process cooks that proof for the summary
 # (Mod_checking.register_opacified_constant).

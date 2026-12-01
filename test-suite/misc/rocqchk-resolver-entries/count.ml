@@ -87,8 +87,8 @@
    (refused:outside-owner), a key outside its owner being refused whatever
    its target; W10:prefix (refused:prefix) and W11-root (refused:root) are
    refused. An Inline hint (W1) is accepted below the owner, where the walk
-   changes no name, refused:outside-owner outside it, and refused:prefix
-   above it. The walk does not judge W2 and W3 (the alias checks read them)
+   changes no name, and refused:outside-owner outside it (above the owner
+   included). The walk does not judge W2 and W3 (the alias checks read them)
    or W7 (it changes no name).
 
    Output: for each entry the walk refuses, a line
@@ -445,13 +445,11 @@ let walk_resolver ~kind ~owner ~fields ~algebraic reso =
         let term = is_block (field hint 1) in
         if term then bump "W1-term";
         (* An Inline hint renames nothing: below the owner the walk leaves it
-           alone, but outside or above it the walk refuses it as it does a
-           module-path key there. *)
+           alone, but outside the owner the walk refuses it as it refuses a kn
+           Equiv key there, whatever declares it. *)
         let verdict = match labels_below owner (kn_mp key) with
           | Some _ -> Unjudged
-          | None ->
-            if Option.is_some (labels_below (kn_mp key) owner) then Refused Prefix
-            else Refused OutsideOwner
+          | None -> Refused OutsideOwner
         in
         entry "W1" [] verdict (Printf.sprintf "kn %s -> %s" (kn_s key) (if term then "inline-term" else "inline"))
       end

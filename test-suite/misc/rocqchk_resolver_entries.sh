@@ -599,7 +599,7 @@ expect B8-constructor "$(unjustified . a1 B.a1 "$why_undeclared")"
 want B8-packet 1 "$(ekn W5:packet B8 refused:undeclared root . I2 B.I2)"
 expect B8-packet "$(unjustified . I2 B.I2 "$why_undeclared")"
 # B.x is declared, by B, but a key outside the owner is refused whatever
-# declares it: the walk no longer looks the key up.
+# declares it.
 want B8-outside 1 "$(ekn W5:outside - refused:outside-owner nested A B.x Z.x)"
 expect B8-outside "$(unjustified A B.x Z.x "$why_outside_owner")"
 # A key outside the owner is refused whatever its target: Z.x is not under
@@ -674,12 +674,13 @@ want B9i-root 0 "$(emp W7 - - nested V V V)"
 want B10-inline-term 0 "$(eki W1 - - nested R R.x inline-term)"
 want B11-inline-none 0 "$(eki W1 - - modtype T T.x inline)"
 # An Inline hint renames nothing, so the walk leaves it alone below the
-# owner (B11-inline-none), but refuses it outside or above the owner, where
-# at P it reaches Modops.strengthen's add_delta_resolver assertion (anomaly).
+# owner (B11-inline-none), but refuses it outside the owner (above the owner
+# included), where at P it reaches Modops.strengthen's add_delta_resolver
+# assertion (anomaly).
 want B11-inline-outside 1 "$(eki W1 - refused:outside-owner impl M A.x inline)"
 expect B11-inline-outside "$(unjustified_inline M A.x "$why_outside_owner")"
-want B11-inline-above 1 "$(eki W1 - refused:prefix impl M zz inline)"
-expect B11-inline-above "$(unjustified_inline M zz "$why_prefix")"
+want B11-inline-above 1 "$(eki W1 - refused:outside-owner impl M zz inline)"
+expect B11-inline-above "$(unjustified_inline M zz "$why_outside_owner")"
 want B12-sealed 0 "$(ekn W2 B1,B12 - nested RS RS.c Q.c)"
 want B12-unsealed 0 "$(ekn W2 B1,B12 - nested R R.x A.x)"
 want B12-forged 0 "$(ekn W2 B1,B12 - nested R R.x A2.x)"
@@ -867,37 +868,33 @@ forge_steps() {
   shift 2
   if [ -z "${fam_ok[$fam]-}" ]; then
     fail_setup "$id" "the sources of $fam do not compile"
-    run "$id" "$out" RE.Lib
-    return
-  fi
-  mkdir -p "$out"
-  : > "$d/forge/$id.log"
-  # Split the arguments into forge.ml commands on "--".
-  local -a cmds=() cur=()
-  local a
-  for a in "$@" --; do
-    if [ "$a" = -- ]; then
-      [ ${#cur[@]} = 0 ] || { cmds+=("${cur[*]}"); cur=(); }
-    else
-      cur+=("$a")
-    fi
-  done
-  local i n=${#cmds[@]} from=$d/$fam/good/Lib.vo to ok=1
-  for ((i = 0; i < n; i++)); do
-    if [ $((i + 1)) = "$n" ]; then to=$out/Lib.vo; else to=$d/forge/$id.step$i.vo; fi
-    # shellcheck disable=SC2086
-    set -f; set -- ${cmds[$i]}; set +f
-    if ! ocaml "$src/forge.ml" "$1" "$from" "$to" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
-      sed "s/^/  forge $id: /" "$d/forge/$id.log"
-      fail_setup "$id" "forge.ml ${cmds[$i]} failed"
-      ok=0; break
-    fi
-    from=$to
-  done
-  if [ "$ok" = 1 ]; then
-    grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
-    if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
-      fail_setup "$id" "keep_fixture failed"
+  else
+    mkdir -p "$out"
+    : > "$d/forge/$id.log"
+    # Run each forge.ml command, its arguments delimited by "--", on the
+    # output of the one before.
+    local -a cur=()
+    local a from=$d/$fam/good/Lib.vo ok=1 k=0 step
+    for a in "$@" --; do
+      if [ "$a" = -- ]; then
+        [ ${#cur[@]} = 0 ] && continue
+        step=$d/forge/$id.step$k.vo
+        if ! ocaml "$src/forge.ml" "${cur[0]}" "$from" "$step" "${cur[@]:1}" >> "$d/forge/$id.log" 2>&1; then
+          sed "s/^/  forge $id: /" "$d/forge/$id.log"
+          fail_setup "$id" "forge.ml ${cur[*]} failed"
+          ok=0; break
+        fi
+        from=$step; cur=(); k=$((k + 1))
+      else
+        cur+=("$a")
+      fi
+    done
+    if [ "$ok" = 1 ]; then
+      cp "$from" "$out/Lib.vo"
+      grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
+      if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
+        fail_setup "$id" "keep_fixture failed"
+      fi
     fi
   fi
   run "$id" "$out" RE.Lib
@@ -918,11 +915,7 @@ forged() {
 forged_leaf() {
   local id=$1 fam=$2 decl=$3 where=$4 label=$5 name=$6
   shift 6
-  if [ $# = 0 ]; then
-    forge_steps "$id" "$fam" -- leaf "$decl" "$where" const "$label" 1 "$name" "$name"
-  else
-    forge_steps "$id" "$fam" -- "$@" -- leaf "$decl" "$where" const "$label" 1 "$name" "$name"
-  fi
+  forge_steps "$id" "$fam" -- "$@" -- leaf "$decl" "$where" const "$label" 1 "$name" "$name"
 }
 
 # forged_recarg <id> <fam> <decl> <user> <canonical> <forge.ml command>

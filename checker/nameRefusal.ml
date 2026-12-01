@@ -12,6 +12,7 @@ open Pp
 open Util
 open Names
 open Type_errors
+open CheckNames
 
 (* The messages of rocqchk's refusals of a name whose parts the environment
    does not give its user part, and of a checked library's content: a
@@ -22,10 +23,9 @@ open Type_errors
    the library being checked ([Mod_checking]) is named when there is one,
    and each message is one [str], with no break hint, so that it is printed
    on one line. *)
-open CheckNames
 let cst_parts c = name_parts (Constant.user c) (Constant.canonical c)
 let library_name () =
-  Option.map CheckNames.quote_dirpath (Mod_checking.current_library ())
+  Option.map quote_dirpath (Mod_checking.current_library ())
 (* At the end of a sentence, and after a name. *)
 let in_library () = match library_name () with Some l -> ", in library " ^ l | None -> ""
 let of_library () = match library_name () with Some l -> " in library " ^ l | None -> ""
@@ -134,20 +134,19 @@ let explain_incompatible_declarations (type a)
    terms the error carries, so it gives the words of the error's kind, and
    names the identifiers the payload carries. *)
 let explain_inductive_error e =
-  let id = quote_id in
   let what = match e with
     | NonPos _ ->
       "a constructor has a non-strictly-positive occurrence of the inductive type"
     | NotEnoughArgs _ ->
       "a recursive occurrence of the inductive type is not applied to enough arguments"
     | NotConstructor (i, _, _, _, _) ->
-      "a constructor of the inductive type " ^ id i ^ " does not end in it"
+      "a constructor of the inductive type " ^ quote_id i ^ " does not end in it"
     | NonPar _ -> "a parameter of the inductive type is not uniform"
-    | SameNamesTypes i -> "two inductive types share the name " ^ id i
-    | SameNamesConstructors i -> "two constructors share the name " ^ id i
+    | SameNamesTypes i -> "two inductive types share the name " ^ quote_id i
+    | SameNamesConstructors i -> "two constructors share the name " ^ quote_id i
     | SameNamesOverlap is ->
       "a constructor and an inductive type share a name: " ^
-      String.concat ", " (List.map id is)
+      String.concat ", " (List.map quote_id is)
     | NotAnArity _ -> "the type of an inductive type is not an arity"
     | BadEntry -> "the inductive entry is ill-formed"
     | LargeNonPropInductiveNotInType ->

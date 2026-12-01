@@ -261,19 +261,11 @@ let drop_inline_bodies resolver =
   in
   Deltamap.map_kn drop resolver
 
-(* The entries that rename: an [Inline] hint gives its key no other name
-   ([kn_of_delta]). *)
-let fold_delta_resolver fmp fkn resolver accu =
-  let fkn kn hint accu = match hint with
-    | Equiv kn' -> fkn kn kn' accu
-    | Inline _ -> accu
-  in
-  Deltamap.fold fmp fkn resolver accu
-
-(* As [fold_delta_resolver], and also [finline] over the keys of the
-   [Inline] hints, which rename nothing but which a reader of every key of a
-   resolver must still see. *)
-let fold_delta_resolver_full fmp fkn finline resolver accu =
+(* Folds [fmp] over the module equivalences, [fkn] over the [Equiv] hints
+   (which rename a key to its canonical name), and [finline] over the key of
+   each [Inline] hint (which renames nothing, but which a reader of every key
+   of a resolver must still see). *)
+let fold_delta_resolver fmp fkn finline resolver accu =
   let fkn kn hint accu = match hint with
     | Equiv kn' -> fkn kn kn' accu
     | Inline _ -> finline kn accu
