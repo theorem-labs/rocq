@@ -11,6 +11,10 @@
 (** What a module's implementation declares, where the environment holds an
     interface instead. See mod_impl.ml. *)
 
+val functor_result : Mod_declarations.module_signature -> Mod_declarations.structure_body
+(** The result structure of a signature: its body, past every functor
+    parameter. *)
+
 val defines_constant : Environ.env -> Names.Constant.t -> bool
 (** Does the implementation give this constant a body? [false] where it
     declares it as a parameter or an axiom, and where no implementation

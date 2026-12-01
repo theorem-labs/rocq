@@ -39,7 +39,7 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     nothing: anything it writes abandons it and is dropped, and [stock]
     then runs on the cooked body and writes its own. So what rocqchk prints
     while it checks a file is what rocqchk without this check prints, with
-    one exception, stated and not closed (BET-1602): where the bytecode
+    one exception, stated and not closed: where the bytecode
     compiler refuses to compile a global for size (kernel/vmerrors.ml), it
     prints "Cannot compile code for virtual machine..." and its slot is
     cached anyway, so a rewritten check that is the first to compile such a

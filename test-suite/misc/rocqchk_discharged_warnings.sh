@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# The first two cases are BET-1602's tester's, from the break pass of its
-# finding, and they stay as it wrote them; every case after the loop over the
-# modes below is BET-1602's implementer's.
-#
 # rocqchk checks an opaque proof made inside sections in its discharged form,
 # and first tries it with some applications of section constants bound
 # (checker/checkDischarged.ml). When that try does not accept, rocqchk runs
@@ -16,8 +12,10 @@
 # it is typed. The try types the named block of the body
 # (CheckDischarged.prepare: Typeops.infer_type of the block) before the
 # chain gate decides, and types the rewritten body; when it then falls back,
-# the stock check types the same casts again, and the warning is printed
-# once more than rocqchk without the try prints it.
+# the stock check types the same casts again. Without the capture of the
+# try's output (CheckDischarged.accepted_silently), the warning would be
+# printed once more than rocqchk without the try prints it; the cases below
+# hold that it is not.
 #
 # - Honest file: Hypothesis H holds such a cast in its type, k0 := n, and
 #   L1 : True, using n and H, proved with let _ : k0 = k0 := eq_refl in I.
@@ -41,7 +39,12 @@ set -eu
 # ROCQ_VM_INLINE=0 makes Vmsymtable.compile_again return before it compiles
 # one, so the case would fail on correct code. The sibling tests clear the
 # variables they depend on the same way.
-unset ROCQ_VM_INLINE
+# rocqchk takes the stock check at once, so the fast path this test
+# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
+# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
+# vm_writes_outside_capture), and the Makefile hands a test the caller's
+# environment, so the test clears both.
+unset ROCQ_VM_INLINE ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_forge_common.bash
 
@@ -268,7 +271,7 @@ else
   echo "  a worker (-j 2): the forged file's run prints the warning once, as Bad's does"
 fi
 
-# The cache path itself, which is the case the cross-family reader found: a
+# The cache path itself: a
 # try whose conversion is the first to compile a global for the VM. Each file
 # holds a fixpoint g, which the VM compiles rather than inlines, and a lemma N
 # whose body casts through g with a VM cast whose two types the conversion

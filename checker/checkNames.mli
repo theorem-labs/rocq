@@ -37,3 +37,18 @@ val valid_kername : KerName.t -> bool
 val quote : string -> string
 (** A refused name in an error message: between double quotes, with
     [String.escaped]. *)
+
+val quote_kn : KerName.t -> string
+(** A kernel name quoted, [KerName.to_string] through [quote]. *)
+
+val quote_id : Id.t -> string
+(** An identifier quoted, [Id.to_string] through [quote]. *)
+
+val name_parts : KerName.t -> KerName.t -> string
+(** [name_parts user canonical]: a name quoted with its canonical part. *)
+
+val mind_parts : MutInd.t -> string
+(** An inductive block, its user part quoted with its canonical part. *)
+
+val quote_dirpath : DirPath.t -> string
+(** A library's directory path quoted, [DirPath.to_string] through [quote]. *)
