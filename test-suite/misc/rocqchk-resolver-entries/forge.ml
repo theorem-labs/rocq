@@ -43,6 +43,11 @@
          the inductive DECL (decl_of_string) gets the stored typing flag
          check_positive set to true, so rocqchk runs positivity on its
          stored block.
+     forge.ml recarg IN.vo OUT.vo DECL USER CANONICAL
+         each self-reference to the inductive USER in the stored
+         recursive-argument tree of the inductive DECL (decl_of_string) gets
+         the canonical part CANONICAL, so the tree names USER with that
+         canonical part.
 
    RESOLVER is root (the library root module's), mod:PATH (the module,
    functor or module type at PATH, a dotted path from the library's root
@@ -254,6 +259,44 @@ let set_positive ~src ~dst decl =
     [ ("library", in_struc steps (ind_edit name (upd 12 (upd 1 (fun _ -> Obj.repr true))))) ];
   say "forging: %s: mind_typing_flags check_positive set to true" decl
 
+(* Relabel the stored recursive-argument tree of the inductive [decl] (its
+   first packet's [mind_recargs], field 13 of the one_inductive_body): each
+   self-reference to the inductive [user] (a [Mrec (RecArgInd)] whose mutual
+   inductive has the user name [user]) gets the canonical part [canonical],
+   so that the block's stored tree names [user] with the canonical part
+   [canonical]. A library compiled by rocq compile stores the user part for
+   both; with the canonical part set to the alias's,
+   [CheckInductive.check_recarg_labels] accepts the tree, and only the
+   inductive alias comparison refuses the block. The value layouts
+   (checker/values.ml): wf_paths tag 0 Rtree.Param [int; int], tag 1
+   Rtree.Node [recarg; wfp array array], tag 2 Rtree.Rec [int; wfp array];
+   recarg Norec the integer 0, Mrec tag 0 [recarg_type]; recarg_type
+   RecArgInd tag 0 [inductive], RecArgPrim tag 1 [constant]; an inductive
+   being [mutual inductive; index]. *)
+let relabel_recarg decl user canonical disk =
+  let steps, name = decl_of_string decl in
+  let user = kn_of disk user and canonical = kn_of disk canonical in
+  let relabel_name m =
+    let u, _ = halves "a recursive-argument label" m in
+    if kn_equal u user then name_of user canonical else m
+  in
+  let relabel_type rt =
+    if is_block rt && tag rt = 0 then upd 0 (upd 0 relabel_name) rt else rt
+  in
+  let relabel_arg r = if is_block r && tag r = 0 then upd 0 relabel_type r else r in
+  let rec relabel_wfp wfp =
+    if not (is_block wfp) then wfp
+    else match tag wfp with
+      | 0 -> wfp
+      | 1 -> upd 1 (map_array (map_array relabel_wfp)) (upd 0 relabel_arg wfp)
+      | 2 -> upd 1 (map_array relabel_wfp) wfp
+      | t -> fail "wf_paths tag %d" t
+  in
+  let disk = in_struc steps (packet0_edit name (upd 13 relabel_wfp)) disk in
+  say "forging: %s: recursive-argument labels of %s relabelled to canonical %s"
+    decl (rocq_kn_to_string user) (rocq_kn_to_string canonical);
+  disk
+
 let () =
   let forge src dst edit = rewrite_vo ~src ~dst [ ("library", edit) ] in
   match List.tl (Array.to_list Sys.argv) with
@@ -270,11 +313,14 @@ let () =
     leaf ~src ~dst decl where kind label (int_of_string n) user canonical
   | [ "omega"; src; dst; decl; where ] -> omega_decl ~src ~dst decl where
   | [ "setpos"; src; dst; decl ] -> set_positive ~src ~dst decl
+  | [ "recarg"; src; dst; decl; user; canonical ] ->
+    forge src dst (relabel_recarg decl user canonical)
   | _ ->
     prerr_endline
       "usage: forge.ml add-kn|set-kn|add-mp|set-mp IN.vo OUT.vo RESOLVER KEY TARGET [HASH-OFFSET]\n\
       \       | root IN.vo OUT.vo RESOLVER ROOT | alias IN.vo OUT.vo MODULE TARGET\n\
       \       | apply IN.vo OUT.vo MODULE ARGUMENT\n\
       \       | leaf IN.vo OUT.vo DECL WHERE KIND LABEL N USER CANONICAL\n\
-      \       | omega IN.vo OUT.vo DECL WHERE | setpos IN.vo OUT.vo DECL";
+      \       | omega IN.vo OUT.vo DECL WHERE | setpos IN.vo OUT.vo DECL\n\
+      \       | recarg IN.vo OUT.vo DECL USER CANONICAL";
     exit 2

@@ -18,8 +18,9 @@
 # environment. It is refused when a kernel name's label differs or nothing
 # declares the target. By rows W5, W6, W10 and W11, the walk
 # also refuses a key with another stored hash, a key outside its owner
-# that another structure declares or that is the root of a library of the
-# environment, a module-path key at a strict prefix of its owner, a
+# (whatever its target: another structure may declare it, or a later
+# library give it a declaration through a substitution), a module-path key
+# at a strict prefix of its owner, a
 # rewrite-rules key whose target is no rewrite-rules field of its label,
 # and a resolver whose root is not its owner's path. And it refuses a
 # module-path entry keyed at its owner or at a module nested in it through
@@ -73,8 +74,10 @@
 #       would never end.
 #   B5  a target not in the environment: absent (N.x -> Z.x, N.I -> Z.I),
 #       declared later (N.x -> L.x, N.I -> L.I).
-#   B5m the alias K := V made an alias of W, a module path nothing
-#       declares.
+#   B5m the alias K := V made an alias of W, a module path nothing declares
+#       (B5m-alias); and the functor application R := G A2 made R := G Nope,
+#       a module path no library holds (B5m-apply): the argument lookup
+#       refuses it before Subtyping.check_subtypes, which would assert false.
 #   B6  an enclosing module's entry for a field of a nested module: honest
 #       M.X.c -> Q.c in M : S with Module X := Bm (B6-ok); A.X.d -> A.X.c,
 #       another label (B6-label); A.X.d -> A.Y.d, declared after A.X
@@ -103,6 +106,10 @@
 #       B8-mp), RE.Lib -> C in A's, at a strict prefix of A (B8-mp-prefix),
 #       C.A -> A in A's, a key outside A that C declares, whose target is
 #       declared with the same last label (B8-mp-outside).
+#       And keys outside A that nothing declares, whose target is declared,
+#       which the walk refuses as keys outside the owner whatever their
+#       target: Z.x -> A.x in A's resolver (B8-outside-owner), and the
+#       module-path entry Z -> A in A's (B8-mp-outside-owner).
 #   B8m honest N2.U -> N.U and N2.F -> N.F from N2 := N, N := M, M holding
 #       a module type U and a functor F (H1); its twins with N2.U's target
 #       N.F, a declared functor of another last label (H1-label: accepted
@@ -316,6 +323,7 @@ B3-opaque             refused   anomaly   grader+default
 B4-const              refused   anomaly   grader+default
 B4-ind                refused   anomaly   grader+default
 B4-ind-leaf           refused   mismatch  grader+default
+B4-ind-alias          refused   anomaly   grader+default
 B4-ind-omega          refused   refused   grader+default
 B5-const              refused   anomaly   grader+default
 B5-ind                refused   anomaly   grader+default
@@ -335,9 +343,11 @@ B8-label              refused   accepted  grader+default
 B8-constructor        refused   accepted  grader+default
 B8-packet             refused   accepted  grader+default
 B8-outside            refused   accepted  grader+default
+B8-outside-owner      refused   accepted  grader+default
 B8-mp                 accepted  accepted  grader+default
 B8-mp-prefix          refused   accepted  grader+default
 B8-mp-outside         refused   accepted  grader+default
+B8-mp-outside-owner   refused   accepted  grader+default
 B8-hash               refused   accepted  grader+default
 H2                    accepted  accepted  grader+default
 H2-label              refused   accepted  grader+default
@@ -358,6 +368,7 @@ B7-reason-leaf        refused   anomaly   grader+grader-j2+default
 B8-reason-leaf        refused   anomaly   grader+grader-j2+default
 B8m-reason-leaf       refused   anomaly   grader+grader-j2+default
 B8-reason-subtypes    refused   anomaly   grader+default
+B5m-apply             refused   anomaly   grader+default
 B8r-include           accepted  accepted  grader+default
 B8r-forged            refused   accepted  grader+default
 B8r-rules             refused   accepted  grader+default
@@ -494,8 +505,8 @@ unknown_text() {
   printf '"%s" (canonical part "%s") is not in the environment, in library "%s".' "$(full "$1")" "$(full "$2")" "$lib"
 }
 # The walk's reasons, one for each verdict of count.ml: refused:hash,
-# refused:outside, refused:prefix, refused:label, refused:undeclared,
-# refused:rules, refused:module-target.
+# refused:outside, refused:outside-owner, refused:prefix, refused:label,
+# refused:undeclared, refused:rules, refused:module-target.
 why_hash="has a key whose stored hash is not its name's"
 why_outside="has a key that is declared outside the resolver's owner"
 why_prefix="has a key that is a strict prefix of the resolver's owner"
@@ -503,6 +514,7 @@ why_label="no alias check reads, and has a target with another label"
 why_undeclared="no alias check reads, and has a target that nothing declares"
 why_rules="is keyed at a rewrite-rules field, and has a target that is not one"
 why_module="has a target that nothing declares"
+why_outside_owner="has a key outside the resolver's owner"
 
 want B1-alias 0 "$(ekn W2 B1 - nested B B.x A.x)"
 want B1-include 0 "$(ekn W2 B1 - nested B B.x A.x)"
@@ -529,6 +541,12 @@ done
 # first (B4 in the header).
 want B4-ind 0 "$(ekn W2 B1 - nested N N.I A.I)"
 expect B4-ind "$(recarg_text "$(full N.I)" "$(full N.I)" "$(full N.I)" "$(full A.I)" "$lib" "$(full A.I)")"
+# B4-ind-alias: the stored recursive-argument tree of N.I is relabelled so it
+# names N.I with the canonical part A.I. That passes check_recarg_labels and
+# check_names (N.I has no constructor), so only the inductive alias
+# comparison refuses it: N.I has no constructor where A.I has one.
+want B4-ind-alias 0 "$(ekn W2 B1 - nested N N.I A.I)"
+expect B4-ind-alias "$(alias_text N.I A.I)" 'signature components for field "I" do not match: constructor names differ.'
 want B4-ind-leaf 0 "$(ekn W2 B1 - nested B B.K A.K)"
 expect B4-ind-leaf "Error: \"$(full B.K)\": field mind_nf_lc is incorrect, in library \"$lib\"."
 want B4-ind-omega 0 "$(ekn W2 B1 - nested B B.P A.P)"
@@ -559,12 +577,18 @@ want B8-packet 1 "$(ekn W5:packet B8 refused:undeclared root . I2 B.I2)"
 expect B8-packet "$(unjustified . I2 B.I2 "$why_undeclared")"
 want B8-outside 1 "$(ekn W5:outside - refused:outside nested A B.x Z.x)"
 expect B8-outside "$(unjustified A B.x Z.x "$why_outside")"
+# A key outside the owner is refused whatever its target: Z.x is not under
+# A and nothing declares it, where A.x is declared with the same label.
+want B8-outside-owner 1 "$(ekn W5:outside - refused:outside-owner nested A Z.x A.x)"
+expect B8-outside-owner "$(unjustified A Z.x A.x "$why_outside_owner")"
 # Accepted since the decision for B8m (B is a declared module).
 want B8-mp 0 "$(emp W10:undeclared B8m ok root . Nope B)"
 want B8-mp-prefix 1 "$(emp W10:prefix - refused:prefix nested A . C)"
 expect B8-mp-prefix "$(unjustified A . C "$why_prefix")"
 want B8-mp-outside 1 "$(emp W10:outside - refused:outside nested A C.A A)"
 expect B8-mp-outside "$(unjustified A C.A A "$why_outside")"
+want B8-mp-outside-owner 1 "$(emp W10:outside - refused:outside-owner nested A Z A)"
+expect B8-mp-outside-owner "$(unjustified A Z A "$why_outside_owner")"
 want B8-hash 1 "$(ekn W5:hash - refused:hash nested A A.x Z.x)"
 expect B8-hash "$(unjustified A A.x Z.x "$why_hash")"
 want H2 0 "$(ekn W5:label B8 ok nested M.E M.E.extra B.extra)"
@@ -602,6 +626,10 @@ expect B8m-reason-leaf "Error: " "$(unknown_text N2.F.y N.F.y)"
 # no more of its reason.
 want B8-reason-subtypes 0 "$(ekn W5:label B8 ok nested M.E M.E.extra B.extra)"
 expect B8-reason-subtypes "Error: Module typing error: in library \"$lib\": "
+# B5m-apply: R := G Nope, Nope a module path no library holds.
+# Mod_checking.check_mexpr looks the argument up before check_subtypes.
+want B5m-apply 0 "$(ekn W5:label B8 ok nested M.E M.E.extra B.extra)"
+expect B5m-apply "Error: Module typing error: module \"$(full Nope)\" is not in the environment, in library \"$lib\"."
 want B8r-include 0 "$(ekn W6 - ok nested B B.r A.r)"
 want B8r-forged 1 "$(ekn W6 - refused:undeclared nested B B.r Z.r)"
 expect B8r-forged "$(unjustified B B.r Z.r "$why_undeclared")"
@@ -852,6 +880,35 @@ forged_leaf() {
   run "$id" "$out" RE.Lib
 }
 
+# forged_recarg <id> <fam> <decl> <user> <canonical> <forge.ml command>
+# <argument>...: as forged, in two steps: the forge.ml command on the
+# family's honest library, then forge.ml recarg <decl> <user> <canonical> on
+# its result, which gives each self-reference to <user> in the stored
+# recursive-argument tree of <decl> the canonical part <canonical>.
+forged_recarg() {
+  local id=$1 fam=$2 decl=$3 user=$4 canonical=$5 out=$d/$2/$1 in=$d/$2/good/Lib.vo
+  shift 5
+  if [ -z "${fam_ok[$fam]-}" ]; then
+    fail_setup "$id" "the sources of $fam do not compile"
+  else
+    mkdir -p "$out"
+    : > "$d/forge/$id.log"
+    if ! ocaml "$src/forge.ml" "$1" "$in" "$d/forge/$id.entry.vo" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
+      sed "s/^/  forge $id: /" "$d/forge/$id.log"
+      fail_setup "$id" "forge.ml $* failed"
+    elif ! ocaml "$src/forge.ml" recarg "$d/forge/$id.entry.vo" "$out/Lib.vo" "$decl" "$user" "$canonical" >> "$d/forge/$id.log" 2>&1; then
+      sed "s/^/  forge $id: /" "$d/forge/$id.log"
+      fail_setup "$id" "forge.ml recarg $decl $user $canonical failed"
+    else
+      grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
+      if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
+        fail_setup "$id" "keep_fixture failed"
+      fi
+    fi
+  fi
+  run "$id" "$out" RE.Lib
+}
+
 # {1 Running}
 
 # run <id> <dir> <libraries>: rocqchk on the libraries of <dir>, bound to
@@ -902,6 +959,7 @@ for c in B4-const:N.x:A.x B4-ind:N.I:A.I B5-const:N.x:Z.x B5-ind:N.I:Z.I \
   forged "$id" alias add-kn mod:N "$k" "$t"
 done
 forged B4-ind-leaf alias leaf M:B/K lc1 const T 2 Z.T Z.T
+forged_recarg B4-ind-alias alias M:N/I N.I A.I add-kn mod:N N.I A.I
 family b4omega RE Lib.v
 forged B4-ind-omega b4omega omega M:B/P params
 
@@ -929,9 +987,11 @@ forged B8-label undeclared add-kn mod:A A.v B.v
 forged B8-constructor undeclared add-kn root a1 B.a1
 forged B8-packet undeclared add-kn root I2 B.I2
 forged B8-outside undeclared add-kn mod:A B.x Z.x
+forged B8-outside-owner undeclared add-kn mod:A Z.x A.x
 forged B8-mp undeclared add-mp root Nope B
 forged B8-mp-prefix undeclared add-mp mod:A . C
 forged B8-mp-outside undeclared add-mp mod:A C.A A
+forged B8-mp-outside-owner undeclared add-mp mod:A Z A
 forged B8-hash undeclared add-kn mod:A A.x Z.x 1
 
 family h2 RE Lib.v
@@ -963,6 +1023,7 @@ forged B8-reason-leaf reasonleaf leaf l8 opaque const extra 1 M2.E.extra B.extra
 forged B8m-reason-leaf reasonleaf leaf l8m opaque const yy 1 N2.F.y N.F.y
 family reasonsub RE Lib.v
 forged B8-reason-subtypes reasonsub apply R M.E
+forged B5m-apply reasonsub apply R Nope
 
 coqc_flags=(-noinit -allow-rewrite-rules)
 family rules RE Lib.v

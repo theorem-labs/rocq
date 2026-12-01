@@ -136,6 +136,8 @@ let unjustified dp owner why =
       | CheckResolvers.StoredHash -> "has a key whose stored hash is not its name's"
       | CheckResolvers.DeclaredOutside ->
         "has a key that is declared outside the resolver's owner"
+      | CheckResolvers.OutsideOwner ->
+        "has a key outside the resolver's owner"
       | CheckResolvers.AboveOwner ->
         "has a key that is a strict prefix of the resolver's owner"
       | CheckResolvers.TargetLabel ->

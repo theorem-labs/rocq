@@ -23,12 +23,13 @@ for kind in constant inductive; do
   fi
 
   if [ "$kind" = constant ]; then
-    # Upstream's rocqchk prints a module typing error as "Module typing error"
-    # (rocq-prover/rocq#22373), and so does this fork's
-    # (Coqchk_main.explain_exn). A build without that printer reports the
-    # exception itself, "Modops.ModuleTypingError".
-    if ! grep -Eq "Module typing error|ModuleTypingError" "$D/out.log"; then
-      echo "unexpected rocqchk failure for a forged $kind alias"
+    # B.x -> A.x, the alias the Include wrote, where B.x's body is false and
+    # A.x's is true: the alias check refuses the entry, naming it and the
+    # library. The anomaly "Uncaught exception Modops.ModuleTypingError(_)"
+    # also holds "Module typing error", so require the refusal line itself.
+    want='Fatal Error: Error: Module typing error: the entry "DeltaAlias.Attack.B.x" -> "DeltaAlias.Attack.A.x" of library "DeltaAlias.Attack": signature components for field "x" do not match: the body of definitions differs.'
+    if ! grep -Fxq -- "$want" "$D/out.log"; then
+      echo "unexpected rocqchk failure for a forged $kind alias: no line $want"
       cat "$D/out.log"
       exit 1
     fi

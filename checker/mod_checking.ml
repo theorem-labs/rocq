@@ -560,8 +560,9 @@ let check_rewrite_rules_body env lab rrb =
     Fortunately, [mod_expr] cannot contain any [MEwith]. *)
 
 (* The module path of a module expression that the environment does not
-   hold, as the target of a module alias: the last [check_module] below
-   refuses the library with it ([UnknownModule]). *)
+   hold -- the target of a module alias, or the argument of a functor
+   application -- which the last [check_module] below refuses the library
+   with ([UnknownModule]). *)
 exception Unknown_module of ModPath.t
 
 let lookup_module mp env =
@@ -705,12 +706,15 @@ let rec check_mexpr env mse mp_mse res = match mse with
   | MEapply (f,mp) ->
     let sign, delta = check_mexpr env f mp_mse res in
     let farg_id, farg_b, fbody_b = Modops.destr_functor sign in
+    (* [Subtyping.check_subtypes] asserts false on an argument path the
+       environment does not hold; look it up first, so that [lookup_module]
+       refuses the library with it ([Unknown_module]) instead. *)
+    let arg_mb = lookup_module mp env in
     let state = (Environ.universes env, Conversion.checked_universes) in
     let _ : UGraph.t = Subtyping.check_subtypes state env mp (MPbound farg_id) farg_b in
     let mp_delta =
-      let mb = lookup_module mp env in
-      match mod_type mb with
-      | NoFunctor _ -> mod_delta mb
+      match mod_type arg_mb with
+      | NoFunctor _ -> mod_delta arg_mb
       | MoreFunctor _ -> Mod_subst.empty_delta_resolver mp
     in
     let subst = Mod_subst.map_mbid farg_id mp mp_delta in

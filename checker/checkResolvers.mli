@@ -15,16 +15,18 @@ type resolver_entry =
   | MpEntry of Names.ModPath.t * Names.ModPath.t
 
 (** Why [check_resolvers] refuses an entry: the stored hash of its key is not
-    its name's; its key is outside the resolver's owner and declared; its
-    key is a strict prefix of the owner; no alias check reads it, and its
-    target has another label, is declared nowhere, or, for a key at a
-    rewrite-rules field, is not a rewrite-rules field; or it is a
-    module-path entry keyed at the owner or at a module nested in it through
-    modules that are no functors, whose target is another path, which
-    nothing declares ([ModuleTargetUndeclared]). *)
+    its name's; its key is outside the resolver's owner and a structure
+    declares it ([DeclaredOutside]) or nothing does ([OutsideOwner]); its key
+    is a strict prefix of the owner; no alias check reads it, and its target
+    has another label, is declared nowhere, or, for a key at a rewrite-rules
+    field, is not a rewrite-rules field; or it is a module-path entry keyed
+    at the owner or at a module nested in it through modules that are no
+    functors, whose target is another path, which nothing declares
+    ([ModuleTargetUndeclared]). *)
 type unjustified_entry =
   | StoredHash
   | DeclaredOutside
+  | OutsideOwner
   | AboveOwner
   | TargetLabel
   | TargetUndeclared

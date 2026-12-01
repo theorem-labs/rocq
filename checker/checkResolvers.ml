@@ -46,11 +46,11 @@ open Mod_declarations
     type, [Modops.strengthen_and_subst_struct]).
 
     Refused whatever the target: an [Equiv] key whose stored hash is not its
-    name's (a resolver is searched by that hash); a key outside the owner
-    that some structure declares, or that is the root of a library of the
-    environment, and a module-path key at a strict prefix of the owner (a
-    resolver renames below its root only); and a resolver whose root is not
-    its owner.
+    name's (a resolver is searched by that hash); a key outside the owner,
+    whether or not a structure declares it (the first soundness point below
+    says why); a module-path key at a strict prefix of the owner (a resolver
+    renames below its root only); and a resolver whose root is not its
+    owner.
 
     A module-path entry [K -> V], [V] not [K], keyed at the owner or at a
     module found that way, renames the constant and inductive fields of [K]
@@ -63,12 +63,13 @@ open Mod_declarations
     point of their soundness below holds for the names it renames in those
     functors and module types.
 
-    Every other key names no constant or inductive type that the
-    environment holds under its user name, nor, for a module path, any name
-    below it: a name in the body of a nested functor or in a nested module
-    type, a label that no field of a structure has (a constructor's or a
-    later inductive type's of a block too), a path that no module is at,
-    the path of a nested functor or module type. coqc writes such entries:
+    Every other key below the owner names no constant or inductive type that
+    the environment holds under its user name, nor, for a module path, any
+    name below it: a name in the body of a nested functor or in a nested
+    module type, a label that no field of a structure has (a constructor's
+    or a later inductive type's of a block too), a path that no module is
+    at, the path of a nested functor or module type. coqc writes such
+    entries:
     [M := F A] copies the entries of [A] below [M.E] for a field [E := X] of
     [F], also at labels that the type of [X] does not declare (with [K := Q]
     in [A], the module-path entry [M.E.K -> Q], whose target has another
@@ -99,11 +100,19 @@ open Mod_declarations
       module-path key, for user name. The alias checks read the entries of
       declared names, and [Mod_subst.kn_of_delta] gives a name the target
       of a module-path entry only when the key is a prefix of the name's
-      path. A substitution gives the key no declaration later: a functor is
+      path. A key below the owner gains no declaration later: a functor is
       applied to a module only after [Subtyping.check_subtypes] has found
       in the module every field of the type of the functor's parameter
       ([Mod_checking.check_mexpr]), so that the body of the functor names
-      declared fields of the module only;
+      declared fields of the module only. A key outside the owner could
+      gain one: a later library [B] with [Module M := A.N] makes
+      [Modops.strengthen_and_subst_module_body]
+      ([subst_dom_delta_resolver]) keep an entry's key of [A.N] and move
+      the resolver's root to [B.M], so the declared [B.M.I] takes the
+      canonical part the entry's target gives it -- an inductive's identity
+      moved to a structurally equal block. rocq-stdlib V9.2.0 and r188's
+      tree hold no key outside its owner (count.ml's W5:outside and
+      W10:outside), so the walk refuses one whatever its target;
     - a term leaf that carries the key, or a name below it, is refused as a
       name that the environment does not hold ([Typeops.check_constant] and
       [Inductive.lookup_known_mind_key]);
@@ -137,6 +146,7 @@ type resolver_entry =
 type unjustified_entry =
   | StoredHash
   | DeclaredOutside
+  | OutsideOwner
   | AboveOwner
   | TargetLabel
   | TargetUndeclared
@@ -283,7 +293,7 @@ let check_resolvers env library mb =
       | None ->
         if ModPath.subpath key owner then refuse AboveOwner
         else if declared_path key then refuse DeclaredOutside
-        else by_target ()
+        else refuse OutsideOwner
       | Some labels ->
         match place fields labels with
         | Structure _ ->
@@ -305,7 +315,7 @@ let check_resolvers env library mb =
       match labels_below owner mp with
       | None ->
         if Option.has_some (declared_name key) then refuse DeclaredOutside
-        else by_target ~rules:false
+        else refuse OutsideOwner
       | Some labels ->
         match place fields labels with
         | Structure fields ->
