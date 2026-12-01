@@ -395,9 +395,9 @@ let has_key s t = s.holds 0 t
    matches read hold more nodes, leaves included, than that.
 
    The bound comes from the proofs that take the rewritten check in three
-   grade trees of dispatch://BET-1602, counted without the budget and
+   grade trees, counted without the budget and
    before the leaf gate: the curl attempt's libraries AgentChain and
-   AgentChainL (7 proofs), r188's release tree (BET-1599's tree-rel-2, 112
+   AgentChainL (7 proofs), r188's release tree (4,178 libraries, 112
    proofs) and the golden submission of the curl task (C_E, 10 proofs).
    Where the floor decides, the most work outside the roots is 2114 nodes
    (r188), a margin of 23; past 1000 nodes of roots it is at most 0.547
