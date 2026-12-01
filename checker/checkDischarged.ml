@@ -154,9 +154,12 @@ module NamedDecl = Context.Named.Declaration
       whose stored hashes are both non-negative and differ, and otherwise
       compares the structure, the label and the module path, alone
       (kernel/names.ml); so the entry [eq_leaf] identifies has the same user
-      and canonical structure and the same instance as the leaf. The kernel
-      reads a name by that structure and its canonical part, not by its
-      stored hash, so the replacement changes no term.
+      and canonical structure and the same instance as the leaf, and the
+      replacement changes no term, except where one of two stored hashes, of
+      the user or of the canonical part, is negative: then the leaf takes the
+      earlier entry's stored hash (the environment's maps, [Cmap_env] and
+      [Mindmap_env], bucket a name by the stored hash of its user part), and
+      the gate falls back on that pair ([same_name] on both parts, below).
       [Constr.equal] compares the canonical parts of a name only, so every
       pair [eq_leaf] identifies [Constr.equal] identifies too. The pairs
       [eq_leaf] keeps apart that [Constr.equal] would merge are two names
@@ -164,15 +167,12 @@ module NamedDecl = Context.Named.Declaration
       of canonical [A.x], as an [Include] writes them), told apart by the
       user part, and two names of one structure whose stored hashes are both
       non-negative and differ, told apart by [KerName.equal]'s hash; keeping
-      either pair apart only shares less. [eq_leaf] shares two names of one
-      structure one of whose stored hashes is negative, where [KerName.equal]
-      compares the structure alone, but the gate's [same_name] compares the
-      stored hashes with [Int.equal] and tells those apart too. The gate
-      refuses a body whose leaves hold one user name by structure that is not
-      the same by structure and stored hash ([same_name]), or one user name
-      with two canonical names, so that this check and the stock check (which
-      compares each leaf's canonical name with the one the environment gives
-      its user name) treat such names alike.
+      either pair apart only shares less. The gate falls back on a body whose
+      leaves hold one user name by structure that is not the same by
+      structure and stored hash ([same_name]), or one user name with two
+      canonical names, so that this check and the stock check (which compares
+      each leaf's canonical name with the one the environment gives its user
+      name) treat such names alike.
     - Any other node goes by [raw_equal]: the same binder uid for a [Rel],
       and [Constr.hasheq_kind] on its kind, whose subterms are earlier
       entries compared physically and whose other data [of_constr_aux]

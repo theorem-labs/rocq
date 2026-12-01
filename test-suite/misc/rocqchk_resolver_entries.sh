@@ -860,8 +860,8 @@ honest_or_compile_refused() {
 
 # forge_steps <id> <fam> -- <forge.ml command and arguments> [-- ...]: run a
 # sequence of forge.ml commands, the first on the family's honest Lib.vo and
-# each next on the previous one's output, the last writing the case's Lib.vo;
-# then count the result, keep it as the case's fixture with the family's
+# each next on the previous one's output; copy the last one's output to the
+# case's Lib.vo, count it, keep it as the case's fixture with the family's
 # sources, and run it. [forged], [forged_leaf] and [forged_recarg] use it.
 forge_steps() {
   local id=$1 fam=$2 out=$d/$2/$1
