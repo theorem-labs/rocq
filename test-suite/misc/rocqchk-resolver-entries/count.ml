@@ -24,7 +24,8 @@
    end of the walk ("under a functor", "under a module type"), a label with
    no module field "undeclared". The rows:
 
-     W1   an Inline hint (W1-term when it carries a term);
+     W1   an Inline hint (W1-term when it carries a term), judged by where
+          its key sits relative to the owner;
      W2   a kn Equiv keyed at a constant or inductive field of the owner
           (an inductive field's label is its first packet's name);
      W3   the same at a field of a module nested in the owner through
@@ -56,7 +57,7 @@
    a module whose implementation is Algebraic; B7, W4 entries; B8, W5
    entries but W5:hash and every W5:outside key (all refused); B8m, W9
    entries and W10 entries but W10:prefix and every W10:outside key (all
-   refused but those count.ml cannot place).
+   refused outside the owner or as a prefix).
 
    The walk's own judgement of rows B7, B8 and B8m: an entry of B7 or B8 is
    accepted (ok) when
@@ -81,14 +82,14 @@
    root outside the environment cannot be placed when count.ml does not
    read every library of the environment. A W6 entry is accepted when its
    target has the key's label and is a rewrite-rules field (refused:rules
-   when it is declared as another field). W5:hash (refused:hash); a
-   W5:outside or W10:outside key that a structure or a library declares
-   (refused:outside) and one that no declaration holds
+   when it is declared as another field).
+   W5:hash (refused:hash); a W5:outside or W10:outside key
    (refused:outside-owner), a key outside its owner being refused whatever
    its target; W10:prefix (refused:prefix) and W11-root (refused:root) are
-   refused; a W10:outside key that count.ml cannot place is unknown. The
-   walk does not judge the other rows: it skips W1, the alias checks read
-   W2 and W3, and W7 changes no name.
+   refused. An Inline hint (W1) is accepted below the owner, where the walk
+   changes no name, refused:outside-owner outside it, and refused:prefix
+   above it. The walk does not judge W2 and W3 (the alias checks read them)
+   or W7 (it changes no name).
 
    Output: for each entry the walk refuses, a line
      refused <row> <verdict> library "<lib>" owner "<owner>" kn "<key>" -> "<target>"
@@ -126,7 +127,7 @@ let main_row r = match String.index_opt r ':' with Some i -> String.sub r 0 i | 
 let mp_equal a b = mp_compare a b = 0
 
 (* The reason the walk refuses an entry, printed after "refused:". *)
-type reason = Label | Undeclared | ModuleTarget | Rules | Hash | Outside | OutsideOwner | Prefix | Root
+type reason = Label | Undeclared | ModuleTarget | Rules | Hash | OutsideOwner | Prefix | Root
 
 let string_of_reason = function
   | Label -> "label"
@@ -134,7 +135,6 @@ let string_of_reason = function
   | ModuleTarget -> "module-target"
   | Rules -> "rules"
   | Hash -> "hash"
-  | Outside -> "outside"
   | OutsideOwner -> "outside-owner"
   | Prefix -> "prefix"
   | Root -> "root"
@@ -434,8 +434,6 @@ let walk_resolver ~kind ~owner ~fields ~algebraic reso =
         | "W8" -> ([ "B9" ], module_verdict v)
         | "W7" -> ([], Unjudged)
         | "W10:prefix" -> ([], Refused Prefix)
-        | "W10:outside" when path_declared k = Some true -> ([], Refused Outside)
-        | "W10:outside" when path_declared k = None -> ([ "B8m" ], Unknown)
         | "W10:outside" -> ([], Refused OutsideOwner)
         | _ -> ([ "B8m" ], mp_verdict v)
       in
@@ -446,7 +444,16 @@ let walk_resolver ~kind ~owner ~fields ~algebraic reso =
       if tag hint = 0 then begin
         let term = is_block (field hint 1) in
         if term then bump "W1-term";
-        entry "W1" [] Unjudged (Printf.sprintf "kn %s -> %s" (kn_s key) (if term then "inline-term" else "inline"))
+        (* An Inline hint renames nothing: below the owner the walk leaves it
+           alone, but outside or above it the walk refuses it as it does a
+           module-path key there. *)
+        let verdict = match labels_below owner (kn_mp key) with
+          | Some _ -> Unjudged
+          | None ->
+            if Option.is_some (labels_below (kn_mp key) owner) then Refused Prefix
+            else Refused OutsideOwner
+        in
+        entry "W1" [] verdict (Printf.sprintf "kn %s -> %s" (kn_s key) (if term then "inline-term" else "inline"))
       end
       else begin
         let target = field hint 0 in
@@ -464,7 +471,6 @@ let walk_resolver ~kind ~owner ~fields ~algebraic reso =
           | "W6", _ -> (cls, rules_verdict key target)
           | "W4", _ -> ([ "B7" ], kn_verdict key target)
           | _, "W5:hash" -> ([], Refused Hash)
-          | _, "W5:outside" when Option.is_some (object_tag key) -> ([], Refused Outside)
           | _, "W5:outside" -> ([], Refused OutsideOwner)
           | _ -> ([ "B8" ], kn_verdict key target)
         in

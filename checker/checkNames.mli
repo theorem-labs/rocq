@@ -41,6 +41,9 @@ val quote : string -> string
 val quote_kn : KerName.t -> string
 (** A kernel name quoted, [KerName.to_string] through [quote]. *)
 
+val quote_id : Id.t -> string
+(** An identifier quoted, [Id.to_string] through [quote]. *)
+
 val name_parts : KerName.t -> KerName.t -> string
 (** [name_parts user canonical]: a name quoted with its canonical part. *)
 

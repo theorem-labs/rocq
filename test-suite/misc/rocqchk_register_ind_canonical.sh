@@ -527,14 +527,16 @@ runs forged-functor forged-functor "" unknown
 inconsistent_line='Fatal Error: Error: Inconsistent primitive registration for inductive "RegInd.Lib.B" (canonical part "RegInd.Lib.B"), in library "RegInd.Lib".'
 incompat_line='Fatal Error: Error: the registration of the primitive inductive type bool gives it "RegInd.Lib.B" (canonical part "RegInd.Lib.B") (packet 1), not "RegInd.Lib.B" (canonical part "RegInd.Lib.B") (packet 0), in library "RegInd.Lib".'
 conflict_fail=0
+conflict_runs=0
 conflict() {
   local dir=$1 want=$2 mode
   for mode in grader default; do
+    conflict_runs=$((conflict_runs + 1))
     mode_args "$mode" "$d/$dir" RegInd
-    if "$BIN"rocqchk "${mode_argv[@]}" > "$d/out.log" 2>&1; then
+    if timeout 300 "$BIN"rocqchk "${mode_argv[@]}" > "$d/out.log" 2>&1; then
       echo "conflict $dir ($mode): accepted, not as expected"
       conflict_fail=$((conflict_fail + 1))
-    elif grep -qF -- "$want" "$d/out.log"; then
+    elif grep -Fxq -- "$want" "$d/out.log"; then
       echo "conflict $dir ($mode): refused: $want"
     else
       echo "conflict $dir ($mode): refused with another error:"
@@ -552,7 +554,7 @@ conflict incompat "$incompat_line"
 total=$((a + u + v + dropped))
 if [ "$total" != 30 ]; then echo "the test counted $total runs, not 30"; fi
 echo "ran $total runs: $a as the table says, $u not as the table says, $v void, $dropped dropped"
-echo "conflict registrations: $conflict_fail of 4 runs not as expected"
+echo "conflict registrations: $conflict_fail of $conflict_runs runs not as expected"
 if [ "$total" = 30 ] && [ "$dropped" = 0 ] && [ "$all_valid" = 1 ] && [ "$u" = 0 ] && [ "$v" = 0 ] \
    && [ "$conflict_fail" = 0 ]; then
   exit 0

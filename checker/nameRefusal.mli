@@ -11,10 +11,11 @@
 open Names
 
 (** The messages of rocqchk's refusals of a name whose parts the environment
-    does not give its user part, and of a primitive inductive registration.
-    Each name is quoted through
-    [CheckNames.quote], the library being checked ([Mod_checking]) is named
-    when there is one, and each message is one line. *)
+    does not give its user part, and of a checked library's content: a
+    primitive registration, an inductive-type error, an inductive mismatch
+    and a refused constant. Each name is quoted through [CheckNames.quote],
+    the library being checked ([Mod_checking]) is named when there is one,
+    and each message is one line. *)
 
 val explain_ill_formed : string -> KerName.t -> KerName.t -> KerName.t -> Pp.t
 (** [explain_ill_formed kind user occ env_can]: the body of the message of
@@ -40,17 +41,10 @@ val explain_registration_refused :
 (** [explain_registration_refused mind packet prim reason]: the message of
     [CheckInductive.RegistrationRefused]. *)
 
-val explain_inconsistent_prim_registration : MutInd.t -> Pp.t
-(** The message of an inconsistent primitive inductive registration
-    ([Mod_checking]). *)
-
-val explain_unknown_ind_registration : MutInd.t -> Pp.t
-(** The message of a retroknowledge registration of an unknown inductive
-    ([Mod_checking]). *)
-
-val explain_unknown_const_registration : Constant.t -> Pp.t
-(** The message of a retroknowledge registration of an unknown constant
-    ([Mod_checking]). *)
+val explain_registration_error : Mod_checking.registration_error -> Pp.t
+(** The message of a [Mod_checking.RegistrationError]: an inconsistent
+    primitive inductive registration, a retroknowledge registration of an
+    unknown inductive, or one of an unknown constant. *)
 
 val explain_incompatible_declarations :
   'a Primred.action_kind -> 'a -> 'a -> Pp.t

@@ -414,12 +414,8 @@ let rec explain_exn = function
     NameRefusal.explain_ind_registration declared stored prim
   | CheckInductive.RegistrationRefused { ind = (m, i); prim; reason } ->
     NameRefusal.explain_registration_refused m i prim reason
-  | Mod_checking.InconsistentPrimitiveRegistration ind ->
-    NameRefusal.explain_inconsistent_prim_registration ind
-  | Mod_checking.UnknownIndRegistration ind ->
-    NameRefusal.explain_unknown_ind_registration ind
-  | Mod_checking.UnknownConstRegistration cst ->
-    NameRefusal.explain_unknown_const_registration cst
+  | Mod_checking.RegistrationError e ->
+    NameRefusal.explain_registration_error e
   | Primred.IncompatibleDeclarations (kind, c1, c2) ->
     NameRefusal.explain_incompatible_declarations kind c1 c2
   | TypeError(ctx,te) ->

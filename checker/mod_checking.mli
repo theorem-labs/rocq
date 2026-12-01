@@ -49,9 +49,12 @@ exception IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.
 (** The registration refusals of a checked library: an inconsistent
     primitive inductive registration, a registration of an unknown
     inductive, and a registration of an unknown constant. *)
-exception InconsistentPrimitiveRegistration of Names.MutInd.t
-exception UnknownIndRegistration of Names.MutInd.t
-exception UnknownConstRegistration of Names.Constant.t
+type registration_error =
+  | InconsistentPrimitiveRegistration of Names.MutInd.t
+  | UnknownIndRegistration of Names.MutInd.t
+  | UnknownConstRegistration of Names.Constant.t
+
+exception RegistrationError of registration_error
 
 (** Record assumptions hidden by module signatures without type checking. *)
 val collect_module_opaques : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t

@@ -10,10 +10,10 @@
 # without them. The binding must not change a verdict. A review of the
 # design lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
-# R, a forged file that it refuses. This test holds those pairs, so it
-# passes on the checker without the binding (with
-# ROCQCHK_SECTION_LETS_NO_TRACE set, see below) and must pass on the
-# checker with it.
+# R, a forged file that it refuses. This test holds those pairs and must
+# pass on the checker with the binding. On a checker that prints no trace
+# (ROCQCHK_SECTION_LETS_NO_TRACE set, see below) check_path checks nothing
+# and R3d is accepted, so the test does not pass there.
 #
 # An R fails here if the check with the bindings accepts it. An A cannot
 # fail by a refusal of that check, since the check without the bindings
@@ -64,7 +64,7 @@
 # checker prints which check decided each opaque proof
 # (checker/checkDischarged.mli), and check_path asserts that the A takes
 # the check with the bindings and the forgery the stock check. With a
-# checker that prints no trace (07e45e36, eb190005), set
+# checker that prints no trace, set
 # ROCQCHK_SECTION_LETS_NO_TRACE, and check_path checks nothing; without
 # it, a missing trace line fails the test. The cases, by condition of the
 # review:
@@ -182,9 +182,10 @@
 #      keys' constants (same_output).
 #  (13) C13: W : nat := 7 before the section, n and the chain, and
 #      L : W = W -> k2 = k2, which binds k2 n and k0 n. R13 ("stmt"): the
-#      second k2 n of L's statement is W with the canonical name
-#      rocqchk_discharged_keys.key_1, which eb190005 gave the constant of
-#      k2 n, and which it so compared with that constant as equal. The
+#      second k2 n of L's statement is W given the canonical name
+#      rocqchk_discharged_keys.key_1, the name a key's constant would carry,
+#      which conversion (it compares canonical names) would take as equal to
+#      that constant. The
 #      typing of L's statement, before L's proof is checked, refuses it
 #      (IllFormedConstant, with the occurrence's names), so no check of L's
 #      proof runs and prints a trace line. The keys' constants live in a
@@ -215,7 +216,6 @@
 #  The VM fallback of condition 10 (a section constant whose bytecode does
 #  not compile): the review found no honest file that has one.
 #
-# The test expects the refusal texts that rocqchk prints.
 # rocqchk takes the stock check at once, so the fast path this test
 # exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
 # or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
@@ -613,7 +613,7 @@ ill_re() {
 # The test-only trace (ROCQCHK_DISCHARGED_TRACE, checker/checkDischarged.mli)
 # names, for each opaque proof, the check that decided it, and check_path
 # fails when the line it expects is missing. A rocqchk without the check
-# with the bindings (07e45e36), or one that predates the trace (eb190005),
+# with the bindings, or one that predates the trace,
 # prints none: a harness that runs this test with such a checker sets
 # ROCQCHK_SECTION_LETS_NO_TRACE, and then check_path says so and checks
 # nothing.

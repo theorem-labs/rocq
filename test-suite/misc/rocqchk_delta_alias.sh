@@ -25,8 +25,12 @@ for kind in constant inductive; do
   if [ "$kind" = constant ]; then
     # B.x -> A.x, the alias the Include wrote, where B.x's body is false and
     # A.x's is true: the alias check refuses the entry, naming it and the
-    # library. The anomaly "Uncaught exception Modops.ModuleTypingError(_)"
-    # also holds "Module typing error", so require the refusal line itself.
+    # library. A build without the fork's printer raises the anomaly
+    # "Uncaught exception Modops.ModuleTypingError(_).", which holds
+    # "ModuleTypingError" but not "Module typing error"
+    # (rocqchk_forge_common.bash): the old loose check matched that anomaly
+    # only through a "ModuleTypingError" alternative, so this requires the
+    # whole refusal line, which only the fork's printer writes.
     want='Fatal Error: Error: Module typing error: the entry "DeltaAlias.Attack.B.x" -> "DeltaAlias.Attack.A.x" of library "DeltaAlias.Attack": signature components for field "x" do not match: the body of definitions differs.'
     if ! grep -Fxq -- "$want" "$D/out.log"; then
       echo "unexpected rocqchk failure for a forged $kind alias: no line $want"

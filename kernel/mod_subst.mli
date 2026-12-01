@@ -54,6 +54,13 @@ val fold_delta_resolver :
   (ModPath.t -> ModPath.t -> 'a -> 'a) -> (KerName.t -> KerName.t -> 'a -> 'a) ->
   delta_resolver -> 'a -> 'a
 
+(** [fold_delta_resolver_full fmp fkn finline reso accu] folds [fmp] and
+    [fkn] as [fold_delta_resolver], and [finline] over the key of each
+    [Inline] hint, so that every key of the resolver is visited. *)
+val fold_delta_resolver_full :
+  (ModPath.t -> ModPath.t -> 'a -> 'a) -> (KerName.t -> KerName.t -> 'a -> 'a) ->
+  (KerName.t -> 'a -> 'a) -> delta_resolver -> 'a -> 'a
+
 (** [add_inline_delta_resolver kn v reso] assumes that root(reso) ⊆ modpath(kn). *)
 val add_inline_delta_resolver :
   KerName.t -> (int * constr UVars.univ_abstracted option) -> delta_resolver -> delta_resolver

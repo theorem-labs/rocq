@@ -21,6 +21,9 @@
      forge.ml add-mp IN.vo OUT.vo RESOLVER KEY TARGET
      forge.ml set-mp IN.vo OUT.vo RESOLVER KEY TARGET
          the same for a module-path entry;
+     forge.ml add-inline IN.vo OUT.vo RESOLVER KEY
+         an Inline (0, None) hint keyed at KEY that RESOLVER does not hold;
+         it renames nothing but is a key of the resolver like any other;
      forge.ml root IN.vo OUT.vo RESOLVER ROOT
          RESOLVER's root becomes ROOT;
      forge.ml alias IN.vo OUT.vo MODULE TARGET
@@ -148,6 +151,16 @@ let kn_entry ~must_exist ?(offset = 0) addr key target disk =
        | None, true -> fail "%s has no entry %s" addr (kn_s key)
        | Some _, false -> fail "%s already has an entry %s" addr (kn_s key));
       add_equiv reso key target)
+    disk
+
+let inline_entry addr key disk =
+  let key = kn_of disk key in
+  edit_resolver addr
+    (fun reso ->
+      (match hmap_find key (field reso 2) with
+       | Some _ -> fail "%s already has an entry %s" addr (kn_s key)
+       | None -> say "forging: the resolver %s gets the Inline hint %s" addr (kn_s key));
+      add_inline reso key)
     disk
 
 let mp_entry ~must_exist addr key target disk =
@@ -306,6 +319,7 @@ let () =
   | [ "set-kn"; src; dst; addr; key; target ] -> forge src dst (kn_entry ~must_exist:true addr key target)
   | [ "add-mp"; src; dst; addr; key; target ] -> forge src dst (mp_entry ~must_exist:false addr key target)
   | [ "set-mp"; src; dst; addr; key; target ] -> forge src dst (mp_entry ~must_exist:true addr key target)
+  | [ "add-inline"; src; dst; addr; key ] -> forge src dst (inline_entry addr key)
   | [ "root"; src; dst; addr; root ] -> forge src dst (set_root addr root)
   | [ "alias"; src; dst; path; target ] -> forge src dst (alias path target)
   | [ "apply"; src; dst; path; arg ] -> forge src dst (apply path arg)
@@ -322,5 +336,6 @@ let () =
       \       | apply IN.vo OUT.vo MODULE ARGUMENT\n\
       \       | leaf IN.vo OUT.vo DECL WHERE KIND LABEL N USER CANONICAL\n\
       \       | omega IN.vo OUT.vo DECL WHERE | setpos IN.vo OUT.vo DECL\n\
+      \       | add-inline IN.vo OUT.vo RESOLVER KEY\n\
       \       | recarg IN.vo OUT.vo DECL USER CANONICAL";
     exit 2

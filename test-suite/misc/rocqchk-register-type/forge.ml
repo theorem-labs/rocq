@@ -72,10 +72,12 @@
      inductive that a constant of the library names, in its type or its
      body, in a module, a module type or a functor body too
      (struc_constants); its kernel name, hash included, is taken from
-     there. ind-canonical, ind-name and ind-repeat write nothing and exit 1
-     when no stored Register_ind, or more than one, has the user half USER,
-     or when no constant of the library names an inductive with the user
-     half NEWUSER or the canonical half CANONICAL.
+     there. Every command that copies a Register_ind -- ind-canonical,
+     ind-name, ind-repeat, ind-prim and ind-index -- writes nothing and
+     exits 1 when no stored Register_ind, or more than one, has the user
+     half USER; ind-canonical, ind-name and ind-repeat also do when no
+     constant of the library names an inductive with the user half NEWUSER
+     or the canonical half CANONICAL.
 
    misc/rocqchk_repeated_label.sh runs int0 and register too,
    misc/rocqchk_register_ind_canonical.sh runs retro, ind-canonical,
@@ -204,8 +206,9 @@ let find_ind_half what half disk name =
 let with_names a user can =
   block 0 [| field a 0; block 0 [| dual user can; field (field a 1) 1 |] |]
 
-(* Where ind-canonical, ind-name and ind-repeat put the fresh action: in
-   place of the action it copies, or just before it, or just after it. *)
+(* Where a copying command puts the fresh action: in place of the action it
+   copies, or just before it, or just after it. ind-canonical and ind-name
+   use Replace, ind-repeat Before or After, and ind-prim and ind-index After. *)
 type placement = Replace | Before | After
 
 (* [l] with [fresh] put as [placement] says at the cell that holds [a]; only

@@ -31,13 +31,15 @@
 # -noinit; rules also with -allow-rewrite-rules; b3, reasonleaf and h7
 # import Corelib.Init.Ltac, and h7 requires Corelib.Init.Peano); each
 # forged case is a copy of one of them with one resolver entry added or
-# changed, a resolver's root, a module alias's target or a functor
-# application's argument changed, a term leaf given other name parts, a
-# parameter's type made Omega, an inductive's stored check_positive flag set
-# to true (rows IndError and BadConst, which refuse a checked library's
-# content, not a resolver entry: InductiveError and BadConstant), or, in the
-# cases of row BS, a term leaf given other name parts and, in all but the
-# -ctl cases, a resolver entry added, by
+# changed (a kn Equiv, a module-path entry or an Inline hint), a resolver's
+# root, a module alias's target or a functor application's argument changed,
+# a term leaf given other name parts, the recursive-argument tree of an
+# inductive relabelled, a parameter's type made Omega, an inductive's stored
+# check_positive flag set to true (row IndError, which refuses a checked
+# library's content through Type_errors.InductiveError), a constant given a
+# forged type whose relevance no longer matches its stored one (row BadConst,
+# Mod_checking.BadConstant), or, in the cases of row BS, a term leaf given
+# other name parts and, in all but the -ctl cases, a resolver entry added, by
 # misc/rocqchk-resolver-entries/forge.ml.
 # The rows (names
 # relative to the library RE.Lib, or, after a /, in full):
@@ -60,7 +62,12 @@
 #       B4-ind first, by row A6's refusal of a recursive-argument tree's
 #       label (CheckInductive.RecargLabel): N.I's stored tree names N.I
 #       with the canonical part N.I, where the block is checked as N.I with
-#       the canonical part A.I. And B.K, which B's entry B.K -> A.K from the
+#       the canonical part A.I. B4-ind-alias adds the entry N.I -> A.I
+#       and relabels N.I's stored recursive-argument tree so it names N.I
+#       with the canonical part A.I, which passes the recarg-label and name
+#       checks (N.I has no constructor), so only the inductive alias
+#       comparison refuses it (N.I has no constructor where A.I has one).
+#       And B.K, which B's entry B.K -> A.K from the
 #       Include makes an alias of A.K, with the type T of the argument of
 #       its constructor made Z.T, a constant that nothing declares, in the
 #       stored field mind_nf_lc alone (B4-ind-leaf): the check of the
@@ -235,6 +242,15 @@
 #       functor G with an inductive, M2 := M, M3 := M2, M3 given to L
 #       (M3.T -> M2.T, row B8m). The base refuses each at rocq compile;
 #       the head compiles and accepts each.
+#   IndError, IndError-ok, BadConst  forgeries that refuse a checked
+#       library's content, not a resolver entry, and name the library.
+#       IndError sets an inductive's stored check_positive flag back on, so
+#       the stored block fails positivity (Type_errors.InductiveError);
+#       IndError-ok is its honest twin, compiled with positivity off and
+#       accepted. BadConst gives the constant cc an SProp inductive type
+#       through a leaf forge, so its stored relevance no longer matches
+#       (Mod_checking.BadConstant). The entry count.ml lists is each
+#       family's honest B.x -> A.x.
 #   Reason twins (why rows B7, B8 and B8m accept): a library holding an
 #   accepted entry of each row, as coqc
 #   writes them (TG.F.x -> BX.x, M2.E.extra -> B.extra, N2.F -> N.F), in
@@ -287,7 +303,9 @@
 # the table's "Today at P" column (accepted; refused, as a grader reads the
 # run; anomaly, a first fatal block that starts "Anomaly"; failure, one
 # that starts "Failure: Unknown module"; mismatch, one that ends "is
-# incorrect.", which P prints with no prefix; compile-refused, the row's
+# incorrect.", which P prints with no prefix; related, one that starts
+# "Error related to"; relevance, one that ends "incorrect const_relevance";
+# compile-refused, the row's
 # honest library does not compile at P), for the record only. The
 # base (P) prints none of these messages but B4-ind-omega's, so there the
 # script reports the other refused cases as mismatches and exits 1. It
@@ -382,6 +400,8 @@ B9-modtype            refused   accepted  grader+default
 B9-modtype-declared   accepted  accepted  grader+default
 B10-inline-term       accepted  accepted  grader+default
 B11-inline-none       accepted  accepted  grader+default
+B11-inline-outside    refused   anomaly   grader+default
+B11-inline-above      refused   anomaly   grader+default
 B12-sealed            accepted  accepted  grader+default
 B12-unsealed          accepted  accepted  grader+default
 B12-forged            refused   anomaly   grader+default
@@ -501,14 +521,17 @@ unjustified() {
   printf 'Error: Module typing error: the resolver of "%s" in library "%s" has the entry "%s" -> "%s", which %s.' \
     "$(full "$1")" "$lib" "$(full "$2")" "$(full "$3")" "$4"
 }
+unjustified_inline() {
+  printf 'Error: Module typing error: the resolver of "%s" in library "%s" has the Inline hint "%s", which %s.' \
+    "$(full "$1")" "$lib" "$(full "$2")" "$3"
+}
 unknown_text() {
   printf '"%s" (canonical part "%s") is not in the environment, in library "%s".' "$(full "$1")" "$(full "$2")" "$lib"
 }
 # The walk's reasons, one for each verdict of count.ml: refused:hash,
-# refused:outside, refused:outside-owner, refused:prefix, refused:label,
-# refused:undeclared, refused:rules, refused:module-target.
+# refused:outside-owner, refused:prefix, refused:label, refused:undeclared,
+# refused:rules, refused:module-target.
 why_hash="has a key whose stored hash is not its name's"
-why_outside="has a key that is declared outside the resolver's owner"
 why_prefix="has a key that is a strict prefix of the resolver's owner"
 why_label="no alias check reads, and has a target with another label"
 why_undeclared="no alias check reads, and has a target that nothing declares"
@@ -575,8 +598,10 @@ want B8-constructor 1 "$(ekn W5:constructor B8 refused:undeclared root . a1 B.a1
 expect B8-constructor "$(unjustified . a1 B.a1 "$why_undeclared")"
 want B8-packet 1 "$(ekn W5:packet B8 refused:undeclared root . I2 B.I2)"
 expect B8-packet "$(unjustified . I2 B.I2 "$why_undeclared")"
-want B8-outside 1 "$(ekn W5:outside - refused:outside nested A B.x Z.x)"
-expect B8-outside "$(unjustified A B.x Z.x "$why_outside")"
+# B.x is declared, by B, but a key outside the owner is refused whatever
+# declares it: the walk no longer looks the key up.
+want B8-outside 1 "$(ekn W5:outside - refused:outside-owner nested A B.x Z.x)"
+expect B8-outside "$(unjustified A B.x Z.x "$why_outside_owner")"
 # A key outside the owner is refused whatever its target: Z.x is not under
 # A and nothing declares it, where A.x is declared with the same label.
 want B8-outside-owner 1 "$(ekn W5:outside - refused:outside-owner nested A Z.x A.x)"
@@ -585,8 +610,8 @@ expect B8-outside-owner "$(unjustified A Z.x A.x "$why_outside_owner")"
 want B8-mp 0 "$(emp W10:undeclared B8m ok root . Nope B)"
 want B8-mp-prefix 1 "$(emp W10:prefix - refused:prefix nested A . C)"
 expect B8-mp-prefix "$(unjustified A . C "$why_prefix")"
-want B8-mp-outside 1 "$(emp W10:outside - refused:outside nested A C.A A)"
-expect B8-mp-outside "$(unjustified A C.A A "$why_outside")"
+want B8-mp-outside 1 "$(emp W10:outside - refused:outside-owner nested A C.A A)"
+expect B8-mp-outside "$(unjustified A C.A A "$why_outside_owner")"
 want B8-mp-outside-owner 1 "$(emp W10:outside - refused:outside-owner nested A Z A)"
 expect B8-mp-outside-owner "$(unjustified A Z A "$why_outside_owner")"
 want B8-hash 1 "$(ekn W5:hash - refused:hash nested A A.x Z.x)"
@@ -612,8 +637,8 @@ expect H4-leaf "Error: " "$(unknown_text M.E.K.q Q.q)"
 want H7 0 "$(emp W10:undeclared B8m ok root . M.E.K /Corelib.Init.Peano)"
 want H7-none 1 "$(emp W10:undeclared B8m refused:undeclared root . M.E.K Z)"
 expect H7-none "$(unjustified . M.E.K Z "$why_undeclared")"
-want H7-key-root 1 "$(emp W10:outside - refused:outside root . /Corelib.Init.Peano A)"
-expect H7-key-root "$(unjustified . /Corelib.Init.Peano A "$why_outside")"
+want H7-key-root 1 "$(emp W10:outside - refused:outside-owner root . /Corelib.Init.Peano A)"
+expect H7-key-root "$(unjustified . /Corelib.Init.Peano A "$why_outside_owner")"
 want H7-leaf 0 "$(emp W10:undeclared B8m ok root . M.E.K /Corelib.Init.Peano)"
 expect H7-leaf "Error: " "$(unknown_text M.E.K.lt /Corelib.Init.Peano.lt)"
 want B7-reason-leaf 0 "$(ekn W4:functor B7 ok modtype TG TG.F.x BX.x)"
@@ -648,6 +673,13 @@ want B9i-identity 0 "$(emp W7 - - nested K K.F K.F)"
 want B9i-root 0 "$(emp W7 - - nested V V V)"
 want B10-inline-term 0 "$(eki W1 - - nested R R.x inline-term)"
 want B11-inline-none 0 "$(eki W1 - - modtype T T.x inline)"
+# An Inline hint renames nothing, so the walk leaves it alone below the
+# owner (B11-inline-none), but refuses it outside or above the owner, where
+# at P it reaches Modops.strengthen's add_delta_resolver assertion (anomaly).
+want B11-inline-outside 1 "$(eki W1 - refused:outside-owner impl M A.x inline)"
+expect B11-inline-outside "$(unjustified_inline M A.x "$why_outside_owner")"
+want B11-inline-above 1 "$(eki W1 - refused:prefix impl M zz inline)"
+expect B11-inline-above "$(unjustified_inline M zz "$why_prefix")"
 want B12-sealed 0 "$(ekn W2 B1,B12 - nested RS RS.c Q.c)"
 want B12-unsealed 0 "$(ekn W2 B1,B12 - nested R R.x A.x)"
 want B12-forged 0 "$(ekn W2 B1,B12 - nested R R.x A2.x)"
@@ -825,88 +857,82 @@ honest_or_compile_refused() {
   fi
 }
 
-# forged <id> <fam> <forge.ml command> <argument>...: forge.ml <command>
-# $d/<fam>/good/Lib.vo $d/<fam>/<id>/Lib.vo <argument>..., count the copy,
-# keep it as the case's fixture with the family's sources, and run it.
-forged() {
-  local id=$1 fam=$2 cmd=$3 out=$d/$2/$1
-  shift 3
+# forge_steps <id> <fam> -- <forge.ml command and arguments> [-- ...]: run a
+# sequence of forge.ml commands, the first on the family's honest Lib.vo and
+# each next on the previous one's output, the last writing the case's Lib.vo;
+# then count the result, keep it as the case's fixture with the family's
+# sources, and run it. [forged], [forged_leaf] and [forged_recarg] use it.
+forge_steps() {
+  local id=$1 fam=$2 out=$d/$2/$1
+  shift 2
   if [ -z "${fam_ok[$fam]-}" ]; then
     fail_setup "$id" "the sources of $fam do not compile"
-  else
-    mkdir -p "$out"
-    if ! ocaml "$src/forge.ml" "$cmd" "$d/$fam/good/Lib.vo" "$out/Lib.vo" "$@" > "$d/forge/$id.log" 2>&1; then
-      sed "s/^/  forge $id: /" "$d/forge/$id.log"
-      fail_setup "$id" "forge.ml $cmd $* failed"
+    run "$id" "$out" RE.Lib
+    return
+  fi
+  mkdir -p "$out"
+  : > "$d/forge/$id.log"
+  # Split the arguments into forge.ml commands on "--".
+  local -a cmds=() cur=()
+  local a
+  for a in "$@" --; do
+    if [ "$a" = -- ]; then
+      [ ${#cur[@]} = 0 ] || { cmds+=("${cur[*]}"); cur=(); }
     else
-      grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
-      if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
-        fail_setup "$id" "keep_fixture failed"
-      fi
+      cur+=("$a")
+    fi
+  done
+  local i n=${#cmds[@]} from=$d/$fam/good/Lib.vo to ok=1
+  for ((i = 0; i < n; i++)); do
+    if [ $((i + 1)) = "$n" ]; then to=$out/Lib.vo; else to=$d/forge/$id.step$i.vo; fi
+    # shellcheck disable=SC2086
+    set -f; set -- ${cmds[$i]}; set +f
+    if ! ocaml "$src/forge.ml" "$1" "$from" "$to" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
+      sed "s/^/  forge $id: /" "$d/forge/$id.log"
+      fail_setup "$id" "forge.ml ${cmds[$i]} failed"
+      ok=0; break
+    fi
+    from=$to
+  done
+  if [ "$ok" = 1 ]; then
+    grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
+    if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
+      fail_setup "$id" "keep_fixture failed"
     fi
   fi
   run "$id" "$out" RE.Lib
+}
+
+# forged <id> <fam> <forge.ml command> <argument>...: one forge.ml command on
+# the family's honest Lib.vo, its result the case's Lib.vo.
+forged() {
+  local id=$1 fam=$2
+  shift 2
+  forge_steps "$id" "$fam" -- "$@"
 }
 
 # forged_leaf <id> <fam> <decl> <where> <label> <name> [<forge.ml command>
-# <argument>...]: as forged, in two steps: the forge.ml command, when one
-# is given, on the family's honest library; then, on its result, forge.ml
-# leaf <decl> <where> const <label> 1 <name> <name>, which gives the first
-# constant leaf labelled <label> in <where> of <decl> the name <name>.
+# <argument>...]: an optional forge.ml command, then forge.ml leaf <decl>
+# <where> const <label> 1 <name> <name>, which gives the first constant leaf
+# labelled <label> in <where> of <decl> the name <name>.
 forged_leaf() {
-  local id=$1 fam=$2 decl=$3 where=$4 label=$5 name=$6 out=$d/$2/$1 in=$d/$2/good/Lib.vo
+  local id=$1 fam=$2 decl=$3 where=$4 label=$5 name=$6
   shift 6
-  if [ -z "${fam_ok[$fam]-}" ]; then
-    fail_setup "$id" "the sources of $fam do not compile"
+  if [ $# = 0 ]; then
+    forge_steps "$id" "$fam" -- leaf "$decl" "$where" const "$label" 1 "$name" "$name"
   else
-    mkdir -p "$out"
-    : > "$d/forge/$id.log"
-    if [ $# != 0 ] && ! ocaml "$src/forge.ml" "$1" "$in" "$d/forge/$id.entry.vo" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
-      sed "s/^/  forge $id: /" "$d/forge/$id.log"
-      fail_setup "$id" "forge.ml $* failed"
-    else
-      [ $# = 0 ] || in=$d/forge/$id.entry.vo
-      if ! ocaml "$src/forge.ml" leaf "$in" "$out/Lib.vo" "$decl" "$where" const "$label" 1 "$name" "$name" >> "$d/forge/$id.log" 2>&1; then
-        sed "s/^/  forge $id: /" "$d/forge/$id.log"
-        fail_setup "$id" "forge.ml leaf $decl $where const $label 1 $name $name failed"
-      else
-        grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
-        if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
-          fail_setup "$id" "keep_fixture failed"
-        fi
-      fi
-    fi
+    forge_steps "$id" "$fam" -- "$@" -- leaf "$decl" "$where" const "$label" 1 "$name" "$name"
   fi
-  run "$id" "$out" RE.Lib
 }
 
 # forged_recarg <id> <fam> <decl> <user> <canonical> <forge.ml command>
-# <argument>...: as forged, in two steps: the forge.ml command on the
-# family's honest library, then forge.ml recarg <decl> <user> <canonical> on
-# its result, which gives each self-reference to <user> in the stored
+# <argument>...: a forge.ml command, then forge.ml recarg <decl> <user>
+# <canonical>, which gives each self-reference to <user> in the stored
 # recursive-argument tree of <decl> the canonical part <canonical>.
 forged_recarg() {
-  local id=$1 fam=$2 decl=$3 user=$4 canonical=$5 out=$d/$2/$1 in=$d/$2/good/Lib.vo
+  local id=$1 fam=$2 decl=$3 user=$4 canonical=$5
   shift 5
-  if [ -z "${fam_ok[$fam]-}" ]; then
-    fail_setup "$id" "the sources of $fam do not compile"
-  else
-    mkdir -p "$out"
-    : > "$d/forge/$id.log"
-    if ! ocaml "$src/forge.ml" "$1" "$in" "$d/forge/$id.entry.vo" "${@:2}" >> "$d/forge/$id.log" 2>&1; then
-      sed "s/^/  forge $id: /" "$d/forge/$id.log"
-      fail_setup "$id" "forge.ml $* failed"
-    elif ! ocaml "$src/forge.ml" recarg "$d/forge/$id.entry.vo" "$out/Lib.vo" "$decl" "$user" "$canonical" >> "$d/forge/$id.log" 2>&1; then
-      sed "s/^/  forge $id: /" "$d/forge/$id.log"
-      fail_setup "$id" "forge.ml recarg $decl $user $canonical failed"
-    else
-      grep '^forging' "$d/forge/$id.log" | sed "s/^/  forge $id: /"
-      if counted "$id" "$out/Lib.vo" && ! keep_fixture "$id" "$out/Lib.vo" "$d/$fam/good"/*.v; then
-        fail_setup "$id" "keep_fixture failed"
-      fi
-    fi
-  fi
-  run "$id" "$out" RE.Lib
+  forge_steps "$id" "$fam" -- "$@" -- recarg "$decl" "$user" "$canonical"
 }
 
 # {1 Running}
@@ -1081,6 +1107,8 @@ forged BP-param bkparam add-kn param:F ^F:y A.y
 family bkimpl RE Lib.v
 honest BK-impl-twin bkimpl
 forged BK-impl bkimpl add-kn impl:M M.zz A.zz
+forged B11-inline-outside bkimpl add-inline impl:M A.x
+forged B11-inline-above bkimpl add-inline impl:M zz
 
 family subfunctor RE Lib.v
 honest A2-twin subfunctor

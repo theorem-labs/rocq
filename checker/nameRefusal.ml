@@ -13,14 +13,16 @@ open Util
 open Names
 open Type_errors
 
-(* The messages of the refusals of a name, and of a primitive inductive
-   registration: each name through
-   [CheckNames.quote], the library being checked ([Mod_checking]) when there
-   is one, and each message one [str], with no break hint, so that it is
-   printed on one line. *)
-let quote_kn = CheckNames.quote_kn
-let name_parts = CheckNames.name_parts
-let mind_parts = CheckNames.mind_parts
+(* The messages of rocqchk's refusals of a name whose parts the environment
+   does not give its user part, and of a checked library's content: a
+   primitive registration, an inductive-type error
+   ([Type_errors.InductiveError]), an inductive mismatch
+   ([CheckInductive.InductiveMismatch]) and a refused constant
+   ([Mod_checking.BadConstant]). Each name goes through [CheckNames.quote],
+   the library being checked ([Mod_checking]) is named when there is one,
+   and each message is one [str], with no break hint, so that it is printed
+   on one line. *)
+open CheckNames
 let cst_parts c = name_parts (Constant.user c) (Constant.canonical c)
 let library_name () =
   Option.map CheckNames.quote_dirpath (Mod_checking.current_library ())
@@ -66,7 +68,7 @@ let explain_name_error e =
   | ProjectionName (r, lbl) ->
     one_line ("Error: the projection " ^ cst_parts (Projection.Repr.constant r) ^
               of_library () ^ " is not field " ^ string_of_int (Projection.Repr.arg r) ^
-              " " ^ CheckNames.quote (Id.to_string lbl) ^ " of " ^
+              " " ^ quote_id lbl ^ " of " ^
               mind_parts (Projection.Repr.mind r) ^ ".")
 
 (* The text of a user error, which ends a sentence of its own, without its
@@ -97,19 +99,18 @@ let explain_registration_refused m i prim reason =
             string_of_int i ^ " of the inductive " ^ mind_parts m ^
             " as the primitive inductive type " ^ prim_ind_string prim ^ " is refused" ^ in_library () ^ ".")
 
-(* The refusals of a library's primitive registrations that
+(* The registration refusals of a library's primitive registrations that
    [Mod_checking.get_retroknowlege] and [Mod_checking.check_module] raise. *)
-let explain_inconsistent_prim_registration ind =
-  one_line ("Error: Inconsistent primitive registration for inductive " ^
-            mind_parts ind ^ in_library () ^ ".")
-
-let explain_unknown_ind_registration ind =
-  one_line ("Error: Retroknowledge registration for unknown inductive " ^
-            mind_parts ind ^ in_library () ^ ".")
-
-let explain_unknown_const_registration cst =
-  one_line ("Error: Retroknowledge registration for unknown constant " ^
-            cst_parts cst ^ in_library () ^ ".")
+let explain_registration_error = function
+  | Mod_checking.InconsistentPrimitiveRegistration ind ->
+    one_line ("Error: Inconsistent primitive registration for inductive " ^
+              mind_parts ind ^ in_library () ^ ".")
+  | Mod_checking.UnknownIndRegistration ind ->
+    one_line ("Error: Retroknowledge registration for unknown inductive " ^
+              mind_parts ind ^ in_library () ^ ".")
+  | Mod_checking.UnknownConstRegistration cst ->
+    one_line ("Error: Retroknowledge registration for unknown constant " ^
+              cst_parts cst ^ in_library () ^ ".")
 
 (* The inductive index of an incompatible primitive registration. *)
 let ind_parts (m, i) = mind_parts m ^ " (packet " ^ string_of_int i ^ ")"
@@ -133,7 +134,7 @@ let explain_incompatible_declarations (type a)
    terms the error carries, so it gives the words of the error's kind, and
    names the identifiers the payload carries. *)
 let explain_inductive_error e =
-  let id l = CheckNames.quote (Id.to_string l) in
+  let id = quote_id in
   let what = match e with
     | NonPos _ ->
       "a constructor has a non-strictly-positive occurrence of the inductive type"

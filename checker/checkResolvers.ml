@@ -142,10 +142,10 @@ open Mod_declarations
 type resolver_entry =
   | KnEntry of KerName.t * KerName.t
   | MpEntry of ModPath.t * ModPath.t
+  | InlineKey of KerName.t
 
 type unjustified_entry =
   | StoredHash
-  | DeclaredOutside
   | OutsideOwner
   | AboveOwner
   | TargetLabel
@@ -292,7 +292,6 @@ let check_resolvers env library mb =
       match labels_below owner key with
       | None ->
         if ModPath.subpath key owner then refuse AboveOwner
-        else if declared_path key then refuse DeclaredOutside
         else refuse OutsideOwner
       | Some labels ->
         match place fields labels with
@@ -313,9 +312,7 @@ let check_resolvers env library mb =
           | Some is_rules -> if rules && not is_rules then refuse TargetNotRules
       in
       match labels_below owner mp with
-      | None ->
-        if Option.has_some (declared_name key) then refuse DeclaredOutside
-        else refuse OutsideOwner
+      | None -> refuse OutsideOwner
       | Some labels ->
         match place fields labels with
         | Structure fields ->
@@ -325,7 +322,19 @@ let check_resolvers env library mb =
            | None -> by_target ~rules:false)
         | OwnPath | Nowhere -> by_target ~rules:false
     in
-    Mod_subst.fold_delta_resolver check_mp check_kn reso ()
+    (* An [Inline] hint renames nothing ([Mod_subst.kn_of_delta]), so a key
+       below the owner keeps no reader from a declared name; but a key above
+       or outside the owner reaches [Modops.strengthen]'s [add_delta_resolver]
+       assertion, which coqc never writes. *)
+    let check_inline key () =
+      let refuse why = refuse (Entry (InlineKey key, why)) in
+      match labels_below owner (KerName.modpath key) with
+      | None ->
+        if ModPath.subpath (KerName.modpath key) owner then refuse AboveOwner
+        else refuse OutsideOwner
+      | Some _ -> ()
+    in
+    Mod_subst.fold_delta_resolver_full check_mp check_kn check_inline reso ()
   in
   let rec visit_signature mp sign reso =
     check_resolver mp (Mod_impl.functor_result sign) reso;

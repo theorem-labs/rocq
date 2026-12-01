@@ -11,6 +11,7 @@
 open Pp
 open Names
 open Modops
+open CheckNames
 
 (* The messages of the refusals of a library's modules. A module typing
    error has the words of vernac/himsg.ml, without the terms and the
@@ -18,12 +19,8 @@ open Modops
    message is one [str], with no break hint, so that it is printed on one
    line, which dev/ci/forge-check.sh matches. *)
 
-let quote = CheckNames.quote
-let kn = CheckNames.quote_kn
 let mp p = quote (ModPath.to_string p)
-let id l = quote (Id.to_string l)
-let library dp = "library " ^ CheckNames.quote_dirpath dp
-let mind = CheckNames.mind_parts
+let library dp = "library " ^ quote_dirpath dp
 
 let status yes no b =
   "a " ^ (if b then yes else no) ^ " declaration was expected, but a " ^
@@ -34,8 +31,8 @@ let mismatch = function
   | DefinitionFieldExpected -> "a definition is expected"
   | ModuleFieldExpected -> "a module is expected"
   | ModuleTypeFieldExpected -> "a module type is expected"
-  | NotConvertibleInductiveField (l, _) -> "types given to " ^ id l ^ " differ"
-  | NotConvertibleConstructorField (l, _) -> "types given to constructor " ^ id l ^ " differ"
+  | NotConvertibleInductiveField (l, _) -> "types given to " ^ quote_id l ^ " differ"
+  | NotConvertibleConstructorField (l, _) -> "types given to constructor " ^ quote_id l ^ " differ"
   | NotConvertibleBodyField _ -> "the body of definitions differs"
   | NotConvertibleTypeField _ -> "the types differ"
   | CumulativeStatusExpected b -> status "cumulative" "non-cumulative" b
@@ -50,7 +47,7 @@ let mismatch = function
     "a " ^ status ^ " declaration was expected"
   | NotSameConstructorNamesField _ -> "constructor names differ"
   | NotSameInductiveNameInBlockField (got, expected) ->
-    "inductive type names differ: expected " ^ id expected ^ " but found " ^ id got
+    "inductive type names differ: expected " ^ quote_id expected ^ " but found " ^ quote_id got
   | FiniteInductiveFieldExpected kind ->
     let kind = match kind with
       | Declarations.Finite -> "inductive"
@@ -68,8 +65,8 @@ let mismatch = function
   | RecordFieldExpected b -> "type is expected " ^ (if b then "" else "not ") ^ "to be a record"
   | RecordProjectionsExpected _ -> "projection names differ"
   | NotEqualInductiveAliases (got, expected) ->
-    "aliases to inductive types do not match: expected " ^ mind expected ^
-    " but found " ^ mind got
+    "aliases to inductive types do not match: expected " ^ mind_parts expected ^
+    " but found " ^ mind_parts got
   | IncompatibleUniverses _ -> "the universe constraints are inconsistent"
   | IncompatibleQualities _ -> "the sort qualities are inconsistent"
   | IncompatiblePolymorphism _ ->
@@ -95,17 +92,17 @@ let typing_error = function
     let path, trace = submodules [Id.to_string l] trace in
     "signature components for field " ^ quote (String.concat "." path) ^ within trace ^
     " do not match: " ^ mismatch why
-  | LabelAlreadyDeclared l -> "the label " ^ id l ^ " is already declared"
+  | LabelAlreadyDeclared l -> "the label " ^ quote_id l ^ " is already declared"
   | NotAFunctor -> "application of a non-functor"
   | IsAFunctor p -> mp p ^ " is not expected to be a functor"
   | IncompatibleModuleTypes _ -> "incompatible module types"
   | NotEqualModulePaths (p, p') -> "module " ^ mp p ^ " is not equal to " ^ mp p'
-  | NoSuchLabel (l, p) -> "no field named " ^ id l ^ " in " ^ mp p
-  | NotAModuleLabel l -> id l ^ " is not the name of a module field"
-  | NotAConstant l -> id l ^ " is not a constant"
-  | IncorrectWithConstraint (l, _) -> "incorrect constraint for label " ^ id l
-  | GenerativeModuleExpected l -> "the module " ^ id l ^ " is not generative"
-  | LabelMissing (l, s) -> "the field " ^ id l ^ " is missing in " ^ quote s
+  | NoSuchLabel (l, p) -> "no field named " ^ quote_id l ^ " in " ^ mp p
+  | NotAModuleLabel l -> quote_id l ^ " is not the name of a module field"
+  | NotAConstant l -> quote_id l ^ " is not a constant"
+  | IncorrectWithConstraint (l, _) -> "incorrect constraint for label " ^ quote_id l
+  | GenerativeModuleExpected l -> "the module " ^ quote_id l ^ " is not generative"
+  | LabelMissing (l, s) -> "the field " ^ quote_id l ^ " is missing in " ^ quote s
   | IncludeRestrictedFunctor p -> "cannot include the functor " ^ mp p
 
 let line s = hov 0 (str ("Error: Module typing error: " ^ s ^ "."))
@@ -115,7 +112,7 @@ let typing e = line (typing_error e)
 
 let typing_refused dp entry e =
   let entry = match entry with
-    | Some (user, canonical) -> "the entry " ^ kn user ^ " -> " ^ kn canonical ^ " of "
+    | Some (user, canonical) -> "the entry " ^ quote_kn user ^ " -> " ^ quote_kn canonical ^ " of "
     | None -> "in "
   in
   line (entry ^ library dp ^ ": " ^ typing_error e)
@@ -128,14 +125,13 @@ let unjustified dp owner why =
   match why with
   | CheckResolvers.Root -> line (resolver ^ " has a root that is not " ^ mp owner)
   | CheckResolvers.Entry (entry, why) ->
-    let key, target = match entry with
-      | CheckResolvers.KnEntry (key, target) -> kn key, kn target
-      | CheckResolvers.MpEntry (key, target) -> mp key, mp target
+    let descr = match entry with
+      | CheckResolvers.KnEntry (key, target) -> "the entry " ^ quote_kn key ^ " -> " ^ quote_kn target
+      | CheckResolvers.MpEntry (key, target) -> "the entry " ^ mp key ^ " -> " ^ mp target
+      | CheckResolvers.InlineKey key -> "the Inline hint " ^ quote_kn key
     in
     let why = match why with
       | CheckResolvers.StoredHash -> "has a key whose stored hash is not its name's"
-      | CheckResolvers.DeclaredOutside ->
-        "has a key that is declared outside the resolver's owner"
       | CheckResolvers.OutsideOwner ->
         "has a key outside the resolver's owner"
       | CheckResolvers.AboveOwner ->
@@ -148,4 +144,4 @@ let unjustified dp owner why =
         "is keyed at a rewrite-rules field, and has a target that is not one"
       | CheckResolvers.ModuleTargetUndeclared -> "has a target that nothing declares"
     in
-    line (resolver ^ " has the entry " ^ key ^ " -> " ^ target ^ ", which " ^ why)
+    line (resolver ^ " has " ^ descr ^ ", which " ^ why)

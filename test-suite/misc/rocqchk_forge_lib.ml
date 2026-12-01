@@ -1062,6 +1062,11 @@ let hmap_add kn hint hmap =
 
 let add_equiv reso user canonical = upd 2 (hmap_add user (block 1 [| canonical |])) reso
 
+(* The resolver [reso] with the Inline hint [key] -> Inline (0, None), which
+   renames nothing: a delta hint of tag 0 [level; term option], the level 0
+   and the option None (the immediate 0). *)
+let add_inline reso key = upd 2 (hmap_add key (block 0 [| empty; empty |])) reso
+
 (* The resolver [reso] with the module-path entry [mp] -> [target] (its
    field 1, a ModPath.Map). *)
 let add_mp_equiv reso mp target = upd 1 (map_add mp_compare mp target) reso
