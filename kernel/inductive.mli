@@ -34,6 +34,13 @@ val find_coinductive : ?evars:evar_handler -> env -> types -> pinductive * const
     Raises an anomaly if the inductive type is not found. *)
 val lookup_mind_specif : env -> inductive -> mind_specif
 
+(** The lookups of a name read from a .vo file: an unknown user part
+    ([UnknownInductive]) or an index out of the block ([NoPacket]) raises
+    [Type_errors.NameError]. *)
+val lookup_known_mind_key : env -> MutInd.t -> Environ.mind_key
+val known_packet : mutual_inductive_body -> inductive -> one_inductive_body
+val lookup_known_mind_specif : env -> inductive -> mind_specif
+
 (** {6 Functions to build standard types related to inductive } *)
 
 (** Returns the parameters of an inductive type with universes instantiated *)
