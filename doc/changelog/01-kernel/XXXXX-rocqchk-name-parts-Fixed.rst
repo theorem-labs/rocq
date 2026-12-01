@@ -19,9 +19,12 @@
   error, such as ``Type error: CantApplyNonFunctional``, keeps its words),
   and ``rocq compile`` reports a name the environment does not hold, an
   index past its block or constructors, or a projection whose parameter
-  count, record or field does not match, as a named error (the name and
-  its kind) instead of an anomaly or a user error that does not name it.
-  Files
-  written by coqc pass
+  count, record or field index does not match, as a named error (the name
+  and its kind) instead of an anomaly or a user error that does not name
+  it. ``rocq compile``, like ``rocqchk``, refuses a projection whose own
+  name is not its field's in the inductive's module path (on its user part
+  or its canonical part), which the base accepted. coqc never writes one,
+  as it builds a projection's name from its inductive. Files written by
+  coqc pass
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).
