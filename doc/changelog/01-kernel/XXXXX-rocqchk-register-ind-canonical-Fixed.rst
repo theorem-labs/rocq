@@ -17,9 +17,13 @@
   ``rocqchk`` now prints every fatal registration refusal as an
   ``Error: ..., in library ...``: both these new ones and the refusals it
   already made but printed otherwise -- a ``User error:`` for an
-  inconsistent primitive inductive registration and for the registration of
-  an unknown inductive or constant, and an anomaly for an incompatible
+  inconsistent primitive inductive registration, for the registration of an
+  unknown inductive or constant, and for a registered block whose shape does
+  not match the primitive inductive type; and an anomaly for an incompatible
   registration of a primitive type or a primitive inductive type, which it
-  meets both while it checks a library and while it loads one
+  meets both while it checks a library and while it loads one; and, for a
+  registration whose packet index is past its block, an anomaly when the
+  block is the library's own and a ``User error:`` when it is an earlier
+  library's
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

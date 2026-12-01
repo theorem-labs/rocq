@@ -17,8 +17,11 @@
   error, an inductive mismatch and a refused constant it meets while
   checking a library as an ``Error: ..., in library ...`` (a kernel typing
   error, such as ``Type error: CantApplyNonFunctional``, keeps its words),
-  and ``rocq compile`` reports a name whose parts do not match as a named
-  error (the name and its kind) instead of an uncaught exception. Files
+  and ``rocq compile`` reports a name the environment does not hold, an
+  index past its block or constructors, or a projection whose parameter
+  count, record or field does not match, as a named error (the name and
+  its kind) instead of an anomaly or a user error that does not name it.
+  Files
   written by coqc pass
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

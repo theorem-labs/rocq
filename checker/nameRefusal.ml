@@ -92,8 +92,6 @@ let explain_registration_refused m i prim reason =
             string_of_int i ^ " of the inductive " ^ mind_parts m ^
             " as the primitive inductive type " ^ prim_ind_string prim ^ " is refused" ^ in_library () ^ ".")
 
-(* The registration refusals of a library's primitive registrations that
-   [Mod_checking.get_retroknowlege] and [Mod_checking.check_module] raise. *)
 let explain_registration_error = function
   | Mod_checking.InconsistentPrimitiveRegistration ind ->
     one_line ("Error: Inconsistent primitive registration for inductive " ^

@@ -172,8 +172,6 @@ let register_opacified_constant env opac kn cb =
 
 exception BadConstant of Constant.t * Pp.t
 
-(* The registration refusals of a checked library that [Coqchk_main.explain_exn]
-   prints with [Error: ] and the library. *)
 type registration_error =
   | InconsistentPrimitiveRegistration of MutInd.t
   | UnknownIndRegistration of MutInd.t

@@ -48,16 +48,17 @@ exception BadConstant of Names.Constant.t * Pp.t
     part consumed. The other registration refusals go elsewhere: a primitive
     type's registration as [BadConstant], a second registration of a
     primitive type or inductive type that differs from the first as
-    [Primred.IncompatibleDeclarations], and a registered block's shape as
-    [CheckInductive.RegistrationRefused]. *)
+    [Primred.IncompatibleDeclarations], a registered block's shape as
+    [CheckInductive.RegistrationRefused], and a registration whose packet
+    index is past its block as [Type_errors.NameError (NoPacket _)]. *)
 type registration_error =
   | InconsistentPrimitiveRegistration of Names.MutInd.t
   | UnknownIndRegistration of Names.MutInd.t
   | UnknownConstRegistration of Names.Constant.t
   | IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.t; prim : CPrimitives.prim_ind_ex }
-      (** [stored] is the name it stores, [declared] the name that the last
-          visit of that user part declared, [prim] the primitive inductive
-          type. *)
+      (** [stored] is the stored registration's name, [declared] the name
+          that the last visit of its user part declared, and [prim] the
+          primitive inductive type. *)
 
 exception RegistrationError of registration_error
 

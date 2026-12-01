@@ -53,12 +53,18 @@ compile functor Lib Client
 compile dual Lib Client
 compile other Base Lib
 
+# rocqchk prints "Fatal Error: " before every fatal message, and each
+# registration refusal starts with its own "Error: ", on one line, while
+# must_refuse greps unanchored, so every refusal pattern below is anchored
+# with this prefix.
+fatal_error='^Fatal Error: Error: '
+
 # accept_case <dir> [<client>] and refuse_case <dir> <client or ""> <error>
 # <forgery>: rocqchk must accept RegType.Lib and RegType.<client> in $d/<dir>,
 # or refuse them with an error that the extended regular expression <error>
-# matches, as a grader runs it and with the default options. The error is
-# matched without the constant's name, which rocqchk may print on the line
-# before.
+# matches, as a grader runs it and with the default options. <error> is the
+# message after the $fatal_error prefix that refuse_case prepends to it, the
+# quoted constant name included.
 accept_case() {
   local mode
   for mode in grader default; do
@@ -71,7 +77,7 @@ refuse_case() {
   local mode
   for mode in grader default; do
     mode_args $mode "$d/$1" RegType $2
-    must_refuse "$d/out.log" "$3" "rocqchk ($mode) accepted $4" \
+    must_refuse "$d/out.log" "$fatal_error$3" "rocqchk ($mode) accepted $4" \
       "unexpected rocqchk ($mode) failure for $4" "${mode_argv[@]}"
   done
 }
@@ -97,13 +103,13 @@ not_a_parameter="is registered as the primitive type int63_type, but it is not a
 mkdir "$d/f-donor"
 forge int0 "$d/donor/Lib.vo" "$d/donor-int0.vo" zero
 forge register "$d/donor-int0.vo" "$d/f-donor/Lib.vo" RegType.Lib.int
-refuse_case f-donor "" "$not_a_parameter" \
+refuse_case f-donor "" "\"RegType\.Lib\.int\" $not_a_parameter" \
   "the definition int registered as the int63 type and a closed proof of False"
 
 mkdir "$d/f-sealed"
 forge register "$d/sealed/Lib.vo" "$d/f-sealed/Lib.vo" RegType.Lib.M.int
 forge_client sealed
-refuse_case f-sealed Client "$not_a_parameter" \
+refuse_case f-sealed Client "\"RegType\.Lib\.M\.int\" $not_a_parameter" \
   "the sealed definition M.int registered as the int63 type and a closed proof of False"
 
 mkdir "$d/f-functor"
@@ -117,19 +123,19 @@ mkdir "$d/f-dual"
 forge register "$d/dual/Lib.vo" "$d/f-dual/Lib.vo" RegType.Lib.int RegType.Lib.N.int
 forge_client dual
 refuse_case f-dual Client \
-  "is registered as the primitive type int63_type, but the registration gives it another canonical name, \"RegType\.Lib\.N\.int\", in library \"RegType\.Lib\"\." \
+  "\"RegType\.Lib\.int\" is registered as the primitive type int63_type, but the registration gives it another canonical name, \"RegType\.Lib\.N\.int\", in library \"RegType\.Lib\"\." \
   "int registered as the int63 type with the canonical name of N.int and a closed proof of False"
 
 mkdir "$d/f-other"
 cp "$d/other/Base.vo" "$d/f-other/"
 forge register "$d/other/Lib.vo" "$d/f-other/Lib.vo" RegType.Base.int
 refuse_case f-other Base \
-  "is registered as the primitive type int63_type, but an earlier library declares it, in library \"RegType\.Lib\"\." \
+  "\"RegType\.Base\.int\" is registered as the primitive type int63_type, but an earlier library declares it, in library \"RegType\.Lib\"\." \
   "the registration of a constant of an earlier library"
 
 mkdir "$d/f-twice"
 forge register "$d/honest/Lib.vo" "$d/f-twice/Lib.vo" RegType.Lib.MI.int
-refuse_case f-twice "" "is registered twice as a primitive type, in library \"RegType\.Lib\"\." \
+refuse_case f-twice "" "\"RegType\.Lib\.MI\.int\" is registered twice as a primitive type, in library \"RegType\.Lib\"\." \
   "a constant registered twice as a primitive type"
 
 # The genuine case: a library that declares its own Primitive int :=
@@ -145,15 +151,10 @@ refuse_case f-twice "" "is registered twice as a primitive type, in library \"Re
 primint63=Corelib.Numbers.Cyclic.Int63.PrimInt63
 primint63_re=${primint63//./\\.}
 compile genuine Lib
-# The whole refusal prints on one line, so this pattern carries the "Error: "
-# prefix (grep is case-sensitive): were the arm to print "User error: ", the
-# grep would miss it. The patterns above omit the prefix because rocqchk may
-# print the constant's name on the line before (the note above accept_case
-# and refuse_case), leaving only the message's tail on the matched line.
-incompat="Error: the registration of the primitive type int63_type gives it \"RegType\.Lib\.int\" \(canonical part \"RegType\.Lib\.int\"\), not \"$primint63_re\.int\" \(canonical part \"$primint63_re\.int\"\), in library \"RegType\.Lib\"\."
+incompat="the registration of the primitive type int63_type gives it \"RegType\.Lib\.int\" \(canonical part \"RegType\.Lib\.int\"\), not \"$primint63_re\.int\" \(canonical part \"$primint63_re\.int\"\), in library \"RegType\.Lib\"\."
 for mode in grader default; do
   mode_args_libs "$mode" "$d/genuine" RegType RegType.Lib "$primint63"
-  must_refuse "$d/out.log" "$incompat" \
+  must_refuse "$d/out.log" "$fatal_error$incompat" \
     "rocqchk ($mode) accepted a second registration of the int63 type" \
     "unexpected rocqchk ($mode) failure for a second registration of the int63 type" \
     "${mode_argv[@]}"
