@@ -32,12 +32,13 @@
 # at once. The dump writes only to the file it names, which nothing here
 # reads.
 #
-# The C rows hold no native cast in a root: none at all (C0), a VM cast (C1;
-# C2's reaches a key, so the cast gate sends C2 to the stock check when the
-# VM is on), one in a body with no key (C3, which falls back before any root
-# is scanned), one in a type of the named block (C4's two types are
-# syntactically equal, so nothing prints; C5's differ, so the warning prints
-# and the try is abandoned) or one in a key's value (C6). The N rows hold one
+# The C rows hold no native cast that the scan of the roots meets:
+# none at all (C0), a VM cast (C1; C2's reaches a key, so the cast
+# gate sends C2 to the stock check when the VM is on), one in a body
+# with no key (C3, which falls back before any root is scanned), one
+# in a type of the named block (C4's two types are syntactically
+# equal, so nothing prints; C5's differ, so the warning prints and the
+# try is abandoned) or one in a key's value (C6). The N rows hold one
 # in a root: the body (N1 to N4, N6), a kept section Let (N5), the statement
 # (N7), a key's extra argument (N8), a kept assumption's type, which the
 # statement holds too (N9), and a let's type annotation (N10). The S rows

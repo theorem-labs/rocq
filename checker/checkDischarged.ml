@@ -330,10 +330,10 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    each ([Native_cast]) before the try has typed anything but the named
    block ([prepare] says why), and on each of the statement under it too,
    which the try does not type (below). For the compiler raising,
-   [CheckDischargedKeys.cast_gate] carries the step: it falls back for every
-   VM cast of the body that can reach a key, so a cast the try types holds
-   no [c'] once rewritten, and the compiled conversion runs on it as on the
-   cooked one (its comment). That conversion runs only where
+   [CheckDischargedKeys.cast_gate] carries the step: it falls back, with the
+   VM on, for every VM cast of the body that can reach a key, so a cast the
+   try types holds no [c'] once rewritten, and the compiled conversion runs
+   on it as on the cooked one (its comment). That conversion runs only where
    [leq_constr_univs] does not accept the two types ([Vconv.vm_conv]), and
    two premises make the stock check run it only where the try does; neither
    is injectivity, which gives only that equal images come from equal cooked
