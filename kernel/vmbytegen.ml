@@ -963,6 +963,14 @@ let is_univ_copy (maxq,maxu) u =
   check_array maxq Sorts.Quality.var_index qs
   && check_array maxu Univ.Level.var_index us
 
+let alias_target_of_size instance_size body =
+  match kind body with
+  | Const (kn, u) when is_univ_copy instance_size u -> Some kn
+  | _ -> None
+
+let alias_target univs body =
+  alias_target_of_size (UVars.AbstractContext.size (Declareops.universes_context univs)) body
+
 let dump_bytecode_flag, dump_bytecode = CDebug.create_full ~name:"vmbytecode" ()
 
 let dump_bytecodes init code fvs =
@@ -1057,8 +1065,8 @@ let compile_constant_body ?name ?count ~fail_on_error ?(inline_limit = 0) env un
   | Def body ->
       let instance_size = UVars.AbstractContext.size (Declareops.universes_context univs) in
       let alias =
-        match kind body with
-        | Const (kn',u) when is_univ_copy instance_size u ->
+        match alias_target_of_size instance_size body with
+        | Some kn' ->
             (* we use the canonical name of the constant*)
             let con = Constant.make1 (Constant.canonical kn') in
             let kn = get_alias env con in
@@ -1067,7 +1075,7 @@ let compile_constant_body ?name ?count ~fail_on_error ?(inline_limit = 0) env un
             | Primitive _ -> None
             | _ -> Some kn
             end
-        | _ -> None in
+        | None -> None in
       match alias with
       | Some kn -> Some (BCalias kn)
       | _ ->

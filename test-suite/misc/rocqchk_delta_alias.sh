@@ -22,12 +22,35 @@ for kind in constant inductive; do
     exit 1
   fi
 
-  # Upstream's rocqchk prints a module typing error as "Module typing error"
-  # (rocq-prover/rocq#22373). 9.2's rocqchk has no printer for it and reports
-  # the exception itself, "Modops.ModuleTypingError".
-  if ! grep -Eq "Module typing error|ModuleTypingError" "$D/out.log"; then
-    echo "unexpected rocqchk failure for a forged $kind alias"
-    cat "$D/out.log"
-    exit 1
+  if [ "$kind" = constant ]; then
+    # B.x -> A.x, the alias the Include wrote, where B.x's body is false and
+    # A.x's is true: the alias check refuses the entry, naming it and the
+    # library. A build without the fork's printer raises the anomaly
+    # "Uncaught exception Modops.ModuleTypingError(_).", which holds
+    # "ModuleTypingError" but not "Module typing error"
+    # (rocqchk_forge_common.bash): a looser pattern such as
+    # "ModuleTypingError" also matches that anomaly, so this requires the
+    # whole refusal line, which only the fork's printer writes.
+    want='Fatal Error: Error: Module typing error: the entry "DeltaAlias.Attack.B.x" -> "DeltaAlias.Attack.A.x" of library "DeltaAlias.Attack": signature components for field "x" do not match: the body of definitions differs.'
+    if ! grep -Fxq -- "$want" "$D/out.log"; then
+      echo "unexpected rocqchk failure for a forged $kind alias: no line $want"
+      cat "$D/out.log"
+      exit 1
+    fi
+  else
+    # The alias B.inhabited -> A.inhabited keeps its label and its target is
+    # declared, so rocqchk compares the two blocks only after the check of
+    # B.inhabited's block (Mod_checking.check_structure_field: a comparison
+    # converts the block's terms, which are typed only then), and that
+    # check refuses first: the stored recursive-argument tree of the donor's
+    # block names B.inhabited with the canonical part B.inhabited, where
+    # the block is checked as B.inhabited with the canonical part
+    # A.inhabited (CheckInductive.RecargLabel).
+    want='Fatal Error: Error: the recursive-argument tree of "DeltaAlias.Attack.B.inhabited" (canonical part "DeltaAlias.Attack.A.inhabited") in library "DeltaAlias.Attack" names "DeltaAlias.Attack.B.inhabited" with the canonical part "DeltaAlias.Attack.B.inhabited", where the environment gives "DeltaAlias.Attack.A.inhabited".'
+    if ! grep -Fxq -- "$want" "$D/out.log"; then
+      echo "unexpected rocqchk failure for a forged $kind alias: no line $want"
+      cat "$D/out.log"
+      exit 1
+    fi
   fi
 done
