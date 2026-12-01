@@ -8,23 +8,25 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** An entry of a delta resolver, key and target: an [Equiv] hint, or a
-    module equivalence. *)
+(** An entry of a delta resolver: a key and a target for an [Equiv] hint or a
+    module equivalence, or the key alone for an [Inline] hint. *)
 type resolver_entry =
   | KnEntry of Names.KerName.t * Names.KerName.t
   | MpEntry of Names.ModPath.t * Names.ModPath.t
+  | InlineKey of Names.KerName.t
 
 (** Why [check_resolvers] refuses an entry: the stored hash of its key is not
-    its name's; its key is outside the resolver's owner and declared; its
-    key is a strict prefix of the owner; no alias check reads it, and its
-    target has another label, is declared nowhere, or, for a key at a
-    rewrite-rules field, is not a rewrite-rules field; or it is a
+    its name's; its key is outside the resolver's owner ([OutsideOwner]); its
+    key is a strict prefix of the owner ([AboveOwner]); no alias check reads
+    it, and its target has another label, is declared nowhere, or, for a key
+    at a rewrite-rules field, is not a rewrite-rules field; or it is a
     module-path entry keyed at the owner or at a module nested in it through
-    modules that are no functors, whose target is another path, which
-    nothing declares ([ModuleTargetUndeclared]). *)
+    modules that are no functors, whose target is another path, which nothing
+    declares ([ModuleTargetUndeclared]). An [Inline] key is refused only when
+    it is outside or above the owner. *)
 type unjustified_entry =
   | StoredHash
-  | DeclaredOutside
+  | OutsideOwner
   | AboveOwner
   | TargetLabel
   | TargetUndeclared

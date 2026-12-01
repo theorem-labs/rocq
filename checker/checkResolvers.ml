@@ -39,18 +39,19 @@ open Mod_declarations
     under its parameters) that are no functors.
 
     Accepted as they are: an [Equiv] entry keyed at a constant or inductive
-    field found that way, which the alias checks read; and a module-path
+    field found that way, which the alias checks read; a module-path
     entry of a path to itself, keyed at the owner, at a module found that
     way or at the path of a nested functor or module type, which renames
     nothing (coqc writes them at the path of a nested functor or module
-    type, [Modops.strengthen_and_subst_struct]).
+    type, [Modops.strengthen_and_subst_struct]); and an [Inline] hint keyed
+    below the owner, which renames nothing ([Mod_subst.kn_of_delta]).
 
     Refused whatever the target: an [Equiv] key whose stored hash is not its
-    name's (a resolver is searched by that hash); a key outside the owner
-    that some structure declares, or that is the root of a library of the
-    environment, and a module-path key at a strict prefix of the owner (a
-    resolver renames below its root only); and a resolver whose root is not
-    its owner.
+    name's (a resolver is searched by that hash); a kernel-name key, whether
+    an [Equiv] key or an [Inline] hint, outside the owner, whether or not a
+    structure declares it (the first soundness point below says why); a
+    module-path key at a strict prefix of the owner (a resolver renames below
+    its root only); and a resolver whose root is not its owner.
 
     A module-path entry [K -> V], [V] not [K], keyed at the owner or at a
     module found that way, renames the constant and inductive fields of [K]
@@ -63,12 +64,13 @@ open Mod_declarations
     point of their soundness below holds for the names it renames in those
     functors and module types.
 
-    Every other key names no constant or inductive type that the
-    environment holds under its user name, nor, for a module path, any name
-    below it: a name in the body of a nested functor or in a nested module
-    type, a label that no field of a structure has (a constructor's or a
-    later inductive type's of a block too), a path that no module is at,
-    the path of a nested functor or module type. coqc writes such entries:
+    Every other key below the owner names no constant or inductive type that
+    the environment holds under its user name, nor, for a module path, any
+    name below it: a name in the body of a nested functor or in a nested
+    module type, a label that no field of a structure has (a constructor's
+    or a later inductive type's of a block too), a path that no module is
+    at, the path of a nested functor or module type. coqc writes such
+    entries:
     [M := F A] copies the entries of [A] below [M.E] for a field [E := X] of
     [F], also at labels that the type of [X] does not declare (with [K := Q]
     in [A], the module-path entry [M.E.K -> Q], whose target has another
@@ -99,11 +101,19 @@ open Mod_declarations
       module-path key, for user name. The alias checks read the entries of
       declared names, and [Mod_subst.kn_of_delta] gives a name the target
       of a module-path entry only when the key is a prefix of the name's
-      path. A substitution gives the key no declaration later: a functor is
+      path. A key below the owner gains no declaration later: a functor is
       applied to a module only after [Subtyping.check_subtypes] has found
       in the module every field of the type of the functor's parameter
       ([Mod_checking.check_mexpr]), so that the body of the functor names
-      declared fields of the module only;
+      declared fields of the module only. A key outside the owner could
+      gain one: a later library [B] with [Module M := A.N] makes
+      [Modops.strengthen_and_subst_module_body]
+      ([subst_dom_delta_resolver]) keep an entry's key of [A.N] and move
+      the resolver's root to [B.M], so the declared [B.M.I] takes the
+      canonical part the entry's target gives it -- an inductive's identity
+      moved to a structurally equal block. rocq-stdlib V9.2.0 and r188's
+      tree hold no key outside its owner (count.ml's W5:outside and
+      W10:outside), so the walk refuses one whatever its target;
     - a term leaf that carries the key, or a name below it, is refused as a
       name that the environment does not hold ([Typeops.check_constant] and
       [Inductive.lookup_known_mind_key]);
@@ -133,10 +143,11 @@ open Mod_declarations
 type resolver_entry =
   | KnEntry of KerName.t * KerName.t
   | MpEntry of ModPath.t * ModPath.t
+  | InlineKey of KerName.t
 
 type unjustified_entry =
   | StoredHash
-  | DeclaredOutside
+  | OutsideOwner
   | AboveOwner
   | TargetLabel
   | TargetUndeclared
@@ -282,8 +293,7 @@ let check_resolvers env library mb =
       match labels_below owner key with
       | None ->
         if ModPath.subpath key owner then refuse AboveOwner
-        else if declared_path key then refuse DeclaredOutside
-        else by_target ()
+        else refuse OutsideOwner
       | Some labels ->
         match place fields labels with
         | Structure _ ->
@@ -303,9 +313,7 @@ let check_resolvers env library mb =
           | Some is_rules -> if rules && not is_rules then refuse TargetNotRules
       in
       match labels_below owner mp with
-      | None ->
-        if Option.has_some (declared_name key) then refuse DeclaredOutside
-        else by_target ~rules:false
+      | None -> refuse OutsideOwner
       | Some labels ->
         match place fields labels with
         | Structure fields ->
@@ -315,7 +323,18 @@ let check_resolvers env library mb =
            | None -> by_target ~rules:false)
         | OwnPath | Nowhere -> by_target ~rules:false
     in
-    Mod_subst.fold_delta_resolver check_mp check_kn reso ()
+    (* An [Inline] hint renames nothing ([Mod_subst.kn_of_delta]), so a key
+       below the owner keeps no reader from a declared name. A key outside
+       the owner is refused whatever declares it, as [check_kn] refuses a
+       kernel name there: coqc writes no [Inline] key outside the owner of
+       its resolver. *)
+    let check_inline key () =
+      let refuse why = refuse (Entry (InlineKey key, why)) in
+      match labels_below owner (KerName.modpath key) with
+      | None -> refuse OutsideOwner
+      | Some _ -> ()
+    in
+    Mod_subst.fold_delta_resolver check_mp check_kn check_inline reso ()
   in
   let rec visit_signature mp sign reso =
     check_resolver mp (Mod_impl.functor_result sign) reso;

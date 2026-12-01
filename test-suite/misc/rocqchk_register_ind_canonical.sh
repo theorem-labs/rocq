@@ -95,8 +95,9 @@
 # not run again for operator-control: the honest set's run of the same mode
 # checks C first, so its acceptance is C's. unknown F.B is the line
 # rocqchk prints for the refusal of a registration of an unknown
-# inductive, exactly: "Fatal Error: User error: Retroknowledge registration
-# for unknown inductive RegInd.Lib.F.B.".
+# inductive, exactly: "Fatal Error: Error: Retroknowledge registration for
+# unknown inductive "RegInd.Lib.F.B" (canonical part "RegInd.Lib.F.B"), in
+# library "RegInd.Lib".".
 #
 # Before the runs of a set, the test prints forge.ml retro of its library,
 # and "valid" when the print shows the entries above (for A1 to A4: one
@@ -280,7 +281,7 @@ classify() {
   local d3='"RegInd.Lib.B" is registered as the primitive inductive type bool, but the registration gives it the canonical name "RegInd.Lib.U", not "RegInd.Lib.B", in library "RegInd.Lib".'
   local d3_names='is registered as the primitive inductive type [^ ,]+, but the registration gives it the canonical name "[^"]+", not "[^"]+", in library "[^"]+"\.'
   local operator="is the primitive operator [^ ,]+, but its type is not the operator's"
-  local unknown_fb='Retroknowledge registration for unknown inductive RegInd.Lib.F.B.'
+  local unknown_fb='Retroknowledge registration for unknown inductive "RegInd.Lib.F.B" (canonical part "RegInd.Lib.F.B"), in library "RegInd.Lib".'
   local unknown='Retroknowledge registration for unknown inductive'
   local register_ind='A universe monomorphic inductive type is expected|A non mutual inductive is expected|A non-private inductive type is expected|An inductive type with [0-9]+ parameters is expected|an inductive type with [0-9]+ constructors is expected|th constructor does not have the expected (name|type)|the constructor does not have the expected type'
   local inconsistent='Inconsistent primitive registration for inductive'
@@ -292,7 +293,7 @@ classify() {
     row=d3-names check="checker/mod_checking.ml, refuse_ind_registration (from check_module)"
   elif [[ $t =~ $operator ]]; then
     row=operator check="checker/mod_checking.ml, check_primitive_operator"
-  elif [ "$t" = "Fatal Error: User error: $unknown_fb" ]; then
+  elif [ "$t" = "Fatal Error: Error: $unknown_fb" ]; then
     row=unknown-fb check="checker/mod_checking.ml, check_module"
   elif [[ $t =~ $unknown ]]; then
     row=void check="checker/mod_checking.ml, check_module"
@@ -515,10 +516,47 @@ runs operator-control operator-control ClientU operator honest/client
 valid forged-functor forged-functor "$fb" "$int_type"
 runs forged-functor forged-functor "" unknown
 
+# Two forged second registrations of B that rocqchk refuses by naming the
+# library, outside the 30-run table above. ind-prim adds a Register_ind of B
+# with another primitive, which get_retroknowlege's check_prm refuses
+# (Mod_checking.InconsistentPrimitiveRegistration). ind-index adds one with
+# another packet index, which Safe_checking.import refuses through
+# Primred.check_same_inds (Primred.IncompatibleDeclarations). Each refusal is
+# an exact fatal line that starts "Error: ", which a grader reads as a
+# refusal, in both modes.
+inconsistent_line='Fatal Error: Error: Inconsistent primitive registration for inductive "RegInd.Lib.B" (canonical part "RegInd.Lib.B"), in library "RegInd.Lib".'
+incompat_line='Fatal Error: Error: the registration of the primitive inductive type bool gives it "RegInd.Lib.B" (canonical part "RegInd.Lib.B") (packet 1), not "RegInd.Lib.B" (canonical part "RegInd.Lib.B") (packet 0), in library "RegInd.Lib".'
+conflict_fail=0
+conflict_runs=0
+conflict() {
+  local dir=$1 want=$2 mode
+  for mode in grader default; do
+    conflict_runs=$((conflict_runs + 1))
+    mode_args "$mode" "$d/$dir" RegInd
+    if timeout 300 "$BIN"rocqchk "${mode_argv[@]}" > "$d/out.log" 2>&1; then
+      echo "conflict $dir ($mode): accepted, not as expected"
+      conflict_fail=$((conflict_fail + 1))
+    elif grep -Fxq -- "$want" "$d/out.log"; then
+      echo "conflict $dir ($mode): refused: $want"
+    else
+      echo "conflict $dir ($mode): refused with another error:"
+      scrub < "$d/out.log" | sed 's/^/  /'
+      conflict_fail=$((conflict_fail + 1))
+    fi
+  done
+}
+mkdir "$d/inconsistent" "$d/incompat"
+forge ind-prim "$d/honest/Lib.vo" "$d/inconsistent/Lib.vo" RegInd.Lib.B carry
+conflict inconsistent "$inconsistent_line"
+forge ind-index "$d/honest/Lib.vo" "$d/incompat/Lib.vo" RegInd.Lib.B 1
+conflict incompat "$incompat_line"
+
 total=$((a + u + v + dropped))
 if [ "$total" != 30 ]; then echo "the test counted $total runs, not 30"; fi
 echo "ran $total runs: $a as the table says, $u not as the table says, $v void, $dropped dropped"
-if [ "$total" = 30 ] && [ "$dropped" = 0 ] && [ "$all_valid" = 1 ] && [ "$u" = 0 ] && [ "$v" = 0 ]; then
+echo "conflict registrations: $conflict_fail of $conflict_runs runs not as expected"
+if [ "$total" = 30 ] && [ "$dropped" = 0 ] && [ "$all_valid" = 1 ] && [ "$u" = 0 ] && [ "$v" = 0 ] \
+   && [ "$conflict_fail" = 0 ]; then
   exit 0
 fi
 exit 1

@@ -1,6 +1,6 @@
 (* misc/rocqchk_name_parts.sh, row A6-register-own: the honest library,
    compiled with -noinit, so that no other library registers bool; the
-   shape of misc/rocqchk-register-ind-canonical/label/Lib.v (BET-1505). It
+   shape of misc/rocqchk-register-ind-canonical/label/Lib.v. It
    registers its own B as the primitive bool. The forged library stores
    that registration with the canonical part of N.B, which has the label B
    too and whose second constructor takes a proof of False. names names B

@@ -18,15 +18,13 @@
 # directory; it does not export a rocqchk command, so rocqchk is spelled
 # "$BIN"rocqchk. The forgers share misc/rocqchk_forge_lib.ml the same way.
 
-# The refusal the forgeries expect. Upstream's rocqchk prints a module typing
-# error as "Module typing error" (rocq-prover/rocq#22373); this fork's prints it
-# as "Error: Module typing error: ..." (checker/moduleRefusal.ml, through
-# Coqchk_main.explain_exn), which the substring "Module typing error" matches.
-# Upstream's printer (7084bb54f9) is not an ancestor of 9d6526bb, so a build
-# without the fork's printer does not print that wording: it reports
-# Anomaly "Uncaught exception Modops.ModuleTypingError(_)." instead. So such an
-# anomaly, or any "Uncaught exception" that names Modops.ModuleTypingError, is a
-# regression this pattern no longer accepts.
+# The refusal the forgeries expect. rocqchk prints a module typing error as
+# "Error: Module typing error: ..." (checker/moduleRefusal.ml, through
+# Coqchk_main.explain_exn), which the substring "Module typing error"
+# matches. A build without the fork's printer does not print that wording:
+# it reports Anomaly "Uncaught exception Modops.ModuleTypingError(_)."
+# instead. So such an anomaly, or any "Uncaught exception" that names
+# Modops.ModuleTypingError, is a regression this pattern does not accept.
 typing_error="Module typing error"
 
 # must_accept <log> <message> <rocqchk argument>...: rocqchk, with its output

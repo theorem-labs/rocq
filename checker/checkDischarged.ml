@@ -101,18 +101,13 @@ module NamedDecl = Context.Named.Declaration
     whole cooked body with one [HConstr.of_constr] ([Typeops.infer]). That
     [of_constr] gives a [Const], [Ind] or [Construct] leaf the earlier
     entry of its hash that [HConstr.eq_leaf] identifies with it
-    ([HConstr.nonrel_leaf]). At 07e45e36 [eq_leaf] compared the user name
-    and the universe instance, so a later leaf of the same user name and
-    another canonical name was typed as the earlier one; it now
-    compares the canonical name too, so each leaf is typed as it is. This
+    ([HConstr.nonrel_leaf]). [eq_leaf] compares both name parts and the
+    universe instance, so each leaf is typed as it is. This
     check types the named block ([Typeops.infer_type] in [prepare]), each
     key [c xs] ([find_keys]) and the rewritten body, each with an
     [of_constr] of its own, and compares the domains of the named block
-    with the statement, and binds the keys, with the terms as they are. At
-    07e45e36 a .vo file could make these differ from what the stock check
-    typed: a variable of the named block whose domain holds a constant with
-    the user name of a constant in the domain of an earlier variable, and
-    another canonical name. So the leaf gate ([leaf_gate]), once
+    with the statement, and binds the keys, with the terms as they are. The
+    leaf gate ([leaf_gate]), once
     [find_keys] has passed the chain gate (a body with no chain pays
     nothing for it), falls back unless, among the leaves of the cooked body
     (the named block included), of the statement, and of the declarations
@@ -134,83 +129,75 @@ module NamedDecl = Context.Named.Declaration
     [HConstr.eq_leaf] identifies but [Constr.equal] does not, the stock
     check's single [of_constr] and the typing of the pieces see the same
     terms. [eq_leaf] identifies no such pair, so the claim
-    holds of every term. Why, at 07e45e36 (the line numbers below are at
-    07e45e36; the current code changes [eq_leaf], above, and the lookup of a
-    [Case]'s inductive in [of_constr_aux],
-    [Inductive.lookup_known_mind_specif], which raises
-    [Type_errors.NameError] where [lookup_mind_specif] raised an anomaly or
-    a user error, and changes no term):
-    - Where [of_constr] enters a term that is not a subterm of the body
-      (git grep -n at 07e45e36 over kernel/hConstr.ml and
-      kernel/typeops.ml for globals, lookup_, expand_, push_, hcons and
-      HConstr.): only at a [Case], where [of_constr_aux] builds the
-      contexts of the return clause and of the branches from the
-      inductive's declaration in the environment ([lookup_mind_specif],
-      [expand_arity], with [mkIndU] of the case info's inductive, and
-      [expand_branch_contexts], kernel/hConstr.ml:477-489, pushed with
-      [of_constr] at :527-532). The gate reads those declarations. [Fix]
-      and [CoFix] push their own types ([push_rec], :279-285, 501-512),
-      [Proj] only hashconses its name (:513-516), primitive integers,
-      floats and strings are leaves (:517-519), and an [Array] holds only
-      subterms and an instance (:520-525); instances are hashconsed
-      exactly (:467-475, 491, 521), [push_assum], [push_letin] and
-      [push_unknown_rel] (:263-305, 544) only number binders by entries
-      already made, and typing builds
-      the inductive of a match from its case info outside the table
-      ([of_kind_nohashcons], kernel/typeops.ml:757).
-    - [of_constr] (kernel/hConstr.ml:406-428) changes a term only where it
-      replaces a node by an earlier entry of its table. A leaf goes by
-      [nonrel_leaf] above. [eq_leaf] identifies two [Var]s by [Id.equal],
-      which leaves nothing to change, and two [Const]s (or [Ind]s, or
-      [Construct]s) when their user names are equal and their instances
-      are [UVars.Instance.equal] (kernel/uVars.ml:193-195), which compares
-      levels by their hash and their data (kernel/univ.ml:137-138), so the
-      instance never changes. [Constr.equal] compares the canonical names
-      and the instances (kernel/constr.ml:922-927), so a pair that
-      [eq_leaf] identifies and [Constr.equal] does not is one of the same
-      user name and another canonical name. The gate refuses every such
-      pair whatever their instances, and more: two names of the same
-      structure whose stored hashes differ, which [of_constr] never
-      compares, as it looks a leaf up by the hash of its user name
-      (:326-328, 403). Without such a pair the earlier entry has the same
-      user name, the same canonical name (their stored hashes included) and
-      the same instance: it is the same leaf.
-    - Any other node goes by [raw_equal] (:94-96, called at :420-421): the
-      same binder uid for a [Rel], and [Constr.hasheq_kind]
-      (kernel/constr.ml:1150-1190) on its kind, whose subterms are earlier
+    holds of every term. Why:
+    - [of_constr] enters a term that is not a subterm of the body only at
+      a [Case], where [of_constr_aux] builds the contexts of the return
+      clause and of the branches from the inductive's declaration in the
+      environment ([Inductive.lookup_known_mind_specif],
+      [Inductive.expand_arity] of the case info's inductive, and
+      [Inductive.expand_branch_contexts]), and pushes those contexts with
+      [of_constr]. The gate reads those declarations. [Fix] and [CoFix]
+      push their own types, [Proj] only hashconses its name, primitive
+      integers, floats and strings are leaves, and an [Array] holds only
+      subterms and an instance; instances are hashconsed exactly,
+      [push_assum], [push_letin] and [push_unknown_rel] only number binders
+      by entries already made, and typing builds the inductive of a match
+      from its case info outside the table ([HConstr.of_kind_nohashcons]).
+    - [of_constr] changes a term only where it replaces a node by an
+      earlier entry of its table. A leaf goes by [nonrel_leaf], which looks
+      it up by the hash of its user name ([hash_kind]) and keeps the entry
+      that [eq_leaf] identifies with it. [eq_leaf] identifies two [Var]s by
+      [Id.equal], and two [Const]s (or [Ind]s, or [Construct]s) when both
+      parts of their names are equal ([Constant.UserOrd.equal] and
+      [Constant.CanOrd.equal], through [KerName.equal]) and their instances
+      are [UVars.Instance.equal]. [KerName.equal] returns false for two names
+      whose stored hashes are both non-negative and differ, and otherwise
+      compares the structure, the label and the module path, alone
+      (kernel/names.ml); so the entry [eq_leaf] identifies has the same user
+      and canonical structure and the same instance as the leaf, and the
+      replacement changes no term, except where one of two stored hashes, of
+      the user or of the canonical part, is negative: then the leaf takes the
+      earlier entry's stored hash (the environment's maps, [Cmap_env] and
+      [Mindmap_env], bucket a name by the stored hash of its user part), and
+      the gate falls back on that pair ([same_name] on both parts, below).
+      [Constr.equal] compares the canonical parts of a name only, so every
+      pair [eq_leaf] identifies [Constr.equal] identifies too. The pairs
+      [eq_leaf] keeps apart that [Constr.equal] would merge are two names
+      with one canonical structure but different user parts ([B.x] and [A.x]
+      of canonical [A.x], as an [Include] writes them), told apart by the
+      user part, and two names of one structure whose stored hashes are both
+      non-negative and differ, told apart by [KerName.equal]'s hash; keeping
+      either pair apart only shares less. The gate falls back on a body whose
+      leaves hold one user name by structure that is not the same by
+      structure and stored hash ([same_name]), or one user name with two
+      canonical names, so that this check and the stock check (which compares
+      each leaf's canonical name with the one the environment gives its user
+      name) treat such names alike.
+    - Any other node goes by [raw_equal]: the same binder uid for a [Rel],
+      and [Constr.hasheq_kind] on its kind, whose subterms are earlier
       entries compared physically and whose other data [of_constr_aux]
-      (:430-525) first hashconses in global tables whose equality is
-      exact: names compare their user and their canonical parts
-      (kernel/names.ml:579-584, 720-742, 866-867, 929-930), a case info
-      its inductive, parameters, constructor arities and style
-      (kernel/constr.ml:1333-1338: every field that typing reads), a binder
-      annotation its name and relevance (:1345-1355), an instance its
-      levels (kernel/uVars.ml:126-128); sorts and identifiers are
-      hashconsed as they are, and the relevance of a [Proj] or of a
-      [Case]'s return clause is compared physically, unshared, which only
-      shares less. An integer is compared physically (it is unboxed), a
-      string by [Pstring.equal], and a float by [Float64.equal], which
-      identifies every NaN (kernel/float64_common.ml:125-127); so does
-      everything else in the kernel (git grep -n at 07e45e36 over kernel/
-      for Float64.sign, bits_of_float, Float64.to_float and
-      Float64.to_string finds only the three printers, kernel/constr.ml:1633,
-      genlambda.ml:168 and vmvalues.ml:163, which print every NaN as "nan",
-      float64_common.ml:26-27, 36): [Float64.to_float] maps every NaN to
-      [nan] (float64_common.ml:46, float64.mli:39-41), [classify] has one
-      NaN class (float64_common.ml:90), and [total_compare] treats NaNs as
-      equal (:136-140). So a NaN shared with another changes no step. A
-      [Rel] keeps its index; its uid names its binder by the binder's type,
-      or value and type ([push_assum], [push_letin],
-      kernel/hConstr.ml:268-305), and changes
-      no term. So such a node is replaced by one built from the same
-      entries with the same data: the same term.
+      first hashconses in global tables whose equality is exact: names
+      compare their user and their canonical parts, a case info its
+      inductive, parameters, constructor arities and style (every field
+      that typing reads), a binder annotation its name and relevance, an
+      instance its levels; sorts and identifiers are hashconsed as they
+      are, and the relevance of a [Proj] or of a [Case]'s return clause is
+      compared physically, unshared, which only shares less. An integer is
+      compared physically (it is unboxed), a string by [Pstring.equal], and
+      a float by [Float64.equal], which identifies every NaN: the kernel
+      computes with floats through [Float64], which maps every NaN to one
+      value ([Float64.to_float]), has one NaN class ([classify]) and orders
+      NaNs as equal ([total_compare]). So a NaN shared with another changes
+      no step. A [Rel] keeps its index; its uid names its binder by the
+      binder's type, or value and type ([push_assum], [push_letin]), and
+      changes no term. So such a node is replaced by one built from the
+      same entries with the same data: the same term.
     - [Typeops.execute] keeps the type of each node of more than one
-      occurrence in a table (kernel/typeops.ml:659-667) made for each call
-      (:888-889) and keyed by those entries ([HConstr.Tbl.find_opt] with
-      [equal], kernel/hConstr.ml:84-86, 196-202): it gives an entry the
-      type that typing it computes, that of the same term in the same
-      binders. No two calls share it, so neither do the stock check and
-      this one, nor the pieces.
+      occurrence in a table made for each call and keyed by those entries
+      ([HConstr.Tbl.find_opt] with [equal]): it gives an entry the type
+      that typing it computes, that of the same term in the same binders.
+      No two calls share it, so neither do the stock check and this one,
+      nor the pieces.
     So each [of_constr], the stock check's of the cooked body and this
     check's of the named block, of each [c xs] and of the rewritten body
     (whose other leaves are the variables of the named block, compared by
@@ -220,11 +207,8 @@ module NamedDecl = Context.Named.Declaration
 
     The keys' constants live in a module path that holds 16 bytes of
     /dev/urandom, read once per process ([key_path]); without them, every
-    body takes the stock check. A .vo file can name any module path. At
-    07e45e36 the stock check accepted a term with a constant of the user
-    name of an existing constant and any canonical name where an earlier
-    leaf of that user name stood for it in its [of_constr]; it now
-    compares the canonical name of every leaf with the one that
+    body takes the stock check. A .vo file can name any module path. The
+    stock check compares the canonical name of every leaf with the one that
     the environment gives its user name, and the environment's canonical
     names come from the delta resolvers of .vo files. Such a name in
     the body of a global constant, which this check does not read, can
@@ -825,8 +809,8 @@ let key_constant path j =
    [Inductive.lookup_mind_specif] finds it, and spends one node of
    [budget] for each node it enters; past it, it falls back. It reads more
    of a declaration than [HConstr.of_constr] enters, which reads only the
-   parameters and the matched packet's arity and constructor contexts
-   (kernel/environ.ml:293-315 at 07e45e36): every packet of the mutual
+   parameters and the matched packet's arity and constructor contexts:
+   every packet of the mutual
    block, and each constructor's conclusion besides its context. Reading
    more can only make it fall back more often. A float leaf is entered
    and spent as a [Const], [Ind] or [Construct] is (an integer or a string

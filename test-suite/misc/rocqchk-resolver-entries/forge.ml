@@ -21,6 +21,9 @@
      forge.ml add-mp IN.vo OUT.vo RESOLVER KEY TARGET
      forge.ml set-mp IN.vo OUT.vo RESOLVER KEY TARGET
          the same for a module-path entry;
+     forge.ml add-inline IN.vo OUT.vo RESOLVER KEY
+         an Inline (0, None) hint keyed at KEY that RESOLVER does not hold;
+         it renames nothing but is a key of the resolver like any other;
      forge.ml root IN.vo OUT.vo RESOLVER ROOT
          RESOLVER's root becomes ROOT;
      forge.ml alias IN.vo OUT.vo MODULE TARGET
@@ -39,6 +42,15 @@
          declaration DECL becomes (fun x : T => x x) (fun x : T => x x),
          Omega: a term that is not typed, and whose reduction does not end.
          WHERE must hold a term.
+     forge.ml setpos IN.vo OUT.vo DECL
+         the inductive DECL (decl_of_string) gets the stored typing flag
+         check_positive set to true, so rocqchk runs positivity on its
+         stored block.
+     forge.ml recarg IN.vo OUT.vo DECL USER CANONICAL
+         each self-reference to the inductive USER in the stored
+         recursive-argument tree of the inductive DECL (decl_of_string) gets
+         the canonical part CANONICAL, so the tree names USER with that
+         canonical part.
 
    RESOLVER is root (the library root module's), mod:PATH (the module,
    functor or module type at PATH, a dotted path from the library's root
@@ -141,6 +153,16 @@ let kn_entry ~must_exist ?(offset = 0) addr key target disk =
       add_equiv reso key target)
     disk
 
+let inline_entry addr key disk =
+  let key = kn_of disk key in
+  edit_resolver addr
+    (fun reso ->
+      (match hmap_find key (field reso 2) with
+       | Some _ -> fail "%s already has an entry %s" addr (kn_s key)
+       | None -> say "forging: the resolver %s gets the Inline hint %s" addr (kn_s key));
+      add_inline reso key)
+    disk
+
 let mp_entry ~must_exist addr key target disk =
   let key = mp_of disk key and target = mp_of disk target in
   edit_resolver addr
@@ -237,6 +259,57 @@ let omega_decl ~src ~dst decl where =
     terms;
   edit_decl ~src ~dst d where (fun _ t -> omega t)
 
+(* Set the stored [check_positive] flag of the inductive [decl] to true.
+   [mind_typing_flags] is field 12 of the mutual_inductive_body
+   (checker/values.ml v_ind_pack), and [check_positive] is field 1 of the
+   typing_flags (kernel/declarations.mli, v_typing_flags: 0 check_guarded,
+   1 check_positive). A library compiled with positivity checking off stores
+   [false]; with it set to [true], rocqchk runs positivity on the stored
+   block. *)
+let set_positive ~src ~dst decl =
+  let steps, name = decl_of_string decl in
+  rewrite_vo ~src ~dst
+    [ ("library", in_struc steps (ind_edit name (upd 12 (upd 1 (fun _ -> Obj.repr true))))) ];
+  say "forging: %s: mind_typing_flags check_positive set to true" decl
+
+(* Relabel the stored recursive-argument tree of the inductive [decl] (its
+   first packet's [mind_recargs], field 13 of the one_inductive_body): each
+   self-reference to the inductive [user] (a [Mrec (RecArgInd)] whose mutual
+   inductive has the user name [user]) gets the canonical part [canonical],
+   so that the block's stored tree names [user] with the canonical part
+   [canonical]. A library compiled by rocq compile stores the user part for
+   both; with the canonical part set to the alias's,
+   [CheckInductive.check_recarg_labels] accepts the tree, and only the
+   inductive alias comparison refuses the block. The value layouts
+   (checker/values.ml): wf_paths tag 0 Rtree.Param [int; int], tag 1
+   Rtree.Node [recarg; wfp array array], tag 2 Rtree.Rec [int; wfp array];
+   recarg Norec the integer 0, Mrec tag 0 [recarg_type]; recarg_type
+   RecArgInd tag 0 [inductive], RecArgPrim tag 1 [constant]; an inductive
+   being [mutual inductive; index]. *)
+let relabel_recarg decl user canonical disk =
+  let steps, name = decl_of_string decl in
+  let user = kn_of disk user and canonical = kn_of disk canonical in
+  let relabel_name m =
+    let u, _ = halves "a recursive-argument label" m in
+    if kn_equal u user then name_of user canonical else m
+  in
+  let relabel_type rt =
+    if is_block rt && tag rt = 0 then upd 0 (upd 0 relabel_name) rt else rt
+  in
+  let relabel_arg r = if is_block r && tag r = 0 then upd 0 relabel_type r else r in
+  let rec relabel_wfp wfp =
+    if not (is_block wfp) then wfp
+    else match tag wfp with
+      | 0 -> wfp
+      | 1 -> upd 1 (map_array (map_array relabel_wfp)) (upd 0 relabel_arg wfp)
+      | 2 -> upd 1 (map_array relabel_wfp) wfp
+      | t -> fail "wf_paths tag %d" t
+  in
+  let disk = in_struc steps (packet0_edit name (upd 13 relabel_wfp)) disk in
+  say "forging: %s: recursive-argument labels of %s relabelled to canonical %s"
+    decl (rocq_kn_to_string user) (rocq_kn_to_string canonical);
+  disk
+
 let () =
   let forge src dst edit = rewrite_vo ~src ~dst [ ("library", edit) ] in
   match List.tl (Array.to_list Sys.argv) with
@@ -246,17 +319,23 @@ let () =
   | [ "set-kn"; src; dst; addr; key; target ] -> forge src dst (kn_entry ~must_exist:true addr key target)
   | [ "add-mp"; src; dst; addr; key; target ] -> forge src dst (mp_entry ~must_exist:false addr key target)
   | [ "set-mp"; src; dst; addr; key; target ] -> forge src dst (mp_entry ~must_exist:true addr key target)
+  | [ "add-inline"; src; dst; addr; key ] -> forge src dst (inline_entry addr key)
   | [ "root"; src; dst; addr; root ] -> forge src dst (set_root addr root)
   | [ "alias"; src; dst; path; target ] -> forge src dst (alias path target)
   | [ "apply"; src; dst; path; arg ] -> forge src dst (apply path arg)
   | [ "leaf"; src; dst; decl; where; kind; label; n; user; canonical ] ->
     leaf ~src ~dst decl where kind label (int_of_string n) user canonical
   | [ "omega"; src; dst; decl; where ] -> omega_decl ~src ~dst decl where
+  | [ "setpos"; src; dst; decl ] -> set_positive ~src ~dst decl
+  | [ "recarg"; src; dst; decl; user; canonical ] ->
+    forge src dst (relabel_recarg decl user canonical)
   | _ ->
     prerr_endline
       "usage: forge.ml add-kn|set-kn|add-mp|set-mp IN.vo OUT.vo RESOLVER KEY TARGET [HASH-OFFSET]\n\
       \       | root IN.vo OUT.vo RESOLVER ROOT | alias IN.vo OUT.vo MODULE TARGET\n\
       \       | apply IN.vo OUT.vo MODULE ARGUMENT\n\
       \       | leaf IN.vo OUT.vo DECL WHERE KIND LABEL N USER CANONICAL\n\
-      \       | omega IN.vo OUT.vo DECL WHERE";
+      \       | omega IN.vo OUT.vo DECL WHERE | setpos IN.vo OUT.vo DECL\n\
+      \       | add-inline IN.vo OUT.vo RESOLVER KEY\n\
+      \       | recarg IN.vo OUT.vo DECL USER CANONICAL";
     exit 2

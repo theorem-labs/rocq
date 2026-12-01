@@ -59,15 +59,25 @@
        a fresh copy of that one action, with the mutual inductive Dual (its
        user half, CANONICAL) and the same index and primitive, goes just
        before it (first) or just after it (last) in the stored list.
+     forge.ml ind-prim LIB.vo OUT.vo USER PRIM
+       a fresh copy of that one action, with the same inductive but the
+       primitive PRIM (bool, carry, ...), goes just after it: two entries of
+       the user name USER with different primitives.
+     forge.ml ind-index LIB.vo OUT.vo USER INDEX
+       a fresh copy of that one action, with the same primitive but the
+       inductive's index set to INDEX, goes just after it: two entries of the
+       same primitive with different inductives.
      USER, NEWUSER and CANONICAL are full names, such as RegInd.Lib.B.
      NEWUSER is the user half, and CANONICAL the canonical half, of an
      inductive that a constant of the library names, in its type or its
      body, in a module, a module type or a functor body too
      (struc_constants); its kernel name, hash included, is taken from
-     there. ind-canonical, ind-name and ind-repeat write nothing and exit 1
-     when no stored Register_ind, or more than one, has the user half USER,
-     or when no constant of the library names an inductive with the user
-     half NEWUSER or the canonical half CANONICAL.
+     there. Every command that copies a Register_ind -- ind-canonical,
+     ind-name, ind-repeat, ind-prim and ind-index -- writes nothing and
+     exits 1 when no stored Register_ind, or more than one, has the user
+     half USER; ind-canonical, ind-name and ind-repeat also do when no
+     constant of the library names an inductive with the user half NEWUSER
+     or the canonical half CANONICAL.
 
    misc/rocqchk_repeated_label.sh runs int0 and register too,
    misc/rocqchk_register_ind_canonical.sh runs retro, ind-canonical,
@@ -196,8 +206,9 @@ let find_ind_half what half disk name =
 let with_names a user can =
   block 0 [| field a 0; block 0 [| dual user can; field (field a 1) 1 |] |]
 
-(* Where ind-canonical, ind-name and ind-repeat put the fresh action: in
-   place of the action it copies, or just before it, or just after it. *)
+(* Where a copying command puts the fresh action: in place of the action it
+   copies, or just before it, or just after it. ind-canonical and ind-name
+   use Replace, ind-repeat Before or After, and ind-prim and ind-index After. *)
 type placement = Replace | Before | After
 
 (* [l] with [fresh] put as [placement] says at the cell that holds [a]; only
@@ -237,6 +248,37 @@ let ind_action ?new_user placement user canonical disk =
   in
   with_retro (place a fresh placement retro) disk
 
+(* The enum of a primitive inductive type name (prim_ind_names, the order of
+   checker/values.ml v_prim_ind). *)
+let prim_ind_index name =
+  let rec go i =
+    if i >= Array.length prim_ind_names then refuse "no primitive inductive type %s" name
+    else if prim_ind_names.(i) = name then i else go (i + 1)
+  in
+  go 0
+
+(* forge.ml ind-prim: a fresh copy of the one stored Register_ind of [user],
+   with the same inductive but the primitive [prim] (another one, so that
+   get_retroknowlege's check_prm refuses two entries of the same user name
+   with different primitives), just after it. *)
+let ind_prim prim user disk =
+  let retro = retro_of disk in
+  let a = find_ind_action retro user in
+  let fresh = block 0 [| Obj.repr (prim_ind_index prim); field a 1 |] in
+  say "forging: a copy of the Register_ind of %s, with the primitive %s, goes just after it" user prim;
+  with_retro (place a fresh After retro) disk
+
+(* forge.ml ind-index: a fresh copy of the one stored Register_ind of [user],
+   with the same primitive but the index [index] (another one, so that
+   Primred.check_same_inds refuses two entries of the same primitive with
+   different inductives), just after it. *)
+let ind_index index user disk =
+  let retro = retro_of disk in
+  let a = find_ind_action retro user in
+  let fresh = block 0 [| field a 0; upd 1 (fun _ -> Obj.repr index) (field a 1) |] in
+  say "forging: a copy of the Register_ind of %s, with the index %d, goes just after it" user index;
+  with_retro (place a fresh After retro) disk
+
 let () =
   match List.tl (Array.to_list Sys.argv) with
   | [ "int0"; src; dst; label ] -> rewrite_vo ~src ~dst [ "library", int0 label ]
@@ -252,6 +294,10 @@ let () =
   | [ "ind-repeat"; src; dst; user; canonical; ("first" | "last" as where) ] ->
     let placement = if where = "first" then Before else After in
     rewrite_vo ~src ~dst [ "library", ind_action placement user canonical ]
+  | [ "ind-prim"; src; dst; user; prim ] ->
+    rewrite_vo ~src ~dst [ "library", ind_prim prim user ]
+  | [ "ind-index"; src; dst; user; index ] ->
+    rewrite_vo ~src ~dst [ "library", ind_index (int_of_string index) user ]
   | _ ->
     prerr_endline
       "usage: ocaml forge.ml int0 LIB.vo OUT.vo LABEL\n\
@@ -260,5 +306,6 @@ let () =
       \       | retro LIB.vo\n\
       \       | ind-canonical LIB.vo OUT.vo USER CANONICAL\n\
       \       | ind-name LIB.vo OUT.vo USER NEWUSER CANONICAL\n\
-      \       | ind-repeat LIB.vo OUT.vo USER CANONICAL first|last";
+      \       | ind-repeat LIB.vo OUT.vo USER CANONICAL first|last\n\
+      \       | ind-prim LIB.vo OUT.vo USER PRIM | ind-index LIB.vo OUT.vo USER INDEX";
     exit 2
