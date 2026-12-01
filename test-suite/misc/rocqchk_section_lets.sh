@@ -11,10 +11,9 @@
 # design lists 11
 # conditions, each with a pair: A, an honest file that rocqchk accepts, and
 # R, a forged file that it refuses. This test holds those pairs, so it
-# passed on the checker without the binding (with
-# ROCQCHK_SECTION_LETS_NO_TRACE set, see below), before the refusals of R3d
-# and R12 to R15 changed (see the end of this header), and must
-# pass on the checker with it.
+# passes on the checker without the binding (with
+# ROCQCHK_SECTION_LETS_NO_TRACE set, see below) and must pass on the
+# checker with it.
 #
 # An R fails here if the check with the bindings accepts it. An A cannot
 # fail by a refusal of that check, since the check without the bindings
@@ -59,8 +58,8 @@
 # without the binding prints, in modes of mode_args
 # (misc/rocqchk_forge_common.bash): as a grader runs rocqchk and with the
 # default options, with ROCQCHK_COOK_CROSS_CHECK set. Where the verdict of
-# rocqchk without the binding rested on the leaf sharing of its typing
-# (kernel/hConstr.ml: eq_leaf, which the head's checker fixes), the test checks
+# rocqchk without the binding rests on the leaf sharing of its typing
+# (kernel/hConstr.ml: eq_leaf), the test checks
 # the path, not only the verdict: with ROCQCHK_DISCHARGED_TRACE set, the
 # checker prints which check decided each opaque proof
 # (checker/checkDischarged.mli), and check_path asserts that the A takes
@@ -100,15 +99,11 @@
 #      after the first c n, is named d by its user name:
 #      IllFormedConstant. A binding keyed by the canonical name would bind
 #      it with the first c n, and the body it checks would no longer hold
-#      it. The forged c comes before every d: at 07e45e36 rocqchk's typing
-#      shared a constant with an earlier one of the same user name
-#      (kernel/hConstr.ml, eq_leaf), so a forged c after a d was typed as
-#      that d, whose value is c's, and 07e45e36 accepts such a file. R3d
-#      ("user", constant 3) is that file: the c of A3m's @eq_refl nat c,
-#      after the d of d = d, named d. Its verdict is that of rocqchk without
-#      the binding, which the head's checker makes a refusal: IllFormedConstant, with
-#      the occurrence's names. The test checks that the stock check decides
-#      A3m in R3c and R3d (check_path), where it checks A3m with the
+#      it. The forged c comes before every d. R3d ("user", constant 3): the
+#      c of A3m's @eq_refl nat c, after the d of d = d, named d. Its verdict
+#      is that of rocqchk without the binding, a refusal (IllFormedConstant,
+#      with the occurrence's names). The test checks that the stock check
+#      decides A3m in R3c and R3d (check_path), where it checks A3m with the
 #      bindings in Good.
 #  (4, 7, 10) AB: SProp variables P, p, q with c : P := p, a := n,
 #      b := S n (Good) or n (Bad), f k := k + n. A4 : sbox P c = sbox P q,
@@ -176,47 +171,40 @@
 #      k2 : bool := andb k0 k0, and L : True, using every variable, proved
 #      with let _ : k2 = k2 := eq_refl; L binds k2 b and k0 b. R12 ("ctx"):
 #      in L's cooking information, the C of b's type is named D by its user
-#      name. At 07e45e36 rocqchk's typing of the cooked body shared that
-#      constant with the D of a's type, before it, and refused k2 b with
-#      b : D (CantApplyBadType). At the head, the typing of L's named
-#      block, which the check with the bindings types first, refuses b's
-#      type (IllFormedConstant, with the occurrence's names), and the check
-#      falls back to the stock check without the leaf gate, which refuses it
-#      so too (check_path: stock). A check that typed the named block apart
-#      and then read b's type as it is, where conversion compares canonical
-#      names, would accept R12, as eb190005 does. Two runs of rocqchk on
-#      Good, and two on R12, with the trace and without, print the same
-#      bytes, none of them the random module path of the keys' constants
-#      (same_output).
+#      name. The typing of L's named block, which the check with the
+#      bindings types first, refuses b's type (IllFormedConstant, with the
+#      occurrence's names), and the check falls back to the stock check
+#      without the leaf gate, which refuses it so too (check_path: stock). A
+#      check that typed the named block apart and then read b's type as it
+#      is, where conversion compares canonical names, would accept R12. Two
+#      runs of rocqchk on Good, and two on R12, with the trace and without,
+#      print the same bytes, none of them the random module path of the
+#      keys' constants (same_output).
 #  (13) C13: W : nat := 7 before the section, n and the chain, and
 #      L : W = W -> k2 = k2, which binds k2 n and k0 n. R13 ("stmt"): the
 #      second k2 n of L's statement is W with the canonical name
 #      rocqchk_discharged_keys.key_1, which eb190005 gave the constant of
-#      k2 n, and which it so compared with that constant as equal. At
-#      07e45e36 rocqchk's typing of the statement shared it with the first
-#      W, and the stock check of L compared k2 n with it, by unfolding:
-#      ActualType. At the head, the typing of L's statement, before L's
-#      proof is checked, refuses it (IllFormedConstant, with the
-#      occurrence's names), so no check of L's proof runs and prints a trace
-#      line. The keys' constants now live in a random module path.
+#      k2 n, and which it so compared with that constant as equal. The
+#      typing of L's statement, before L's proof is checked, refuses it
+#      (IllFormedConstant, with the occurrence's names), so no check of L's
+#      proof runs and prints a trace line. The keys' constants live in a
+#      random module path.
 #  (14) C14: C12 with D only in the constructor type of an inductive,
 #      Inductive box : Type := mk : D -> box, and a : forall x : box,
 #      match x with mk _ => True end; dsrc : D only gives the forger D's
-#      name. R14 ("ctx"): b's type C named D. At 07e45e36 rocqchk's typing
-#      of the cooked body entered the constructor's D in its table at the
-#      match (kernel/hConstr.ml: of_constr_aux of Case,
-#      expand_branch_contexts), and refused as for R12; at the head it is
-#      refused as R12 is, and the stock check decides it (check_path). The
-#      leaf gate reads the declarations of the inductives that the matches
-#      read.
+#      name. R14 ("ctx"): b's type C named D. rocqchk's typing of the cooked
+#      body enters the constructor's D in its table at the match
+#      (kernel/hConstr.ml: of_constr_aux of Case, expand_branch_contexts);
+#      R14 is refused as R12 is, and the stock check decides it (check_path).
+#      The leaf gate reads the declarations of the inductives that the
+#      matches read.
 #  (15) C15: inductives Ii and Jj, T : Type := Ii, a : forall x : T,
 #      match x with ii => True end, b : Jj, k0 : Jj := b, and k2 a match on
 #      k0 twice. R15 ("ctxind"): b's type Jj named Ii by its user name.
-#      At 07e45e36 rocqchk's typing entered Ii at the match (expand_arity)
-#      and typed b as Ii: CantApplyBadType. At the head, the typing of the
-#      named block refuses b's type (IllFormedInductive, with the
-#      occurrence's names), and the stock check decides it (check_path).
-#      The leaf gate counts the inductive of each match as a leaf.
+#      The typing of the named block refuses b's type (IllFormedInductive,
+#      with the occurrence's names), and the stock check decides it
+#      (check_path). The leaf gate counts the inductive of each match as a
+#      leaf.
 # Not here:
 #  (8) memoized traversal: the review sketches no pair. An A for it needs a
 #      cooked body whose tree expansion is exponential while its sharing
@@ -227,15 +215,7 @@
 #  The VM fallback of condition 10 (a section constant whose bytecode does
 #  not compile): the review found no honest file that has one.
 #
-# The refusal texts are those that rocqchk prints on 07e45e36, but for R3d,
-# R12, R13, R14 and R15, whose refusals changed: the test expects
-# them as the head prints them, so it fails on the base's checker.
-# With the binding (release profile, with ROCQCHK_COOK_CROSS_CHECK=1, in
-# the class of builds-bet without gVisor, 8 CPUs), the whole test, then 120
-# rocqchk runs (109 with ROCQCHK_SECTION_LETS_NO_TRACE set; the head
-# removed one of the others), took 18.5 s (16.2 s user, 2.1 s sys),
-# compiles and forgeries included: at most 0.14 s of user CPU per rocqchk
-# run on average.
+# The test expects the refusal texts that rocqchk prints.
 # rocqchk takes the stock check at once, so the fast path this test
 # exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
 # or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:

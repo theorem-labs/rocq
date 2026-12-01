@@ -30,9 +30,8 @@
 #       fbody (the field t of the body of the functor F), fparam (the field
 #       t of the type of FP's parameter X), sealed (the field t of the
 #       implementation of M : MT); and in the opaque proofs oi and oc, an Ind
-#       and a Construct leaf of C with the canonical part D. The plan names
-#       those two A2-ind and A2-construct, the name of the place ind too:
-#       here they are A2-opaque-ind and A2-opaque-construct.
+#       and a Construct leaf of C with the canonical part D; these two cases
+#       are A2-opaque-ind and A2-opaque-construct.
 #   A3  the same leaf after an honest leaf of the same user part and
 #       instance in the same term: the second f (C, c1), the same places
 #       and ids.
@@ -454,7 +453,7 @@ expect_forged[A6-proj-name]="user=\"$lib.r1\" canonical=\"$lib.r2\""
 expect A6-proj-name "$(proj_text $lib.r1 $lib.r2 0 r1 $lib.R $lib)"
 expect_forged[A6-proj-label]="user=\"$lib.r2\" canonical=\"$lib.r2\""
 expect A6-proj-label "$(proj_text $lib.r2 $lib.r2 0 r1 $lib.R $lib)"
-# BET-1505's words, with Error: and the names and the library quoted.
+# The registration refusal, with Error: and the names and the library quoted.
 expect_forged[A6-register-own]="user=\"$lib.B\" canonical=\"$lib.N.B\""
 expect A6-register-own \
   "Error: \"$lib.B\" is registered as the primitive inductive type bool, but the registration gives it the canonical name \"$lib.N.B\", not \"$lib.B\"" \

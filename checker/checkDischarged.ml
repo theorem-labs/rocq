@@ -101,18 +101,13 @@ module NamedDecl = Context.Named.Declaration
     whole cooked body with one [HConstr.of_constr] ([Typeops.infer]). That
     [of_constr] gives a [Const], [Ind] or [Construct] leaf the earlier
     entry of its hash that [HConstr.eq_leaf] identifies with it
-    ([HConstr.nonrel_leaf]). At 07e45e36 [eq_leaf] compared the user name
-    and the universe instance, so a later leaf of the same user name and
-    another canonical name was typed as the earlier one; it now
-    compares the canonical name too, so each leaf is typed as it is. This
+    ([HConstr.nonrel_leaf]). [eq_leaf] compares both name parts and the
+    universe instance, so each leaf is typed as it is. This
     check types the named block ([Typeops.infer_type] in [prepare]), each
     key [c xs] ([find_keys]) and the rewritten body, each with an
     [of_constr] of its own, and compares the domains of the named block
-    with the statement, and binds the keys, with the terms as they are. At
-    07e45e36 a .vo file could make these differ from what the stock check
-    typed: a variable of the named block whose domain holds a constant with
-    the user name of a constant in the domain of an earlier variable, and
-    another canonical name. So the leaf gate ([leaf_gate]), once
+    with the statement, and binds the keys, with the terms as they are. The
+    leaf gate ([leaf_gate]), once
     [find_keys] has passed the chain gate (a body with no chain pays
     nothing for it), falls back unless, among the leaves of the cooked body
     (the named block included), of the statement, and of the declarations
@@ -134,12 +129,7 @@ module NamedDecl = Context.Named.Declaration
     [HConstr.eq_leaf] identifies but [Constr.equal] does not, the stock
     check's single [of_constr] and the typing of the pieces see the same
     terms. [eq_leaf] identifies no such pair, so the claim
-    holds of every term. Why, at 07e45e36 (the line numbers below are at
-    07e45e36; the current code changes [eq_leaf], above, and the lookup of a
-    [Case]'s inductive in [of_constr_aux],
-    [Inductive.lookup_known_mind_specif], which raises
-    [Type_errors.NameError] where [lookup_mind_specif] raised an anomaly or
-    a user error, and changes no term):
+    holds of every term. Why:
     - Where [of_constr] enters a term that is not a subterm of the body
       (git grep -n at 07e45e36 over kernel/hConstr.ml and
       kernel/typeops.ml for globals, lookup_, expand_, push_, hcons and
@@ -220,11 +210,8 @@ module NamedDecl = Context.Named.Declaration
 
     The keys' constants live in a module path that holds 16 bytes of
     /dev/urandom, read once per process ([key_path]); without them, every
-    body takes the stock check. A .vo file can name any module path. At
-    07e45e36 the stock check accepted a term with a constant of the user
-    name of an existing constant and any canonical name where an earlier
-    leaf of that user name stood for it in its [of_constr]; it now
-    compares the canonical name of every leaf with the one that
+    body takes the stock check. A .vo file can name any module path. The
+    stock check compares the canonical name of every leaf with the one that
     the environment gives its user name, and the environment's canonical
     names come from the delta resolvers of .vo files. Such a name in
     the body of a global constant, which this check does not read, can
