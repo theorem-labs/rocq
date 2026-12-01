@@ -407,6 +407,17 @@ let rec explain_exn = function
       else
         mt() in
     hov 0 (str "Error: Elimination error" ++ msg ++ str ".")
+  | NameError e -> NameRefusal.explain_name_error e
+  | CheckInductive.RecargLabel { block; label_user; label_can; env_can } ->
+    NameRefusal.explain_recarg_label block label_user label_can env_can
+  | Mod_checking.IndRegistration { declared; stored; prim } ->
+    NameRefusal.explain_ind_registration declared stored prim
+  | CheckInductive.RegistrationRefused { ind = (m, i); prim; reason } ->
+    NameRefusal.explain_registration_refused m i prim reason
+  | Mod_checking.RegistrationError e ->
+    NameRefusal.explain_registration_error e
+  | Primred.IncompatibleDeclarations (kind, c1, c2) ->
+    NameRefusal.explain_incompatible_declarations kind c1 c2
   | TypeError(ctx,te) ->
       hov 0 (str "Type error: " ++
       (match te with
@@ -458,22 +469,21 @@ let rec explain_exn = function
       | BadVariance _ -> str "BadVariance"
       | BadQVariance _ -> str "BadQVariance"
       | UndeclaredUsedVariables _ -> str "UndeclaredUsedVariables"
-      | IllFormedConstant _ -> str "IllFormedConstant"
-      | IllFormedInductive _ -> str "IllFormedInductive"
+      | IllFormedConstant (cst, can) ->
+        NameRefusal.explain_ill_formed "Constant" (Constant.user cst) (Constant.canonical cst) can
+      | IllFormedInductive (mind, can) ->
+        NameRefusal.explain_ill_formed "Inductive" (MutInd.user mind) (MutInd.canonical mind) can
       | ArrayTooLong _ -> str "ArrayTooLong"
       ))
 
-  | InductiveError (env,e) ->
-      hov 0 (str "Error related to inductive types")
-(*      let ctx = Check.get_env() in
-      hov 0
-        (str "Error:" ++ spc () ++ Himsg.explain_inductive_error ctx e)*)
+  | InductiveError (_env, e) ->
+    NameRefusal.explain_inductive_error e
 
-  | CheckInductive.InductiveMismatch (mind,field) ->
-    hov 0 (MutInd.print mind ++ str ": field " ++ str field ++ str " is incorrect.")
+  | CheckInductive.InductiveMismatch (mind, field) ->
+    NameRefusal.explain_inductive_mismatch mind field
 
   | Mod_checking.BadConstant (cst, why) ->
-    hov 0 (Constant.print cst ++ spc() ++ why)
+    NameRefusal.explain_bad_constant cst why
 
   | CheckWorkers.CheckError (job, e) ->
     explain_exn e ++ fnl () ++
@@ -487,6 +497,18 @@ let rec explain_exn = function
     in
     hov 0 (str "Worker process " ++ int pid ++ spc () ++ status ++ spc () ++
            str "while checking " ++ CheckWorkers.pr_batch batch ++ str ".")
+
+  | Mod_checking.ModuleTypingRefused { library; entry; error } ->
+    ModuleRefusal.typing_refused library entry error
+  (* The check of a library's modules raises
+     [Mod_checking.ModuleTypingRefused] (the arm above), not this one, and no
+     other path of rocqchk is known to raise [ModuleTypingError]. This arm is
+     a defensive printer: such an error prints as a refusal, not as an
+     anomaly. *)
+  | Modops.ModuleTypingError e -> ModuleRefusal.typing e
+  | Mod_checking.UnknownModule { library; mp } -> ModuleRefusal.unknown_module library mp
+  | CheckResolvers.UnjustifiedEntry { library; owner; why } ->
+    ModuleRefusal.unjustified library owner why
 
   | Assert_failure (s,b,e) ->
       hov 0 (anomaly_string () ++ str "assert failure" ++ spc () ++

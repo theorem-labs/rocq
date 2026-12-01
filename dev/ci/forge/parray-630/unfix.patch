@@ -2,14 +2,13 @@ diff --git a/checker/coqchk_main.ml b/checker/coqchk_main.ml
 index 0969d3a843..8ec2cf428a 100644
 --- a/checker/coqchk_main.ml
 +++ b/checker/coqchk_main.ml
-@@ -320,7 +320,6 @@ let explain_exn = function
-       | UndeclaredUsedVariables _ -> str "UndeclaredUsedVariables"
-       | IllFormedConstant _ -> str "IllFormedConstant"
-       | IllFormedInductive _ -> str "IllFormedInductive"
+@@ -474,6 +474,5 @@
+       | IllFormedInductive (mind, can) ->
+         NameRefusal.explain_ill_formed "Inductive" (MutInd.user mind) (MutInd.canonical mind) can
 -      | ArrayTooLong _ -> str "ArrayTooLong"
        ))
  
-   | InductiveError (env,e) ->
+   | InductiveError (_env, e) ->
 diff --git a/doc/changelog/01-kernel/XXXXX-parray-literal-length-Fixed.rst b/doc/changelog/01-kernel/XXXXX-parray-literal-length-Fixed.rst
 deleted file mode 100644
 index 40a06c8054..0000000000

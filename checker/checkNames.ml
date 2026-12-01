@@ -28,3 +28,13 @@ let valid_kername kn =
   valid_modpath mp && valid_id label
 
 let quote s = "\"" ^ String.escaped s ^ "\""
+
+(* The shared pieces of the refusal messages, so that a change of wording
+   lands in every message at once: a kernel name quoted, a name with its
+   canonical part, an inductive block with its parts, and a library's
+   directory path quoted. *)
+let quote_kn kn = quote (KerName.to_string kn)
+let quote_id id = quote (Id.to_string id)
+let name_parts user can = quote_kn user ^ " (canonical part " ^ quote_kn can ^ ")"
+let mind_parts m = name_parts (MutInd.user m) (MutInd.canonical m)
+let quote_dirpath dp = quote (DirPath.to_string dp)
