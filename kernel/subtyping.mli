@@ -29,9 +29,21 @@ val check_subtypes : ?direct:bool -> ('a, Conversion.graph_inconsistency) Conver
     alias of the canonical declaration already present in the environment.
     An alias must keep its target's label (the invariant of [Mod_subst]).
     A constant alias must be a definition: coqc writes an alias only for a
-    field it strengthened to [Def]. *)
+    field it strengthened to [Def]. A refusal is [AliasMismatch]. *)
 val check_constant_alias : env -> Constant.t -> Declarations.constant_body -> unit
-val check_inductive_alias : env -> MutInd.t -> Declarations.mutual_inductive_body -> unit
+val check_inductive_alias :
+  env -> MutInd.t -> Declarations.mutual_inductive_body -> MutInd.t option -> unit
+
+(** The part of [check_inductive_alias] that reads no declaration: the labels
+    of the two names, and the presence of the target in the environment. It
+    runs no conversion, so it can run before the block is typed. It returns
+    the target that [check_inductive_alias] then compares the block with, or
+    [None] when the names agree. A refusal is [AliasMismatch]. *)
+val check_inductive_alias_name : env -> MutInd.t -> MutInd.t option
+
+(** [AliasMismatch (user, canonical, e)]: the alias of [canonical] under the
+    name [user] is refused with the module typing error [e]. *)
+exception AliasMismatch of KerName.t * KerName.t * Modops.module_typing_error
 
 val check_polymorphic_universes :
   Environ.env ->

@@ -1801,6 +1801,35 @@ let explain_exn_default = function
 
 let _ = CErrors.register_handler (wrap_unhandled explain_exn_default)
 
+(* rocqchk prints these errors itself, with the library
+   ([NameRefusal], [Coqchk_main.explain_exn]); this printer serves
+   [rocq compile], so that an unknown or ill-named name it reads through a
+   [NameError] prints the name and the kind of error instead of an uncaught
+   exception. The wording of each kind matches its description in
+   type_errors.mli. *)
+let pr_name_error = function
+  | UnknownConstant c ->
+    str "Constant " ++ Constant.print c ++ str " does not appear in the environment."
+  | UnknownInductive m ->
+    str "Inductive " ++ MutInd.print m ++ str " does not appear in the environment."
+  | NoPacket (m, i) ->
+    str "Inductive " ++ MutInd.print m ++ str " has no packet " ++ int i ++ str "."
+  | NoConstructor ((m, i), j) ->
+    str "Packet " ++ int i ++ str " of inductive " ++ MutInd.print m ++
+    str " has no constructor " ++ int j ++ str "."
+  | ProjectionParameters (r, n) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " does not have " ++ int n ++ str " parameters."
+  | NotPrimitiveRecord r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not a primitive record projection."
+  | NoProjectionField r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not a field of its record."
+  | ProjectionName (r, lbl) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not the field " ++ Id.print lbl ++ str "."
+
 let rec vernac_interp_error_handler = function
   | UGraph.UniverseInconsistency i ->
     str "Universe inconsistency." ++ spc() ++
@@ -1825,6 +1854,8 @@ let rec vernac_interp_error_handler = function
     explain_typeclass_error env sigma te
   | InductiveError (env,e) ->
     explain_inductive_error env e
+  | NameError e ->
+    pr_name_error e
   | Primred.IncompatibleDeclarations (act,x,y) ->
     explain_incompatible_prim_declarations act x y
   | Modops.ModuleTypingError e ->
