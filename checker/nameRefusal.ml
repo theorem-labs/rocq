@@ -87,20 +87,11 @@ let explain_recarg_label block label_user label_can env_can =
              | Some k -> ", where the environment gives " ^ quote_kn k
              | None -> ", which the environment does not hold") ^ ".")
 
-let explain_ind_registration declared stored prim =
-  one_line ("Error: " ^ quote_kn (MutInd.user declared) ^
-            " is registered as the primitive inductive type " ^ prim_ind_string prim ^
-            ", but the registration gives it the canonical name " ^
-            quote_kn (MutInd.canonical stored) ^ ", not " ^
-            quote_kn (MutInd.canonical declared) ^ in_library () ^ ".")
-
 let explain_registration_refused m i prim reason =
   one_line ("Error: " ^ user_error_text reason ^ ", so the registration of packet " ^
             string_of_int i ^ " of the inductive " ^ mind_parts m ^
             " as the primitive inductive type " ^ prim_ind_string prim ^ " is refused" ^ in_library () ^ ".")
 
-(* The registration refusals of a library's primitive registrations that
-   [Mod_checking.get_retroknowlege] and [Mod_checking.check_module] raise. *)
 let explain_registration_error = function
   | Mod_checking.InconsistentPrimitiveRegistration ind ->
     one_line ("Error: Inconsistent primitive registration for inductive " ^
@@ -111,6 +102,12 @@ let explain_registration_error = function
   | Mod_checking.UnknownConstRegistration cst ->
     one_line ("Error: Retroknowledge registration for unknown constant " ^
               cst_parts cst ^ in_library () ^ ".")
+  | Mod_checking.IndRegistration { declared; stored; prim } ->
+    one_line ("Error: " ^ quote_kn (MutInd.user declared) ^
+              " is registered as the primitive inductive type " ^ prim_ind_string prim ^
+              ", but the registration gives it the canonical name " ^
+              quote_kn (MutInd.canonical stored) ^ ", not " ^
+              quote_kn (MutInd.canonical declared) ^ in_library () ^ ".")
 
 (* The inductive index of an incompatible primitive registration. *)
 let ind_parts (m, i) = mind_parts m ^ " (packet " ^ string_of_int i ^ ")"
@@ -140,7 +137,7 @@ let explain_inductive_error e =
     | NotEnoughArgs _ ->
       "a recursive occurrence of the inductive type is not applied to enough arguments"
     | NotConstructor (i, _, _, _, _) ->
-      "a constructor of the inductive type " ^ quote_id i ^ " does not end in it"
+      "the type of the constructor " ^ quote_id i ^ " does not end in its inductive type"
     | NonPar _ -> "a parameter of the inductive type is not uniform"
     | SameNamesTypes i -> "two inductive types share the name " ^ quote_id i
     | SameNamesConstructors i -> "two constructors share the name " ^ quote_id i

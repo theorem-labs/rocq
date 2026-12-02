@@ -441,8 +441,6 @@ let rec explain_exn = function
   | NameError e -> NameRefusal.explain_name_error e
   | CheckInductive.RecargLabel { block; label_user; label_can; env_can } ->
     NameRefusal.explain_recarg_label block label_user label_can env_can
-  | Mod_checking.IndRegistration { declared; stored; prim } ->
-    NameRefusal.explain_ind_registration declared stored prim
   | CheckInductive.RegistrationRefused { ind = (m, i); prim; reason } ->
     NameRefusal.explain_registration_refused m i prim reason
   | Mod_checking.RegistrationError e ->

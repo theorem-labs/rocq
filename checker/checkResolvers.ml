@@ -47,11 +47,11 @@ open Mod_declarations
     below the owner, which renames nothing ([Mod_subst.kn_of_delta]).
 
     Refused whatever the target: an [Equiv] key whose stored hash is not its
-    name's (a resolver is searched by that hash); a kernel-name key, whether
-    an [Equiv] key or an [Inline] hint, outside the owner, whether or not a
-    structure declares it (the first soundness point below says why); a
-    module-path key at a strict prefix of the owner (a resolver renames below
-    its root only); and a resolver whose root is not its owner.
+    name's (a resolver is searched by that hash); a key outside the owner, of
+    any kind (an [Inline] hint's key included), whether or not a structure
+    declares it (the first soundness point below says why); a module-path key
+    at a strict prefix of the owner (a resolver renames below its root only);
+    and a resolver whose root is not its owner.
 
     A module-path entry [K -> V], [V] not [K], keyed at the owner or at a
     module found that way, renames the constant and inductive fields of [K]
@@ -111,9 +111,14 @@ open Mod_declarations
       ([subst_dom_delta_resolver]) keep an entry's key of [A.N] and move
       the resolver's root to [B.M], so the declared [B.M.I] takes the
       canonical part the entry's target gives it -- an inductive's identity
-      moved to a structurally equal block. rocq-stdlib V9.2.0 and r188's
-      tree hold no key outside its owner (count.ml's W5:outside and
-      W10:outside), so the walk refuses one whatever its target;
+      moved to a structurally equal block. No file coqc writes holds such a
+      key: [Deltamap.add_kn] and [add_mp] (kernel/mod_subst.ml) assert that
+      every key is below the resolver's root, and the walk requires that root
+      to be the owner ([has_root_delta_resolver], the [Root] refusal below),
+      so every key is below the owner. The walk refuses a key outside the
+      owner whatever its target (count.ml's W5:outside and W10:outside
+      count none in rocq-stdlib V9.2.0, 647 libraries, nor in a grade tree
+      of 4,235 libraries);
     - a term leaf that carries the key, or a name below it, is refused as a
       name that the environment does not hold ([Typeops.check_constant] and
       [Inductive.lookup_known_mind_key]);
@@ -326,8 +331,7 @@ let check_resolvers env library mb =
     (* An [Inline] hint renames nothing ([Mod_subst.kn_of_delta]), so a key
        below the owner keeps no reader from a declared name. A key outside
        the owner is refused whatever declares it, as [check_kn] refuses a
-       kernel name there: coqc writes no [Inline] key outside the owner of
-       its resolver. *)
+       kernel name there: the first soundness point of the header says why. *)
     let check_inline key () =
       let refuse why = refuse (Entry (InlineKey key, why)) in
       match labels_below owner (KerName.modpath key) with

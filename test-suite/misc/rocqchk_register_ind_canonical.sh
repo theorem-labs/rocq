@@ -266,10 +266,14 @@ error_line() {
 # classify <text>: set row to the row of the classification table that
 # <text> matches, and check to the check that refuses, "<file>,
 # <function>". <text> is the first line of a run's output that holds Error
-# or Anomaly, or that line joined with the next by one space, for a
-# BadConstant error, whose constant name can be on the line before its
-# text. row is d3 (the refusal of the stored canonical name, exactly: the
-# refusal the table expects of forged, repeated and repeated-last),
+# or Anomaly, or that line joined with the next by one space: an older
+# rocqchk (release 8.0.18 64ecba7a, as upstream master) prints a
+# BadConstant as "hov 0 (Constant.print cst ++ spc() ++ why)" in its
+# checker/coqchk_main.ml, which can wrap the name and the text onto two
+# lines; rocqchk's own printers put each refusal on one line, so the join
+# never applies to them. row is d3 (the refusal of the stored canonical
+# name, exactly: the refusal the table expects of forged, repeated and
+# repeated-last),
 # d3-names (the same refusal of other names: not as the table says),
 # operator (the refusal the table expects of operator-control),
 # unknown-fb (the line unknown F.B, exactly: the refusal the table expects
