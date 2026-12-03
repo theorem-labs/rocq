@@ -163,7 +163,7 @@
 # included. The cast holds no key, only y and y', whose let-in values do:
 # rocqchk binds nothing in a body where a VM cast reaches a key through the
 # binders above it, with the VM on. The file is checked with the VM on
-# only, as the review that found this case ran it.
+# only.
 #
 # Big: path, tree and grow x k p, a tree of 2^k leaves leaf x p' with
 # distinct p', before the section; then Variable n, NB = 12 definitions
@@ -180,20 +180,17 @@
 # in part where the budget of a lemma runs out in it. It checks each lemma
 # without the binding. (Fewer and larger trees would make rocq compile,
 # and rocqchk without the binding, slow: their time grows faster than the
-# size of a tree.)
+# size of a tree.) Big guards the binding cost that the chain gate and the
+# per-lemma budget each bound. Without the chain gate alone, or without
+# the budget alone, rocqchk still checks Big in about the time of its stock
+# run; without both, it binds the twelve trees in every lemma and runs past
+# its backstop (on one builds-bet pod, Big reached its backstop of 234 s).
 #
 # The next six files are about the cost of the binding itself. Each has
-# enough lemmas that a checker that misses what the file guards runs past
-# the CPU limit, where rocqchk without the binding takes a fraction of it.
-# An earlier version of this change missed four of them: it gave the
-# constant c' of a key the whole block as section hypotheses (Hyps), bound
-# keys that form no chain (OneKey), kept no record of what reading a value
-# cost (ValueCost), and did not count the work of cast_gate against the
-# budget (CastSets). A later one decided the chain gate only once it had
-# unfolded and scanned the values of the keys of a proof (ValueCost12),
-# and the next one did not count against the budget what the gate reads
-# of the values that it has kept (ShapeHeads).
-# Hyps, OneKey, ValueCost and ValueCost12 use the trees of Big.
+# enough lemmas that a checker that misses what the file guards takes many
+# times the CPU time of rocqchk's stock check on the same file, or decides
+# otherwise than its row (misc/rocqchk_discharged_decisions.bash). Hyps,
+# OneKey, ValueCost and ValueCost12 use the trees of Big.
 # - Hyps: HV = 18000 variables x1 .. x18000 : nat, c := x1, d := c + c,
 #   and HL = 2 lemmas exists t : tree, True, each using every variable
 #   and proved with grow d HD top (HD = 14), computed by cbv: 16384 leaves
@@ -242,61 +239,100 @@
 #   past each binder above it, SB + 1 times SV moves for each proof; that
 #   work counts against the budget, which runs out
 #   (checker/checkDischargedKeys.ml: cast_gate).
-#   (A cast whose type mentions SB binders above it instead, as in the
-#   review that found this, would make rocq compile slower than rocqchk:
-#   it elaborates such binders in a time that grows as their square too.)
+#   (A cast whose type mentions SB binders above it instead would make
+#   rocq compile slower than rocqchk: it elaborates such binders in a time
+#   that grows as their square too.)
 #
-# Measured (release profile, OCaml 4.14.2, with ROCQCHK_COOK_CROSS_CHECK=1
-# as the test suite sets it, so the figures include its test-only passes,
-# the put-back check and the HConstr cross-check of
-# checker/checkDischarged.ml; one run each, in the class of builds-bet
-# without gVisor, 8 CPUs): with this change Hyps takes 3.0 s of CPU,
-# OneKey 1.8 s, ValueCost 2.7 s, ValueCost12 2.1 s, CastSets 2.8 s and
-# Big 2.8 s, where rocqchk without the binding (07e45e36) takes 1.6 s,
-# 1.6 s, 2.2 s, 1.5 s, 2.6 s and 2.7 s. ShapeHeads takes 4.7 s with this
-# change, and 153 s and 161 s with the version that did not count the
-# heads that the gate reads, which it guards against (two runs of each,
-# on one node, an AMD EPYC 9B45, with T lifted to 300 s): more than 2 T.
-# Each is at most T/12 = 5 s, so at most T/4 on a runner three times
-# slower. rocq compile takes 6.9 s on Hyps, 6.7 s on OneKey, 8.8 s on
-# ValueCost, 7.6 s on ValueCost12, 18.9 s to 19.9 s on ShapeHeads, 18.5 s
-# on CastSets and 7.4 s on Big; each other file compiles in under 0.1 s.
-# The earlier versions above reach the CPU limit on each file that they
-# missed; with the limit lifted to 150 s, the version that gave c' the
-# whole block takes more than 150 s on Hyps and on OneKey, 78 s on
-# ValueCost and 94 s on CastSets, the one that decided the chain gate
-# after the keys were bound 119 s on ValueCost12, and Big more than 150 s
-# on the version without the chain gate.
+# Each file is compiled by rocq compile, and each check runs rocqchk -j 1
+# -norec on its file twice, with the harness of
+# misc/rocqchk_cpu_limit.bash: Mask and VMDeadBranch are checked again
+# with the VM on (-bytecode-compiler yes), and VMLetKey and CastSets with
+# it only. That makes 32 checks, which checks prints, each with a row in
+# decision_rows (both in misc/rocqchk_discharged_decisions.bash, with the
+# arrays files, vm_again and vm_only that give the checks). The test
+# passes only if every check meets four rules:
+# 1. A stock run. rocqchk checks the file on the same runner just before
+#    the fast run, with ROCQ_VM_BINNUM_STATS=1, which makes it take the
+#    stock check at once (checker/checkDischarged.ml:
+#    vm_writes_outside_capture; misc/rocqchk_discharged_binnum_stats.sh
+#    holds that gate). It must accept the file.
+# 2. The ratio. The fast run, the same rocqchk without
+#    ROCQ_VM_BINNUM_STATS, must accept the file in at most R_f x the stock
+#    run's CPU time + A, with A = 1 s and R_f from the check's row
+#    (misc/rocqchk_cpu_limit.bash: ratio_verdict). Both runs take the time
+#    of the same runner, so the runner's speed divides out.
+# 3. The decision. Both runs print the trace (ROCQCHK_DISCHARGED_TRACE=1).
+#    The fast run's counts of "rewritten check accepted" and "stock check
+#    ran for" lines must equal the check's row, and the stock run must
+#    print no rewritten line and as many stock lines as the row's two
+#    counts added (misc/rocqchk_cpu_limit.bash: trace_counts,
+#    decision_verdict). The counts are deterministic, and they catch at
+#    little cost the defects that change what the check decides: the chain
+#    gate removed, on OneKey; the cast gate's work not counted, on CastSets.
+# 4. Backstops only. The stock run runs under a CPU limit (ulimit -t) of
+#    T = 600 s, the fast run under max(60, ceil(5 x (R_f x stock + A))) s
+#    (misc/rocqchk_cpu_limit.bash: fast_backstop), and each compile under
+#    C = 600 s. The fast run's backstop is five times its ratio limit, so
+#    it moves with the runner's speed as the ratio does. T and C are
+#    absolute: C is 30 times ShapeHeads' compile on a release build on an
+#    AMD EPYC 9B45 (19.9 s), and 5.8 times the slowest compile seen on CI,
+#    ShapeHeads' 103.38 s in job 142966255545. T is more than 50 times the
+#    slowest stock run seen on six GitHub runners, Big's 11.85 s.
+# For each check the test prints a line. Where a rule fails, the line
+# starts with the first that fails, as "FAILURE (rule 3)" or
+# "FAILURE (rule 2)" ("FAILURE (row)" where decisions gives the check no
+# row: decision_rows has none for it, or decisions refuses its row, as not
+# of the form of two whole numbers with at most 9 digits and an R_f from 1
+# to 9999; "FAILURE (no backstop)" where rule 4 gives none), names the
+# check, and quotes the line of the function that decided, which gives the
+# reason; for a run that exits with a non-zero code, it is the case that
+# misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal prints. Otherwise the
+# line gives the counts, both CPU times, the ratio, the limit and the
+# backstop. The test also fails, with a line that starts "FAILURE (rows)",
+# unless it ran as many checks as decision_rows has rows.
 #
-# Each file is compiled by rocq compile under a CPU limit of its own,
-# C = 600 s, which prints its CPU time, and checked by rocqchk -j 1 -norec
-# under a CPU limit of T = 60 s (ulimit -t), with the harness of
-# misc/rocqchk_cpu_limit.bash; Mask and VMDeadBranch are checked again with
-# the VM on (-bytecode-compiler yes), and VMLetKey and CastSets with it
-# only. Under make, every check runs with ROCQCHK_COOK_CROSS_CHECK=1, as
-# test-suite/Makefile sets it, so the limit T also bounds the test-only
-# cross-checks. The cross-checks must stay under T: with
-# ROCQCHK_COOK_CROSS_CHECK unset, the version that did not count
-# cast_gate's work accepts CastSets in 20.7 s of CPU, under T (91 s with
-# it set). The test passes only if rocqchk accepts every file within the
-# limit. For each check it prints which case it is
-# (misc/rocqchk_cpu_limit.bash: cpu_limit_or_refusal).
-# rocqchk takes the stock check at once, so the fast path this test
-# exercises does not run, with ROCQ_VM_BINNUM_STATS set to anything but 0
-# or ROCQ_VMZNATIVE_DUMP set (checker/checkDischarged.ml:
-# vm_writes_outside_capture), and the Makefile hands a test the caller's
-# environment, so the test clears both.
+# Why: rocqchk's CPU time on these files changes by about 20x with the
+# build profile (about 2x), the machine (about 4x) and the runner (about
+# 2.6x), so no absolute CPU limit separates a valid run from a regression.
+#
+# Each defect that a file above guards, put back into rocqchk alone, makes
+# the test fail. Measured on dev builds with the cook cross-check on, in
+# builds-bet pods (AMD EPYC 7B13, 9B14 and 9B45):
+# - c' given the whole block: Hyps 139.30 s against a stock run of 5.67 s,
+#   ratio 24.57 (rule 2);
+# - the chain gate removed: OneKey and LemmaType rewritten 2 where their
+#   rows say otherwise (rule 3), and ValueCost12 at its backstop;
+# - no cost record: ValueCost at its backstop, 232 s;
+# - the chain gate decided after the binding: ValueCost12 at its backstop,
+#   133 s;
+# - the gate's kept heads not counted: ShapeHeads 174.26 s against 3.01 s,
+#   ratio 57.89 (rule 2);
+# - cast_gate's work not counted: CastSets rewritten 24 where its row has
+#   stock 24 (rule 3);
+# - no budget: ShapeHeads ratio 70.71 (rule 2), CastSets rewritten 24
+#   (rule 3);
+# - no chain gate and no budget: Big at its backstop, 234 s, and ValueCost,
+#   ValueCost12 and ShapeHeads at theirs.
+#
+# Under make, every run has ROCQCHK_COOK_CROSS_CHECK=1, as
+# test-suite/Makefile sets it, so the ratio and the backstops also bound
+# the test-only cross-checks. rocqchk takes the stock check at once with
+# ROCQ_VM_BINNUM_STATS set to anything but 0, or with ROCQ_VMZNATIVE_DUMP
+# set (checker/checkDischarged.ml: vm_writes_outside_capture), and the
+# Makefile hands a test the caller's environment, so the test clears both
+# and sets ROCQ_VM_BINNUM_STATS=1 only in the environment of the stock run.
 set -eu
 unset ROCQ_VM_BINNUM_STATS ROCQ_VMZNATIVE_DUMP
 
 . misc/rocqchk_cpu_limit.bash
+. misc/rocqchk_discharged_decisions.bash
 
-T=60
-files=(LetArg PlusArg LemmaType HypType BodyRead IndData
-       LetInBlock LetInValue LetInBody LetInIndData Mask
-       LetPair StrategyLevel FunValue PolyBody RewriteRules Order FunValueLet
-       LetHyp LetStmt LetHypBody VMDeadBranch VMLetKey Big
-       Hyps OneKey ValueCost ValueCost12 ShapeHeads CastSets)
+# Both runs of each check print which check decided each opaque body
+# (checker/checkDischarged.ml: trace_on).
+export ROCQCHK_DISCHARGED_TRACE=1
+# The stock run's CPU limit, and the seconds that rule 2 adds to its limit
+T=600
+A=1
 # Big's number of trees, their depth, and the number of lemmas
 NB=12
 D=13
@@ -616,10 +652,10 @@ EOF
 }
 
 # rocq compile runs under a CPU limit of its own, C = 600 s, so that a file
-# that it cannot compile fails the test instead of stopping it. T is the
-# limit of rocqchk only. C is about 30 times the largest compile time
-# measured above (19.9 s, ShapeHeads), for CI runners that compile more
-# slowly. Each compile prints its CPU time.
+# that it cannot compile fails the test instead of stopping it. C is a
+# backstop only (rule 4): it is 5.8 times the slowest compile seen on CI,
+# ShapeHeads' 103.38 s on the runner of job 142966255545. Each compile
+# prints its CPU time.
 C=600
 for f in "${files[@]}"; do
   gen "$f" > "$d/$f.v"
@@ -638,34 +674,93 @@ for f in "${files[@]}"; do
   echo "rocq compile T.$f in $cpu s of CPU."
 done
 
-# check <file> [<rocqchk option>...]: rocqchk -j 1 checks T.<file> under the
-# CPU limit, with the options given; the nth check writes its output to
-# $d/<file>.<n>.log. Prints the case, and fails unless rocqchk accepted the
-# file.
+# counted <mode> <log> <row rewritten> <row stock>: rule 3 on the run of
+# mode fast or stock whose output is <log> (misc/rocqchk_cpu_limit.bash:
+# trace_counts, decision_verdict). Sets verdict to the line of
+# decision_verdict, or to that of trace_counts where <log> gives no
+# counts, and returns 1 unless the run decided as the row says.
+counted() {
+  local rewritten stockran
+  if ! trace_counts "$2" 2> "$d/counts.err"; then
+    verdict=$(< "$d/counts.err")
+    return 1
+  fi
+  verdict=$(decision_verdict "$1" "$rewritten" "$stockran" "$3" "$4")
+}
+
+# check <file> <-|vm>: the nth check, of T.<file> without option (-) or
+# with -bytecode-compiler yes (vm).
 n=0
 check() {
-  local f=$1
-  shift
+  local f=$1 mode=$2
   n=$((n + 1))
-  local name="T.$f${1:+ ($*)}" log="$d/$f.$n.log"
-  timed_rocqchk "$log" "$d/$f.$n.time" -- -silent -j 1 "$@" -R "$d" T -norec "T.$f" || return 1
-  if [ "$rc" = 0 ]; then
-    echo "rocqchk -j 1 accepted $name in $cpu s of CPU."
-    return 0
+  local name="T.$f" slog="$d/$f.$n.stock.log" log="$d/$f.$n.log" opts=()
+  local key=("$f")
+  local row row_rewritten row_stock r_f stock_cpu backstop verdict counts ratio
+  if [ "$mode" = vm ]; then
+    opts=(-bytecode-compiler yes)
+    name+=" (${opts[*]})"
   fi
-  cpu_limit_or_refusal "$name" "$log"
-  return 1
+  # decisions <file> gives the row of the check without option (-), and
+  # decisions <file> <mode> that of any other, which it refuses unless
+  # <mode> is vm.
+  if [ "$mode" != - ]; then key+=("$mode"); fi
+  if ! row=$(decisions "${key[@]}" 2>&1); then
+    echo "FAILURE (row): $name: $row"
+    return 1
+  fi
+  read -r row_rewritten row_stock r_f <<< "$row"
+  local args=(-silent -j 1 "${opts[@]}" -R "$d" T -norec "T.$f")
+
+  # The stock run.
+  timed_under "$T" env "$slog" "$d/$f.$n.stock.time" -- \
+    ROCQ_VM_BINNUM_STATS=1 "$BIN"rocqchk "${args[@]}" || return 1
+  if [ "$rc" != 0 ]; then
+    cpu_limit_or_refusal "the stock run of $name" "$slog"
+    return 1
+  fi
+  stock_cpu=$cpu
+  if ! counted stock "$slog" "$row_rewritten" "$row_stock"; then
+    echo "FAILURE (rule 3): the stock run of $name: $verdict"
+    return 1
+  fi
+
+  # The fast run, under its backstop.
+  if ! backstop=$(fast_backstop "$stock_cpu" "$r_f" 2>&1); then
+    echo "FAILURE (no backstop): $name: $backstop"
+    return 1
+  fi
+  # timed_rocqchk and cpu_limit_or_refusal read the fast run's limit as T.
+  local T=$backstop
+  timed_rocqchk "$log" "$d/$f.$n.time" -- "${args[@]}" || return 1
+  if [ "$rc" != 0 ]; then
+    cpu_limit_or_refusal "$name" "$log"
+    return 1
+  fi
+  if ! counted fast "$log" "$row_rewritten" "$row_stock"; then
+    echo "FAILURE (rule 3): $name: $verdict"
+    return 1
+  fi
+  counts=$verdict
+  if ! ratio=$(ratio_verdict "$cpu" "$stock_cpu" "$r_f"); then
+    echo "FAILURE (rule 2): $name: $counts, as its row; $ratio; backstop $backstop s."
+    return 1
+  fi
+  echo "rocqchk -j 1 accepted $name: $counts, as its row; $ratio; backstop $backstop s."
 }
 
 status=0
-for f in "${files[@]}"; do
-  case $f in
-    VMLetKey | CastSets) ;;
-    *) if ! check "$f"; then status=1; fi ;;
-  esac
+mapfile -t all < <(checks)
+if [ ${#all[@]} -eq 0 ]; then
+  echo "FAILURE (rows): checks (misc/rocqchk_discharged_decisions.bash) printed no check."
+  exit 1
+fi
+for c in "${all[@]}"; do
+  read -r f mode <<< "$c"
+  if ! check "$f" "$mode"; then status=1; fi
 done
-if ! check Mask -bytecode-compiler yes; then status=1; fi
-if ! check VMDeadBranch -bytecode-compiler yes; then status=1; fi
-if ! check VMLetKey -bytecode-compiler yes; then status=1; fi
-if ! check CastSets -bytecode-compiler yes; then status=1; fi
+if [ "$n" -ne ${#decision_rows[@]} ]; then
+  echo "FAILURE (rows): the test ran $n checks, and decision_rows has ${#decision_rows[@]} rows."
+  status=1
+fi
 exit $status
