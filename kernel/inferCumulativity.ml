@@ -91,6 +91,7 @@ end = struct
       {variances with quals}
 
   let infer_quality_leq q variances =
+    if variances.nested then infer_quality_eq q variances else
     (* can only set Irrelevant -> Covariant so no TrivialVariance *)
     match q with
     | Sorts.Quality.QConstant _ -> variances
@@ -140,12 +141,19 @@ end = struct
      argument of another inductive in a nested occurrence [list I]. [I@{u}]
      and [I@{v}] are convertible only if [u] and [v] agree on the universes
      which are not irrelevant for [I]: those which are covariant so far are
-     now invariant, and so are those which become relevant later on. *)
+     now invariant, and so are those which become relevant later on. The
+     same holds of the sort qualities of [I]. *)
   let infer_nested variances =
     if variances.nested then variances
     else begin
       if not variances.infer_mode then raise NotInferring;
       let variances = {variances with nested = true} in
+      let variances = QVar.Map.fold (fun q (_, inferred) variances ->
+          match inferred with
+          | IrrelevantI -> variances
+          | CovariantI -> infer_quality_eq (Sorts.Quality.QVar q) variances)
+          variances.quals variances
+      in
       Level.Map.fold (fun u (_, inferred) variances ->
           match inferred with
           | IrrelevantI -> variances
