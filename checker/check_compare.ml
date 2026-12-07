@@ -1420,11 +1420,12 @@ let eq_primitive_type ~challenge_env ~answer_env c1 c2 =
     parameters ([add_fields], [enter_parameter]), which no table holds. No
     declaration of the answer's enters that environment.
 
-    No field is compared for a primitive-type registration
+    No field of a module type is compared for a primitive-type registration
     ([eq_primitive_type]). The constants that a module exports, sealed or
     not, are constants of the environment, whose registrations
     [compare_declarations] compares; [compare_implementations] compares
-    none, for a field that no table holds. What keeps a registration off a
+    those of a constant that no table holds, in the walk of an
+    implementation. What keeps a registration off a
     field of a module type of an answer library is rocqchk's own check of
     that library (checker/mod_checking.ml), since the answer's files need
     not be coqc's:
@@ -2158,6 +2159,7 @@ let compare_implementations
         let x1 = Mod_declarations.mod_expr mb1 in
         let x2 = Mod_declarations.mod_expr mb2 in
         let reso1 = Mod_declarations.mod_delta mb1 in
+        let reso2 = Mod_declarations.mod_delta mb2 in
         (* The signature of the body: in a signature, the module's whole
            comparison; elsewhere, before the implementation, unless that is
            the same structure (both sides [FullStruct]). The tables need not
@@ -2167,19 +2169,19 @@ let compare_implementations
            are visited. *)
         if signature || not (is_full_struct x1 && is_full_struct x2) then
           structure ~signature:true ~bound ~subst ~env ~mods1 ~mods2 ~reached
-            ~hidden mp b1 reso1 b2;
+            ~hidden mp b1 reso1 reso2 b2;
         if not signature then
           match x1, x2 with
           | Mod_declarations.FullStruct, Mod_declarations.FullStruct ->
             structure ~signature:false ~bound ~subst ~env ~mods1 ~mods2
-              ~reached ~hidden mp b1 reso1 b2
+              ~reached ~hidden mp b1 reso1 reso2 b2
           | Mod_declarations.Algebraic e1, Mod_declarations.Algebraic e2 ->
             step name pre (fun m -> eq_expression ~subst e1 e2; m)
           | Mod_declarations.Abstract, Mod_declarations.Abstract ->
             (* The modules of the two types (the comment of this section says
                why). *)
             structure ~signature:false ~bound ~subst ~env ~mods1 ~mods2
-              ~reached:false ~hidden mp (modules_of b1) reso1 b2
+              ~reached:false ~hidden mp (modules_of b1) reso1 reso2 b2
           | Mod_declarations.(Struct _ | FullStruct | Algebraic _ | Abstract), _ ->
             (* A sealed structure against a structure, or two forms: the
                fields of each, as in a hidden module, the answer's read only
@@ -2189,33 +2191,38 @@ let compare_implementations
                 implementation_fields ~env:challenge_env mods1
                   ~read_types:true ~reached:false mp mb1 b1
               in
-              let* (s2, _, reached) =
+              let* (s2, reso2, reached) =
                 implementation_fields ~env:answer_env mods2
                   ~read_types:false ~reached mp mb2 b2
               in
-              Some (s1, reso1, s2, reached)
+              Some (s1, reso1, s2, reso2, reached)
             in
             match fields with
-            | Some (s1, reso1, s2, reached) ->
+            | Some (s1, reso1, s2, reso2, reached) ->
               structure ~signature:false ~bound ~subst ~env ~mods1 ~mods2
-                ~reached ~hidden:true mp s1 reso1 s2
+                ~reached ~hidden:true mp s1 reso1 reso2 s2
             | None ->
               fail name pre (implementation_form x1 ^ " in the challenge, " ^
                              implementation_form x2 ^ " in the answer")
   (* The fields of the challenge's structure [b1] of the module [mp], whose
-     resolver is [reso1], against the answer's structure [b2];
+     resolver is [reso1], against the answer's structure [b2], whose
+     resolver is [reso2];
      [signature] and [reached] as in [modul], for each module of the
      structure, [reached] saying whether the walk reached the answer's
      structure through implementations alone. A signature is a module
      type's, so its fields are those of a module type ([in_modtype]).
      Outside a signature, the submodules of each structure are added to the
-     modules the walk entered on its side ([add_submodules]). A structure
+     modules the walk entered on its side ([add_submodules]), and a
+     constant that no table holds is compared for its primitive-type
+     registration, under the canonical name that each resolver gives it
+     ([eq_primitive_type]); [compare_declarations] compares a constant of a
+     table. A structure
      that is not hidden is that of a module the environment holds on both
      sides, whose constants, inductive blocks and module types the walks of
      [compare_declarations] over the environment compare, so only its
      modules are visited. *)
   and structure ~signature ~bound ~subst ~env ~mods1 ~mods2 ~reached ~hidden
-      mp b1 reso1 b2 =
+      mp b1 reso1 reso2 b2 =
     let holder = ModPath.to_string mp in
     let pre = implementation_prefix holder ^ signature_part signature in
     let index = field_index b2 in
@@ -2247,6 +2254,13 @@ let compare_implementations
           | Some f2 ->
             let is_theorem = KerName.Set.mem kn theorem_kns in
             step ?kn:ckn name pre (fun m ->
+                (match f1, f2 with
+                 | SFBconst _, SFBconst _ when not signature ->
+                   let c1 = Mod_subst.constant_of_delta_kn reso1 kn in
+                   if not (Environ.mem_constant c1 challenge_env) then
+                     eq_primitive_type ~challenge_env ~answer_env c1
+                       (Mod_subst.constant_of_delta_kn reso2 kn)
+                 | _ -> ());
                 eq_object ~exact:false ~env ~bound ~subst ~mp ~reso1
                   ~in_modtype:signature ~is_theorem ~named m l f1 f2))
       b1
