@@ -1,0 +1,86 @@
+Module Type SubT. Parameter x : nat. End SubT.
+Module Type HT. Declare Module Sub : SubT. End HT.
+Module Type F2 (A : HT) (B : HT). Declare Module Sub : SubT. End F2.
+Module Fst (A : HT) (B : HT) := A.
+Module Swap (X : F2) (A : HT) (B : HT) := X B A.
+Module V61 (Y : F2) := Swap Y.
+Module V60 (Y : F2) := V61 Y.
+Module V59 (Y : F2) := V60 Y.
+Module V58 (Y : F2) := V59 Y.
+Module V57 (Y : F2) := V58 Y.
+Module V56 (Y : F2) := V57 Y.
+Module V55 (Y : F2) := V56 Y.
+Module V54 (Y : F2) := V55 Y.
+Module V53 (Y : F2) := V54 Y.
+Module V52 (Y : F2) := V53 Y.
+Module V51 (Y : F2) := V52 Y.
+Module V50 (Y : F2) := V51 Y.
+Module V49 (Y : F2) := V50 Y.
+Module V48 (Y : F2) := V49 Y.
+Module V47 (Y : F2) := V48 Y.
+Module V46 (Y : F2) := V47 Y.
+Module V45 (Y : F2) := V46 Y.
+Module V44 (Y : F2) := V45 Y.
+Module V43 (Y : F2) := V44 Y.
+Module V42 (Y : F2) := V43 Y.
+Module V41 (Y : F2) := V42 Y.
+Module V40 (Y : F2) := V41 Y.
+Module V39 (Y : F2) := V40 Y.
+Module V38 (Y : F2) := V39 Y.
+Module V37 (Y : F2) := V38 Y.
+Module V36 (Y : F2) := V37 Y.
+Module V35 (Y : F2) := V36 Y.
+Module V34 (Y : F2) := V35 Y.
+Module V33 (Y : F2) := V34 Y.
+Module V32 (Y : F2) := V33 Y.
+Module V31 (Y : F2) := V32 Y.
+Module V30 (Y : F2) := V31 Y.
+Module V29 (Y : F2) := V30 Y.
+Module V28 (Y : F2) := V29 Y.
+Module V27 (Y : F2) := V28 Y.
+Module V26 (Y : F2) := V27 Y.
+Module V25 (Y : F2) := V26 Y.
+Module V24 (Y : F2) := V25 Y.
+Module V23 (Y : F2) := V24 Y.
+Module V22 (Y : F2) := V23 Y.
+Module V21 (Y : F2) := V22 Y.
+Module V20 (Y : F2) := V21 Y.
+Module V19 (Y : F2) := V20 Y.
+Module V18 (Y : F2) := V19 Y.
+Module V17 (Y : F2) := V18 Y.
+Module V16 (Y : F2) := V17 Y.
+Module V15 (Y : F2) := V16 Y.
+Module V14 (Y : F2) := V15 Y.
+Module V13 (Y : F2) := V14 Y.
+Module V12 (Y : F2) := V13 Y.
+Module V11 (Y : F2) := V12 Y.
+Module V10 (Y : F2) := V11 Y.
+Module V9 (Y : F2) := V10 Y.
+Module V8 (Y : F2) := V9 Y.
+Module V7 (Y : F2) := V8 Y.
+Module V6 (Y : F2) := V7 Y.
+Module V5 (Y : F2) := V6 Y.
+Module V4 (Y : F2) := V5 Y.
+Module V3 (Y : F2) := V4 Y.
+Module V2 (Y : F2) := V3 Y.
+Module V1 (Y : F2) := V2 Y.
+Module PA61 := V1 Fst.
+Module PA60 := V2 Fst.
+Module PA59 := V3 Fst.
+Module Gax (Y : HT) : HT. Module Sub. Axiom ax : nat. Definition x := ax. End Sub. End Gax.
+Module Z0 : HT. Module Sub. Definition x := 0. End Sub. End Z0.
+Module Za := Gax Z0.
+Module Zb : HT. Module Sub. Definition x := 0. End Sub. End Zb.
+Module P61 := Swap PA61 Za Zb.
+Module P60 := Swap PA60 Za Zb.
+Module P59 := Swap PA59 Za Zb.
+Module C61 : SubT := P61.Sub.
+Module C60 : SubT := P60.Sub.
+Module C59 : SubT := P59.Sub.
+Theorem thm61 : exists n : nat, n = n.
+Proof. exists C61.x. reflexivity. Qed.
+Theorem thm60 : exists n : nat, n = n.
+Proof. exists C60.x. reflexivity. Qed.
+Theorem thm59 : exists n : nat, n = n.
+Proof. exists C59.x. reflexivity. Qed.
+Print Assumptions thm61.
