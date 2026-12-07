@@ -23,9 +23,9 @@ open Constr
    The same code as [Cooking.ShareMemo] (kernel/cooking.ml, which does not
    export it), whose caller's depth [-1] entries are not used here; [create]
    also takes a starting size, and the values are of any type. Exporting
-   [ShareMemo] would change kernel/cooking.mli, which this change leaves
-   as it is (the kernel, and so what rocq compile links, is P's), so the
-   copy stays.
+   [ShareMemo] would change kernel/cooking.mli, which this file's change
+   leaves as it is: the kernel changes of this release come from other
+   members, and none of them exports [ShareMemo], so the copy stays.
 
    The memo is lossy: a lookup probes a fixed number of slots, and an entry
    whose slots are all taken overwrites the first of them, so terms that

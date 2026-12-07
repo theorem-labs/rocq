@@ -48,9 +48,11 @@ open Declarations
     shadows in this file. clib's [string] and [file] give the same digests
     as [hex_of_string] and [hex_of_file], also as 64 lowercase hexadecimal
     digits. The one difference is a file that is not a regular file or
-    cannot be read: clib's [file] opens it, and raises [Sys_error], blocks
-    or reads without end, and [hex_of_file] refuses it with a user error,
-    a file that is not a regular one before any read. *)
+    cannot be read: clib's [file] opens it and reads what the open file
+    gives, so it can raise [Sys_error], block, read without end, or end at
+    once with the digest of what a device gives (the empty input's, for
+    /dev/null), and [hex_of_file] refuses a file that is not a regular one
+    with a user error, before any read. *)
 
 module Sha256 : sig
   val hex_of_string : string -> string
@@ -173,18 +175,23 @@ end = struct
     finish st
 
   (* The path is refused before it is opened unless [Unix.stat], which
-     follows links, sees a regular file, so that no other kind of file is
-     opened at all: opening a device or a FIFO can act on it. The open does
-     not block ([O_NONBLOCK]) and takes no terminal as the controlling one
-     ([O_NOCTTY]), and the kind of the open descriptor, which every read
-     goes through, is checked again. The open and that second check are
-     what hold when the path names another kind of file by the time it is
-     opened: a FIFO is then refused at once, before any read, rather than
-     waited on, and a device is not read without end. Both checks refuse a
-     file that is not a regular one with a text of this function's own
-     ([require_regular]). Every other refusal is the system's message,
-     [Unix.error_message]'s; a read that a signal interrupts is made again.
-     None names the file: each caller names it. *)
+     follows links, sees a regular file: opening a device or a FIFO can act
+     on it. That check does not hold alone, because the path can name
+     another kind of file by the time it is opened. So the open asks not to
+     block ([O_NONBLOCK], which open(2) honors when it can: a FIFO with no
+     writer is then opened at once, and a regular file is not affected) and
+     not to take a terminal as the controlling one ([O_NOCTTY]), and the
+     kind of the open descriptor, which every read goes through, is checked
+     again ([Unix.fstat]). That second check stops the read of a file that
+     is not a regular one; it does not stop the open of one that replaced
+     the path after the first check. That open happens, with those two
+     flags, and what the open of a device does, which can be to act or to
+     block, is not prevented here. The file is refused before any read, so
+     a FIFO is not waited on and a device is not read without end. Both
+     checks refuse a file that is not a regular one with a text of this
+     function's own ([require_regular]). Every other refusal is the
+     system's message, [Unix.error_message]'s; a read that a signal
+     interrupts is made again. None names the file: each caller names it. *)
   let hex_of_file f =
     let refuse e = CErrors.user_err (Pp.str e) in
     let require_regular kind =

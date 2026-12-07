@@ -1204,14 +1204,18 @@ let relaxes impl typ =
    flags the closure reports, [typing_flags] for a constant and [mind_flags] for
    an inductive). A definition and a primitive are what a conversion can unfold
    or compute; a symbol computes only through rewrite rules, which [drops]
-   reads. A type holds a primitive or a symbol only as its implementation's own
-   declaration, where the type is inferred from the implementation
-   (kernel/subtyping.ml refuses one in a signature), so it hides nothing there.
-   rocqchk's own check of such a module (checker/mod_checking.ml) stops on that
-   refusal, so only a library that rocqchk does not check, an admitted one,
-   reaches this case. The kernel checked that implementation against the type in
-   the environment of the whole implementation, so a field of the type can rest
-   on what it hides through a conversion that no term records. An implementation
+   reads. A primitive in a type is implemented only by the same primitive,
+   given directly or through the alias of the field to itself that
+   strengthening makes (kernel/subtyping.ml, [implements_same_primitive]), so
+   it hides nothing there. A symbol in a type is refused by kernel/subtyping.ml
+   wherever an implementation is checked against that type, and rocqchk's own
+   check (checker/mod_checking.ml) makes that check for each module that has
+   an implementation of its own, a structure or an expression ([Struct],
+   [Algebraic]); a type that is the implementation's own structure holds the
+   implementation's own symbols, so a symbol hides nothing there either. The
+   kernel checked that implementation against the type in the environment of
+   the whole implementation, so a field of the type can rest on what it hides
+   through a conversion that no term records. An implementation
    that [fields_of_mp] cannot read may hide anything. A module of a library the
    answer cannot write hides nothing: a term reaches its fields as the
    environment declares them, and only a head on the way seals it. The check
