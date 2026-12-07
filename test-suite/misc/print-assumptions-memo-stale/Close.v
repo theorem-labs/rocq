@@ -1,8 +1,9 @@
-(* Queries across a module close and a section close. A module sealed by a
-   signature answers with the axioms of its body while it is open, and with
-   itself once it is closed; a section discharges its constants under the
-   names they had inside it, over the section's variables. Both change what a
-   query must answer, under names that were queried before.
+(* Queries across a module close and a section close. Once a module sealed
+   by a signature is closed, the environment holds only its signature, and a
+   query reaches the axioms of its body through the module's implementation;
+   a section discharges its constants under the names they had inside it,
+   over the section's variables. Both change how a query reaches its answer,
+   under names that were queried before.
 
    The (*NOREUSE*) marks are where the control arm of
    print-assumptions-memo-stale.sh puts a definition of its own, which
@@ -26,10 +27,11 @@ End M.
 (*NOREUSE*) Print Assumptions M.p.
 (*NOREUSE*) Print Assumptions M.p.
 
-(* The same query inside another module, which the entries recorded outside
-   it must not answer: a sealed constant is looked up through its module's
-   implementation only while that implementation is visible, and opening a
-   module changes that without changing the environment. *)
+(* The same query inside another module. Opening a module changes the
+   current module path without changing the environment. A sealed
+   constant of the enclosing file is looked up through its module's
+   implementation from inside an open module too, so these queries
+   answer as they do outside it. *)
 Module Inside.
   (*NOREUSE*) Print Assumptions M.p.
   (*NOREUSE*) Print Assumptions M.p.
