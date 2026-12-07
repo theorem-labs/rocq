@@ -1,9 +1,14 @@
-(* The same statement as image-universes, where the image's Glue already
-   relates v and w. The answer's proof adds nothing, and it passes for a
-   reason that does not rest on the rule: the challenge's own environment
-   stands on the constraint the proof needs.
+(* The same statement as image-universes, where the image's Glue, which
+   the challenge Requires, puts v below w. An answer constraint between two
+   mapped levels must hold in the challenge's graph together with the
+   constraints of the run's pre-checked libraries, image levels included;
+   the config pre-checks Corelib.Init.Prelude alone, which orders neither
+   v nor w.
 
-   Img.Glue is Required here, so the challenge's own closure reaches it. *)
+   answer   its Qed puts v below w, and it puts v at or below a level x
+            that the map does not hold and x at or below w, which the
+            projection onto the mapped levels reads as v <= w. Both of
+            the answer's orders hold under Glue's v < w: passes *)
 
 Require Img.Glue.
 Require Img.V.

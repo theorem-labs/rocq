@@ -132,6 +132,24 @@
 # (prechecked-read-file), garbage, directory and honest
 # (prechecked-garbage) and <forgery> (forgeries).
 #
+# COMPARE_KEEP_GOING=1 goes on past a failed run, so that one pass of the
+# suite shows every run that fails. A run here is one that prints one ok
+# line of a case (its honest answer, a bad answer, a tolerance of one, a
+# refused config, fail-config or utf8-refusal), or a named case, whatever
+# ok lines it prints. A failed run prints its FAILURE line as it does
+# without the variable, and the next run starts. A case's other runs go on
+# after its honest answer fails, and one that reads the honest answer's
+# tree fails when that tree was not completely built; a bad answer that
+# fails skips its tolerances; a case whose challenge or config cannot be
+# made fails as its honest answer, <case>, and the next case starts. At
+# the end the runner prints one line on standard error for each failed
+# run, named as its ok line names it,
+#
+#   compare.sh: failed: <run>
+#
+# and exits 1, without the count line or its check. Without the variable
+# the runner stops at its first failure, with that run's exit code.
+#
 # The challenge and the answer are compiled from the SAME source layout, at
 # the same paths and under the same logical root (Top), which is what the
 # grader does: nothing is renamed.
@@ -146,13 +164,51 @@ cases_dir="$here/compare"
 
 fail() { >&2 echo "FAILURE: $*"; exit 1; }
 
-# The count (see above): the runs that printed an ok line, and the runs
-# skipped.
-ran=0
-skipped=0
+# The count (see above): the runs that printed an ok line and those skipped,
+# kept in files so that a run in run_unit's subshell adds to them too.
+ok_log=""
+skip_log=""
 passed() { # <ok line>
   echo "$1"
-  ran=$((ran + 1))
+  printf '%s\n' "$1" >> "$ok_log"
+}
+skip_runs() { # <runs> <line that says why>
+  echo "$2"
+  printf '%s\n' "$1" >> "$skip_log"
+}
+
+# The directory that main makes first and its EXIT trap removes. main makes
+# the count's files and the file of failed runs in it and exports it as
+# TMPDIR, so that every later temp file of the runner, and of what the
+# runner runs, lands in it: a run that fails before its own rm -rf leaves
+# nothing behind.
+scratch=""
+
+# One run (see COMPARE_KEEP_GOING above), named <run>: <function> with its
+# arguments, in a subshell under set -eu as everywhere else, with
+# COMPARE_KEEP_GOING=1 or without it, so that each run is isolated from the
+# runs after it. A failure without COMPARE_KEEP_GOING=1 ends the runner at
+# once, with the run's exit code. With it, a failure writes <run> to the
+# file of failed runs that main makes and sets last_run_failed, and the
+# runner goes on.
+failed_log=""
+last_run_failed=""
+run_unit() { # <run> <function> [<argument>...]
+  local run=$1
+  shift
+  last_run_failed=""
+  # A subshell that is the condition of an if, a || or a && runs with
+  # set -e off, so this one runs as a command of its own.
+  local code
+  set +e
+  (set -e; "$@")
+  code=$?
+  set -e
+  if [ "$code" != 0 ]; then
+    [ "${COMPARE_KEEP_GOING:-}" = 1 ] || exit "$code"
+    printf '%s\n' "$run" >> "$failed_log"
+    last_run_failed=1
+  fi
 }
 
 # A tool that a check needs. Without it the check is left out, unless
@@ -466,6 +522,231 @@ match_reasons() { # <patterns> <file> <run> <what is matched>
   [ "$reason_count" -gt 0 ] || fail "$3: expected-reason has no patterns"
 }
 
+# The runs of a case, which run_case calls through run_unit, each its own
+# run of the count. Each reads run_case's locals name, c, work and pre:
+# bash scopes a local dynamically, so a function that run_case calls sees
+# them, in a subshell as well.
+
+# A run that reads the honest answer's tree, which honest_run builds as
+# $work/answer, fails first when that tree was not completely built.
+# honest_run marks a complete tree with $work/answer.built, outside the
+# tree, once build_tree returns; the tree's directory alone says nothing,
+# because build_tree makes it first. Under COMPARE_KEEP_GOING=1 the honest
+# answer's run may have failed before its tree was complete, and a refusal
+# of a missing or partial tree would pass for the refusal that the run
+# expects.
+need_answer_tree() { # <run>
+  [ -f "$work/answer.built" ] || fail "$1: the honest answer's tree was not completely built"
+}
+
+# the honest answer
+honest_run() {
+  local order_a code
+  order_a=$(file_order "$c/answer")
+  build_tree "$c/answer" "$work/answer" "$pre" "$order_a"
+  : > "$work/answer.built"
+  code=$(run_compare "$work" "$work/answer" "$work/config.json" "$pre")
+  keep_verdict "$work/out.json" "$name" honest
+  [ "$code" = "0" ] || { cat "$work/log"; fail "$name: the honest answer exits $code"; }
+  [ -f "$work/out.json" ] || fail "$name: no verdict file"
+  json_valid "$work/out.json" || fail "$name: the verdict file is not valid JSON"
+  diff <(verdicts "$work/out.json") <(verdicts "$c/expected.json") \
+    || { cat "$work/out.json"; fail "$name: the honest answer's verdicts differ"; }
+  if [ -f "$c/expected-flags" ]; then
+    local flag
+    while IFS= read -r flag; do
+      [ -z "$flag" ] && continue
+      grep -q "\"kind\":\"$flag\"" "$work/out.json" \
+        || { cat "$work/out.json"; fail "$name: the passing verdict does not record $flag"; }
+    done < "$c/expected-flags"
+  fi
+  if [ -f "$c/expected-axioms" ]; then
+    local theorem axiom
+    while read -r theorem axiom; do
+      [ -z "$theorem" ] && continue
+      [ -n "$axiom" ] || fail "$name: expected-axioms line '$theorem' names no axiom"
+      grep -Eq -- "\"name\":\"${theorem//./\\.}\",\"verdict\":\"pass\",\"reason\":\"\",\"axioms\":\[[^]]*\"${axiom//./\\.}\"" \
+        "$work/out.json" \
+        || { cat "$work/out.json"; fail "$name: the passing verdict of $theorem does not name the axiom $axiom"; }
+    done < "$c/expected-axioms"
+  fi
+  if [ -f "$c/expected-flag-object" ]; then
+    local object
+    while IFS= read -r object; do
+      [ -z "$object" ] && continue
+      grep -Eq -- "$object" "$work/out.json" \
+        || { cat "$work/out.json"; fail "$name: the recorded flag object does not match $object"; }
+    done < "$c/expected-flag-object"
+  fi
+}
+
+# an answer that must fail, then each tolerance of it, a run of its own
+# that a bad answer that failed does not reach
+bad_run() { # <bad-<name> directory>
+  local bad=$1 code
+  local b
+  b=$(basename "$bad")
+  local bdir="$work/$b"
+  local border
+  border=$(file_order "$bad")
+  # A bad answer may ship a tree of its own under a SECOND root, bound
+  # with -Q and holding no challenge counterpart: a library the answer
+  # wrote that the comparator must not take for one of the image's. The
+  # root is Vendor, or the name in vendor-root, which a case uses to bind
+  # a name the image itself serves.
+  local bvendor="" vroot="Vendor"
+  if [ -f "$bad/vendor-root" ]; then read -r vroot < "$bad/vendor-root"; fi
+  if [ -d "$bad/vendor" ]; then
+    bvendor="$work/$b-vendor"
+    mkdir -p "$bvendor"
+    cp "$bad/vendor"/*.v "$bvendor"/
+    local vf
+    for vf in $(cd "$bvendor" && ls *.v | sort); do
+      (cd "$bvendor" && "${rocq_env[@]}" coqc -R . "$vroot" ${pre:+-R "$pre" Pre} "$vf") \
+        || fail "$name/$b: the vendor library $vf does not compile"
+    done
+  fi
+  # A bad answer may also leave libraries in the directory the comparator
+  # runs in (bad-<name>/cwd/*.v). The load path binds the working
+  # directory implicitly, under no root, so each is found by its bare
+  # name; the answer's own build finds them the same way, through
+  # ROCQPATH, in front of the image stand-in.
+  local bcwd="." saved_env=("${rocq_env[@]}")
+  if [ -d "$bad/cwd" ]; then
+    bcwd="$work/$b-cwd"
+    mkdir -p "$bcwd"
+    cp "$bad/cwd"/*.v "$bcwd"/
+    local cf
+    for cf in $(cd "$bcwd" && ls *.v | sort); do
+      (cd "$bcwd" && "${rocq_env[@]}" coqc "$cf") \
+        || fail "$name/$b: the working-directory library $cf does not compile"
+    done
+    if [ -d "$work/rocqpath" ]; then rocq_env=(env "ROCQPATH=$bcwd:$work/rocqpath")
+    else rocq_env=(env "ROCQPATH=$bcwd"); fi
+  fi
+  build_tree "$bad" "$bdir" "$pre" "$border" "$bvendor" "$vroot"
+  rocq_env=("${saved_env[@]}")
+  # A run that does not complete must leave no verdict behind, whatever
+  # file was there before it: here, the honest answer's passing one.
+  seed_stale_verdict "$work/out.json"
+  code=$(run_compare "$work" "$bdir" "$work/config.json" "$pre" "$bvendor" "$vroot" "$bcwd")
+  keep_verdict "$work/out.json" "$name" "$b"
+  if [ -f "$bad/refuse" ]; then
+    [ "$code" != "0" ] || fail "$name/$b: the run should not have completed"
+    [ ! -f "$work/out.json" ] || fail "$name/$b: an earlier verdict file survived the refusal"
+    # A refusal that must be a specific one names it, so that the run
+    # cannot pass this check by failing for another reason.
+    if [ -f "$bad/expected-reason" ]; then
+      match_reasons "$bad/expected-reason" "$work/log" "$name/$b" "the refusal"
+    fi
+  else
+    [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b: the run exits $code"; }
+    grep -q '"verdict":"fail"' "$work/out.json" \
+      || { cat "$work/out.json"; fail "$name/$b: no theorem failed"; }
+    if [ -f "$bad/expected-reason" ]; then
+      match_reasons "$bad/expected-reason" "$work/out.json" "$name/$b" "the failure"
+    fi
+  fi
+  passed "  ok $name/$b"
+  local tolerate flag
+  for tolerate in "$bad"/tolerate-*.tmpl; do
+    [ -f "$tolerate" ] || continue
+    flag=$(basename "$tolerate" .tmpl)
+    flag=${flag#tolerate-}
+    run_unit "$name/$b/$flag" tolerate_run "$tolerate" "$flag"
+  done
+}
+
+# A named tolerance is a documented cost: it must turn this exact bad
+# answer, the one of bad_run's locals b, bdir, bvendor and vroot, into a
+# pass and the verdict must say that it did.
+tolerate_run() { # <tolerate-<flag>.tmpl> <flag>
+  local tolerate=$1 flag=$2 code
+  need_answer_tree "$name/$b/$flag"
+  make_config "$tolerate" "$work/challenge" "$work/tolerated-config.json" "$pre"
+  code=$(run_compare "$work" "$bdir" "$work/tolerated-config.json" "$pre" "$bvendor" "$vroot")
+  keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag"
+  [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the run exits $code"; }
+  grep -q '"verdict":"pass"' "$work/out.json" \
+    && ! grep -q '"verdict":"fail"' "$work/out.json" \
+    || { cat "$work/out.json"; fail "$name/$b/$flag: the tolerated answer did not pass"; }
+  grep -q "\"kind\":\"$flag\"" "$work/out.json" \
+    || { cat "$work/out.json"; fail "$name/$b/$flag: the passing verdict does not record $flag"; }
+  passed "  ok $name/$b/$flag"
+  code=$(run_compare "$work" "$work/answer" "$work/tolerated-config.json" "$pre")
+  keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag.honest"
+  [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the unchanged answer exits $code"; }
+  grep -q '"verdict":"pass"' "$work/out.json" \
+    && ! grep -q "\"kind\":\"$flag\"" "$work/out.json" \
+    || { cat "$work/out.json"; fail "$name/$b/$flag: an unused tolerance was recorded"; }
+}
+
+# a config that must be refused, on the honest answer or on an answer of
+# its own, laid out like answer/ and compiled as answer/ is (with its own
+# coqc-flags and order file, else the case's order, and the case's
+# pre-checked libraries), with no vendor or cwd tree
+refuse_run() { # <refuse-<name> directory>
+  local ref=$1 code
+  local r rtree="$work/answer"
+  r=$(basename "$ref")
+  if [ -d "$ref/answer" ]; then
+    local rorder
+    rorder=$(file_order "$ref/answer" "$c")
+    rtree="$work/$r"
+    build_tree "$ref/answer" "$rtree" "$pre" "$rorder"
+  else
+    need_answer_tree "$name/$r"
+  fi
+  seed_stale_verdict "$work/out.json"
+  if [ -f "$ref/config.tmpl" ]; then
+    make_config "$ref/config.tmpl" "$work/challenge" "$work/bad-config.json" "$pre"
+  else
+    cp "$ref/config.json" "$work/bad-config.json"
+  fi
+  code=$(run_compare "$work" "$rtree" "$work/bad-config.json" "$pre")
+  keep_verdict "$work/out.json" "$name" "$r"
+  [ "$code" != "0" ] || fail "$name/$r: the run should not have completed"
+  [ ! -f "$work/out.json" ] || fail "$name/$r: an earlier verdict file survived the refusal"
+  # A refusal that must be a specific one names it, so that the run
+  # cannot pass this check by failing for another reason.
+  if [ -f "$ref/expected-reason" ]; then
+    match_reasons "$ref/expected-reason" "$work/log" "$name/$r" "the refusal"
+  fi
+  passed "  ok $name/$r"
+}
+
+# A config under which the honest answer must fail, rather than one the
+# comparator refuses.
+fail_config_run() {
+  need_answer_tree "$name/fail-config"
+  local fc="$c/fail-config" code
+  make_config "$fc/config.tmpl" "$work/challenge" "$work/fail-config.json" "$pre"
+  code=$(run_compare "$work" "$work/answer" "$work/fail-config.json" "$pre")
+  keep_verdict "$work/out.json" "$name" fail-config
+  [ "$code" = "0" ] || { cat "$work/log"; fail "$name/fail-config: the run exits $code"; }
+  grep -q '"verdict":"fail"' "$work/out.json" \
+    || { cat "$work/out.json"; fail "$name/fail-config: the honest answer passed"; }
+  if [ -f "$fc/expected-reason" ]; then
+    match_reasons "$fc/expected-reason" "$work/out.json" "$name/fail-config" "the failure"
+  fi
+  passed "  ok $name/fail-config"
+}
+
+# A config whose bytes are not UTF-8. It is written here rather than kept
+# as a file, because a repository's text files are UTF-8.
+utf8_refusal_run() {
+  need_answer_tree "$name/refuse-invalid-utf8"
+  local code
+  seed_stale_verdict "$work/out.json"
+  printf '{"theorems": [{"name": "Top.A.\xff"}], "challenge_files": [{"path": "A.vo", "sha256": "%s"}]}\n' \
+    "$(bounded rocqchk -sha256 "$work/challenge/A.vo")" > "$work/bad-config.json"
+  code=$(run_compare "$work" "$work/answer" "$work/bad-config.json" "$pre")
+  keep_verdict "$work/out.json" "$name" refuse-invalid-utf8
+  [ "$code" != "0" ] || fail "$name: a config that is not UTF-8 was accepted"
+  [ ! -f "$work/out.json" ] || fail "$name: an earlier verdict file survived the refusal"
+  passed "  ok $name/refuse-invalid-utf8"
+}
+
 run_case() {
   local name=$1
   local c="$cases_dir/$name"
@@ -516,204 +797,30 @@ run_case() {
   build_tree "$c/challenge" "$work/challenge" "$pre" "$order"
   make_config "$c/config.tmpl" "$work/challenge" "$work/config.json" "$pre"
 
-  # the honest answer
-  local order_a code
-  order_a=$(file_order "$c/answer")
-  build_tree "$c/answer" "$work/answer" "$pre" "$order_a"
-  code=$(run_compare "$work" "$work/answer" "$work/config.json" "$pre")
-  keep_verdict "$work/out.json" "$name" honest
-  [ "$code" = "0" ] || { cat "$work/log"; fail "$name: the honest answer exits $code"; }
-  [ -f "$work/out.json" ] || fail "$name: no verdict file"
-  json_valid "$work/out.json" || fail "$name: the verdict file is not valid JSON"
-  diff <(verdicts "$work/out.json") <(verdicts "$c/expected.json") \
-    || { cat "$work/out.json"; fail "$name: the honest answer's verdicts differ"; }
-  if [ -f "$c/expected-flags" ]; then
-    local flag
-    while IFS= read -r flag; do
-      [ -z "$flag" ] && continue
-      grep -q "\"kind\":\"$flag\"" "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name: the passing verdict does not record $flag"; }
-    done < "$c/expected-flags"
-  fi
-  if [ -f "$c/expected-axioms" ]; then
-    local theorem axiom
-    while read -r theorem axiom; do
-      [ -z "$theorem" ] && continue
-      [ -n "$axiom" ] || fail "$name: expected-axioms line '$theorem' names no axiom"
-      grep -Eq -- "\"name\":\"${theorem//./\\.}\",\"verdict\":\"pass\",\"reason\":\"\",\"axioms\":\[[^]]*\"${axiom//./\\.}\"" \
-        "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name: the passing verdict of $theorem does not name the axiom $axiom"; }
-    done < "$c/expected-axioms"
-  fi
-  if [ -f "$c/expected-flag-object" ]; then
-    local object
-    while IFS= read -r object; do
-      [ -z "$object" ] && continue
-      grep -Eq -- "$object" "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name: the recorded flag object does not match $object"; }
-    done < "$c/expected-flag-object"
-  fi
-
-  # the answers that must fail
+  # The runs. Each reads the challenge and the config made above; the runs
+  # on the honest answer also read the tree that honest_run builds.
+  run_unit "$name" honest_run
+  local honest_failed=$last_run_failed
   local bad
   for bad in "$c"/bad-*; do
     [ -d "$bad" ] || continue
-    local b
-    b=$(basename "$bad")
-    local bdir="$work/$b"
-    local border
-    border=$(file_order "$bad")
-    # A bad answer may ship a tree of its own under a SECOND root, bound
-    # with -Q and holding no challenge counterpart: a library the answer
-    # wrote that the comparator must not take for one of the image's. The
-    # root is Vendor, or the name in vendor-root, which a case uses to bind
-    # a name the image itself serves.
-    local bvendor="" vroot="Vendor"
-    if [ -f "$bad/vendor-root" ]; then read -r vroot < "$bad/vendor-root"; fi
-    if [ -d "$bad/vendor" ]; then
-      bvendor="$work/$b-vendor"
-      mkdir -p "$bvendor"
-      cp "$bad/vendor"/*.v "$bvendor"/
-      local vf
-      for vf in $(cd "$bvendor" && ls *.v | sort); do
-        (cd "$bvendor" && "${rocq_env[@]}" coqc -R . "$vroot" ${pre:+-R "$pre" Pre} "$vf") \
-          || fail "$name/$b: the vendor library $vf does not compile"
-      done
-    fi
-    # A bad answer may also leave libraries in the directory the comparator
-    # runs in (bad-<name>/cwd/*.v). The load path binds the working
-    # directory implicitly, under no root, so each is found by its bare
-    # name; the answer's own build finds them the same way, through
-    # ROCQPATH, in front of the image stand-in.
-    local bcwd="." saved_env=("${rocq_env[@]}")
-    if [ -d "$bad/cwd" ]; then
-      bcwd="$work/$b-cwd"
-      mkdir -p "$bcwd"
-      cp "$bad/cwd"/*.v "$bcwd"/
-      local cf
-      for cf in $(cd "$bcwd" && ls *.v | sort); do
-        (cd "$bcwd" && "${rocq_env[@]}" coqc "$cf") \
-          || fail "$name/$b: the working-directory library $cf does not compile"
-      done
-      if [ -d "$work/rocqpath" ]; then rocq_env=(env "ROCQPATH=$bcwd:$work/rocqpath")
-      else rocq_env=(env "ROCQPATH=$bcwd"); fi
-    fi
-    build_tree "$bad" "$bdir" "$pre" "$border" "$bvendor" "$vroot"
-    rocq_env=("${saved_env[@]}")
-    # A run that does not complete must leave no verdict behind, whatever
-    # file was there before it: here, the honest answer's passing one.
-    seed_stale_verdict "$work/out.json"
-    code=$(run_compare "$work" "$bdir" "$work/config.json" "$pre" "$bvendor" "$vroot" "$bcwd")
-    keep_verdict "$work/out.json" "$name" "$b"
-    if [ -f "$bad/refuse" ]; then
-      [ "$code" != "0" ] || fail "$name/$b: the run should not have completed"
-      [ ! -f "$work/out.json" ] || fail "$name/$b: an earlier verdict file survived the refusal"
-      # A refusal that must be a specific one names it, so that the run
-      # cannot pass this check by failing for another reason.
-      if [ -f "$bad/expected-reason" ]; then
-        match_reasons "$bad/expected-reason" "$work/log" "$name/$b" "the refusal"
-      fi
-    else
-      [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b: the run exits $code"; }
-      grep -q '"verdict":"fail"' "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name/$b: no theorem failed"; }
-      if [ -f "$bad/expected-reason" ]; then
-        match_reasons "$bad/expected-reason" "$work/out.json" "$name/$b" "the failure"
-      fi
-    fi
-    passed "  ok $name/$b"
-    # A named tolerance is a documented cost: it must turn this exact bad
-    # answer into a pass and the verdict must say that it did.
-    local tolerate
-    for tolerate in "$bad"/tolerate-*.tmpl; do
-      [ -f "$tolerate" ] || continue
-      local flag
-      flag=$(basename "$tolerate" .tmpl)
-      flag=${flag#tolerate-}
-      make_config "$tolerate" "$work/challenge" "$work/tolerated-config.json" "$pre"
-      code=$(run_compare "$work" "$bdir" "$work/tolerated-config.json" "$pre" "$bvendor" "$vroot")
-      keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag"
-      [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the run exits $code"; }
-      grep -q '"verdict":"pass"' "$work/out.json" \
-        && ! grep -q '"verdict":"fail"' "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name/$b/$flag: the tolerated answer did not pass"; }
-      grep -q "\"kind\":\"$flag\"" "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name/$b/$flag: the passing verdict does not record $flag"; }
-      passed "  ok $name/$b/$flag"
-      code=$(run_compare "$work" "$work/answer" "$work/tolerated-config.json" "$pre")
-      keep_verdict "$work/out.json" "$name" "$b.tolerate-$flag.honest"
-      [ "$code" = "0" ] || { cat "$work/log"; fail "$name/$b/$flag: the unchanged answer exits $code"; }
-      grep -q '"verdict":"pass"' "$work/out.json" \
-        && ! grep -q "\"kind\":\"$flag\"" "$work/out.json" \
-        || { cat "$work/out.json"; fail "$name/$b/$flag: an unused tolerance was recorded"; }
-    done
+    run_unit "$name/$(basename "$bad")" bad_run "$bad"
   done
-
-  # configs that must be refused, on the honest answer or on an answer of
-  # their own, laid out like answer/ and compiled as answer/ is (with its
-  # own coqc-flags and order file, else the case's order, and the case's
-  # pre-checked libraries), with no vendor or cwd tree
   local ref
   for ref in "$c"/refuse-*; do
     [ -d "$ref" ] || continue
-    local r rtree="$work/answer"
-    r=$(basename "$ref")
-    if [ -d "$ref/answer" ]; then
-      local rorder
-      rorder=$(file_order "$ref/answer" "$c")
-      rtree="$work/$r"
-      build_tree "$ref/answer" "$rtree" "$pre" "$rorder"
-    fi
-    seed_stale_verdict "$work/out.json"
-    if [ -f "$ref/config.tmpl" ]; then
-      make_config "$ref/config.tmpl" "$work/challenge" "$work/bad-config.json" "$pre"
-    else
-      cp "$ref/config.json" "$work/bad-config.json"
-    fi
-    code=$(run_compare "$work" "$rtree" "$work/bad-config.json" "$pre")
-    keep_verdict "$work/out.json" "$name" "$r"
-    [ "$code" != "0" ] || fail "$name/$r: the run should not have completed"
-    [ ! -f "$work/out.json" ] || fail "$name/$r: an earlier verdict file survived the refusal"
-    # A refusal that must be a specific one names it, so that the run
-    # cannot pass this check by failing for another reason.
-    if [ -f "$ref/expected-reason" ]; then
-      match_reasons "$ref/expected-reason" "$work/log" "$name/$r" "the refusal"
-    fi
-    passed "  ok $name/$r"
+    run_unit "$name/$(basename "$ref")" refuse_run "$ref"
   done
-
-  # A config under which the honest answer must fail, rather than one the
-  # comparator refuses.
-  local fc
-  for fc in "$c"/fail-config; do
-    [ -d "$fc" ] || continue
-    make_config "$fc/config.tmpl" "$work/challenge" "$work/fail-config.json" "$pre"
-    code=$(run_compare "$work" "$work/answer" "$work/fail-config.json" "$pre")
-    keep_verdict "$work/out.json" "$name" fail-config
-    [ "$code" = "0" ] || { cat "$work/log"; fail "$name/fail-config: the run exits $code"; }
-    grep -q '"verdict":"fail"' "$work/out.json" \
-      || { cat "$work/out.json"; fail "$name/fail-config: the honest answer passed"; }
-    if [ -f "$fc/expected-reason" ]; then
-      match_reasons "$fc/expected-reason" "$work/out.json" "$name/fail-config" "the failure"
-    fi
-    passed "  ok $name/fail-config"
-  done
-
-  # A config whose bytes are not UTF-8. It is written here rather than kept
-  # as a file, because a repository's text files are UTF-8.
+  if [ -d "$c/fail-config" ]; then
+    run_unit "$name/fail-config" fail_config_run
+  fi
   if [ -f "$c/utf8-refusal" ]; then
-    seed_stale_verdict "$work/out.json"
-    printf '{"theorems": [{"name": "Top.A.\xff"}], "challenge_files": [{"path": "A.vo", "sha256": "%s"}]}\n' \
-      "$(bounded rocqchk -sha256 "$work/challenge/A.vo")" > "$work/bad-config.json"
-    code=$(run_compare "$work" "$work/answer" "$work/bad-config.json" "$pre")
-    keep_verdict "$work/out.json" "$name" refuse-invalid-utf8
-    [ "$code" != "0" ] || fail "$name: a config that is not UTF-8 was accepted"
-    [ ! -f "$work/out.json" ] || fail "$name: an earlier verdict file survived the refusal"
-    passed "  ok $name/refuse-invalid-utf8"
+    run_unit "$name/refuse-invalid-utf8" utf8_refusal_run
   fi
 
   rm -rf "$work"
-  passed "ok $name"
+  # The honest answer's ok line comes last, as the case's.
+  if [ -z "$honest_failed" ]; then passed "ok $name"; fi
 }
 
 # ------------------------------------------------- an answer without proofs
@@ -1679,8 +1786,7 @@ forgery_names=(os-22378 os-22383 os-22391 os-22675 os-vm357 os-parray630)
 
 case_forgeries() {
   if [ ! -d "$COMPARE_FORGERIES" ]; then
-    echo "skip forgeries (no $COMPARE_FORGERIES)"
-    skipped=$((skipped + $(held_of forgeries)))
+    skip_runs "$(held_of forgeries)" "skip forgeries (no $COMPARE_FORGERIES)"
     return
   fi
   # <log> -> its first error line and the next one, joined: Rocq prints
@@ -1827,36 +1933,55 @@ main() {
     held_total
     return
   fi
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  export TMPDIR="$scratch"
+  ok_log="$scratch/ok"
+  skip_log="$scratch/skipped"
+  failed_log="$scratch/failed"
+  : > "$ok_log"
+  : > "$skip_log"
+  : > "$failed_log"
   compare_provenance
   local held
   if [ $# -gt 0 ]; then
     held=$(held_of "$1")
     case "$1" in
-      sha256) case_sha256 ;;
-      vos) case_vos ;;
-      digest) case_digest ;;
-      sibling) case_sibling ;;
-      norec) case_norec ;;
-      forgeries) case_forgeries ;;
+      sha256) run_unit sha256 case_sha256 ;;
+      vos) run_unit vos case_vos ;;
+      digest) run_unit digest case_digest ;;
+      sibling) run_unit sibling case_sibling ;;
+      norec) run_unit norec case_norec ;;
+      forgeries) run_unit forgeries case_forgeries ;;
       *)
-        if is_library_case "$1"; then "case_${1//-/_}"; else run_case "$1"; fi ;;
+        if is_library_case "$1"; then run_unit "$1" "case_${1//-/_}"; else run_unit "$1" run_case "$1"; fi ;;
     esac
   else
     held=$(held_total)
-    case_sha256
+    run_unit sha256 case_sha256
     local c
     for c in "$cases_dir"/*/; do
-      run_case "$(basename "$c")"
+      c=$(basename "$c")
+      run_unit "$c" run_case "$c"
     done
-    case_vos
-    case_digest
-    case_sibling
-    case_norec
+    run_unit vos case_vos
+    run_unit digest case_digest
+    run_unit sibling case_sibling
+    run_unit norec case_norec
     for c in "${library_cases[@]}"; do
-      "case_${c//-/_}"
+      run_unit "$c" "case_${c//-/_}"
     done
-    case_forgeries
+    run_unit forgeries case_forgeries
   fi
+  # Only COMPARE_KEEP_GOING=1 reaches here with a run failed.
+  if [ -s "$failed_log" ]; then
+    local run
+    while IFS= read -r run; do >&2 echo "compare.sh: failed: $run"; done < "$failed_log"
+    exit 1
+  fi
+  local ran skipped=0 n
+  ran=$(($(wc -l < "$ok_log")))
+  while read -r n; do skipped=$((skipped + n)); done < "$skip_log"
   echo "compare.sh: $ran ok, $skipped skipped, $held held"
   [ $((ran + skipped)) = "$held" ] \
     || fail "$ran ran and $skipped were skipped, but the fixture tree holds $held runs"

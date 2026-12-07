@@ -160,7 +160,13 @@ val prechecked_libraries : config -> Names.DirPath.t list
     and the challenge environment takes it only through the closure of what
     it loads anyway: its own files and the shared libraries the answer
     loaded. A config pins bytes; it cannot add a library to the challenge's
-    universe graph and so decide what the challenge stands on. *)
+    universe graph and so decide what the challenge stands on. The universe
+    constraints that the file of each pre-checked library records still count
+    when the answer's constraints are checked: the answer-to-challenge
+    direction checks the answer's constraints against the challenge's graph
+    together with those constraints, where a level of those constraints
+    counts as a challenge level only where the level map sends the answer's
+    level to itself. *)
 
 val check_prechecked_files : config -> unit
 (** Before any library is read: each pre-checked library, resolved on the

@@ -96,6 +96,13 @@ val import_challenge :
 val library_file : DirPath.t -> physical_path
 (** The file the load path resolves a library name to. *)
 
+val library_univs : DirPath.t -> Univ.ContextSet.t
+(** The universe context set that the file of a loaded library records: the
+    levels it declares and its constraints, as the kernel adds them when it
+    loads that file. It reads the library tables in place, which are the
+    answer's outside a challenge load ([swap_tables]), so call it outside
+    one. *)
+
 val interned_deps : unit -> (DirPath.t * (DirPath.t * vodigest) array) list
 (** The dependency digests every library interned so far records. *)
 

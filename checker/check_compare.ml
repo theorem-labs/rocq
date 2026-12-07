@@ -2870,7 +2870,10 @@ let load_challenge t senv0 ~answer_deps =
          challenge is. In production this changes nothing -- a pre-checked
          library is a registered answer object, under the root the
          challenge stands in for -- and the challenge still loads one
-         whose own files Require it, through its closure. *)
+         whose own files Require it, through its closure. When they do not,
+         the challenge's environment does not take it, and the
+         answer-to-challenge universe check still counts its constraints
+         ([check_constraints]' reference graph). *)
       let shared =
         CList.map_filter (fun (dp, _) ->
             match origin t dp with
@@ -2931,6 +2934,63 @@ let summarize ?(around = Fun.id) items =
     Some (around (String.concat ", " (CList.firstn (min shown n) l)) ^
           (if n > shown then Printf.sprintf " (and %d more)" (n - shown) else ""))
 
+(* The reference graph of the answer-to-challenge direction of
+   [check_constraints]: the challenge's graph together with the universe
+   context set that the file of each pre-checked library records
+   ([prechecked_univs]). Those levels are the answer's, and [bwd] maps the
+   answer's levels to the challenge's. A level that [bwd] sends to itself
+   stays itself, and so do Set and every other level with no global name.
+   Every other level is substituted, in the declared levels and in the
+   constraints, by a node of its own: the same level under its library's
+   path extended by [apart], which is no identifier, so that no library's
+   path holds it and no two levels share a node. No challenge level is
+   such a node, and a path through one still counts, so an order that a
+   library records between two counted levels through a level of its own
+   still holds. Each substituted context set is then pushed as the kernel
+   pushes a library's when it loads that file
+   ([Environ.push_context_set ~strict:true]), with every level its
+   constraints name added to its levels: a listed library can declare a
+   level that the challenge's graph does not hold, in a library that the
+   list names later than the one whose constraint names it, and a graph
+   declares a point before a constraint names it. Each library that a
+   listed one rests on is listed, a challenge file that the config pins,
+   or the image's own ([check_prechecked_deps] refuses the run for every
+   other one); the challenge's graph holds the levels and orders of the
+   last two. *)
+let reference_graph ~challenge_env ~bwd prechecked_univs =
+  let apart = Id.of_string_soft "pre-checked level" in
+  let apart_node l = match Univ.Level.name l with
+    | None -> None
+    | Some g ->
+      match Univ.Level.Map.find_opt l bwd with
+      | Some c when Univ.Level.equal c l -> None
+      | Some _ | None ->
+        let dp, s, n = Univ.UGlobal.repr g in
+        Some (Univ.Level.make (Univ.UGlobal.make (DirPath.make (apart :: DirPath.repr dp)) s n))
+  in
+  let push env (levels, cs) =
+    let levels =
+      Univ.UnivConstraints.fold (fun (u, _, v) acc ->
+          Univ.Level.Set.add u (Univ.Level.Set.add v acc))
+        cs levels
+    in
+    let subst =
+      Univ.Level.Set.fold (fun l acc ->
+          match apart_node l with
+          | Some l' -> Univ.Level.Map.add l l' acc
+          | None -> acc)
+        levels UVars.empty_level_subst
+    in
+    let levels =
+      Univ.Level.Set.fold (fun l acc ->
+          Univ.Level.Set.add (UVars.subst_univs_level_level subst l) acc)
+        levels Univ.Level.Set.empty
+    in
+    Environ.push_context_set ~strict:true
+      (levels, UVars.subst_univs_constraints subst cs) env
+  in
+  Environ.universes (List.fold_left push challenge_env prechecked_univs)
+
 (* The two directions are not the same question.
 
    Every challenge constraint, mapped, must hold in the answer: the answer
@@ -2939,28 +2999,54 @@ let summarize ?(around = Fun.id) items =
    consistent, since the kernel checked it, so if the answer entails every
    challenge constraint the union of the two is satisfiable.
 
-   The other direction asks what the answer ADDS, and passes over one shape
-   alone: a constraint between two of the IMAGE's levels. A proof adds
-   those as a matter of course -- it instantiates the image's definitions,
-   and the kernel records what that costs -- and they say nothing about the
-   task, since the challenge's statements do not stand on the image's
-   levels relative to each other. Today's grade of record, a Checker file
-   compiled against the task's statements with the kernel merging the
-   proof's constraints into one environment, accepts all of them, and two
-   runs of the real task show what refusing them costs: the key failed on
-   LinuxProcessSemantics.LinuxProcessSem.Fs.33 <= Stdlib.Logic.Classical_Pred_Type.21
-   and the untouched control on Fs.33 < Corelib.Init.Logic.22, each between
-   two of the image's levels, every theorem of both runs failing on that
-   one line.
+   The other direction asks what the answer ADDS, and it compares every
+   pair of mapped levels: the challenge's own levels to each other and to
+   the image's, and the image's levels to each other. An answer that
+   orders two levels a statement stands on has fixed where they sit, and
+   the statement then says less than the challenge's does: a statement
+   that injects Type@{u} into a type at level w is not provable while u
+   and w are apart, and is provable once the answer puts u below w. That
+   is a forgery, and it carries no Constraint command -- the Qed records
+   it.
 
-   Every other pair is compared, the challenge's own levels to each other
-   AND to the image's. An answer that relates one of the challenge's own
-   universes to one of the image's has fixed where that universe sits, and
-   a statement over it then says less than the challenge's does: a
-   statement that injects Type@{u} into a type at an image level is not
-   provable while u and that level are apart, and is provable once the
-   answer puts u below it. That is a forgery, and it carries no Constraint
-   command -- the Qed records it.
+   An order the image itself holds is in both graphs ([load_challenge])
+   and passes. So does one a pre-checked library adds between any two
+   levels that the map sends to themselves, in a pair of any class above,
+   whether or not the challenge's load reaches that library. It counts
+   only between such levels because the map is the answer's choice: an
+   answer that paired one of the challenge's own levels with a level of a
+   pre-checked library that the challenge's load does not reach would
+   otherwise have that library's orders read on the challenge's level,
+   and pass a statement it proved with them. This direction checks each
+   answer constraint against a reference graph, the challenge's together
+   with the universe constraints that the file of each library the
+   config's [prechecked] list names records. Those constraints count
+   because no answer byte writes them: the config pins the bytes of each
+   such file by its sha256, and [check_prechecked_files] and
+   [check_prechecked_read] have checked it. Only the files of the listed
+   libraries enter the reference graph. Each library that a listed one
+   rests on is listed too, a challenge file that the config pins, or the
+   image's own, and [check_prechecked_deps] refuses the run for every
+   other dependency, before any comparison. The orders of the last two
+   kinds are in the challenge's graph: [CheckLibrary.intern_challenge]
+   loads each challenge file, and [load_challenge] loads the shared
+   libraries that the answer loaded. So no order of a library that a
+   listed one rests on lies outside the reference graph, when each logical
+   name has at most one challenge file; the config does not check that. A
+   graded run binds one root, the answer's project root, under which two
+   different paths give two different logical names, so a config that gives
+   one path for each file gives one file for each name. This holds under the
+   launch's rule that the files do not change during the run and that the
+   answer's side cannot write the trusted directories, and when the
+   dependency list that the file of a listed library records is the one its
+   contents need. An order that a library the run checks adds, a submission
+   library among them, is still refused, alone or as half of a path whose
+   other half a pre-checked library holds: the reference graph does not hold
+   the answer's half.
+
+   An honest proof that instantiates the image's definitions can add an
+   order between two of the image's levels, and it then fails unless the
+   reference graph holds that order.
 
    A config that tolerates [answer-universe-constraints] skips this
    direction alone, and only once the challenge-to-answer direction has
@@ -2972,17 +3058,17 @@ let summarize ?(around = Fun.id) items =
 
    Both directions compare the PROJECTION of one graph onto the mapped
    levels ([constraints_for], which walks on through a level it does not
-   keep), so a path through levels the map does not hold is compared like a
-   direct edge, and a forgery cannot be routed around.
+   keep): a constraint with a level the map does not hold is not compared,
+   and a path through such levels between two mapped ones is compared like
+   a direct edge, so a forgery cannot be routed around.
 
-   Every failing constraint is reported, not the first: a run that names one
-   costs another run to learn whether there are more. *)
-let check_constraints t ~challenge_env ~answer_env m =
+   Every failing constraint of a direction is counted, and [summarize] names
+   the first five of them, sorted, and how many more there are: a run that
+   names one costs no other run to learn whether there are more. The
+   challenge-to-answer direction is read first, and its failure is the
+   reason alone: the answer-to-challenge direction is not read then. *)
+let check_constraints t ~challenge_env ~answer_env ~prechecked_univs m =
   let gch = Environ.universes challenge_env and gan = Environ.universes answer_env in
-  let own u = match Univ.Level.name u with
-    | None -> false
-    | Some ug -> let dp, _, _ = Univ.UGlobal.repr ug in under_challenge_root t dp
-  in
   let kept_ch = Univ.Level.Map.domain m.fwd and kept_an = Univ.Level.Map.domain m.bwd in
   (* [constraints_for ~kept] emits only constraints between kept levels, and
      the kept set IS the map's domain, so a level with no image cannot reach
@@ -2995,10 +3081,10 @@ let check_constraints t ~challenge_env ~answer_env m =
         Pp.(str ("The comparator projected a universe constraint onto " ^
                  Univ.Level.to_string u ^ ", which its level map does not hold."))
   in
-  let fails ~skip map graph cs =
+  let fails map graph cs =
     let bad = Univ.UnivConstraints.fold (fun (u, k, v) acc ->
         let u' = image map u and v' = image map v in
-        if skip u' v' || UGraph.check_constraint graph (u', k, v') then acc
+        if UGraph.check_constraint graph (u', k, v') then acc
         else
           Printf.sprintf "%s %s %s"
             (Univ.Level.to_string u)
@@ -3008,12 +3094,25 @@ let check_constraints t ~challenge_env ~answer_env m =
     in
     summarize ~around:(Printf.sprintf "the constraint %s does not hold on the other side") bad
   in
-  let never _ _ = false in
-  match fails ~skip:never m.fwd gan (UGraph.constraints_for ~kept:kept_ch gch) with
+  match fails m.fwd gan (UGraph.constraints_for ~kept:kept_ch gch) with
   | Some e -> Some ("the challenge has a universe constraint the answer does not: " ^ e), None
   | None ->
-    let both_image u' v' = not (own u') && not (own v') in
-    match fails ~skip:both_image m.bwd gch (UGraph.constraints_for ~kept:kept_an gan) with
+    (* Every level the reference graph shares between the challenge's graph
+       and the pre-checked constraints is Set or one the map sends to
+       itself, so the challenge's order between those levels holds in the
+       answer's graph (the direction above has passed), and the answer's
+       graph holds each pre-checked library's constraints and is
+       consistent: a cycle here would be a cycle there, so an inconsistency
+       is the comparator's defect, not a verdict. *)
+    let reference =
+      try reference_graph ~challenge_env ~bwd:m.bwd prechecked_univs
+      with UGraph.UniverseInconsistency _ ->
+        CErrors.anomaly
+          Pp.(str "The comparator's reference graph, the challenge's with the pre-checked \
+                   libraries' universe constraints, is inconsistent, although the answer's \
+                   graph holds the orders it is made of.")
+    in
+    match fails m.bwd reference (UGraph.constraints_for ~kept:kept_an gan) with
     | Some e when List.mem_assoc answer_universe_constraints t.cfg.cfg_flags -> None, Some e
     | Some e -> Some ("the answer has a universe constraint the challenge does not: " ^ e), None
     | None -> None, None
@@ -3184,7 +3283,7 @@ and structure_names acc struc =
    that fail, [<universes>] ([check_constraints]) before [<qualities>]
    ([check_elim_constraints]); and the answer's universe constraints that
    the tolerance [answer-universe-constraints] skipped, summarized. *)
-let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
+let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns ~prechecked_univs =
   let m = ref (seed_umap t ~challenge_env ~answer_env) in
   let failures = ref [] in
   let fail kn name reason =
@@ -3284,7 +3383,7 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns =
   in
   again (List.rev !deferred);
   let universes, skipped_answer_constraints =
-    check_constraints t ~challenge_env ~answer_env !m
+    check_constraints t ~challenge_env ~answer_env ~prechecked_univs !m
   in
   let qualities = check_elim_constraints ~challenge_env ~answer_env in
   let globals =
@@ -3475,6 +3574,9 @@ let run t env access senv0 ~answer_deps ~admitted =
   in
   check_prechecked_deps t ~closures;
   check_unchecked t ~admitted;
+  (* For the reference graph of [check_constraints]: read from the answer's
+     tables, which [load_challenge] sets aside while it runs. *)
+  let prechecked_univs = List.map CheckLibrary.library_univs t.prechecked in
   let challenge_env, all_deps = load_challenge t senv0 ~answer_deps in
   (* A library of the challenge's pre-checked closure that is pre-checked or
      shared is not compared: the config pins a pre-checked library's bytes, a
@@ -3521,6 +3623,7 @@ let run t env access senv0 ~answer_deps ~admitted =
   in
   let failures, globals, skipped_answer_constraints =
     compare_declarations t ~challenge_env ~answer_env:env ~libs ~theorem_kns
+      ~prechecked_univs
   in
   (* The failure of each constant's declaration, by its kernel name
      ([f_kn]). *)

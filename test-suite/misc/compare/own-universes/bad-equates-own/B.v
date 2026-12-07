@@ -4,9 +4,9 @@
    is a different claim, and a proof that needs the two to meet proves less
    than the challenge asks.
 
-   Both ends are universes the challenge's own files declare, so this is
-   the answer's claim about the task, not the price of using a library, and
-   it must fail. *)
+   Both universes are mapped and the challenge's graph leaves them apart,
+   so the answer adds an order the challenge does not hold, and it must
+   fail. *)
 
 Require Top.A.
 

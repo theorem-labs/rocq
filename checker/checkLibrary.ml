@@ -1062,6 +1062,8 @@ let library_file dir = snd (try_locate_absolute_library dir)
 
 let library_name lib = fst (try_locate_qualified_library lib)
 
+let library_univs dir = snd (Safe_typing.univs_of_library (find_library dir).library_compiled)
+
 (* The dependency digests every library interned so far records. *)
 let interned_deps () = LibraryMap.bindings !depgraph
 

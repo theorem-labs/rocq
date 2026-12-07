@@ -6,8 +6,11 @@
 
    A rule that looked at the edges the answer adds, one at a time, would
    compare none of these. The rule is entailment: the answer's graph is
-   projected onto the challenge's own levels, paths through the image's
-   levels included, and the projection must hold in the challenge's graph.
+   projected onto every mapped level, the image's included, and the
+   projection must hold in the challenge's graph together with the
+   constraints of the run's pre-checked libraries (Corelib.Init.Prelude
+   alone, which orders none of these levels). Here it holds p = w and
+   q = w, which the challenge's does not.
 
    An agent needs no Constraint command to do this: a monomorphic type of
    the image used where Type@{p} is expected gives one of these edges, and
