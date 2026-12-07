@@ -1,13 +1,13 @@
 (* A chain of 40 aliases nested in one another: each Bk holds N := B(k-1).
    The answer gives the admitted p a transparent body, so the comparator
    collects the names that rule (2) of eq_const_body reads
-   ([module_names], checker/check_compare.ml). It reads the type of each
-   alias N as a signature, and only the fields computed from the alias as
-   an implementation. Reading the type as an implementation too would read
-   the alias one level down twice, in the type and in the fields of the
-   alias above it: 2^40 readings here, and the run would give no verdict
-   within compare.sh's bound. Nothing names p and the answer proves thm, so
-   the honest answer passes. *)
+   (checker/check_compare.ml). The honest answer keeps each alias, so the
+   comparator compares each N by its expression alone and reads none of
+   the fields computed from it ([pair_names]). The case guards that no
+   alias is read twice, in its type and in the fields of the alias above
+   it: that would take 2^40 readings here, and the run would give no
+   verdict within compare.sh's bound. Nothing names p and the answer
+   proves thm, so the honest answer passes. *)
 
 Module B0.
 End B0.

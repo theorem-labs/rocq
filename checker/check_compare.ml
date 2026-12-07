@@ -1840,11 +1840,8 @@ and eq_modtype ~exact ~env ~bound ~subst ~mp m t1 t2 =
     submodule that the environment already holds, one that a sealed
     module's signature exports. No declaration of the answer's enters that
     environment: the answer's side is renamed ([subst]) and compared, and
-    never typed. The [named] of a hidden constant reads the names that
-    [module_names] collects from the challenge's side: the signature and
-    the fields of each implementation that the walk can compare one by one,
-    those of a module expression as [implementation_fields] computes them
-    from the modules the walk enters.
+    never typed. The [named] of a hidden constant reads the names set of
+    [compare_declarations]; the comment of [pair_names] says what it holds.
 
     Each refusal names the field or the module, with a reason that starts
     "in the implementation of <module path>: ". Each module and each field
@@ -3245,22 +3242,13 @@ let rec signature_names acc = function
   | MoreFunctor (_, mtb, sign) ->
     signature_names (signature_names acc (Mod_declarations.mod_type mtb)) sign
 
-(* The names that the module [mb] and every module in it hold in its type:
-   the types of its functor parameters, the structure of its type and,
-   where its implementation is a structure of its own ([Struct]: a sealed
-   module's, a functor's body), every field of that structure, each
-   submodule read in the same way. No field of a module expression
-   ([Algebraic]) is read. [module_names] reads by these alone the type of a
-   module whose implementation is not its type: the walk of
-   [compare_implementations] compares that type as a signature, each of its
-   modules by its signature alone ([modul] with [signature] set), and
-   compares no implementation in it one field at a time. Reading it as an
-   implementation would read each alias in it twice: the type that the
-   kernel gives an alias holds each submodule of the aliased structure that
-   is no functor as an alias of that submodule
-   ([Modops.strengthen_and_subst_module_body]), so the alias one level down
-   is read both in the type and in the fields of the alias above it, and a
-   chain of aliases nested n deep would take 2^n readings. *)
+(* The names that the module [mb] and every module in it hold in its type
+   and, where its implementation is a structure of its own ([Struct]: a
+   sealed module's, a functor's body), in that structure: the types of its
+   functor parameters, the structure of its type and the [Struct] body,
+   each submodule read in the same way. No field of a module expression
+   ([Algebraic]) is read. The names set reads it from each library root
+   (the comment of [pair_names]). *)
 let rec type_module_names acc mb =
   let rec parameters acc = function
     | NoFunctor struc -> type_structure_names acc struc
@@ -3272,8 +3260,8 @@ let rec type_module_names acc mb =
   | Mod_declarations.Struct (_, struc) -> type_structure_names acc struc
   | Mod_declarations.(FullStruct | Algebraic _ | Abstract) -> acc
 
-(* The names of the fields of the structure [struc] of a module's type,
-   each module among them read by [type_module_names]. *)
+(* The names of the fields of the structure [struc], a module's type or a
+   [Struct] body, each module among them read by [type_module_names]. *)
 and type_structure_names acc struc =
   List.fold_left (fun acc (_, field) -> match field with
       | SFBconst cb -> const_names acc cb
@@ -3283,65 +3271,121 @@ and type_structure_names acc struc =
       | SFBmodtype mtb -> signature_names acc (Mod_declarations.mod_type mtb))
     acc struc
 
-(* The names that the challenge's module [mb], at the path [mp], and every
-   module in it hold in what the comparison reads of them: the types of its
-   functor parameters, the structure of its type, and, where its
-   implementation is not its type, every field of that implementation: of a
-   structure of its own ([Struct]: a sealed module's, a functor's body),
-   that structure, and of a module expression ([Algebraic]: an alias or an
-   application, sealed or not), the fields that [implementation_fields]
-   computes, as the walk of [compare_implementations] computes the
-   challenge's side where it compares the fields one by one. An expression
-   whose fields it does not compute adds nothing, since the walk then
-   compares none of them one by one. Where the structure of its type is its
-   implementation's fields ([FullStruct], and [Abstract], whose fields are
-   those of its type), that structure is read as an implementation; any
-   other type is read by [type_structure_names] alone (its comment says
-   why). Each module of an implementation read here is read in turn, at
-   any depth: a submodule, one of the fields an expression computes, one of
-   a functor's body or of a declared module's type. [mods] holds the
-   modules entered on the challenge's side, as the walk's does
-   ([find_module]): each functor parameter, as the walk's [parameters] adds
-   it ([add_module]), and the submodules of each implementation read here
-   ([add_submodules]), so that an expression's head and arguments are the
-   modules the walk finds. The tables hold none of the fields of such an
-   implementation but those a signature exports. *)
-let rec module_names ~env mods acc mp mb =
-  let rec parameters mods acc = function
-    | NoFunctor b -> mods, acc, b
-    | MoreFunctor (p, mtb, sign) ->
-      let mods =
-        add_module mods ~reached:false (ModPath.MPbound p)
-          (Mod_declarations.module_body_of_type mtb)
-      in
-      parameters mods (signature_names acc (Mod_declarations.mod_type mtb)) sign
-  in
-  let mods, acc, b = parameters mods acc (Mod_declarations.mod_type mb) in
-  match Mod_declarations.mod_expr mb with
-  | Mod_declarations.(FullStruct | Abstract) ->
-    structure_names ~env mods acc mp b
-  | Mod_declarations.Struct (_, struc) ->
-    structure_names ~env mods (type_structure_names acc b) mp struc
-  | Mod_declarations.Algebraic _ ->
-    let acc = type_structure_names acc b in
-    match
-      implementation_fields ~env mods ~read_types:true ~reached:false mp mb b
-    with
-    | Some (fields, _, _) -> structure_names ~env mods acc mp fields
-    | None -> acc
+(* The names set of [compare_declarations], which [named] reads for rule
+   (2) of [eq_const_body], is the union of three parts: the names of the
+   constants, inductive blocks and module types of the libraries [libs]
+   that the challenge environment's tables hold; [type_module_names] of
+   each library root, which reads every type and every [Struct] body below
+   the root and no field of a module expression; and the names that
+   [pair_names] adds from each root that the answer holds.
 
-(* The names of the fields of the structure [struc], an implementation of
-   the module [mp], each module among them read by [module_names], with
-   each submodule of [struc] added to [mods] ([add_submodules]). *)
-and structure_names ~env mods acc mp struc =
-  let mods = add_submodules mods ~reached:false mp struc in
-  List.fold_left (fun acc (l, field) -> match field with
-      | SFBconst cb -> const_names acc cb
-      | SFBmind mib -> mind_names acc mib
-      | SFBrules _ -> acc
-      | SFBmodule mb -> module_names ~env mods acc (ModPath.MPdot (mp, l)) mb
-      | SFBmodtype mtb -> signature_names acc (Mod_declarations.mod_type mtb))
-    acc struc
+   [pair_names] and [pair_structure] visit the pairs that [modul] and
+   [structure] of [compare_implementations] visit outside the signature
+   pass, here the challenge's module [mb1] and the answer's [mb2] at the
+   path [mp], with the same [mods1], [mods2] and [reached]. The signature
+   pass ([structure] with [signature] set) compares each field with
+   [in_modtype] set, which never asks rule (2). Two modules of another
+   number of functor parameters add nothing (the walk refuses them);
+   otherwise each parameter is added to [mods1] and [mods2] as the walk's
+   [parameters] adds it. Two structures that are their types
+   ([FullStruct]), and the modules of the types of two declared modules
+   ([Abstract]), are paired as the walk pairs them; two module expressions
+   ([Algebraic]) add nothing, as the walk compares only the expressions;
+   any other pair is paired by the fields that [implementation_fields]
+   gives each side, with the walk's arguments, where both sides have them.
+   Only a pair of that last kind adds names: those of the challenge's
+   fields, which the walk compares one at a time, and of the types of
+   their modules at any depth ([signature_names]). Those types hold each
+   structure that the walk compares field by field below the pair, up to
+   the next pair of that kind (the structure of a module whose
+   implementation is its type, a functor's body included, and the modules
+   of a declared module's type), and each signature that it compares
+   there; they hold no [Struct] body, which the walk compares field by
+   field only at a pair of that kind. Above the first such pair below a
+   root, [type_module_names] reads each structure and each signature that
+   the walk compares.
+
+   So the set names every field that the walk compares, and the fields of
+   a module expression only where the answer gives the module another
+   form. Beyond them it holds the names of: each [Struct] body that
+   [type_module_names] reads below a root, also one that the walk compares
+   by its signature alone; each field or module that the answer lacks,
+   holds as another kind or with another number of functor parameters, for
+   which the walk refuses the answer; the parts of a module type, a
+   functor parameter's included, that follow the first difference the walk
+   finds in it, where [eq_modtype] stops and the walk refuses the answer;
+   and the pairs below a parameter that [enter_parameter] refuses (an
+   answer that binds one parameter twice).
+   That is the only parameter refusal that stops the walk, which records a
+   failing [eq_parameter] and goes on; this pass types no parameter and
+   goes on after both. Except below a parameter that [enter_parameter]
+   refuses, this pass computes the fields of an expression only where the
+   walk computes them. *)
+let rec pair_names ~challenge_env ~answer_env ~mods1 ~mods2 ~reached mp mb1
+    mb2 acc =
+  let rec parameters mods1 mods2 s1 s2 =
+    match s1, s2 with
+    | MoreFunctor (p1, t1, s1), MoreFunctor (p2, t2, s2) ->
+      parameters
+        (add_module mods1 ~reached:false (ModPath.MPbound p1)
+           (Mod_declarations.module_body_of_type t1))
+        (add_module mods2 ~reached:false (ModPath.MPbound p2)
+           (Mod_declarations.module_body_of_type t2))
+        s1 s2
+    | NoFunctor b1, NoFunctor b2 -> Some (mods1, mods2, b1, b2)
+    | NoFunctor _, MoreFunctor _ | MoreFunctor _, NoFunctor _ -> None
+  in
+  match
+    parameters mods1 mods2 (Mod_declarations.mod_type mb1)
+      (Mod_declarations.mod_type mb2)
+  with
+  | None -> acc
+  | Some (mods1, mods2, b1, b2) ->
+    match Mod_declarations.mod_expr mb1, Mod_declarations.mod_expr mb2 with
+    | Mod_declarations.FullStruct, Mod_declarations.FullStruct ->
+      pair_structure ~challenge_env ~answer_env ~mods1 ~mods2 ~reached mp b1
+        b2 acc
+    | Mod_declarations.Algebraic _, Mod_declarations.Algebraic _ -> acc
+    | Mod_declarations.Abstract, Mod_declarations.Abstract ->
+      pair_structure ~challenge_env ~answer_env ~mods1 ~mods2 ~reached:false
+        mp (modules_of b1) b2 acc
+    | Mod_declarations.(Struct _ | FullStruct | Algebraic _ | Abstract), _ ->
+      let fields =
+        let* (s1, _, _) =
+          implementation_fields ~env:challenge_env mods1 ~read_types:true
+            ~reached:false mp mb1 b1
+        in
+        let* (s2, _, reached) =
+          implementation_fields ~env:answer_env mods2 ~read_types:false
+            ~reached mp mb2 b2
+        in
+        Some (s1, s2, reached)
+      in
+      match fields with
+      | Some (s1, s2, reached) ->
+        pair_structure ~challenge_env ~answer_env ~mods1 ~mods2 ~reached mp
+          s1 s2 (signature_names acc (NoFunctor s1))
+      | None -> acc
+
+(* The modules of the challenge's structure [s1] of the module [mp] and of
+   the answer's [s2], as [structure] visits them outside a signature: the
+   submodules of each side added to [mods1] and [mods2]
+   ([add_submodules]), and each module of [s1] paired by [pair_names] with
+   the answer's module of its label ([field_index], [find_field]). It adds
+   no name itself (the comment of [pair_names]). *)
+and pair_structure ~challenge_env ~answer_env ~mods1 ~mods2 ~reached mp s1
+    s2 acc =
+  let index = field_index s2 in
+  let mods1 = add_submodules mods1 ~reached:false mp s1 in
+  let mods2 = add_submodules mods2 ~reached mp s2 in
+  List.fold_left (fun acc (l, f1) ->
+      match f1, find_field index l f1 with
+      | SFBmodule mb1, Some (SFBmodule mb2) ->
+        pair_names ~challenge_env ~answer_env ~mods1 ~mods2 ~reached
+          (ModPath.MPdot (mp, l)) mb1 mb2 acc
+      | (SFBconst _ | SFBmind _ | SFBrules _ | SFBmodule _ | SFBmodtype _), _ ->
+        acc)
+    acc s1
 
 (* Every challenge constant, inductive block and module type of the
    libraries [libs], then every module implementation and signature that
@@ -3353,13 +3397,9 @@ and structure_names ~env mods acc mp struc =
    all, the primitive type each side registers it as ([eq_primitive_type],
    on each side the constant under the canonical name that side's
    environment gives it), and then [eq_const_body]. Its [named] reads the
-   names that the compared challenge declarations -- the constants,
-   inductive blocks and module types this walks, and the signature and
-   every field of each module implementation that [compare_implementations]
-   can compare field by field, those that [implementation_fields] computes
-   for a module expression included ([module_names]) -- name
-   ([constr_names] and the functions after it), collected once in the run,
-   the first time [eq_const_body] asks: for a challenge constant without a
+   names set ([constr_names] and the functions after it; the comment of
+   [pair_names] says what the set holds), collected once in the run, the
+   first time [eq_const_body] asks: for a challenge constant without a
    body, not stated as data, that the answer gives a transparent body.
 
    Returns the declarations that fail; apart from them, the global records
@@ -3398,14 +3438,20 @@ let compare_declarations t ~challenge_env ~answer_env ~libs ~theorem_kns ~preche
           if in_libs libs mp then signature_names acc (Mod_declarations.mod_type mt) else acc)
         ch_modtypes acc
     in
-    (* The implementations that no table holds: a sealed module's, a
-       functor's body, the fields of a module expression. Each library root
-       is entered as the walk enters it, with no module entered before. *)
+    (* For each library root, [type_module_names] of the challenge's, and,
+       where the answer holds the root, [pair_names] from it, entered as the
+       walk enters a root (the comment of [pair_names]). *)
     List.fold_left (fun acc dp ->
         let mp = ModPath.MPfile dp in
         match Environ.lookup_module mp challenge_env with
-        | mb -> module_names ~env:challenge_env ModPath.Map.empty acc mp mb
-        | exception Not_found -> acc)
+        | exception Not_found -> acc
+        | mb1 ->
+          let acc = type_module_names acc mb1 in
+          match Environ.lookup_module mp answer_env with
+          | exception Not_found -> acc
+          | mb2 ->
+            pair_names ~challenge_env ~answer_env ~mods1:ModPath.Map.empty
+              ~mods2:ModPath.Map.empty ~reached:true mp mb1 mb2 acc)
       acc libs)
   in
   (* Whether a compared challenge declaration names the constant [c], under
