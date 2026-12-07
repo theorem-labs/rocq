@@ -818,11 +818,82 @@ relative paths in object files ``-Q`` and ``-R`` have exactly the same meaning.
   model`` then elaborates depends on the context it is written in, which
   ``rocqchk`` does not see. It also lists the
   axioms and relaxed typing conditions that its selected proof witness reaches.
-  A public declaration uses the environment; a bodyless public declaration
-  uses its module implementation and then follows references in that
-  implementation view. This prevents an independent signature proof from
-  hiding a relaxed implementation proof. Integer, float and string literals
-  and arrays also reach their registered primitive type.
+  A public declaration uses the environment; a bodyless public declaration uses
+  its module implementation and then follows references in that implementation
+  view. This prevents an independent signature proof from hiding a relaxed
+  implementation proof. Integer, float and string literals and arrays also reach
+  their registered primitive type. For each inductive whose user name lies
+  outside ``rocqchk``'s own library roots, the report also lists what its arity
+  as the user wrote it reaches: the kernel types and converts that arity, and
+  :cmd:`Print Assumptions` walks only its reduced form. A declaration lies in a
+  module when its user or its canonical name does. A head of an application or
+  of an alias is read through the aliases and applications it names, and a
+  functor parameter as the argument bound to it. For each declaration it
+  reaches, the report also lists what every declaration of the implementation
+  of the outermost sealed module (``Module X : T. ... End X.``,
+  ``Module X : T := E.``, or a sealed application) that it lies in, of each
+  sealed module that the head of a module it lies in, or a head it leads to,
+  is or lies in, and of each module inside them but functors, reaches: the
+  kernel checks the signature in the environment of the whole implementation,
+  and each argument against its parameter's type, so the signature or the type
+  can rest on a declaration that no term names. An application is sealed when
+  its head or a head it leads to is or lies in a sealed module, and, outside
+  ``rocqchk``'s own library roots, when its type leaves a constant without a
+  body, or opaque, that its implementation defines, gives as a primitive, or
+  lacks, or drops a constant, an inductive, a module or a rewrite rule that its
+  implementation declares, or keeps a constant or an inductive whose declaration
+  in its implementation carries a relaxed typing flag that the type's does not,
+  in it or in a module inside it, or when its implementation cannot be read. For
+  each declaration it reaches outside ``rocqchk``'s own library roots, the
+  report also lists what the declaration of it in the type of each module its
+  user name lies in reaches, with that declaration's relaxed typing flags, but
+  in a module written ``Module X. ... End X.`` or ``Declare Module X : T.``,
+  which has only its type. Outside those roots, the report also lists what a
+  declaration's implementation declarations reach in the implementation view,
+  with their relaxed typing flags: the one on its user name, where a constant
+  with a body or an inductive is selected from the environment, and, where its
+  canonical name differs (as for a copy made by ``Include``), the one on its
+  canonical name, whichever declaration is selected. Outside those roots, it
+  also lists what a declaration's declarations at the modules that the reading
+  of its implementation passes through reach in the implementation view, with
+  their relaxed typing flags: at each alias step and each application step, with
+  the step's parameters bound to its arguments, its declaration in the type of
+  the step's implementation, in the type of a parameter that the step is reached
+  through, and in the type that each module on the step's path gives it, but a
+  module written ``Module X. ... End X.`` or ``Declare Module X : T.``, and its
+  declarations at the steps of each parent's reading; it seals nothing and adds
+  no reading, and a declaration whose step walk cannot end (more than 65536 such
+  types for one module, or step lookups nested more than 1024 deep) is listed as
+  an axiom too. Outside those roots, it also follows a declaration to each
+  canonical name that an implementation's resolver gives its user or canonical
+  name where the environment does not: an ``Include`` inside the body of a
+  functor applied through a functor parameter leaves the applied module's own
+  name in the environment, and the application's implementation resolver names
+  the included declaration. A declaration it reaches through a name outside
+  ``rocqchk``'s own library roots that lies in a module whose implementation
+  ``rocqchk`` cannot read (a module whose reading cannot end, which only a
+  library written by other means than the kernel holds, or a reading that nests
+  more than 1024 readings of aliases and applications, after which the module
+  whose reading failed stays unread for the run; or a module of a library read
+  from those roots that applies a functor whose body is a structure), where that
+  module is sealed or lies in a sealed one, is listed as an axiom. A module
+  whose head reading cannot end (a cycle, more than 1024 nested readings, or a
+  head whose seal is unread) is taken as sealed and unread, also when its own
+  implementation can be read, and a declaration whose seals walk a sealed
+  implementation whose walk cannot end (more than 65536 modules, or modules
+  nested more than 1024 deep) is listed as an axiom too. The sealed modules of a
+  library that ``rocqchk`` reads from its own library roots (Corelib's
+  ``theories`` and ``user-contrib``) are not walked whole: the report follows
+  only the terms it reaches there, unless a library read from elsewhere writes
+  an alias, an ``Include`` or a functor application of one of them or of a
+  module that lies in one. A module of such a library that applies a functor
+  whose body is a structure is not read: a term that names one of its fields
+  reaches the field as the environment declares it, or as an axiom where the
+  environment holds none, and such a sealed module is unread where a library
+  read from elsewhere writes an alias, an ``Include`` or a functor application
+  of it or of a module that lies in it. A run that grades an untrusted library
+  must keep those roots out of that library's reach: a file written there is
+  read as one of ``rocqchk``'s own.
   The report is printed between the lines ``STATEMENT REPORT`` and
   ``END STATEMENT REPORT``, one line per statement, axiom and condition:
 

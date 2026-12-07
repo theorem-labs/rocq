@@ -141,6 +141,24 @@ let note_image_roots ~unix_path ~rocq_root =
             image_roots := e :: !image_roots)
         entries
 
+(* The checker's own library roots, Corelib's [theories/] and [user-contrib],
+   as real paths. Filled by [init_load_path]; empty under -boot. *)
+let own_roots = ref []
+
+(* The libraries that the statement report reads as libraries the answer
+   cannot write: those the checker read from one of its own library roots.
+   Both the directory the loader found the file in and the file's own real
+   path must lie under one, so that a link there to a file elsewhere is the
+   answer's; a path that cannot be resolved is the answer's too. Each loaded
+   library is tested once, from the file the loader recorded. *)
+let own_libraries () =
+  let under p = List.exists (fun dir -> Check_compare.path_under ~dir p) !own_roots in
+  List.filter_map (fun (dp, file) ->
+      match Check_compare.realpath (Filename.dirname file), Check_compare.realpath file with
+      | Some d, Some f when under d && under f -> Some dp
+      | _ -> None)
+    (CheckLibrary.interned_files ())
+
 (* [rocqpath] is the list of directories of ROCQPATH and COQPATH, computed
    once by the caller: [Envars.coqpath] warns on each call while COQPATH is
    set to other than ROCQPATH. *)
@@ -150,6 +168,7 @@ let init_load_path rocqenv ~rocqpath =
   let plugins = Boot.Env.plugins rocqenv |> Boot.Path.to_string in
   let theories = Boot.Env.corelib rocqenv |> Boot.Path.to_string in
   let user_contrib = Boot.Env.user_contrib rocqenv |> Boot.Path.to_string in
+  own_roots := List.filter_map Check_compare.realpath [theories; user_contrib];
   let xdg_dirs = Envars.xdg_dirs in
   let add_rec_path ~unix_path ~rocq_root =
     note_image_roots ~unix_path ~rocq_root;
@@ -754,7 +773,10 @@ let run senv =
    The text is the one [explain_exn] returns: it prints the terms of a
    [CantApplyBadType] type error itself, but nothing in the report raises one. *)
 let print_statement_report env requests =
-  try Check_closure.print env CheckLibrary.indirect_accessor requests
+  try
+    let own = own_libraries () in
+    let library dp = List.exists (DirPath.equal dp) own in
+    Check_closure.print ~library env CheckLibrary.indirect_accessor requests
   with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
     Feedback.msg_warning
       (str "Statement report stopped: " ++

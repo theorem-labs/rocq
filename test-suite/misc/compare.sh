@@ -40,6 +40,8 @@
 #                     is prose
 #   expected-flags    optional, one flag kind per line that the honest
 #                     answer's passing verdict must record
+#   expected-axioms   optional, one "<theorem> <axiom>" per line: the honest
+#                     answer's passing verdict of <theorem> must name <axiom>
 #   expected-flag-object
 #                     optional, a regular expression the recorded flag object
 #                     of the honest answer must match
@@ -532,6 +534,16 @@ run_case() {
       grep -q "\"kind\":\"$flag\"" "$work/out.json" \
         || { cat "$work/out.json"; fail "$name: the passing verdict does not record $flag"; }
     done < "$c/expected-flags"
+  fi
+  if [ -f "$c/expected-axioms" ]; then
+    local theorem axiom
+    while read -r theorem axiom; do
+      [ -z "$theorem" ] && continue
+      [ -n "$axiom" ] || fail "$name: expected-axioms line '$theorem' names no axiom"
+      grep -Eq -- "\"name\":\"${theorem//./\\.}\",\"verdict\":\"pass\",\"reason\":\"\",\"axioms\":\[[^]]*\"${axiom//./\\.}\"" \
+        "$work/out.json" \
+        || { cat "$work/out.json"; fail "$name: the passing verdict of $theorem does not name the axiom $axiom"; }
+    done < "$c/expected-axioms"
   fi
   if [ -f "$c/expected-flag-object" ]; then
     local object

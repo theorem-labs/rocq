@@ -290,6 +290,12 @@ val run :
     print.
     A verdict is never an error: the file is written and the run exits 0. *)
 
+val realpath : string -> string option
+(** The real path of a file, or [None] where it cannot be resolved. *)
+
+val path_under : dir:string -> string -> bool
+(** Whether a real path is [dir] or lies below it. *)
+
 val sha256_of_file : string -> string
 (** The hex SHA-256 of a file. [rocqchk -sha256 FILE] prints it, which is how
     the test suite checks this implementation against the standard vectors

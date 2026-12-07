@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the axiom Top\.A\.M\.unused is not permitted","axioms":\["Top\.A\.M\.unused"\]
+"name":"Top\.A\.thm2","verdict":"pass"

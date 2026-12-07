@@ -3,6 +3,12 @@
 # An implementation-only unguarded fixpoint is needed to derive [boom], though
 # the public module interface has an independent safe opaque [f]. The report
 # must stay in the implementation view while it follows [boom] and [step].
+# [Impl] is sealed, so the closure of anything that lies in it, the public [f]
+# included, also walks every declaration of [Impl]'s implementation:
+# [public_f] and [public_f_after] carry [Impl]'s flags, as [boom] does. The
+# public [f]'s proof names [pub], which no implementation declaration names:
+# [public_f_after], asked after [boom] reached the implementation's [f], must
+# still name [pub], so the public request keeps the public proof.
 set -eu
 
 D=misc/statement_report_view
@@ -28,9 +34,14 @@ if grep -q '^axiom alias StmtView.View.B.p$' "$d/out" ||
 fi
 grep -q '^axiom int Corelib.Numbers.Cyclic.Int63.PrimInt63.int$' "$d/out"
 grep -q '^axiom int StmtView.Prims.T$' "$d/out"
-awk '$1 == "statement" && $2 == "public_f" { found_public_f = 1; public_f_ok = ($6 == 0 && $7 == 0) }
+grep -q '^flag public_f unsafe-fixpoint StmtView.View.Impl.f$' "$d/out"
+grep -q '^flag public_f_after unsafe-fixpoint StmtView.View.Impl.f$' "$d/out"
+grep -q '^axiom public_f StmtView.View.pub$' "$d/out"
+grep -q '^axiom public_f_after StmtView.View.pub$' "$d/out"
+if grep -q '^axiom boom StmtView.View.pub$' "$d/out"; then exit 1; fi
+awk '$1 == "statement" && $2 == "public_f" { found_public_f = 1; public_f_ok = ($6 == 1 && $7 == 2) }
      $1 == "statement" && $2 == "boom" { found_boom = 1; boom_ok = ($6 == 0 && $7 == 2) }
-     $1 == "statement" && $2 == "public_f_after" { found_public_f_after = 1; public_f_after_ok = ($6 == 0 && $7 == 0) }
+     $1 == "statement" && $2 == "public_f_after" { found_public_f_after = 1; public_f_after_ok = ($6 == 1 && $7 == 2) }
      $1 == "statement" && $2 == "alias" { found_alias = 1; alias_ok = ($6 == 1 && $7 == 0) }
      $1 == "statement" && $2 == "alias_module" { found_alias_module = 1; alias_module_ok = ($6 == 1 && $7 == 0) }
      $1 == "statement" && $2 == "alias_impl" { found_alias_impl = 1; alias_impl_ok = ($6 == 1 && $7 == 0) }

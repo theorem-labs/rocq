@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag assumed-positive on Top\.A\.MVP\.Sub\.w is not tolerated"
+"name":"Top\.A\.thm2","verdict":"pass"

@@ -1,20 +1,20 @@
-(* bad-p3c, the case P3c: the honest answer with another f sealed in M,
-   n + n + 1 where the challenge has 2 * n, so that f_spec holds by
-   computation; f_double, which no longer holds, stays admitted. main is
-   still proved from M.f_spec, now with no axiom at all, M.pick is defined
-   0 in M and Top.A.N0.q0 is proved in A/N0.v, so every theorem is proved
-   with only its permitted axioms. *)
+(* bad-p3c, the case P3c: the honest answer with another f sealed in M, n +
+   n + 1 where the challenge has 2 * n, so that f_spec holds by computation;
+   f_double, which no longer holds, stays admitted. main and M.pick now rest
+   on the admitted M.f_double, which the walk of M's implementation reaches
+   and the config does not permit; the row is refused for f's body all the
+   same, and Top.A.N0.q0 is proved in A/N0.v. *)
 
 (* PrimInt63 gives padd its primitive type. Without elimination schemes, an
    inductive block adds no constant beside itself. *)
 Require Import Corelib.Numbers.Cyclic.Int63.PrimInt63.
 Unset Elimination Schemes.
 
-(* T types the functor parameters and the modules X, Y, D0 and M.DX; FT is
-   the functor module type of F's declared functor DF and of SD's declared
-   functor GD (module table: a functor against a functor; a hidden module's
-   signature, bad-declared-functor; a functor in the signature of a module
-   that is not hidden, bad-declared-signature-functor). *)
+(* T types the functor parameters and the modules X, Y, D0 and Bodyless.DX;
+   FT is the functor module type of F's declared functor DF and of SD's
+   declared functor GD (module table: a functor against a functor; a hidden
+   module's signature, bad-declared-functor; a functor in the signature of a
+   module that is not hidden, bad-declared-signature-functor). *)
 Module Type T.
   Parameter x : nat.
 End T.
@@ -64,7 +64,7 @@ Module Type S.
   Parameter pick : nat.
 End S.
 
-(* The signatures of M.N and of M2; SNone hides every field. *)
+(* The signatures of M.N, of M2 and of Bodyless; SNone hides every field. *)
 Module Type SN.
   Parameter g : nat.
 End SN.
@@ -127,10 +127,6 @@ Monomorphic Definition spu : Type@{pu} := nat.
    environment holds only S's fields of it; the walk compares each field
    of its implementation by the field table. *)
 Module M : S.
-  (* Data with no body (field table: no body against no body; data with no
-     body against a body, bad-open-data-defined; no body against a symbol,
-     bad-open-to-symbol). *)
-  Parameter k : nat.
   (* The case P3c, which checker/check_compare.ml describes:
      this tree's f is n + n + 1 where the challenge's is 2 * n, so f_spec
      holds by computation and this answer proves it, and f_double, which no
@@ -151,10 +147,6 @@ Module M : S.
   Definition two : nat := 2.
   Lemma two_spec : two = 2.
   Proof. reflexivity. Qed.
-  (* An admitted lemma no theorem reaches (field table: no body against no
-     body; missing, bad-missing-field). *)
-  Lemma unused : f 0 = 1.
-  Proof. Admitted.
   (* An opaque proof, which the answer proves another way (field table:
      opaque proof against opaque proof; against a transparent definition,
      bad-opaque-transparent). *)
@@ -167,19 +159,9 @@ Module M : S.
   Definition c1 : nat := 0.
   Definition kd : nat := 0.
   Definition pid (A : Type) (a : A) : A := a.
-  (* An inductive block, a primitive, two symbols and rewrite rules (field
-     table: each against its equal; bad-inductive-constructor,
-     bad-primitive-other, bad-symbol-not-symbol, bad-rules-other), and lr,
-     whose type is well typed only through the hidden rule rr, which the
-     answer proves (field table: no body, its type a proposition, against a
-     body). *)
+  (* An inductive block (field table: against its equal;
+     bad-inductive-constructor). *)
   Inductive color : Set := Red | Green.
-  Primitive padd := #int63_add.
-  Symbol sy : nat.
-  Symbol sy2 : nat.
-  Rewrite Rule rr := sy => 0.
-  Lemma lr : @eq (0 = 0) (@eq_refl nat 0) (@eq_refl nat sy).
-  Proof. reflexivity. Qed.
   (* The label sub for an object and for a module, an unsealed module in a
      sealed implementation (field table: a label used once for a module and
      once for an object; module table: FullStruct, hidden,
@@ -200,10 +182,6 @@ Module M : S.
   Module N : SN.
     Definition g : nat := 3.
   End N.
-  (* A declared module in a sealed implementation (module table: Abstract,
-     hidden, against Abstract; its signature compared,
-     bad-hidden-declared-module). *)
-  Declare Module DX : T.
   (* Module types in a sealed implementation: MT uses the label w for an
      object and for a module, t_refl names MT's own field t and the axiom a
      its field w; FT2 has a parameter, before which the answer declares
@@ -239,6 +217,37 @@ Module M : S.
   Monomorphic Universe w0.
   Monomorphic Definition sw : Type@{w0} := nat.
 End M.
+
+(* Bodyless, sealed by SNone, holds M's fields without a body, and the
+   symbols, rule and lemma that use them, apart from M: the closure of the
+   theorems that reach M (main, M.pick) walks every declaration of M's
+   implementation and so meets none of them. No theorem and no field of M
+   reaches Bodyless. *)
+Module Bodyless : SNone.
+  (* Data with no body (field table: no body against no body; data with no
+     body against a body, bad-open-data-defined; no body against a symbol,
+     bad-open-to-symbol). *)
+  Parameter k : nat.
+  (* An admitted lemma no theorem reaches (field table: no body against no
+     body; missing, bad-missing-field). *)
+  Lemma unused : M.f 0 = 1.
+  Proof. Admitted.
+  (* A primitive, two symbols and rewrite rules (field table: each against
+     its equal; bad-primitive-other, bad-symbol-not-symbol,
+     bad-rules-other), and lr, whose type is well typed only through the
+     hidden rule rr, which the answer proves (field table: no body, its type
+     a proposition, against a body). *)
+  Primitive padd := #int63_add.
+  Symbol sy : nat.
+  Symbol sy2 : nat.
+  Rewrite Rule rr := sy => 0.
+  Lemma lr : @eq (0 = 0) (@eq_refl nat 0) (@eq_refl nat sy).
+  Proof. reflexivity. Qed.
+  (* A declared module in a sealed implementation (module table: Abstract,
+     hidden, against Abstract; its signature compared,
+     bad-hidden-declared-module). *)
+  Declare Module DX : T.
+End Bodyless.
 
 (* An unsealed module (module table: FullStruct, not hidden, against
    Struct, bad-answer-seals). *)
