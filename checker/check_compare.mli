@@ -24,7 +24,10 @@
     The comparison is structural after a one-to-one renaming of universe
     levels, and inside a functor after the renaming of the answer's
     parameters to the challenge's, by position: no conversion, no
-    reduction, and no constant is unfolded.
+    reduction, and no constant is unfolded, except that the fields of a
+    functor application inline its parameters' [Parameter Inline] fields,
+    as the kernel does, and that the test of whether a type is a
+    proposition computes that type's sort with reduction.
 
     {2 Where a shared library may come from}
 

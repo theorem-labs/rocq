@@ -29,14 +29,21 @@ open Environ
    not, each of its resolvers loses those terms: [Inline (lev, Some t)]
    becomes [Inline (lev, None)], the hint coqc writes for a
    [Parameter Inline], which no substitution inlines. coqc makes such a
-   term only in [Modops.inline_delta_resolver], which rocqchk never calls,
-   as the [Def] body of the constant the hint is keyed at; substituting
-   the resolver ([Mod_subst.subst_codom_delta_resolver]) can then give the
-   hint to a name that resolves to that constant. Inlining the term is
-   unfolding a definition that the environment holds. The terms rocqchk
-   substitutes are compared by conversion, which unfolds it, or walked for
-   what they use ([Check_closure]), which reaches the definition and then
-   its body, so an honest file gets the same verdict.
+   term only in [Modops.inline_delta_resolver], as the [Def] body of the
+   constant the hint is keyed at; substituting the resolver
+   ([Mod_subst.subst_codom_delta_resolver]) can then give the hint to a
+   name that resolves to that constant. rocqchk calls
+   [Modops.inline_delta_resolver] only in the walk of [rocqchk -compare]
+   ([Check_compare]), after every library is loaded, on the [Def] bodies
+   of the two environments it loaded: the answer's, whose libraries it
+   checked or admitted (an admitted library is trusted whole), and the
+   challenge's, which setup checked. What that call makes stays in the
+   comparator's own fields, and never reaches an environment that rocqchk
+   checks against. Inlining the term is unfolding a definition that the
+   environment holds. The terms rocqchk substitutes are compared by
+   conversion, which unfolds it, or walked for what they use
+   ([Check_closure]), which reaches the definition and then its body, so
+   an honest file gets the same verdict.
 
    The substitutions an opaque proof records are left as they are: the
    proof they give is typechecked in full
