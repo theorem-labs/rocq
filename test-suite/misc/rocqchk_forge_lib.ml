@@ -371,6 +371,82 @@ let impl_kind i =
   else
     match tag i with 0 -> "Algebraic" | 1 -> "Struct" | t -> Printf.sprintf "implementation tag %d" t
 
+(* [name]'s module_body [mb], declared without a type: its implementation is
+   FullStruct (the immediate 1). *)
+let expect_fullstruct name mb =
+  expect ~size:1 (name ^ "'s implementation wrapper") 0 (field mb 0);
+  let i = impl_of mb in
+  if is_block i || to_int i <> 1 then fail "%s's implementation is %s" name (impl_kind i)
+
+(* The structure of the body of the functor [name], [mb], declared without a
+   type: its implementation is FullStruct, and its type is MoreFunctor (tag
+   1) [bound name; parameter type; NoFunctor (tag 0) [structure]], one
+   parameter. *)
+let functor_body name mb =
+  expect_fullstruct name mb;
+  let ty = field mb 1 in
+  expect ~size:3 (name ^ "'s type (MoreFunctor)") 1 ty;
+  nofunctor (name ^ "'s body") (field ty 2)
+
+(* [struc] with the body of the functor [name] made [body]: the fields 0 of
+   SFBmodule, 1 of module_body (its type, MoreFunctor), 2 of MoreFunctor
+   and 0 of NoFunctor ([functor_body]). *)
+let set_functor_body struc name body = struc_update struc name (upd 0 (upd 1 (upd 2 (set 0 body))))
+
+(* [struc] with the structure of the type of the module [name] made [s]:
+   the fields 0 of SFBmodule, 1 of module_body and 0 of NoFunctor
+   ([sig_struc]). *)
+let set_sig_struc struc name s = struc_update struc name (upd 0 (upd 1 (set 0 s)))
+
+(* checker/values.ml's layouts of what an Algebraic implementation holds: a
+   module path MPfile (tag 0) [dirpath] | MPbound (tag 1) [bound name] |
+   MPdot (tag 2) [module path; label]; an expression MENoFunctor (tag 0)
+   [algebraic expression] | MEMoreFunctor (tag 1) [expression]; an
+   algebraic expression MEident (tag 0) [module path] | MEapply (tag 1)
+   [algebraic expression; module path] | MEwith (tag 2) [algebraic
+   expression; with_declaration]. *)
+
+let dot mp label = block 2 [| mp; Obj.repr label |]
+
+(* The expression of the module_body [mb]: field 0 is the implementation
+   wrapper (tag 0) [implementation], here Algebraic (tag 0) [expression]. *)
+let expression what mb =
+  let wrapper = field mb 0 in
+  expect ~size:1 (what ^ "'s implementation wrapper") 0 wrapper;
+  let impl = field wrapper 0 in
+  expect ~size:1 (what ^ "'s implementation (Algebraic)") 0 impl;
+  field impl 0
+
+(* The algebraic expression under MENoFunctor. *)
+let no_functor what e =
+  expect ~size:1 (what ^ " (MENoFunctor)") 0 e;
+  field e 0
+
+(* The path of an MEident. *)
+let ident what a =
+  expect ~size:1 (what ^ " (MEident)") 0 a;
+  field a 0
+
+(* The head and the argument of an MEapply. *)
+let apply what a =
+  expect ~size:2 (what ^ " (MEapply)") 1 a;
+  field a 0, field a 1
+
+let me_no_functor a = block 0 [| a |]
+let me_ident mp = block 0 [| mp |]
+let me_apply head mp = block 1 [| head; mp |]
+
+(* [struc] with the module [name]'s expression replaced by [e]: the fields 0
+   of SFBmodule, of module_body and of the wrapper. Only the blocks above
+   the new expression are copied. *)
+let set_expression struc name e = struc_update struc name (upd 0 (upd 0 (set 0 (block 0 [| e |]))))
+
+(* [struc] with the alias [name] made an alias of [target]. *)
+let alias struc name target =
+  ignore (ident (name ^ "'s expression")
+            (no_functor (name ^ "'s expression") (expression name (module_of struc name))));
+  set_expression struc name (me_no_functor (me_ident target))
+
 (* The first name, among the constants ([names] = cb_constants, the default)
    or the inductives ([names] = cb_inductives) that a constant of [struc]
    names, whose user name has label [label] and a module path satisfying

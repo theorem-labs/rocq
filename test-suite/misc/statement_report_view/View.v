@@ -1,6 +1,8 @@
-(* The public interface has a safe opaque [f], while [Impl.boom]'s proof needs
-   the unguarded implementation [f]. A report must follow references from an
-   implementation body in its implementation view. *)
+(* The public interface has a safe opaque [f], whose proof names the axiom
+   [pub], while [Impl.boom]'s proof needs the unguarded implementation [f]. A
+   report must follow references from an implementation body in its
+   implementation view, and keep the public [f]'s proof for a public
+   request. *)
 
 Definition no_cycle (n : nat) (h : S n = n) : False.
   induction n as [| n ih].
@@ -10,9 +12,11 @@ Definition no_cycle (n : nat) (h : S n = n) : False.
     exact h'.
 Defined.
 
+Axiom pub : nat.
+
 Module Type SIG.
   Lemma f : nat -> nat -> nat.
-  Proof. exact (fun _ _ => O). Qed.
+  Proof. exact (fun _ _ => pub). Qed.
   Parameter boom : False.
 End SIG.
 

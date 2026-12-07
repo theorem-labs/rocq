@@ -1845,12 +1845,7 @@ let check_open_roots t ~answer_deps =
         t.open_roots)
     answer_deps
 
-let rec mp_root mp = match mp with
-  | ModPath.MPfile dp -> Some dp
-  | ModPath.MPdot (mp, _) -> mp_root mp
-  | ModPath.MPbound _ -> None
-
-let in_libs libs mp = match mp_root mp with
+let in_libs libs mp = match Check_closure.library_of mp with
   | None -> false
   | Some dp -> List.exists (DirPath.equal dp) libs
 
@@ -1870,7 +1865,7 @@ let one_file t dp =
   List.exists (DirPath.equal dp) t.prechecked
   || (not (t.under_challenge_root dp) && List.exists (DirPath.equal dp) t.outside)
 
-let rooted_one_file t mp = match mp_root mp with
+let rooted_one_file t mp = match Check_closure.library_of mp with
   | None -> false
   | Some dp -> one_file t dp
 
@@ -2312,8 +2307,9 @@ let answer_rewrite_rule env libs =
    challenge declares.
    The same rule, on the inductive block's kernel name, decides whether a
    tolerated flag's object is the task's own. An axiom that is no constant
-   is reached only when no library declares it, so the verdict counts it
-   as no declaration of the task's without asking this rule. *)
+   (an inductive that no library declares, or one that the closure counts as
+   an axiom for a cause that [why_not_task] names) is counted as no
+   declaration of the task's without asking this rule. *)
 let task_declares t ~challenge_env ~answer_env = function
   | GlobRef.ConstRef c ->
     rooted_one_file t (Constant.modpath c)
@@ -2323,7 +2319,10 @@ let task_declares t ~challenge_env ~answer_env = function
     || (Environ.mem_mind mind challenge_env && Environ.mem_mind mind answer_env)
   | GlobRef.VarRef _ -> false
 
-(* Why [task_declares] refused [obj], for the refusal's text. *)
+(* Why [obj] is not the task's declaration, for the refusal's text:
+   [task_declares] refused it, or, for an inductive that both environments
+   declare, which [task_declares] would accept, [run] refused it as an axiom
+   ([forged_axioms]). *)
 let why_not_task ~challenge_env ~answer_env obj =
   let ch, an = match obj with
     | GlobRef.ConstRef c -> Environ.mem_constant c challenge_env, Environ.mem_constant c answer_env
@@ -2334,6 +2333,16 @@ let why_not_task ~challenge_env ~answer_env obj =
   let why =
     match obj with
     | GlobRef.VarRef _ -> "a section variable is no declaration of the task's"
+    (* Both environments resolve it, so the closure made no axiom of it for a
+       missing declaration, only for one of the causes that this text names
+       ([Check_closure.print]'s documentation). *)
+    | GlobRef.IndRef _ | GlobRef.ConstructRef _ when ch && an ->
+      "an inductive is an axiom here only because it lies under a module of a sealed \
+       implementation that the checker cannot read (or under one whose head reading \
+       cannot end, which the checker takes as sealed and unread), because its step walk \
+       cannot end, or because its seals walk a sealed implementation whose walk cannot \
+       end, and such an inductive is never counted as the task's declaration (fail \
+       closed)"
     | _ ->
       if ch && not an then
         "the challenge declares it but the answer does not export it, and it lies under no \
@@ -2433,7 +2442,7 @@ let run t env access senv0 ~answer_deps =
              else Some dp)
             answer_deps)
   in
-  let st = Check_closure.closure_state env access in
+  let st = Check_closure.closure_state ~library:(one_file t) env access in
   let records =
     List.map (fun (th, th_kn) ->
         let permitted = match th.th_axioms with
