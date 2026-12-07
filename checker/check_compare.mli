@@ -17,13 +17,17 @@
     compares every declaration of the challenge files' closure, but those of
     the pre-checked libraries and of the shared libraries they rest on, with
     the answer declaration of the same user kernel name (for a module type,
-    of the same module path), computes the axiom closure of the answer's
-    constant of each named theorem's user kernel name and writes a JSON
-    verdict. References inside terms are compared by canonical name.
+    of the same module path), and every module implementation and signature
+    that the environment's tables do not hold (a sealed module's
+    implementation, a functor's parameters, signature and body) with the
+    answer's of the same module path, computes the axiom closure of the
+    answer's constant of each named theorem's user kernel name and writes a
+    JSON verdict. References inside terms are compared by canonical name.
 
     The comparison is structural after a one-to-one renaming of universe
-    levels and, inside the signature of a functor, of its parameters: no
-    conversion, no reduction, and no constant is unfolded.
+    levels, and inside a functor after the renaming of the answer's
+    parameters to the challenge's, by position: no conversion, no
+    reduction, and no constant is unfolded.
 
     {2 Where a shared library may come from}
 

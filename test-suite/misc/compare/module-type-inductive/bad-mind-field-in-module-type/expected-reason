@@ -1,2 +1,2 @@
-"name":"Top\.A\.thm","verdict":"fail","reason":"the challenge declaration Top\.A\.SPEC differs: the terms have different shapes"
-"declarations":\[\{"name":"Top\.A\.SPEC","reason":"the terms have different shapes"\}\]
+"name":"Top\.A\.thm","verdict":"fail","reason":"the challenge declaration Top\.A\.SPEC differs: the field t: the terms have different shapes"
+"declarations":\[\{"name":"Top\.A\.SPEC","reason":"the field t: the terms have different shapes"\},\{"name":"Top\.A\.Uses","reason":"in the implementation of Top\.A\.Uses: parameter 1: the field t: the terms have different shapes"\}\]
