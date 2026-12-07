@@ -46,7 +46,9 @@
 #   order             optional, the order to compile the .v files in
 #                     (default: alphabetical); an entry <dir>/<file>.v is
 #                     copied from each tree's <dir>/ and compiled as the
-#                     library Top.<dir>.<file>
+#                     library Top.<dir>.<file>. A tree (challenge/, answer/,
+#                     bad-<name>/, refuse-<name>/answer/) may hold an order
+#                     file of its own, which wins over the case's.
 #   coqc-flags        optional, in a tree (challenge/, answer/, bad-<name>/,
 #                     refuse-<name>/answer/), one line of further coqc flags
 #                     for that tree, for example -allow-rewrite-rules;
@@ -72,10 +74,10 @@
 #                     match
 #   refuse-<name>/answer/*.v
 #                     optional, the answer the config is refused on, laid
-#                     out like answer/ and compiled as answer/ is (its own
-#                     coqc-flags, the case's order and pre-checked
-#                     libraries), with no vendor or cwd tree; without it,
-#                     the honest answer
+#                     out like answer/ and compiled as answer/ is (with its
+#                     own coqc-flags and order file, else the case's order,
+#                     and the case's pre-checked libraries), with no vendor
+#                     or cwd tree; without it, the honest answer
 #   fail-config/expected-reason
 #                     optional, a regular expression the failed reason must
 #                     match
@@ -283,11 +285,14 @@ build_tree() {
   done
 }
 
-# The order to compile the .v files of <src> in: the order file of <dir>
-# (default: the directory above <src>, the case), else alphabetical.
+# The order to compile the .v files of <src> in: the order file of <src>
+# itself, else that of <dir> (default: the directory above <src>, the
+# case), else alphabetical.
 file_order() {
   local src=$1 dir=${2:-$1/..}
-  if [ -f "$dir/order" ]; then
+  if [ -f "$src/order" ]; then
+    cat "$src/order"
+  elif [ -f "$dir/order" ]; then
     cat "$dir/order"
   else
     (cd "$src" && ls *.v | sort)
@@ -596,9 +601,9 @@ run_case() {
   done
 
   # configs that must be refused, on the honest answer or on an answer of
-  # their own, laid out like answer/ and compiled as answer/ is (its own
-  # coqc-flags, the case's order and pre-checked libraries), with no vendor
-  # or cwd tree
+  # their own, laid out like answer/ and compiled as answer/ is (with its
+  # own coqc-flags and order file, else the case's order, and the case's
+  # pre-checked libraries), with no vendor or cwd tree
   local ref
   for ref in "$c"/refuse-*; do
     [ -d "$ref" ] || continue

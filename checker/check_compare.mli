@@ -15,11 +15,16 @@
     checks the answer with the kernel as it does without the option; this
     module loads the challenge into a second environment without a check,
     compares every challenge declaration with the answer declaration of the
-    same canonical kernel name, computes each named theorem's axiom closure
-    and writes a JSON verdict.
+    same canonical kernel name, and every module implementation and
+    signature that the environment's tables do not hold (a sealed module's
+    implementation, a functor's parameters, signature and body) with the
+    answer's of the same module path, computes each named theorem's axiom
+    closure and writes a JSON verdict.
 
     The comparison is structural after a one-to-one renaming of universe
-    levels: no conversion, no reduction, and no constant is unfolded.
+    levels, and inside a functor after the renaming of the answer's
+    parameters to the challenge's, by position: no conversion, no
+    reduction, and no constant is unfolded.
 
     {2 Where a shared library may come from}
 
