@@ -14,6 +14,7 @@
     returns; when [f] raises, [lib] stays, for the printer to read. *)
 val current_library : unit -> Names.DirPath.t option
 val with_library : Names.DirPath.t option -> (unit -> 'a) -> 'a
+
 val set_indirect_accessor : (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> unit
 
 val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
@@ -23,14 +24,16 @@ val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
     body, discarding whatever code the [.vo] file claims, and add it to the given
     table. *)
 
+val check_module : Environ.env -> Names.Cset.t Names.Cmap.t -> Retroknowledge.action list -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t
+
 exception ModuleTypingRefused of {
   library : Names.DirPath.t;
   entry : (Names.KerName.t * Names.KerName.t) option;
   error : Modops.module_typing_error;
 }
-val check_module : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t
 
 exception BadConstant of Names.Constant.t * Pp.t
+
 (** The refusals that [check_module] raises as [RegistrationError], of a
     library's stored registrations of an inductive or a constant: an
     inconsistent primitive inductive registration, a registration of an
@@ -52,5 +55,6 @@ type registration_error =
           primitive inductive type. *)
 
 exception RegistrationError of registration_error
+
 (** Record assumptions hidden by module signatures without type checking. *)
 val collect_module_opaques : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t

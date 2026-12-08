@@ -256,7 +256,7 @@ let check_register_ind (type a) ind (prm : a CPrimitives.prim_ind) spec =
   with CErrors.UserError reason ->
     raise (RegistrationRefused { ind; prim = CPrimitives.PIE prm; reason })
 
-let check_inductive env mind mb =
+let check_inductive env mind mb retro =
   let entry = to_entry mind mb in
   let { mind_packets; mind_finite; mind_hyps; mind_univ_hyps;
         mind_nparams; mind_nparams_rec; mind_params_ctxt;
@@ -266,6 +266,11 @@ let check_inductive env mind mb =
     (* Locally set typing flags for further typechecking *)
     let env = CheckFlags.set_local_flags mb.mind_typing_flags env in
     let mib, not_prim_record = Indtypes.check_inductive env ~sec_univs:None mind entry in
+    let () = match retro with
+    | None -> ()
+    | Some (i, CPrimitives.PIE retro) ->
+      check_register_ind (mind, i) retro (mib, Inductive.known_packet mib (mind, i))
+    in
     assert (Option.is_empty not_prim_record);
     mib
   in
@@ -295,8 +300,8 @@ let check_inductive env mind mb =
 
   add_mind mind mb env
 
-let check_inductive env mind mb : Environ.env =
+let check_inductive env mind mb retro : Environ.env =
   NewProfile.profile "check_inductive"
     ~args:(fun () -> [("name", `String (MutInd.to_string mind))])
-    (fun () -> check_inductive env mind mb)
+    (fun () -> check_inductive env mind mb retro)
     ()

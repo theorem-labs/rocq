@@ -797,6 +797,20 @@ let add_mind_key kn mind link env =
 let add_mind kn mib env =
   let li = no_link_info in add_mind_key kn mib li env
 
+(* The entry under the user name of [kn], entered open to matching again when
+   it is locked and the canonical name it was entered with is not that user
+   name: a copy that [add_mind_key] locked, or one that Modops.add_structure
+   locked. Any other entry is left as it is. rocqchk uses it only to type a
+   copy of a constant of the inductive's own module, or of a module nested in
+   it (Mod_checking). *)
+let unlock_private_copy kn env =
+  match Mindmap_env.find_opt kn env.env_inductives with
+  | Some (({ mind_private = Some true; _ } as mind), link, canonical)
+    when not (KerName.equal (MutInd.user kn) canonical) ->
+    let mind_key = ({ mind with mind_private = Some false }, link, canonical) in
+    { env with env_inductives = Mindmap_env.add kn mind_key env.env_inductives }
+  | Some _ | None -> env
+
 (* Lookup of section variables *)
 
 let lookup_constant_variables c env =

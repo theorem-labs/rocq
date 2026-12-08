@@ -32,4 +32,4 @@ val check_register_ind : inductive -> 'a CPrimitives.prim_ind -> Declarations.mi
 
 (*s The following function does checks on inductive declarations. *)
 
-val check_inductive : env -> MutInd.t -> Declarations.mutual_inductive_body -> env
+val check_inductive : env -> MutInd.t -> Declarations.mutual_inductive_body -> ind_retroknowledge -> env
