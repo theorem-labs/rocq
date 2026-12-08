@@ -323,7 +323,7 @@ and lack of checking of relevance marks on constants in coqchk
 - impacted coqchk versions: Same
 - fixed in: 9.2.1, 9.3.1, 9.4 ([#22763](https://github.com/rocq-prover/rocq/pull/22763))
 - found by: Pierre-Marie Pédrot
-- exploit: test-suite/test-suite/bugs/bug_guard_filter_stack_env.v
+- exploit: test-suite/bugs/bug_guard_filter_stack_env.v
 - GH issue number: none
 - risk: requires the use of propext
 
