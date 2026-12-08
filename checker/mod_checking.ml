@@ -5,6 +5,14 @@ open Conversion
 open Declarations
 open Mod_declarations
 open Environ
+let current = ref None
+let current_library () = !current
+let with_library lib f =
+  let prev = !current in
+  current := lib;
+  let v = f () in
+  current := prev;
+  v
 
 (** {6 Checking constants } *)
 
@@ -392,6 +400,47 @@ and check_signature env opac sign mp_mse res opacify = match sign with
       in
       opac
 
+let rec collect_module_opaques env opac mp mb opacify =
+  let opac = collect_signature_opaques env opac (mod_type mb) mp (mod_delta mb) opacify in
+  match mod_expr mb with
+  | Struct (reso, struc) ->
+    let opacify = collect_constants_without_body (mod_type mb) mp opacify in
+    let struc = Modops.annotate_struct_body struc (mod_type mb) in
+    collect_signature_opaques env opac struc mp reso opacify
+  | Abstract | Algebraic _ | FullStruct -> opac
+
+and collect_signature_opaques env opac sign mp res opacify = match sign with
+  | MoreFunctor (arg_id, mtb, body) ->
+    let env = Modops.add_module_parameter arg_id mtb env in
+    collect_signature_opaques env opac body mp res Cset.empty
+  | NoFunctor struc ->
+    let fold (env, opac) (lab, field) = match field with
+    | SFBconst cb ->
+      let kn = Mod_subst.constant_of_delta_kn res (KerName.make mp lab) in
+      let opac =
+        if not (Cset.mem kn opacify) then opac
+        else match cb.const_body with
+        | Def body -> register_opacified_constant env opac kn body
+        | OpaqueDef o ->
+          (* A cook in this process, counted as [cook] counts its own. *)
+          CheckWorkers.note_cook ();
+          register_opacified_constant env opac kn (fst (!indirect_accessor o))
+        | Undef _ | Primitive _ | Symbol _ -> opac
+      in
+      Environ.add_constant kn cb env, opac
+    | SFBmodule mb ->
+      let mp = MPdot (mp, lab) in
+      let opac = collect_module_opaques env opac mp mb opacify in
+      Modops.add_module mp mb env, opac
+    | SFBmodtype mtb -> Environ.add_modtype (MPdot (mp, lab)) mtb env, opac
+    | SFBmind mib ->
+      let kn = Mod_subst.mind_of_delta_kn res (KerName.make mp lab) in
+      Environ.add_mind kn mib env, opac
+    | SFBrules _ -> env, opac
+    in
+    snd (List.fold_left fold (env, opac) struc)
+let collect_module_opaques env opac mp mb =
+    collect_module_opaques env opac mp mb Cset.empty
 let check_module env opac mp mb =
   NewProfile.profile "check_module"
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])

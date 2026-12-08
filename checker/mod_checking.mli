@@ -8,6 +8,12 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
+(** The library whose declarations are being checked, if any, for the
+    messages of [Coqchk_main.explain_exn]. [with_library lib f] runs [f]
+    with [lib] as the library, and puts back the one before when [f]
+    returns; when [f] raises, [lib] stays, for the printer to read. *)
+val current_library : unit -> Names.DirPath.t option
+val with_library : Names.DirPath.t option -> (unit -> 'a) -> 'a
 val set_indirect_accessor : (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) -> unit
 
 val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
@@ -20,3 +26,5 @@ val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
 val check_module : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t
 
 exception BadConstant of Names.Constant.t * Pp.t
+(** Record assumptions hidden by module signatures without type checking. *)
+val collect_module_opaques : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t

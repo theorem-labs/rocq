@@ -327,11 +327,16 @@ let of_kind_nohashcons = function
   in
   { self; kind; hash; isRel = 0; refcount = 1 }
 
+(* Two leaves are one when their names are equal on both parts and their
+   instances equal. A leaf with the user part of an earlier leaf and another
+   canonical part must reach [Typeops.check_constant] itself, which compares
+   its canonical part with the environment's. [hash_kind] hashes
+   the user part only: equal leaves still share a bucket. *)
 let eq_leaf c c' = match kind c, c'.kind with
   | Var i, Var i' -> Id.equal i i'
-  | Const (c,u), Const (c',u') -> Constant.UserOrd.equal c c' && UVars.Instance.equal u u'
-  | Ind (i,u), Ind (i',u') -> Ind.UserOrd.equal i i' && UVars.Instance.equal u u'
-  | Construct (c,u), Construct (c',u') -> Construct.UserOrd.equal c c' && UVars.Instance.equal u u'
+  | Const (c,u), Const (c',u') -> Constant.UserOrd.equal c c' && Constant.CanOrd.equal c c' && UVars.Instance.equal u u'
+  | Ind (i,u), Ind (i',u') -> Ind.UserOrd.equal i i' && Ind.CanOrd.equal i i' && UVars.Instance.equal u u'
+  | Construct (c,u), Construct (c',u') -> Construct.UserOrd.equal c c' && Construct.CanOrd.equal c c' && UVars.Instance.equal u u'
   | _ -> false
 
 let nonrel_leaf tbl c = match kind c with
@@ -414,7 +419,9 @@ and of_constr_aux henv c =
     Construct (c,u)
   | Case (ci,u,pms,(p,r),iv,c,bl) ->
     let pctx, blctx =
-      let specif = Inductive.lookup_mind_specif henv.globals ci.ci_ind in
+      (* A .vo file can name an inductive the environment does not hold,
+         or an index out of its block: a [Type_errors.NameError]. *)
+      let specif = Inductive.lookup_known_mind_specif henv.globals ci.ci_ind in
       let pctx = Inductive.expand_arity specif (ci.ci_ind,u) pms (fst p) in
       let blctx = Inductive.expand_branch_contexts specif u pms bl in
       pctx, blctx
