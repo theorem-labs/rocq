@@ -109,6 +109,16 @@ type inductive_error =
 
 exception InductiveError of env * inductive_error
 
+type name_error =
+  | UnknownInductive of MutInd.t
+  (** the environment has no inductive block of this user part *)
+  | NoPacket of inductive
+  (** the index is not one of a packet of the block *)
+
+exception NameError of name_error
+
+val error_name : name_error -> 'a
+
 (** Raising functions *)
 
 val error_unbound_rel : env -> int -> 'a

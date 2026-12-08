@@ -104,6 +104,14 @@ type inductive_error =
 
 exception InductiveError of env * inductive_error
 
+type name_error =
+  | UnknownInductive of MutInd.t
+  | NoPacket of inductive
+
+exception NameError of name_error
+
+let error_name e = raise (NameError e)
+
 let error_unbound_rel env n =
   raise (TypeError (env, UnboundRel n))
 

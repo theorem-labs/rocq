@@ -25,6 +25,14 @@ open Environ
     subtype's signature. *)
 val check_subtypes : ?direct:bool -> ('a, Conversion.graph_inconsistency) Conversion.universe_state -> env -> ModPath.t -> ModPath.t -> module_type_body -> 'a
 
+val check_inductive_alias :
+  env -> MutInd.t -> Declarations.mutual_inductive_body -> MutInd.t option -> unit
+
+
+(** [AliasMismatch (user, canonical, e)]: the alias of [canonical] under the
+    name [user] is refused with the module typing error [e]. *)
+exception AliasMismatch of KerName.t * KerName.t * Modops.module_typing_error
+
 val check_polymorphic_universes :
   Environ.env ->
   UVars.AbstractContext.t -> UVars.AbstractContext.t ->

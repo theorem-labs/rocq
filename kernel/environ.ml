@@ -226,6 +226,8 @@ let lookup_constant_key kn env =
   | None ->
     anomaly Pp.(str "Constant " ++ Constant.print kn ++ str" does not appear in the environment.")
 
+let lookup_constant_key_opt kn env = Cmap_env.find_opt kn env.env_constants
+
 let lookup_constant kn env =
   pi1 (lookup_constant_key kn env)
 
@@ -250,6 +252,8 @@ let lookup_mind_key kn env =
   | Some v -> v
   | None ->
     anomaly Pp.(str "Inductive " ++ MutInd.print kn ++ str" does not appear in the environment.")
+
+let lookup_mind_key_opt kn env = Mindmap_env.find_opt kn env.env_inductives
 
 let lookup_mind kn env =
   pi1 (lookup_mind_key kn env)

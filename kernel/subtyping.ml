@@ -238,6 +238,11 @@ let check_universes error env u1 u2 =
   | Monomorphic, Polymorphic _ -> error (PolymorphicStatusExpected true)
   | Polymorphic _, Monomorphic -> error (PolymorphicStatusExpected false)
 
+let check_template error _env t1 t2 = match t1, t2 with
+| None, None | Some _, Some _ -> ()
+| None, Some _ -> error (TemplateStatusExpected true)
+| Some _, None -> error (TemplateStatusExpected false)
+
 let check_variance error v1 v2 =
   match v1, v2 with
   | None, None -> ()
@@ -247,6 +252,27 @@ let check_variance error v1 v2 =
       error IncompatibleVariance
   | None, Some _ -> error (CumulativeStatusExpected true)
   | Some _, None -> error (CumulativeStatusExpected false)
+
+let check_recursivity r1 r2 = match r1, r2 with
+| Finite, Finite | BiFinite, BiFinite | CoFinite, CoFinite -> true
+| (Finite | BiFinite | CoFinite), _ -> false
+
+(* Only whether each side is private matters. [Some false] and [Some true]
+   are one private block seen from inside and from outside its module:
+   [Modops.add_structure] turns every [Some _] into [Some true] when it adds
+   a module to the environment. The [Direct] view reads a closed module's
+   block from the environment, so it sees [Some true] where that module's
+   structure, and the signature, hold [Some false]. A private block against
+   a non-private one, either way round, stays refused (#15842). *)
+let check_private error p1 p2 =
+  if Bool.equal (Option.has_some p1) (Option.has_some p2) then ()
+  else error (PrivateStatusExpected p2)
+
+let check_primitive error p1 p2 = match p1, p2 with
+| (NotRecord | FakeRecord), (NotRecord | FakeRecord) -> ()
+| PrimRecord _, PrimRecord _ -> ()
+| PrimRecord _, (NotRecord | FakeRecord) -> error (RecordFieldExpected false)
+| (NotRecord | FakeRecord), PrimRecord _ -> error (RecordFieldExpected true)
 
 let squash_info_equal s1 s2 = match s1, s2 with
   | AlwaysSquashed, AlwaysSquashed -> true
@@ -259,19 +285,45 @@ let check_inductive (cst, ustate) trace env mp1 l info1 mp2 mib2 subst1 subst2 r
   let kn1 = KerName.make mp1 l in
   let kn2 = KerName.make mp2 l in
   let error why = error_signature_mismatch trace l why in
-  let check_conv why cst poly pb = check_conv_error error why (cst, ustate) poly pb in
   let mib1 =
     match info1 with
       | IndType ((_,0), mib) -> Declareops.subst_mind_body subst1 mib
       | _ -> error (InductiveFieldExpected mib2)
   in
+  let poly = inductive_is_polymorphic mib1 in
+  let check_conv why cst pb = check_conv_error error why (cst, ustate) poly pb in
+
+  let check_rel_ctx err env cst ctx1 ctx2 =
+    let () = if not (List.same_length ctx1 ctx2) then error err in
+    List.fold_right2 (fun d1 d2 (env, cst) ->
+        let open Context.Rel.Declaration in
+        match d1, d2 with
+        | LocalAssum (_, t1), LocalAssum (_, t2) ->
+          let cst = check_conv err cst CONV env t1 t2 in
+          Environ.push_rel d1 env, cst
+        | LocalDef (_, b1, t1), LocalDef (_, b2, t2) ->
+          let cst = check_conv err cst CONV env t1 t2 in
+          let cst = check_conv err cst CONV env b1 b2 in
+          Environ.push_rel d1 env, cst
+        | (LocalAssum _ | LocalDef _), _ -> error err)
+      ctx1 ctx2 (env, cst)
+  in
+
+  let () = check_private error mib1.mind_private mib2.mind_private in
   let env = check_universes error env mib1.mind_universes mib2.mind_universes in
+  let () = check_template error env mib1.mind_template mib2.mind_template in
   let () = check_variance error mib1.mind_variance mib2.mind_variance in
   let inst = make_abstract_instance (Declareops.inductive_polymorphic_context mib1) in
   let mib2 =  Declareops.subst_mind_body subst2 mib2 in
-  let check_inductive_type cst name t1 t2 =
-    check_conv (NotConvertibleInductiveField (name, Some (env, t1, t2)))
-      cst (inductive_is_polymorphic mib1) CUMUL env t1 t2
+  let check_inductive_type ~is_ctor cst name t1 t2 =
+    let err = if is_ctor then NotConvertibleConstructorField (name, Some (env, t1, t2))
+      else NotConvertibleInductiveField (name, Some (env, t1, t2))
+    in
+    let ctx1, o1 = Term.decompose_prod_decls t1 in
+    let ctx2, o2 = Term.decompose_prod_decls t2 in
+    let env, cst = check_rel_ctx err env cst ctx1 ctx2 in
+    let pb = if is_ctor then CONV else CUMUL in
+    check_conv err cst pb env o1 o2
   in
 
   let check_packet cst p1 p2 =
@@ -289,14 +341,14 @@ let check_inductive (cst, ustate) trace env mp1 l info1 mp2 mib2 subst1 subst2 r
       check (fun p -> p.mind_nrealargs) Int.equal (fun _ -> NotConvertibleInductiveField (p2.mind_typename, None)); (* How can it fail since the type of inductive are checked below? [HH] *)
       (* listrec ignored *)
       (* finite done *)
-      (* nparams done *)
-      (* params_ctxt done because part of the inductive types *)
+      (* nparams and params_ctxt are checked below, declaration by
+         declaration: a whole-type conversion is not enough, since zeta
+         hides a let-in moved past an assumption (rocq-prover/rocq#22387) *)
       let ty1 = type_of_inductive ((mib1, p1), inst) in
       let ty2 = type_of_inductive ((mib2, p2), inst) in
-      let cst = check_inductive_type cst p2.mind_typename ty1 ty2 in
+      let cst = check_inductive_type ~is_ctor:false cst p2.mind_typename ty1 ty2 in
       (* we check that records and their field names are preserved. *)
-      (** FIXME: this check looks nonsense *)
-      check (fun p -> p.mind_record <> NotRecord) (==) (fun x -> RecordFieldExpected x);
+      let () = check_primitive error p1.mind_record p2.mind_record in
       if p1.mind_record <> NotRecord then begin
         let rec names_prod_letin t = match kind t with
           | Prod(n,_,t) -> n.binder_name::(names_prod_letin t)
@@ -322,38 +374,47 @@ let check_inductive (cst, ustate) trace env mp1 l info1 mp2 mib2 subst1 subst2 r
   in
   let mind = MutInd.make1 kn1 in
   let check_cons_types i cst p1 p2 =
-    Array.fold_left3
-      (fun cst id t1 t2 -> check_conv (NotConvertibleConstructorField (id, Some (env, t1, t2))) cst
-        (inductive_is_polymorphic mib1) CONV env t1 t2)
+    Array.fold_left3 (check_inductive_type ~is_ctor:true)
       cst
       p2.mind_consnames
       (arities_of_constructors ((mind,i), inst) (mib1, p1))
       (arities_of_constructors ((mind,i), inst) (mib2, p2))
   in
   let check f test why = if not (test (f mib1) (f mib2)) then error (why (f mib2)) in
-  check (fun mib -> mib.mind_finite<>CoFinite) (==) (fun x -> FiniteInductiveFieldExpected x);
+  check (fun mib -> mib.mind_finite) check_recursivity (fun x -> FiniteInductiveFieldExpected x);
   if not (Int.equal (Declareops.mind_ntypes mib1) (Declareops.mind_ntypes mib2)) then
     error (InductiveNumbersFieldExpected { got = Declareops.mind_ntypes mib1; expected = Declareops.mind_ntypes mib2 });
   assert (List.is_empty mib1.mind_hyps && List.is_empty mib2.mind_hyps);
   assert (Array.length mib1.mind_packets >= 1
             && Array.length mib2.mind_packets >= 1);
 
-  (* Check that the expected numbers of uniform parameters are the same *)
-  (* No need to check the contexts of parameters: it is checked *)
-  (* at the time of checking the inductive arities in check_packet. *)
-  (* Notice that we don't expect the local definitions to match: only *)
-  (* the inductive types and constructors types have to be convertible *)
-  if not (Int.equal mib1.mind_nparams mib2.mind_nparams) then
-    error (InductiveParamsNumberField { got = mib1.mind_nparams; expected = mib2.mind_nparams });
+  (* Check that the parameters are the same (ignoring names).
+     It seems like we could accept differences in localdef params, but
+     because they can be accessed through a localdef constructor
+     argument it would lead to inconsistency. *)
+  let cst =
+    let ctx1 = mib1.mind_params_ctxt in
+    let ctx2 = mib2.mind_params_ctxt in
+    let _env, cst = check_rel_ctx
+        (InductiveParams { env; got = ctx1; expected = ctx2; })
+        env cst ctx1 ctx2
+    in
+    cst
+  in
 
-  begin
+  let () =
+    if not (mib1.mind_nparams_rec >= mib2.mind_nparams_rec) then
+      error (InductiveUniformParams { got = mib1.mind_nparams_rec; expected = mib2.mind_nparams_rec })
+  in
+
+  let () =
     let kn2' = kn_of_delta reso2 kn2 in
     let mind1 = mind_of_delta_kn reso1 kn1 in
     let mind2 = subst_mind subst2 (MutInd.make kn2 kn2') in
     if KerName.equal kn2 kn2' || MutInd.CanOrd.equal mind1 mind2
     then ()
     else error (NotEqualInductiveAliases (mind1, mind2))
-  end;
+  in
   (* we first check simple things *)
   let cst =
     Array.fold_left2 check_packet cst mib1.mind_packets mib2.mind_packets
@@ -365,7 +426,7 @@ let check_inductive (cst, ustate) trace env mp1 l info1 mp2 mib2 subst1 subst2 r
     cst
 
 
-let check_constant (cst, ustate) trace env mp1 l strengthen1 info1 cb2 subst1 subst2 =
+let check_constant ?(cache=true) (cst, ustate) trace env mp1 l strengthen1 info1 cb2 subst1 subst2 =
   let error why = error_signature_mismatch trace l why in
   let check_conv why cst poly pb = check_conv_error error why (cst, ustate) poly pb in
   let check_type poly cst env t1 t2 =
@@ -383,9 +444,11 @@ let check_constant (cst, ustate) trace env mp1 l strengthen1 info1 cb2 subst1 su
       let scb1 = Declareops.subst_const_body subst1 cb1_0 in
       let scb2 = Declareops.subst_const_body subst2 cb2_0 in
       (* The outcome only depends on the pair of bodies when both
-         substitutions leave them physically unchanged, see [CbPairCache]. *)
+         substitutions leave them physically unchanged, see [CbPairCache].
+         With [~cache:false] the cache is neither read nor filled. *)
       let context_free = scb1 == cb1_0 && scb2 == cb2_0 in
-      if context_free && cache_mem l cb1_0 cb2_0 then cst
+      let use_cache = cache && context_free in
+      if use_cache && cache_mem l cb1_0 cb2_0 then cst
       else begin
       let cb1 = match strengthen1 with
         | Some reso -> Modops.strengthen_const mp1 l scb1 reso
@@ -424,10 +487,44 @@ let check_constant (cst, ustate) trace env mp1 l strengthen1 info1 cb2 subst1 su
       (* Only cache checks that produced no new universe constraints: they
          are then pure and stay valid in any later state of this process. *)
       let () =
-        if context_free && cst' == cst then cache_add l cb1_0 cb2_0
+        if use_cache && cst' == cst then cache_add l cb1_0 cb2_0
       in
       cst'
       end
+(* Compare the block [mib] of the alias [mind] with [target], the target that
+   [check_inductive_alias_name] returned: the names agree when it is [None]. *)
+let check_inductive_alias env mind mib = function
+  | None -> ()
+  | Some target ->
+    let user = MutInd.user mind in
+    let canonical = MutInd.canonical mind in
+    let target_body = Environ.lookup_mind target env in
+    let target_mp, target_label = KerName.repr canonical in
+    let user_mp = KerName.modpath user in
+    let target_resolver = empty_delta_resolver target_mp in
+    let user_resolver =
+      add_kn_delta_resolver user canonical (empty_delta_resolver user_mp)
+    in
+    let state = Environ.universes env, Conversion.checked_universes in
+    let _ =
+      check_inductive state [] env target_mp target_label
+        (IndType ((target, 0), target_body)) user_mp mib empty_subst empty_subst
+        target_resolver user_resolver
+    in
+    ()
+
+exception AliasMismatch of KerName.t * KerName.t * module_typing_error
+
+(* The alias checks as their callers see them: a refusal names the alias it
+   refuses, its user and its canonical name, for rocqchk's message
+   (checker/moduleRefusal.ml). *)
+let as_alias_mismatch user canonical f =
+  try f () with ModuleTypingError e -> raise (AliasMismatch (user, canonical, e))
+
+let check_inductive_alias env mind mib target =
+  as_alias_mismatch (MutInd.user mind) (MutInd.canonical mind)
+    (fun () -> check_inductive_alias env mind mib target)
+
 
 let rec check_modules state trace env mp1 msb1 mp2 msb2 subst1 subst2 =
   let mty1 = module_type_of_module msb1 in
