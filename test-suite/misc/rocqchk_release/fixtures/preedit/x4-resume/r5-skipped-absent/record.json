@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-skipped-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 289,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-absent/argv.json",
+      "sha256": "f510a7700ba6a0438fe344c909bae35c367821a4923817c7d6948eadfef5003f"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1666,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-absent/stdout.txt",
+      "sha256": "dedb1bd8534883b92a95a847637c98fc033d804c6073a1b20718d6448d041e97"
+    }
+  },
+  "finished": "2026-12-08T12:06:08.397140+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-skipped-absent.md": "e4af29484f1716feb5185a075b2f5302ec26f33d4cc8a1886e101c0a82109917"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-skipped-absent.md": "e4af29484f1716feb5185a075b2f5302ec26f33d4cc8a1886e101c0a82109917"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:06:08.217862+00:00"
+}

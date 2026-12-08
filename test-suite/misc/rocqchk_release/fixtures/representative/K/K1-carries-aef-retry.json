@@ -1,0 +1,9 @@
+{
+  "repo": "rocq",
+  "revision": "aef865c8cfd84c53d3ae6f5998a9d083ff8f027e @ aef865c8cfd8",
+  "checks": [],
+  "notes": [],
+  "problems": [
+    "cannot resolve target release/9.2/2026-12-08-speed-8.1.4: could not resolve revision `release/9.2/2026-12-08-speed-8.1.4`: Revision `release/9.2/2026-12-08-speed-8.1.4` doesn't exist"
+  ]
+}

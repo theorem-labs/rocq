@@ -1,0 +1,11 @@
+[
+  "prlimit",
+  "--as=2147483648",
+  "python3",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+  "k5",
+  "--body-file",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-silence-bad-argument.md",
+  "--head",
+  "f89a66dc2071a95fcac37358103271d32f099b9d"
+]

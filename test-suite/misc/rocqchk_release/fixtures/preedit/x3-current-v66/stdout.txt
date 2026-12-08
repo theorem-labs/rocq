@@ -1,0 +1,7 @@
+required: 1 children: BET-2522; treated as closed: BET-2522; --pending: never fails
+found:
+  bet790-no-image-md: names BET-818, BET-965, BET-970, BET-961, BET-1138, BET-1057, BET-1067, BET-809, BET-1250, BET-1232, BET-1172, BET-1181, BET-1174, BET-1003, BET-770, BET-1182, BET-1183, BET-1201, BET-1199, BET-1535, BET-1306, BET-1293, BET-1686, BET-1657, BET-1167, BET-1449, BET-1730, BET-1885, BET-1694, BET-1905, BET-1671, BET-1855, BET-1879, BET-1903, BET-1891, BET-1909, BET-1877, BET-1668, BET-2018, BET-1902, BET-1663, BET-1936, BET-1886, BET-1740, BET-1938, BET-2102, BET-2142, BET-2149, BET-2463, BET-1871, BET-2408, BET-2468, BET-2476, BET-2500, BET-2478, BET-1708, BET-2530, BET-2548, BET-2579, BET-1662, BET-2584, BET-2553
+  BET-2522: status in_progress (treated as closed); Verification checks 4; R11 check: k3 (serves dispatch://BET-2522/spec#b-r-handoff dispatch://BET-790/spec#b-r11 dispatch://BET-790/spec#b-r5) dispatch://BET-2522/artifact/verification-md#b-k3
+  pending BET-2522: no merged pull request on legion/BET-2522 in sjawhar/rocq, so no merge commit; no status: current entry can carry it yet
+  pending mode: 1 finding(s) that fail a plain run: BET-2522 is closed and its R11 check k3 has no result
+PASS

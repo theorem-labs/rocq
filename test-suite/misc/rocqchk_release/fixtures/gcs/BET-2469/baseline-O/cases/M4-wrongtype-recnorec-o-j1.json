@@ -1,0 +1,77 @@
+{
+ "id": "M4-wrongtype-recnorec-o-j1",
+ "route": "rec",
+ "j": "1",
+ "mode": "o",
+ "template": "@RC@ -silent -o -bytecode-compiler yes -j 1 -R @TREE:m4-wrongtype@ T -norec T.X",
+ "what": "M4: X's opaques segment holds its library segment's data (a valid value of the wrong type)",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/M4-wrongtype-recnorec-o-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/M4-wrongtype-recnorec-o-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m4-wrongtype",
+  "T",
+  "-norec",
+  "T.X"
+ ],
+ "cwd": "/w/cases/M4-wrongtype-recnorec-o-j1",
+ "exit": 129,
+ "signal": null,
+ "elapsed_s": 0.023,
+ "peak_rss_kib": 24812,
+ "user_s": 0.008,
+ "sys_s": 0.013,
+ "marks": {
+  "intern": [
+   "before-168874"
+  ],
+  "check": []
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 168871,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id M4-wrongtype-recnorec-o-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 6312,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m4-wrongtype",
+  "T",
+  "-norec",
+  "T.X"
+ ],
+ "trees": [
+  "m4-wrongtype"
+ ],
+ "forge": "m4-wrongtype: ok: verified wrongtype: /w/trees/m4-wrongtype/X.vo: opaques is the wrongtype data of the library segment, 723 bytes, marshal small data_len=703 num_objects=210 size_32=681 size_64=664; every table MD5 and trailing digest right; first bytes 8495a6be000002bf000000d2000002a900000298b0f0a02158a0215440c0904190a0a0217190080000240040a0808092",
+ "diag_head": "Context: option\\n#0(#0(\"X\",#0(\"T\",0)),\\n   #0(#0(1),\\n      #0(#0(#0(\"q\",\\n               #0(#0(0,\\n                     #0(#0(),#0()),\\n                     #2(#0(0,0,#0(\"X\",#0(\"T\",0)),0)),\\n                     #4(#0(#0(#0(#0(12660628,#0(#0(#0(\"X\",#0(\"T\",0)),\"\",21))),\\n                                 0),\\n                              0))),\\n                     0,\\n                     #0(0),",
+ "diag_tail": "   #0(0),\\n   0)\\nRaised at Exninfo.iraise in file \"clib/exninfo.ml\", line 79, characters 4-11\\nCalled from Coq_checklib__Coqchk_main.compile_files in file \"checker/coqchk_main.ml\", line 292, characters 2-182\\nFatal Error: Failure: Validation failed: tuple size: found 7, expected 1 (in option).\\n             Please report at http://rocq-prover.org/bugs/."
+}

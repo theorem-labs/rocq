@@ -232,7 +232,9 @@ module NamedDecl = Context.Named.Declaration
       [statement_in_block] compares each domain of the statement with its
       variable and gives the statement under the named block;
     - [CheckDischargedKeys.find_keys]: if they form a chain, the keys to
-      bind, each with its value and type, within a budget of work;
+      bind, each with its value and type, within a budget of work; on a
+      native cast in the body or the statement under the named block it
+      falls back before the chain gate ([Native_cast]; [prepare] says why);
     - [leaf_gate]: the leaves of the cooked body, of the statement and of
       the inductive declarations that their matches read, within its own
       copy of the budget;
@@ -253,6 +255,7 @@ module NamedDecl = Context.Named.Declaration
 
     When that does not accept, [stock] runs on the cooked body instead, and
     its verdict and error stand: a shape that this check does not expect, a
+    native cast in the body or the statement under the named block, a
     refusal of the rewritten body, and any exception but an interrupt or
     memory exhausted all fall back. So this check refuses nothing itself,
     but the test-only put-back assertion, and the verdicts are the stock
@@ -306,14 +309,20 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    ([Nativeconv.native_conv]), and a compiled cast of either kind can also
    warn by the compiler raising, since the native one falls back to the VM's
    conversion ([Nativeconv.native_conv_gen], [Vconv.vm_conv_gen]), which no
-   comparison of types decides. For the second,
-   [CheckDischargedKeys.cast_gate] carries the step: it falls back for every
-   compiled cast of either kind that can reach a key, so a cast the try types
-   holds no [c'] once rewritten, and the compiled conversion runs on it as on
-   the cooked one (its comment). For the first, two premises carry it, and
-   neither is injectivity, which gives only that equal images come from equal
-   cooked terms. The first is [prepare]'s and its comment states it; the
-   second is [subst]'s, and so does its own:
+   comparison of types decides. The try types no native cast of the body
+   under the named block: [CheckDischargedKeys.find_keys] falls back on
+   each ([Native_cast]) before the try has typed anything but the named
+   block ([prepare] says why), and on each of the statement under it too,
+   which the try does not type (below). For the compiler raising,
+   [CheckDischargedKeys.cast_gate] carries the step: it falls back, with the
+   VM on, for every VM cast of the body that can reach a key, so a cast the
+   try types holds no [c'] once rewritten, and the compiled conversion runs
+   on it as on the cooked one (its comment). That conversion runs only where
+   [leq_constr_univs] does not accept the two types ([Vconv.vm_conv]), and
+   two premises make the stock check run it only where the try does; neither
+   is injectivity, which gives only that equal images come from equal cooked
+   terms. The first is [prepare]'s and its comment states it; the second is
+   [subst]'s, and so does its own:
    - the type the try infers for a cast's term is the image of the type the
      stock check infers for it, which is what makes the comparison the try
      makes the image of the comparison the stock check makes, one side of it
@@ -326,20 +335,29 @@ let attempt f = try Some (f ()) with e when falls_back e -> None
    - what [subst] leaves alone, which is what makes [leq_constr_univs] accept
      two cooked types wherever it accepts their images.
    A key is a section constant applied to variables of the block, so a key
-   occurrence holds no cast of its own, and each cast of the cooked body is
-   compared by the try: those of the body under the block in the image of
-   that body, and those of the block's own variable types as they stand,
-   under the re-indexing of Rels that [split] makes, which is injective and
-   touches no sort either ([prepare] types the block as a product). The
+   occurrence holds no cast of its own, and the try types the casts of the
+   body under the named block, all of them VM or default casts, in the
+   image of that body. Those of the named block's own variable types it
+   types as they stand, under the re-indexing of Rels that [split] makes,
+   which is injective and touches no sort either ([prepare] types the block
+   as a product), and it compares a native one as the stock check does:
+   each assumption before a named variable is named too ([split]), so the
+   binders that the stock check has above a named variable's type and the
+   try does not are section [Let]s, which in the closure that
+   [Nativeconv.native_conv] makes are let-ins, and conversion reduces those
+   before it compares. So the try warns at those exactly where the stock
+   check does. The
    statement is not typed by the try at all: [statement_in_block] only
    converts it, and the comparison [stock] makes against it is the image of
    the comparison the cooked check makes.
 
    The swap is this process's own: rocqchk runs no thread, its one signal
    handler only writes to a pipe, or outside a worker sets a flag
-   ([CheckWorkers]), and each try restores
-   the functions it found, so it nests inside [CheckWorkers.hold_on]'s swap
-   of the same formatter ([CheckLibrary]'s walk). [stock] of the cooked
+   ([CheckWorkers]), and each try restores the functions it found on every
+   exit from its capture, an exception included, outside a window that
+   [Util.protect_state] leaves open ([accepted_silently] says which), so it
+   nests inside [CheckWorkers.hold_on]'s swap of the same formatter
+   ([CheckLibrary]'s walk). [stock] of the cooked
    body runs after this returns ([check]), outside the swap. The test-only
    trace prints after the decision, outside the swap. [put_back_check] makes
    no message of its own: a difference is an anomaly, which the exception
@@ -410,34 +428,146 @@ let vouched_entry_only = lazy
                   && not (List.exists (String.equal s) keeps_the_try))
         (String.split_on_char ',' (CDebug.get_flags ()))))
 
+(* Test only: ROCQCHK_CAPTURE_RAISE makes [accepted_silently] raise, or
+   write, at a point of its capture, so that a test can end the capture at
+   each point on purpose, with no timing, as ROCQCHK_WORKER_RELEASE_AT opens
+   each race window of [CheckWorkers]. Nothing else can: rocqchk never calls
+   [Sys.catch_break], so an interrupt kills it, its one signal handler raises
+   nothing, and memory exhausted or a stack overflow arrive where they
+   arrive.
+
+   The value is a comma-separated list of <point>:<kind> entries. The
+   points, in the order the capture meets them: entry (right after the
+   output functions are swapped), try (the start of the try, inside its
+   capture), tried (after the try, before the flush), flush (inside the
+   flush's capture, before the flush call) and exit (after the flush, the
+   capture's last act). The kinds: break raises [Sys.Break], oom raises
+   [Out_of_memory], failure raises [Failure "rocqchk capture test: <point>"],
+   and print, at try alone, writes "rocqchk capture test: try" to
+   [Format.err_formatter] with no flush and raises nothing. At each point the
+   entries that name it act in their order. An entry that names no point or
+   kind of these, or print at another point, does nothing: a name is matched
+   as it is written, with no trimming and no case folding.
+
+   No kind makes [accepted_silently] true: each one raises out of it, or
+   writes, which makes the try count as not accepted. So where an entry
+   acts, a run ends with the exception, or falls back to the stock check
+   where the try wrote, and never accepts a body that the stock check
+   refuses. At try the switch stands for an exception that leaves [shared]
+   ([check]): [Sys.Break], which rocqchk itself never raises, memory
+   exhausted, or the cross-check's anomaly; a [Failure] of the try's own
+   typing falls back inside [attempt] and never reaches the capture. Read
+   once, when this module loads, as ROCQCHK_COOK_CROSS_CHECK is
+   ([cross_check_on]); unset or empty, each point costs a call that tests
+   an empty list, and the switch changes no output, verdict or exit
+   status. *)
+type capture_point = At_entry | At_try | At_tried | At_flush | At_exit
+
+type capture_kind = Raise_break | Raise_oom | Raise_failure | Print
+
+let capture_points =
+  ["entry", At_entry; "try", At_try; "tried", At_tried; "flush", At_flush; "exit", At_exit]
+
+let capture_kinds =
+  ["break", Raise_break; "oom", Raise_oom; "failure", Raise_failure; "print", Print]
+
+let parse_capture_raise = function
+  | None -> []
+  | Some s ->
+    List.filter_map (fun entry ->
+        match String.split_on_char ':' entry with
+        | [p; k] ->
+          begin match List.assoc_opt p capture_points, List.assoc_opt k capture_kinds with
+            | Some p, Some Print when p <> At_try -> None
+            | Some p, Some k -> Some (p, k)
+            | _ -> None
+          end
+        | _ -> None)
+      (String.split_on_char ',' s)
+
+let capture_raise = parse_capture_raise (Sys.getenv_opt "ROCQCHK_CAPTURE_RAISE")
+
+(* Never inlined, so that a backtrace names it as the raise of the switch. *)
+let[@inline never] capture_act p k =
+  let text = "rocqchk capture test: " ^ fst (List.find (fun (_, q) -> q = p) capture_points) in
+  match k with
+  | Raise_break -> raise Sys.Break
+  | Raise_oom -> raise Out_of_memory
+  | Raise_failure -> raise (Failure text)
+  | Print -> Format.pp_print_string Format.err_formatter text
+
+let capture_test_at p = match capture_raise with
+  | [] -> ()
+  | l -> List.iter (fun (q, k) -> if q = p then capture_act p k) l
+
 let accepted_silently f =
   let said = ref false in
   let ppf = Format.err_formatter in
+  let flushed = ref false in
   let () = Format.pp_print_flush ppf () in
-  let out, flush = Format.pp_get_formatter_output_functions ppf () in
-  let () = Format.pp_set_formatter_output_functions ppf
-      (fun _ _ len -> if len > 0 then said := true) ignore in
-  (* A message the try left pending is its own, and counts, so the formatter
-     is flushed while it is still swapped; then the functions go back,
-     whatever either ended with, since a formatter left swapped would swallow
-     the rest of the run, the fatal error included. The try's own exception is
-     what the run reports: the flush's is dropped on that path, because what
-     it would have attributed is one line of a run that is ending anyway. An
-     exception from the flush where the try returned is re-raised instead.
-     Both go through [Exninfo], as [CheckLibrary] re-raises [Sys.Break],
-     which carries the info of the raise and, where recording was turned on
-     through [Exninfo.record_backtrace], the raw backtrace too: that is
-     [-d backtrace] ([CDebug.set_flags]), which the list above vouches for,
-     and [-debug] or [-d all], which turn the try off. [-d misc] calls
+  (* The capture runs through [Util.protect_state]. [freeze] reads the
+     output functions that the capture finds and changes nothing. The scope
+     swaps them as its first act, so an exception that arrives before the
+     scope starts leaves nothing swapped; it runs the try, then flushes the
+     formatter while it is still swapped, since a message the try left
+     pending is its own, and counts. [unfreeze] restores the functions
+     [freeze] read on every exit from the scope, an exception included,
+     since a formatter left swapped would swallow the rest of the run, the
+     fatal error included. Where the scope's flush did not complete,
+     [unfreeze] first flushes while still swapped, so that text the try left
+     pending is dropped rather than written through the functions it
+     restores. It drops any exception of that flush, since the capture then
+     ends with an exception anyway (the one that leaves the scope, or the
+     try's or the scope's flush's, which is raised again below), and so it
+     raises nothing of its own.
+
+     [Util.protect_state] blocks none of the asynchronous exceptions that can
+     reach rocqchk (memory exhausted, a stack overflow): where clib/dune
+     selects clib/memprof_coq.std.ml, without the optional package
+     memprof-limits, it is [Fun.protect], and where it selects
+     clib/memprof_coq.memprof.ml it is [Memprof_limits.Masking.with_resource],
+     whose masking covers only the interrupts that memprof-limits' own
+     callbacks raise (its documentation, "Limitations"). So a window stays
+     open in either build. Where it is [Fun.protect] (OCaml's fun.ml), an
+     asynchronous exception that arrives after the scope has ended, by a
+     return or a raise, and before [unfreeze] runs leaves as itself, and one
+     that arrives in [unfreeze] outside its handler, at the call that
+     restores the functions, leaves as [Fun.Finally_raised]; either way the
+     functions can stay swapped. ROCQCHK_CAPTURE_RAISE has no point there.
+
+     The try's own exception is what the run reports: the flush's is dropped
+     on that path, because what it would have attributed is one line of a
+     run that is ending anyway. An exception from the flush where the try
+     returned is re-raised instead. Both go through [Exninfo], as
+     [CheckLibrary] re-raises [Sys.Break], which carries the info of the
+     raise and, where recording was turned on through
+     [Exninfo.record_backtrace], the raw backtrace too: that is [-d backtrace]
+     ([CDebug.set_flags]), which [keeps_the_try] vouches for, and [-debug] or
+     [-d all], which turn the try off. [-d misc] calls
      [Printexc.record_backtrace] itself ([Coqchk_main]), which [Exninfo] does
      not see, so [-d misc] by itself keeps the info alone. *)
-  let ran = match f () with v -> Ok v | exception e -> Error (Exninfo.capture e) in
-  let flushed = match Format.pp_print_flush ppf () with
-    | () -> Ok ()
-    | exception e -> Error (Exninfo.capture e)
+  let freeze () = Format.pp_get_formatter_output_functions ppf () in
+  let unfreeze (out, flush) =
+    if not !flushed then (try Format.pp_print_flush ppf () with _ -> ());
+    Format.pp_set_formatter_output_functions ppf out flush
   in
-  Format.pp_set_formatter_output_functions ppf out flush;
-  match ran, flushed with
+  let ran, flush_result = Util.protect_state ~freeze ~unfreeze ~scope:(fun () ->
+      Format.pp_set_formatter_output_functions ppf
+        (fun _ _ len -> if len > 0 then said := true) ignore;
+      capture_test_at At_entry;
+      let ran = match capture_test_at At_try; f () with
+        | v -> Ok v
+        | exception e -> Error (Exninfo.capture e)
+      in
+      capture_test_at At_tried;
+      let flush_result = match capture_test_at At_flush; Format.pp_print_flush ppf () with
+        | () -> flushed := true; Ok ()
+        | exception e -> Error (Exninfo.capture e)
+      in
+      capture_test_at At_exit;
+      ran, flush_result)
+  in
+  match ran, flush_result with
   | Error e, _ -> Exninfo.iraise e
   | Ok _, Error e -> Exninfo.iraise e
   | Ok accepted, Ok () -> accepted && not !said
@@ -457,7 +587,9 @@ let cross_check_on = env_flag "ROCQCHK_COOK_CROSS_CHECK"
    for each opaque body, which check decided it: "rocqchk: the rewritten
    check accepted <constant>", or "rocqchk: the stock check ran for
    <constant>", followed by " (the leaf gate)" when a leaf clash
-   ([Leaf_clash]) made it fall back. A variable of its own: the test suite sets
+   ([Leaf_clash]) made it fall back, or by " (a native cast)" when a native
+   cast in the body or the statement under the named block ([Native_cast])
+   did. A variable of its own: the test suite sets
    ROCQCHK_COOK_CROSS_CHECK for every test, and some tests compare
    rocqchk's whole output with a fixed one. Unset, this check prints
    nothing. *)
@@ -487,8 +619,9 @@ let trace_on = env_flag "ROCQCHK_DISCHARGED_TRACE"
      where the try writes one the
      stock check does not: the keys' constants carry no code, so the VM sets
      them as values rather than compiling them
-     ([Vmsymtable.slot_for_getglobal]), and the cast gate drops the try for
-     every compiled cast that can reach a key, so the VM meets the globals
+     ([Vmsymtable.slot_for_getglobal]), [Native_cast] drops the try for
+     every native cast of the roots, and the cast gate, with the VM on, for
+     every VM cast that can reach a key, so the VM meets the globals
      it meets without the try, and a slot one of them compiled is cached for
      the stock check that follows. This exit is that precaution rather than
      a known difference, and it costs the fast path only under a switch no
@@ -919,7 +1052,21 @@ type prepared = {
    which puts back the named block's Rels for its variables and [c xs] for
    each [c'], and [unsplit] map each step of the rewritten check to a step
    of the stock check on the cooked body, each check typing its terms as
-   they are (the leaf gate, the header says why). Typing [c'] checks that the
+   they are (the leaf gate, the header says why), but one, which the
+   rewritten check never takes: typing a native cast whose two types
+   [leq_constr_univs] does not accept. [Nativeconv.native_conv] compares
+   those closed over the whole rel context ([Environ.rel_context]), which
+   in the stock check holds the named block too, and conversion compares
+   the bodies of two Lambdas by CONV, so the stock check can compare by
+   CONV two types that the rewritten check compares by CUMUL. [find_keys]
+   falls back on every native cast of the body under the named block
+   ([Native_cast]), and the rewritten check types only the rewritten body,
+   so it types none. [find_keys] falls back on one of the statement under
+   the named block too, by the same rule, which covers every root and which
+   the verdict does not need there: neither check types the statement.
+   [stock] only converts the type of the body with it, and
+   [Mod_checking.check_constant_declaration] types the cooked statement
+   once, whichever check runs. Typing [c'] checks that the
    environment holds its hypotheses ([Typeops.check_hyps_inclusion]), which
    it does: each is a declaration of the named block, which the environment
    holds as it is, so the lookup finds it and its type is compared with
@@ -1118,9 +1265,10 @@ let check env kn sub ci body ty ~stock =
      Otherwise the stock check runs on the cooked body once, unless it
      accepted the rewritten one and the try wrote nothing
      ([accepted_silently]).
-     [gate] records, for the test-only trace,
-     that a leaf clash ([Leaf_clash]) made it fall back. *)
-  let gate = ref false in
+     [why] records, for the test-only trace, the suffix that names a leaf
+     clash ([Leaf_clash]) or a native cast in the body or the statement
+     under the named block ([Native_cast]) when one made it fall back. *)
+  let why = ref "" in
   let shared () =
     (typing_flags env).share_reduction && not (rewrite_rules_allowed env) && n > 0
     && List.is_empty sub && List.is_empty (named_context env)
@@ -1128,7 +1276,8 @@ let check env kn sub ci body ty ~stock =
     | None -> false
     | Some path ->
       match prepare env path ci n body ty with
-      | exception Leaf_clash -> gate := true; false
+      | exception Leaf_clash -> why := " (the leaf gate)"; false
+      | exception Native_cast -> why := " (a native cast)"; false
       | exception e when falls_back e -> false
       | p ->
         let () = if cross_check_on then put_back_check env p in
@@ -1143,7 +1292,6 @@ let check env kn sub ci body ty ~stock =
   end
   else begin
     if trace_on then
-      Printf.eprintf "rocqchk: the stock check ran for %s%s\n%!" (Constant.to_string kn)
-        (if !gate then " (the leaf gate)" else "");
+      Printf.eprintf "rocqchk: the stock check ran for %s%s\n%!" (Constant.to_string kn) !why;
     stock env body ty
   end

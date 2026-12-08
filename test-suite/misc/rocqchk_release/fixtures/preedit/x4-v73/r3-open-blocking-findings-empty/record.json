@@ -1,0 +1,54 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/bet790_reads_r3_v73.py",
+    "k3",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/inert-inputs/r3-open-blocking-findings-empty.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d",
+    "--owner-sessions",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/owner-sessions.txt"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-round179/x4v73/capture",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 420,
+      "path": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-empty/argv.json",
+      "sha256": "d807515b10931d8dfb5542f1a0073e068e04598b6829e6f0dccfe387e2c5118c"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-empty/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-empty/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 2860,
+      "path": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-empty/stdout.txt",
+      "sha256": "eccc4845c4f2d00a15fcf224f46e60c8f5013b9a6b24e6c3779e47666185c72a"
+    }
+  },
+  "finished": "2026-12-14T21:56:57.851303+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/bet790_reads_r3_v73.py": "f755e03fc64007a53a9279265a0639ccb00a6243fd4fc5c1d42edbdcbde0bfc3",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/owner-sessions.txt": "cc494f150a99d7749baba24a82f64f7e588683162cc880845a43ae92bd6ceaeb",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/session-sources.json": "a8e8bb8d7278f988d03698bd72e50340e119f2819f6908ce242f3d23f56505eb",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/inert-inputs/r3-open-blocking-findings-empty.md": "96be3288de54fc1da32ae417e0f24e2ee4c86ea1b26c41ec7d2b7ed5d14936ba"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/bet790_reads_r3_v73.py": "f755e03fc64007a53a9279265a0639ccb00a6243fd4fc5c1d42edbdcbde0bfc3",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/owner-sessions.txt": "cc494f150a99d7749baba24a82f64f7e588683162cc880845a43ae92bd6ceaeb",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/session-sources.json": "a8e8bb8d7278f988d03698bd72e50340e119f2819f6908ce242f3d23f56505eb",
+    "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/inert-inputs/r3-open-blocking-findings-empty.md": "96be3288de54fc1da32ae417e0f24e2ee4c86ea1b26c41ec7d2b7ed5d14936ba"
+  },
+  "schema_version": 1,
+  "started": "2026-12-14T21:56:57.612656+00:00"
+}

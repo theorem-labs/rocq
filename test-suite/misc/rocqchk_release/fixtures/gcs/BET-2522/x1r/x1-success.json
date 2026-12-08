@@ -1,0 +1,39 @@
+{
+  "capture": "X1 replacement",
+  "job": "bet2522-preedit-x1r-z99wq",
+  "missing_required": [],
+  "records_manifest_sha256": "eaf4d6064fd8a9fdb1797b90d567744aa05c5dfe2be8d0c3d728491832678b7b",
+  "records_members": 95,
+  "runner_exit": 0,
+  "schema_version": 1,
+  "shape_sha256": "5ba8df7c3e4620cdd65ed7510780b82877a14c5eb730413314af8222a9b3bf82",
+  "shape_verdict": "expected shape",
+  "standing_release_pass": false,
+  "status": "success",
+  "uploads": {
+    "binary": {
+      "generation": "1796733049106758",
+      "md5Hash": "Ypjiq/i9INdiPVZLKdtY8A==",
+      "object": "out/BET-2522/preedit/x1r/bet2522-preedit-x1r-z99wq/vo_relevance",
+      "readback_sha256": "f8fbd3be19c823790fe07f572988c3459dca54e3cf95f8e2a80026af56f8fb3b",
+      "sha256": "f8fbd3be19c823790fe07f572988c3459dca54e3cf95f8e2a80026af56f8fb3b",
+      "size": 18500216
+    },
+    "build_log": {
+      "generation": "1796733050200584",
+      "md5Hash": "xDVpqzFYGtaunAyphxiNKA==",
+      "object": "out/BET-2522/preedit/x1r/bet2522-preedit-x1r-z99wq/treebuild.log.gz",
+      "readback_sha256": "b39764dc11e7b1e29d7b7c1edfa7335a9dea20b38d6ed41952cf46ea40459eb3",
+      "sha256": "b39764dc11e7b1e29d7b7c1edfa7335a9dea20b38d6ed41952cf46ea40459eb3",
+      "size": 273
+    },
+    "records": {
+      "generation": "1796733047891819",
+      "md5Hash": "G91HZ5EEEXZSg4qjbjKkGQ==",
+      "object": "out/BET-2522/preedit/x1r/bet2522-preedit-x1r-z99wq/x1-records.tar.gz",
+      "readback_sha256": "111c19eeb56a1c0605b8b90e9c864b3fc59b8e71b29d44913d41f80b3c67616e",
+      "sha256": "111c19eeb56a1c0605b8b90e9c864b3fc59b8e71b29d44913d41f80b3c67616e",
+      "size": 83395
+    }
+  }
+}

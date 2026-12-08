@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k4",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k4.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 282,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k4/argv.json",
+      "sha256": "8d9e7a06dbbaaa5d409fc295d0c38e48f0728c42d5c6a9daeedc90bff782f885"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k4/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k4/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 402,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k4/stdout.txt",
+      "sha256": "829ed2fea1d4060eff69039e7bf8e477a0b3b2c0fc24a73fe7bdc7fa1dd77d8d"
+    }
+  },
+  "finished": "2026-12-08T11:54:47.598870+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k4.md": "57547a3a389070832c3e9024cfcdd4a7afa37951c53400a0258b68c8c5c7d382"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k4.md": "57547a3a389070832c3e9024cfcdd4a7afa37951c53400a0258b68c8c5c7d382"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:47.434189+00:00"
+}
