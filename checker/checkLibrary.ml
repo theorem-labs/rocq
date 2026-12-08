@@ -329,6 +329,7 @@ let check_one_lib ~output_context admit senv (dir,m) =
     if LibrarySet.mem dir admit then
       (Flags.if_verbose Feedback.msg_notice
          (str "Admitting library: " ++ pr_dirpath dir);
+       Check_stat.record_admitted (DirPath.to_string dir);
        let imported = Safe_checking.unsafe_import (fst senv) md dig in
        let opac =
          if not output_context then snd senv

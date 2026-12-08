@@ -448,7 +448,10 @@ and collect_signature_opaques env opac sign mp res opacify = match sign with
     in
     snd (List.fold_left fold (env, opac) struc)
 let collect_module_opaques env opac mp mb =
+  if not (Check_stat.summary_enabled ()) then opac
+  else begin
     collect_module_opaques env opac mp mb Cset.empty
+  end
 let check_module env opac mp mb =
   NewProfile.profile "check_module"
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
