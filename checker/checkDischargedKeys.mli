@@ -19,6 +19,10 @@ exception Fallback
     for the terms that it reads); the check falls back as on [Fallback]. *)
 exception Leaf_clash
 
+(** Raised by [find_keys] on a native cast in its roots; the check falls
+    back as on [Fallback]. *)
+exception Native_cast
+
 type key = Names.Constant.t * int array
 (** A section constant and the Rels, at depth 0, of the variables that it
     is applied to first. *)
@@ -55,4 +59,4 @@ val find_keys : search -> in_key_path:(Names.Constant.t -> bool) -> Environ.env
     [CheckDischarged], for the named block [ctx] (in [env]) and [roots];
     [in_key_path c] tells whether [c] names the module path of the keys'
     constants, which [find_keys] refuses in the terms that it reads but the
-    roots. Raises [Fallback] or [Leaf_clash]. *)
+    roots. Raises [Fallback], [Leaf_clash] or [Native_cast]. *)
