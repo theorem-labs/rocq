@@ -1,4 +1,4 @@
-"""Release-evidence validator tests of BET-2522 (plan v31, task P1), written before the validator exists.
+"""Release-evidence validator tests of BET-2522 (plan v32, task P1), written before the validator exists.
 
 Run from test-suite/ as
 
@@ -10,12 +10,12 @@ k4's register-delivery boundary. They prove predicate behavior, not a current re
 
 Fixtures are authentic captures or identified public excerpts/projections, listed with their own bytes/hash,
 complete private source hash and extraction/omission provenance in fixtures/MANIFEST.tsv. Full originals
-stay in the private immutable evidence artifacts. Inventory extractions identify F, B, O, kit v7 or plan v31.
+stay in the private immutable evidence artifacts. Inventory extractions identify F, B, O, kit v7 or plan v32.
 Clearly labelled inert count/protocol states are constructed in tests, never stored as captured output and
 never counted as release evidence (BET-2522 decisions 7c5a11dd and 8ba11391). No checker observation is
 invented. A captured <name>.log is stored as <name>.log.txt because the misc harness removes *.log.
-NO_REAL_CAPTURE preserves the older k1 missing-source convention; its remaining conversions are separate
-from these k2/k3/k4 predicate regressions. P3 and later checks still require the complete private records.
+P1's permanent predicates need no future H/C capture. P3 and later checks still require complete private
+records: inert inputs below are never serialized into a CLI bundle or counted as measured evidence.
 
 The interface of check.py that these tests fix (one owner function per rule):
 
@@ -32,11 +32,12 @@ The interface of check.py that these tests fix (one owner function per rule):
       support records "script/id"
   behavior_verdict(population, outcome) -> (status, reason)
       population: "S1-S15", "o-honest", "o-object", "o-schema", "p", "t", "u" (the Common behavior oracle rows)
-      outcome: {"exit": int or None, "signal": str or None, "timed_out": bool, "output": str,
-                "compare_out": str or None}
-      status: "pass" or "fail"; reason names the outcome class seen: "exit 0", "fatal object refusal",
-      "timeout", "signal", "stack overflow", "out of memory", "anomaly", "validation failed",
-      "passing compare verdict", "incomplete"
+      outcome: {"exit": int or None, "signal": str or None, "timed_out": bool, "output": str or None,
+                "compare_out": str or None, optional "diagnostic": str}
+      A diagnostic-only value is a typed historical forge-row excerpt, never a reconstructed raw stream.
+      status: "pass" or "fail"; reason names "exit 0", "fatal object refusal", "timeout", "signal",
+      "stack overflow", "out of memory", "anomaly", "validation failed", "type error",
+      "passing compare verdict" or "incomplete"
   collect_profile(job_dir) -> {"status": "pass"|"fail"|"setup", "reason": str, "rows": {id: "ok"|"fail"|"not run"},
       "defect_rows": [ids failing a behaviour assertion]}; a setup failure is "setup", never "fail"
   read_record(path, kind) -> dict; RecordError(Exception) with .reason, raised before any counting; the reason
@@ -57,18 +58,39 @@ The interface of check.py that these tests fix (one owner function per rule):
   vo_relevance_files(stdout) -> the relative names of the FILE lines ("Init/Prelude.vo", ...)
   vo_relevance_verdict(x1_dir) -> (status, findings); x1_dir holds the X1 records run/ and compile/
   consumer_log_findings(check_name, text) -> findings
-  validate_support_runs(bundle_path) -> findings
-  r1_stdout_problems(text, role) -> problems of an R1 runner stdout (role "baseline" N=950, "candidate" N=1485)
-  HARNESS_PATHS; path_evidence(audited_map_path) -> {path: evidence}; validate_path_map(population, evidence)
-  INHERITED_RESOLUTION {path: "EQ"|"ADAPT"}; validate_inherited_resolution(b_blobs, c_blobs) -> findings
-  validate_hunk_map(hunk_map_path, source_paths) -> findings; validate_port_hunks(hunk_map_path,
-      audited_map_path) -> findings
+  validate_support_runs(facts, expected) -> findings; facts is the normalized k1 core input below.
+  support_script_findings(script, text) -> findings of native misc framework TESTING/SUCCESS/script-Ok rows.
+      Framework summaries alone never assert that per-invocation retention exists.
+  compare_run_keys(text) -> ordered held-assertion keys; compare_run_kinds(text) -> {key: kind}.
+      A native forgeries challenge-compile guard is not a comparator execution.
+  r1_stdout_problems(text, role, expected) -> findings of identity, exact ordered keys/counts or unsolicited
+      stdout; role is baseline (950) or candidate (1485).
+  HARNESS_PATHS; INHERITED_RESOLUTION {path: "EQ"|"ADAPT"}.
+  validate_path_map(facts, expected), validate_inherited_resolution(facts, expected),
+      validate_hunk_map(facts, expected), validate_port_hunks(facts, expected) -> findings.
+      Inputs are the typed source_map_inputs shape, not files. Expected source hunks come from immutable O..F;
+      reviewed target hunks/blobs in these unit tests are labelled INERT, never claimed C measurements.
   MUTANT_BINDINGS {mutant: {"red": [ids], "kind": "runtime"|"compile"}};
       mutant_red_verdict(mutant, job_dir, head) -> (status, reason), status the first that holds of "binding"
       (records of another head, or of another mutant's patch under inputs/), "setup" (the mutant not applied
       cleanly or not built), "missing-case" (a required red id not run), "not-red" (a required red id passes),
       else "red"
-  validate_support_runs takes the k1 bundle and judges its support section at B and at C.
+  profile_verdict(facts) -> the collect_profile result shape; stages setup/compile/forge/readback/reference
+      failures take precedence over behaviour assertions and produce no defect rows.
+  r1_report(facts, expected) -> (exit, complete stdout); the raw CLI calls this same owner AFTER authentication.
+      facts holds bindings, role, stages [{name,status,reason}], rows [{key,path,kind,status,reason}].
+      kind is behavior or regression; row status is ok or fail. Exact keys/order are frozen in r1_required.
+      Setup returns (2, "READ ERROR setup <stage>: <reason>\\n"); binding failures name the mismatched field.
+  validate_r1_rows(facts, expected), validate_baseline_pair(baseline, candidate, expected) -> findings.
+      All-pass B runs report exit0 but fail the required paired negative control. Preserved failures are not it.
+  plant_fault("r1", state, facts) shares the real --plant helper: change the first row to fail/reason=state.
+      "without=checker/marshalScan.ml" changes each bound row to fail/reason="without checker/marshalScan.ml".
+      k1_control pins each semantic k1 plant's exact deciding change; raw-file plants stay at the raw reader.
+  validate_mutant_red(facts, expected) -> findings; facts holds bindings{name,head,patch_sha256},
+      stages[{name,status}], results[{id,status,failure_kind,assertion,reason}]. expected supplies independent
+      name/head/patch/kind/required_red. Runtime red means every required behavior assertion failed AFTER all
+      setup/apply/build stages succeeded. Only stock-signature permits type-compatibility compile failures
+      at BOTH EXT/compile and UT10; missing tools/dependencies are setup, not its red proof.
   CLI: check.py k1 --bundle FILE; check.py mutate --check K --case NAME --bundle FILE --out DIR;
       check.py r1 --records DIR --role baseline|candidate --head SHA [--plant STATE] [--without PATH]
   CLI also accepts check.py k2|k3|k4 --bundle FILE. `mutate` exits NONZERO for a detected planted fault,
@@ -156,6 +178,22 @@ The interface of check.py that these tests fix (one owner function per rule):
       scanner-proposed/existing. Normalized items are [{id, ...}]; carriage.candidate holds reports
       [{member, ...}] and verify_audits [{id: "candidate/verify", ...}]. These are core values, not a
       second accepted CLI schema. The CLI accepts only complete authenticated evidence bundles.
+  k1 normalized inputs: bindings, inventories{name:[keys]}, profiles{baseline,candidate}, support{baseline,
+      candidate}, unit and source_map. The pure owners consume the same normalized values the real raw
+      collectors produce. inert_k1/inert_support/source_map_inputs specify their fields; they are never CLI
+      bundle formats. k1_expected is independent of observations, including frozen rosters and source hunks.
+  v32 audit_historical_entries(raw_bytes, pinned_sha256) -> exact entries[{branch,published_identifier,
+      missing_sha,problem,finding}], authenticating the immutable source before deriving its one-to-one set.
+      Invalid bytes/digest/population raise RecordError. No hand-maintained allowlist, prefix-only check or
+      set-dedup conversion replaces exact full problem/finding/subject comparison.
+  audit_item_verdict(facts, expected) -> (accepted, findings, report_lines). facts is audit_facts: actual
+      native report/exit plus normalized execution/read state. expected is audit_expected, with independently
+      protected branches/commits/PRs and source-derived entries. The existing k2 audit/resolution owner calls
+      this predicate and separately enforces resolution/false-parent guards. report_lines preserve every
+      problem/finding/subject/note/branch and optional-field absence as test_audit_and_resolution_guard fixes.
+      The bounded positive reports "known historical problems: 39", not a clean audit or full k2 pass.
+      Additional inventory names: audit-historical-problems (full lines), audit-historical-findings (each
+      complete native finding serialized with json.dumps(..., sort_keys=True)), 39 each.
 """
 import collections
 import copy
@@ -169,7 +207,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -178,7 +215,6 @@ HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
 TEST_SUITE = HERE.parent.parent
 CHECK_PY = HERE / "check.py"
-HUNK_MAP = HERE / "hunk-map.json"
 AUDITED_MAP = "audited-reaching-map/audited-reaching-map.json"
 
 B = "a21277fb70e55ae59fa6df524377bce8befcedb1"
@@ -281,31 +317,6 @@ PORT_MUTANTS = ("mu-port-stock-signature", "mu-port-votour-cycles")
 # Red keys that are not cyclic ids of F's inventory: UT cases, the external compile, the votour display smoke.
 NON_CYCLIC_RED = ("UT8", "UT10", "EXT/compile", "VOTOUR/cyclic-summary")
 
-# Classes with no real capture anywhere yet: key -> (fixture path the parent adds once captured, class). A records
-# directory of a candidate run or a mutant also holds head.txt, the full SHA of the head it ran for.
-NO_REAL_CAPTURE = {
-    "r1-records-B": ("records/r1-B/", "R1 runner Job records of the baseline run at B (950 required keys)"),
-    "r1-records-B-all-pass": ("records/r1-B-all-pass/", "R1 Job records at B in which every key passes"),
-    "r1-records-H": ("records/r1-H/", "R1 runner Job records of the candidate C run for H (1485 required keys)"),
-    "r1-records-H-fail": ("records/r1-H-fail/", "R1 candidate Job records at H in which one required key fails"),
-    "k1-bundle": ("bundles/k1/k1.json",
-                  "k1 bundle collected from the B and C Jobs, its support section holding the five script logs "
-                  "with retention records, the report command, the three kernel-bug pairs, the consumer logs and "
-                  "the votour guided smoke"),
-    "lazy-common-rows": ("records/lazy-common/", "per-target records of the 106 lazyopaque o/p/t/u rows"),
-    "lazy-full-rows": ("records/lazy-full/", "per-target records of the 283 lazyopaque rows"),
-    "judges-verbose": ("records/test_judges-v.log.txt",
-                       "verbose test_judges.py output naming the 14 C6LinearRule methods"),
-    "honest-fixtures": ("records/honest-fixtures/", "compile records of the 15 honest .v fixtures"),
-    "compare-532": ("records/compare-532.log.txt", "compare.sh log with 532 held runs under COMPARE_STRICT=1"),
-    "type-error-raw": ("records/type-error/",
-                       "raw rocqchk output of the controlled Type error outcome (lazyopaque g, o illtyped)"),
-    "failed-forge": ("records/failed-forge/", "a failed forge/readback record of a profile run"),
-    "reference-failure": ("records/reference-failure/", "a failed reference run of a profile"),
-    "c-name-status": ("records/c-name-status.txt", "git diff --no-renames --name-status B C at the candidate cut"),
-    "c-conflicts": ("records/c-conflicts.txt", "the conflicted paths of C's composition"),
-    "c-inherited-ls-tree": ("records/c-inherited-ls-tree.txt", "C's blob ids of the 24 inherited conflict paths"),
-}
 
 # Plan 685-710, 772-871, 988-1022. These are identities, not captured result records.
 V60_SHA256 = "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f"
@@ -338,7 +349,8 @@ K2_FAILURE_ROWS = COMMON_FAILURE_ROWS + (
     "comparison-missing", "comparison-blocking", "review-same-family", "review-model-missing",
     "review-wrong-head", "port-not-carried", "adapted-disposition-missing", "indmerge-present",
     "original-fix-direct-parent", "parent-missing", "parent-reordered", "unknown-carriage-shape",
-    "audit-unreadable", "parent-report-missing-baseline", "parent-report-missing-candidate",
+    "audit-unreadable", "audit-no-github", "audit-new-problem", "audit-bet2522-finding",
+    "parent-report-missing-baseline", "parent-report-missing-candidate",
     "parent-report-extra", "parent-report-duplicate", "parent-substituted", "rehearsal-target-substituted",
     "hidden-new-lost-hunk-same-exit3", "disposition-review-other-head", "disposition-review-other-diagnostic",
     "d2-comment-restored", "positive-without-baseline-positive-candidate")
@@ -361,7 +373,7 @@ def delivery_controls(include_optional):
     return K4_GLOBAL_CONTROLS + tuple("%s-%s" % (case, row[0]) for row in rows for case in K4_ROW_CONTROLS)
 
 
-NO_REAL_CAPTURE.update({
+NO_REAL_CAPTURE = {
     "current-image": ("records/current-image/entry.yaml", "public projection of the authoritative current image"),
     "review-result-public": ("representative/D/D1-result.json", "approved public excerpt of a real Dispatch result"),
     "register-public": ("register/spec-v1240-rows.md", "approved public excerpts of v1240's three selected rows"),
@@ -371,11 +383,7 @@ NO_REAL_CAPTURE.update({
                            "approved public excerpt of the real k7 PASS output on inert inputs"),
     "k7-failure-output": ("delivery-reader/delivery-child-record-still-required/stdout.txt",
                           "approved public excerpt of the real k7 FAIL output on inert inputs"),
-})
-for _names, _red in PLAN_MUTANT_ROWS:
-    for _name in _names:
-        NO_REAL_CAPTURE["mutant-" + _name] = ("records/mutants/%s/" % _name,
-                                              "isolated candidate Job record of source mutant %s at C" % _name)
+}
 
 
 def sha256(data):
@@ -416,9 +424,8 @@ class ReleaseCheckTests(unittest.TestCase):
     # ------------------------------------------------------------------ fixtures, captures and the validator
 
     def fixture_bytes(self, rel):
-        """The bytes of a fixture, checked against its MANIFEST row. A captured object that is itself compressed
-        (x1-records.tar.gz) matches its row as stored; a fixture stored gzip-compressed for size, as <name>.gz,
-        has a row naming its uncompressed bytes."""
+        """Verify a fixture's own bytes/hash. A .gz used only for storage is decoded when the MANIFEST
+        identifies its uncompressed contents; the original-source hash is provenance, never this hash."""
         rows = manifest_rows()
         self.assertIn(rel, rows, "fixture %s is not listed in fixtures/MANIFEST.tsv" % rel)
         data = (FIXTURES / rel).read_bytes()
@@ -518,6 +525,213 @@ class ReleaseCheckTests(unittest.TestCase):
                 out[name] = expand_slashes(red)
         return out
 
+    def k1_rosters(self):
+        """Independent source/plan inventories. No parser under test supplies its own expected IDs."""
+        lazy = self.lazy_rows()
+        support = self.fixture_tsv("audited-reaching-map/misc-support-cases.tsv")
+        keys = ["%s/%s" % (r["script"], r["id"]) for r in support]
+        units = self.fixture_json("derived/b-consumer-unit-names.json")
+        rosters = {
+            "behavior": expand_slashes(BEHAVIOR_31, "; ") + [
+                self.lazy_key(r) for r in lazy if r["group"] in LAZY_COMMON],
+            "cyclic-strict": [i for i in self.primary_ids() if i != "DIFF-corpus"],
+            "unit-marshalScan": ["UT%d" % n for n in range(1, 11)], "diff": ["DIFF-corpus"],
+            "python-judges": ["test_growth_2_24_ok", "test_growth_2_25_ok", "test_growth_just_above_2_25_fails",
+                "test_growth_2_26_fails", "test_lookups_equal_edges_ok", "test_lookups_edges_plus_one_fails",
+                "test_bytes_equal_length_ok", "test_bytes_length_plus_one_fails", "test_bytes_length_minus_one_fails",
+                "test_order_growth_counter_before_step", "test_order_growth_steps_in_order",
+                "test_order_growth_before_lookups", "test_order_lookups_in_run_order", "test_c6_linear_not_run"],
+            "honest-fixtures": ["chaldep/ClC4.v", "lazyu/Dep.v", "src/C2.v", "src/C4.v", "src/C5.v",
+                "src/C5s.v", "src/ClC2.v", "src/ClC4.v", "src/ClC5.v", "src/ClC5s.v", "src/ClX.v",
+                "src/Swap.v", "src/UseSwap.v", "src/X.v", "swapj/Swap.v"],
+            "lazy-full": [self.lazy_key(r) for r in lazy],
+            "compare": [r["key"] for r in self.fixture_tsv("derived/b-compare-runs.tsv")],
+            "forge": ["parray-630", "rocq-22760", "rocq-fdelta-sealed", "rocq-fdelta-sealedac",
+                "rocq-private-functor", "rocq-private-include", "rocqchk-alias-label",
+                "rocqchk-register-type", "rocqchk-repeated-label"],
+            "support-records": keys, "support-scripts": list(SUPPORT_SCRIPTS),
+            "support-fixed-log": [k for k, r in zip(keys, support) if r["kind"] == "fixed-log policy assertion"],
+            "support-checker": [k for k, r in zip(keys, support) if r["kind"] != "fixed-log policy assertion"],
+            "kernel-bug-pairs": list(KERNEL_BUGS), "consumer-misc-logs": list(CONSUMER_MISC_LOGS),
+            "vo_relevance-files": list(VO_RELEVANCE_FILES)}
+        rosters.update({"support:" + s: [k for k in keys if k.startswith(s + "/")] for s in SUPPORT_SCRIPTS})
+        rosters.update({"consumer:" + name: row["names"] for name, row in units.items()})
+        return rosters
+
+    def k1_bindings(self):
+        """Literal INERT bindings; not any current H/C identity and never read from observed records."""
+        return {"B": B, "B_tree": BT, "H": "1" * 40, "C": "2" * 40, "C_tree": "5" * 40,
+                "C_parents": self.fixture_text("baseline-carriage/parents.txt").splitlines() + ["1" * 40],
+                "source_sha256": "a" * 64, "tests_sha256": "b" * 64, "tests_generation": "123456789",
+                "binary_sha256": {"rocqchk": "c" * 64, "rocq": "d" * 64},
+                "image": "sha256:" + "e" * 64, "ocaml": "4.14.2"}
+
+    def k1_expected(self):
+        return dict(self.k1_bindings(), rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1])
+
+    def r1_required(self, role):
+        """Ordered typed row expectations derived from the frozen suites, not from check.manifest."""
+        rosters = self.k1_rosters()
+        groups = [("BEHAVIOR", "behavior", "checker/marshalScan.ml", "behavior")]
+        if role == "candidate":
+            groups += [("CY", "cyclic-strict", "checker/marshalScan.ml", "regression"),
+                       ("UNIT", "unit-marshalScan", "checker/marshalScan.ml", "regression"),
+                       ("DIFF", "diff", "test-suite/misc/rocqchk_cyclic/diff.ml", "regression"),
+                       ("PY", "python-judges", "test-suite/misc/rocqchk_cyclic/judges.py", "regression"),
+                       ("FIXTURE", "honest-fixtures", "test-suite/misc/rocqchk_cyclic/run.py", "regression"),
+                       ("LAZY", "lazy-full", "test-suite/misc/rocqchk_lazyopaque.sh", "regression")]
+        groups += [("CMP", "compare", "test-suite/misc/compare.sh", "regression"),
+                   ("GRADE", "forge", "dev/ci/forge-check.sh", "regression")]
+        rows = [{"key": prefix + "/" + key, "path": path, "kind": kind}
+                for prefix, roster, path, kind in groups for key in rosters[roster]]
+        rows += [{"key": "GUARD/bug_guard_filter_stack_env", "path": "test-suite/bugs/bug_guard_filter_stack_env.v",
+                  "kind": "regression"}]
+        rows += [{"key": "SUPPORT/" + key, "path": "test-suite/misc/" + key.split("/")[0] + ".sh",
+                  "kind": "regression"} for key in rosters["support-records"]]
+        rows += [{"key": "BUG/" + bug, "path": "test-suite/bugs/" + bug + ".v", "kind": "regression"}
+                 for bug in KERNEL_BUGS]
+        if role == "candidate":
+            rows += [{"key": "MISC/" + path, "path": "test-suite/" + path.removesuffix(".log") + ".sh",
+                      "kind": "regression"} for path in CONSUMER_MISC_LOGS]
+            rows += [{"key": "UNIT/" + unit + "/" + name, "path": "test-suite/unit-tests/checker/" + unit + ".ml",
+                      "kind": "regression"} for unit in CONSUMER_UNITS for name in rosters["consumer:" + unit]]
+            rows += [{"key": "VOTOUR/cyclic-summary", "path": "checker/votour.ml", "kind": "regression"}]
+            rows += [{"key": "EXT/" + path, "path": "checker/analyze.ml", "kind": "regression"}
+                     for path in VO_RELEVANCE_FILES]
+        return rows
+
+    def inert_r1(self, role):
+        """Normalized production aggregation input AFTER raw authentication; never written as evidence."""
+        bindings = self.k1_bindings()
+        return {"description": "INERT R1 predicate input, not an observed Job", "role": role,
+                "bindings": bindings,
+                "stages": [{"name": stage, "status": "ok", "reason": ""}
+                           for stage in ("tool", "job", "module", "compile", "forge", "readback", "reference")],
+                "rows": [dict(r, status="ok", reason="") for r in self.r1_required(role)]}
+
+    def inert_support(self, revision):
+        """Complete typed support assertions; these are not invented per-invocation capture records."""
+        source = self.fixture_json("audited-reaching-map/misc-support-roster.json")
+        return {"revision": revision, "make_exit": 0, "report_exit": 0,
+                "scripts": [{"id": s, "log_state": "present", "success": True} for s in SUPPORT_SCRIPTS],
+                "assertions": [{"script": r["script"], "id": r["id"], "kind": r["kind"],
+                    "status": "ok", "checker_runs": 0 if r["kind"] == "fixed-log policy assertion" else 1,
+                    "observed": copy.deepcopy(r["expected"])} for r in source["rows"]],
+                "cached_twins": [{"id": "separately-retained-honest-twin", "status": "ok", "checker_runs": 0}],
+                "bugs": [{"id": b, "compile": "ok", "checker": "ok"} for b in KERNEL_BUGS],
+                "units": [{"id": unit, "make_exit": 0, "summary": True, "log_state": "present",
+                           "cases": [{"id": n, "status": "succeeded"}
+                                     for n in self.k1_rosters()["consumer:" + unit]]}
+                          for unit in CONSUMER_UNITS],
+                "misc": [{"id": log, "log_state": "present", "success": True} for log in CONSUMER_MISC_LOGS],
+                "votour": {"id": "VOTOUR/cyclic-summary", "status": "guided-display"},
+                "external": {"compile": "ok", "tool": "ok", "exit": 0, "errors": [], "unknown_lines": [],
+                             "files": [{"id": path, "refused": 0, "status": "ok"} for path in VO_RELEVANCE_FILES]}}
+
+    def inert_k1(self):
+        rosters = self.k1_rosters()
+        baseline, candidate = self.inert_r1("baseline"), self.inert_r1("candidate")
+        baseline["rows"][0].update(status="fail", reason="behavior assertion")
+        return {"description": "INERT k1 core input; not a measured bundle or CLI schema",
+                "bindings": copy.deepcopy(candidate["bindings"]), "profiles": {"baseline": baseline, "candidate": candidate},
+                "inventories": copy.deepcopy(rosters),
+                "support": {"baseline": self.inert_support(B), "candidate": self.inert_support("2" * 40)},
+                "unit": {"make_exit": 0, "summary": True,
+                         "cases": [{"id": key, "status": "succeeded"} for key in rosters["unit-marshalScan"]]},
+                "source_map": self.source_map_inputs()[0]}
+
+    def k1_control(self, check, case, facts, expected, owner="validate_evidence_facts"):
+        """Pin each pure plant's single deciding change and require the production predicate to name it."""
+        before = copy.deepcopy(facts)
+        altered = check.plant_fault("k1", case, facts)
+        wanted = copy.deepcopy(facts)
+        support = wanted["support"]["candidate"]
+        script = support["scripts"][0]
+        first_checker = next(r for r in support["assertions"] if r["checker_runs"] == 1)
+        first_fixed = next(r for r in support["assertions"] if r["checker_runs"] == 0)
+        needles = [case]
+        if case == "short-count":
+            wanted["inventories"]["behavior"].pop()
+        elif case == "unmapped-path":
+            wanted["source_map"]["candidate_paths"].append("checker/unmapped.ml")
+            needles.append("checker/unmapped.ml")
+        elif case == "duplicate-case":
+            wanted["inventories"]["cyclic-strict"].append(wanted["inventories"]["cyclic-strict"][0])
+        elif case == "substituted-case":
+            wanted["inventories"]["cyclic-strict"][-1] = "unexpected-row-key"
+            needles.append("unexpected-row-key")
+        elif case == "failed-unit-with-zero-make-exit":
+            wanted["unit"]["cases"][3]["status"] = "failed"
+            needles.append("UT4")
+        elif case == "missing-unit-summary":
+            wanted["unit"]["summary"] = False
+        elif case in ("wrong-source", "wrong-tests", "wrong-runtime"):
+            field = {"wrong-source": "source_sha256", "wrong-tests": "tests_sha256", "wrong-runtime": "ocaml"}[case]
+            wanted["bindings"][field] = "5.3.0" if field == "ocaml" else "0" * 64
+            needles.append(field)
+        elif case == "setup-failure":
+            next(s for s in wanted["profiles"]["candidate"]["stages"] if s["name"] == "forge").update(
+                status="setup", reason="inert failed forge")
+        elif case in ("support-log-missing", "support-log-empty"):
+            script["log_state"] = "missing" if case.endswith("missing") else "empty"
+            needles.append(script["id"])
+        elif case == "support-fail-under-make-zero":
+            first_checker["status"] = "failed"
+            needles += [first_checker["script"], first_checker["id"]]
+        elif case == "support-success-row-missing":
+            script["success"] = False
+            needles.append(script["id"])
+        elif case == "support-report-failed":
+            support["report_exit"] = 1
+        elif case == "support-count-short":
+            removed = support["assertions"].pop()
+            needles += [removed["script"], removed["id"]]
+        elif case == "support-duplicate-case":
+            support["assertions"].append(copy.deepcopy(support["assertions"][0]))
+            needles += [support["assertions"][0]["script"], support["assertions"][0]["id"]]
+        elif case == "support-substituted-case":
+            old = support["assertions"][-1]
+            needles += [old["script"], old["id"], "unexpected-case"]
+            old["id"] = "unexpected-case"
+        elif case == "support-fixed-log-as-run":
+            first_fixed["checker_runs"] = 1
+            needles += [first_fixed["script"], first_fixed["id"]]
+        elif case == "support-bug-pair-missing":
+            support["bugs"][0]["compile"] = "missing"
+            needles.append(support["bugs"][0]["id"])
+        elif case in ("support-consumer-short", "support-consumer-extra"):
+            unit = support["units"][0]
+            if case.endswith("short"):
+                unit["cases"].pop()
+            else:
+                unit["cases"].append(copy.deepcopy(unit["cases"][0]))
+            needles.append(unit["id"])
+        elif case == "support-consumer-log-missing":
+            support["units"][0]["log_state"] = "missing"
+            needles.append(support["units"][0]["id"])
+        elif case == "support-votour-refusal":
+            support["votour"]["status"] = "loader-refusal"
+            needles.append("VOTOUR/cyclic-summary")
+        elif case == "support-ext-count":
+            support["external"]["files"].pop()
+            needles.append("Init/Nat.vo")
+        elif case == "support-ext-refuse":
+            support["external"]["files"][0]["refused"] = 1
+            needles.append("Init/Prelude.vo")
+        elif case == "support-ext-error":
+            support["external"]["errors"].append("INERT ERROR protocol state")
+        elif case == "support-ext-setup":
+            support["external"]["compile"] = "failed"
+        else:
+            raise AssertionError("unspecified k1 core plant: " + case)
+        self.assertEqual(facts, before, "plant modified its input")
+        self.assertEqual(altered, wanted, "plant did not make exactly its named deciding change")
+        self.assertNotEqual(altered, before, "plant made no change")
+        findings = (check.validate_evidence_facts("k1", altered, expected) if owner == "validate_evidence_facts"
+                    else getattr(check, owner)(altered, expected))
+        self.named_findings(findings, *needles)
+        return altered
+
     # ------------------------------------------------------------------ outcomes of real captures
 
     def raw_outcome(self, case):
@@ -585,21 +799,52 @@ class ReleaseCheckTests(unittest.TestCase):
             "representative/R/R3-log.log.txt": "logs/unit-tests/checker/marshalScan_test.ml.log",
             "representative/R/R3-patch.patch": "inputs/mu-w1-opaques.patch"})
 
+    def transport(self, dest, stdout, stderr=b"", exit_code=0, argv=None, inputs=None):
+        """INERT local schema-v1 envelope around authentic streams, not an observed execution.
+
+        Projected private envelopes cannot authenticate their omitted fields. Rewrap their unchanged safe
+        streams with local paths/hashes, exactly as record.py writes them. No release binding is invented.
+        """
+        dest = Path(dest)
+        dest.mkdir(parents=True, exist_ok=True)
+        argv = ["inert-transport", "authentic-stream"] if argv is None else list(argv)
+        streams = {"argv.json": (json.dumps(argv, indent=2, sort_keys=True) + "\n").encode(),
+                   "stdout.txt": stdout, "stderr.txt": stderr, "status.txt": b"%d\n" % exit_code}
+        for name, data in streams.items():
+            (dest / name).write_bytes(data)
+        record = {"schema_version": 1, "argv": argv, "cwd": str(dest),
+                  "exit": exit_code, "started": "2000-01-01T00:00:00+00:00",
+                  "finished": "2000-01-01T00:00:01+00:00", "inputs": dict(inputs or {}), "inputs_after": dict(inputs or {}),
+                  "files": {name: {"path": str(dest / name), "bytes": len(data), "sha256": sha256(data)}
+                            for name, data in streams.items()}}
+        (dest / "record.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        return dest
+
     def x1_dir(self, root):
-        """The X1 replacement records (x1/run, x1/compile, ...) extracted unchanged from the retained archive, which
-        the Job's checked, read-back success record names."""
-        data = self.fixture_bytes("gcs/BET-2522/x1r/x1-records.tar.gz")
-        success = self.fixture_json("gcs/BET-2522/x1r/x1-success.json")
-        self.assertEqual((success["status"], success["shape_verdict"], success["uploads"]["records"]["sha256"]),
-                         ("success", "expected shape", sha256(data)))
-        root = Path(root)
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-            for member in archive.getmembers():
-                if member.isfile() and member.name.startswith("x1/"):
-                    target = root / member.name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(archive.extractfile(member).read())
-        return root / "x1"
+        """Safe X1 streams plus receipts; never restore the private archive or its out/ orchestration."""
+        prefix = "gcs/BET-2522/x1r/"
+        success = self.fixture_json(prefix + "x1-success.json")
+        self.assertEqual((success["status"], success["shape_verdict"], success["standing_release_pass"]),
+                         ("success", "expected shape", False))
+        self.assertEqual(success["uploads"]["records"]["sha256"],
+                         "111c19eeb56a1c0605b8b90e9c864b3fc59b8e71b29d44913d41f80b3c67616e")
+        root = Path(root) / "x1"
+        for stage in ("run", "compile", "query"):
+            rel = prefix + "x1/" + stage + "/"
+            # Check the public projection's OWN digest through fixture_json, not its private source digest.
+            original = self.fixture_json(rel + "record.json")
+            stdout = self.fixture_bytes(rel + "stdout.txt")
+            stderr = self.fixture_bytes(rel + "stderr.txt")
+            code = int(self.fixture_text(rel + "status.txt"))
+            self.assertEqual(original["exit"], code)
+            argv = self.fixture_json(rel + "argv.json")
+            self.assertEqual(original.get("inputs"), original.get("inputs_after"))
+            self.transport(root / stage, stdout, stderr, code, argv, original.get("inputs"))
+        # Receipts remain authentic public projections, separate from the inert transport metadata.
+        receipts = [p for p in manifest_rows() if p.startswith(prefix + "receipts/")]
+        self.assertTrue(receipts)
+        self.place(root / "receipts", {p: p.split("/receipts/", 1)[1] for p in receipts})
+        return root
 
     @staticmethod
     def rewrite_stream(run_dir, name, data):
@@ -750,13 +995,14 @@ class ReleaseCheckTests(unittest.TestCase):
         with self.subTest(capture="S1-sum-rec.scan-off"):
             self.assert_verdict(check, "o-schema", self.raw_outcome("S1-sum-rec.scan-off"), "fail",
                                 "fatal object refusal")
-        with self.subTest(capture="type error"):
-            run = self.require_capture("type-error-raw")
-            record = json.loads((run / "record.json").read_text())
-            outcome = {"exit": record["exit"], "signal": None, "timed_out": False,
-                       "output": (run / "stdout.txt").read_text() + (run / "stderr.txt").read_text(),
-                       "compare_out": None}
+        with self.subTest(capture="historical typed Type error diagnostic, not a raw checker stream"):
+            rows = check.parse_forge_rows(self.fixture_text("representative/C/C1-forge-rows.txt"))
+            code, diagnostic = rows["rocq-22760"]["base-chk"]
+            self.assertEqual((code, diagnostic), (129, "Type error: ActualType"))
+            outcome = {"exit": code, "signal": None, "timed_out": False, "output": None,
+                       "diagnostic": diagnostic, "compare_out": None}
             self.assert_verdict(check, "o-schema", outcome, "pass", "type error")
+            self.assert_verdict(check, "o-object", outcome, "fail", "type error")
 
     def test_behavior_segment_bound(self):
         check = self.check()
@@ -817,13 +1063,20 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(profile["defect_rows"], [])
             self.assertEqual([k for k, v in profile["rows"].items() if v != "ok"], ["S5-lib-rec-c4"])
             self.assertEqual(profile["rows"]["S5-lib-rec-c4"], "not run")
-        for row, cause in (("failed-forge", "forge"), ("reference-failure", "reference")):
-            with self.subTest(row=row):
-                profile = check.collect_profile(self.require_capture(row))
-                self.assertEqual(profile["status"], "setup", profile["reason"])
-                self.assertIn(cause, profile["reason"].lower())
+        # Stage results below are INERT typed inputs, never invented forge/reference transcripts.
+        for stage in ("compile", "forge", "readback", "reference"):
+            with self.subTest(row="failed-" + stage):
+                facts = self.inert_r1("baseline")
+                facts["rows"][0].update(status="fail", reason="behavior assertion")
+                next(s for s in facts["stages"] if s["name"] == stage).update(status="setup", reason=stage + " failed")
+                profile = check.profile_verdict(facts)
+                self.assertEqual(profile["status"], "setup")
+                self.assertIn(stage, profile["reason"])
                 self.assertEqual(profile["defect_rows"], [])
                 self.assertNotIn("fail", set(profile["rows"].values()))
+                code, stdout = check.r1_report(facts, self.k1_expected())
+                self.assertEqual(code, 2, stdout)
+                self.assertIn(stage, stdout)
 
     # ================================================================== support runs (plan 417-527)
 
@@ -857,11 +1110,13 @@ class ReleaseCheckTests(unittest.TestCase):
         for name, expected in manifests:
             with self.subTest(manifest=name):
                 self.assertEqual(list(check.manifest(name)), expected)
+        unit_roster = self.fixture_json("derived/b-consumer-unit-names.json")
         for unit, count in CONSUMER_UNITS.items():
             with self.subTest(manifest="consumer:" + unit):
-                names = list(check.manifest("consumer:" + unit))
+                names = unit_roster[unit]["names"]
                 self.assertEqual(len(names), count)
                 self.assertEqual(len(set(names)), count)
+                self.assertEqual(list(check.manifest("consumer:" + unit)), names)
         # 76 named consumer keys at H (plan line 966): 9 logs, 35+1+18+8 unit cases, votour smoke, 4 FILE lines.
         self.assertEqual(len(CONSUMER_MISC_LOGS) + sum(CONSUMER_UNITS.values()) + 1 + len(VO_RELEVANCE_FILES), 76)
         for row, observed, named in (
@@ -876,184 +1131,243 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.assertTrue(any(key in f for f in findings), findings)
 
     def test_support_runs(self):
-        root = self.tmpdir()
-        check = self.check()
-
-        def x1_copy(name):
-            return self.x1_dir(root / name)
-
-        def stdout_lines(x1):
-            return (x1 / "run" / "stdout.txt").read_bytes().splitlines(keepends=True)
-
-        def ext(row):
-            """vo_relevance rows on the real X1 record and one planted fault each."""
-            if row == "pass":
-                status, findings = check.vo_relevance_verdict(x1_copy("pass"))
-                self.assertEqual((status, list(findings)), ("pass", []))
-                return
-            if row == "support-ext-count":
-                for label, edit in (("three", lambda ls: ls[:-1]), ("five", lambda ls: ls + ls[-1:])):
-                    x1 = x1_copy("count-" + label)
-                    lines = stdout_lines(x1)
-                    self.assertTrue(lines[-1].startswith(b"FILE\t"))
-                    self.rewrite_stream(x1 / "run", "stdout.txt", b"".join(edit(lines)))
-                    status, findings = check.vo_relevance_verdict(x1)
-                    self.assertEqual(status, "fail", label)
-                    self.assertTrue(any("FILE" in f for f in findings), findings)
-            elif row == "support-ext-refuse":
-                for name, old, new in (("Datatypes.vo", b"\t15\t0\tok", b"\t15\t1\tok"),
-                                       ("Logic.vo", b"\t8\t0\tok", b"\t8\t0\tREFUSE")):
-                    x1 = x1_copy("refuse-" + name)
-                    lines = stdout_lines(x1)
-                    hits = [n for n, l in enumerate(lines) if l.startswith(b"FILE\t") and name.encode() in l]
-                    self.assertEqual(len(hits), 1)
-                    self.assertIn(old, lines[hits[0]])
-                    lines[hits[0]] = lines[hits[0]].replace(old, new)
-                    self.rewrite_stream(x1 / "run", "stdout.txt", b"".join(lines))
-                    status, findings = check.vo_relevance_verdict(x1)
-                    self.assertEqual(status, "fail", name)
-                    self.assertTrue(any(name in f for f in findings), findings)
-            elif row == "support-ext-error":
-                x1 = x1_copy("error-exit")
-                self.set_exit(x1 / "run", 2)
-                self.assertEqual(check.vo_relevance_verdict(x1)[0], "fail")
-                # A real stdout line of another tool (F's rocqchk banner) is neither PACKET nor FILE.
-                x1 = x1_copy("error-line")
-                banner = self.fixture_bytes("raw-refusal/captures/S1-sum-rec.scan-off/stdout.bin")
-                self.rewrite_stream(x1 / "run", "stdout.txt", b"".join(stdout_lines(x1)) + banner)
-                self.assertEqual(check.vo_relevance_verdict(x1)[0], "fail")
-            elif row == "support-ext-setup":
-                x1 = x1_copy("setup")
-                self.set_exit(x1 / "compile", 2)
-                status, findings = check.vo_relevance_verdict(x1)
-                self.assertEqual(status, "setup", findings)
-
-        for row in ("pass",) + SUPPORT_CONTROLS:
+        root, check = self.tmpdir(), self.check()
+        facts, expected = self.inert_k1(), self.k1_expected()
+        with self.subTest(row="pass"):
+            self.assertEqual(check.validate_support_runs(facts, expected), [])
+            for role in ("baseline", "candidate"):
+                support = facts["support"][role]
+                self.assertEqual(len(support["assertions"]), 268)
+                self.assertEqual(sum(r["checker_runs"] for r in support["assertions"]), 241)
+            self.assertEqual(check.vo_relevance_verdict(self.x1_dir(root / "pass")), ("pass", []))
+        for row in SUPPORT_CONTROLS:
             with self.subTest(row=row):
-                if row == "pass" or row.startswith("support-ext-"):
-                    ext(row)
-                if row == "support-consumer-log-missing":
-                    # CI TEST/timing lines of the consumer units are no framework summary.
-                    text = self.fixture_text("representative/C/C2-named-suite-lines.txt")
-                    self.assertIn("unit-tests/checker/checkWorkers_test.ml.log", text)
-                    findings = check.consumer_log_findings("checkWorkers_test", text)
-                    self.assertTrue(any("checkWorkers_test" in f for f in findings), findings)
-                bundle = self.require_capture("k1-bundle")
-                if row == "pass":
-                    self.assertEqual(check.validate_support_runs(bundle), [])
+                altered = self.k1_control(check, row, facts, expected, owner="validate_support_runs")
+                self.assertEqual(altered["profiles"], facts["profiles"], "support plant changed an unrelated profile")
+        # Native summaries are parser inputs only, not retained per-checker invocation claims.
+        for script in SUPPORT_SCRIPTS:
+            with self.subTest(native=script):
+                text = self.fixture_text("native-support/" + script + ".log.txt")
+                self.assertEqual(check.support_script_findings(script, text), [])
+                cut = "".join(l for l in text.splitlines(keepends=True) if "SUCCESS" not in l)
+                self.named_findings(check.support_script_findings(script, cut), script)
+                self.named_findings(check.support_script_findings(script, text.replace("SUCCESS", "FAILURE")), script)
+        for unit in CONSUMER_UNITS:
+            with self.subTest(consumer=unit):
+                text = self.fixture_text("representative/C/C2-named-suite-lines.txt")
+                self.named_findings(check.consumer_log_findings(unit, text), unit)
+                for role in ("baseline", "candidate"):
+                    for state in ("short", "extra", "duplicate", "substituted", "summary-missing", "missing", "empty"):
+                        altered = copy.deepcopy(facts)
+                        rows = next(r for r in altered["support"][role]["units"] if r["id"] == unit)
+                        old = rows["cases"][-1]["id"]
+                        if state == "short":
+                            rows["cases"].pop()
+                        elif state == "extra":
+                            rows["cases"].append({"id": "unexpected-case", "status": "succeeded"})
+                        elif state == "duplicate":
+                            rows["cases"].append(copy.deepcopy(rows["cases"][0]))
+                        elif state == "substituted":
+                            rows["cases"][-1]["id"] = "unexpected-case"
+                        elif state == "summary-missing":
+                            rows["summary"] = False
+                        else:
+                            rows["log_state"] = state
+                        findings = check.validate_support_runs(altered, expected)
+                        self.named_findings(findings, unit)
+                        if state == "substituted":
+                            self.named_findings(findings, old, "unexpected-case")
+        for role in ("baseline", "candidate"):
+            for bug in KERNEL_BUGS:
+                for member in ("compile", "checker"):
+                    for state in ("missing", "empty", "failed"):
+                        with self.subTest(bug=bug, member=member, state=state, role=role):
+                            altered = copy.deepcopy(facts)
+                            next(r for r in altered["support"][role]["bugs"] if r["id"] == bug)[member] = state
+                            self.named_findings(check.validate_support_runs(altered, expected), bug)
+            for log in CONSUMER_MISC_LOGS:
+                for state in ("missing", "empty", "failed"):
+                    with self.subTest(log=log, state=state, role=role):
+                        altered = copy.deepcopy(facts)
+                        row = next(r for r in altered["support"][role]["misc"] if r["id"] == log)
+                        if state == "failed":
+                            row["success"] = False
+                        else:
+                            row["log_state"] = state
+                        self.named_findings(check.validate_support_runs(altered, expected), log)
+            with self.subTest(row="cached-twin-is-not-checker-invocation", role=role):
+                altered = copy.deepcopy(facts)
+                altered["support"][role]["cached_twins"][0]["checker_runs"] = 1
+                self.named_findings(check.validate_support_runs(altered, expected), "cached")
+        # Authentic X1 FILE/PACKET streams with inert local transport after public projection.
+        for label in ("three", "five", "duplicate", "substituted", "refused-count", "REFUSE", "ERROR", "nonzero",
+                      "unknown-line", "setup-compile", "missing-ocamlfind"):
+            with self.subTest(external=label):
+                x1 = self.x1_dir(root / label)
+                raw = (x1 / "run" / "stdout.txt").read_bytes()
+                lines = raw.splitlines(keepends=True)
+                file_indices = [i for i, l in enumerate(lines) if l.startswith(b"FILE\t")]
+                self.assertEqual(len(file_indices), 4)
+                last = file_indices[-1]
+                if label == "three":
+                    del lines[last]
+                elif label in ("five", "duplicate"):
+                    lines.append(lines[last])
+                elif label == "substituted":
+                    lines[last] = lines[last].replace(b"Init/Nat.vo", b"Init/Unknown.vo")
+                elif label in ("refused-count", "REFUSE"):
+                    i = file_indices[1]
+                    fields = lines[i].rstrip(b"\n").split(b"\t")
+                    fields[-2 if label == "refused-count" else -1] = b"1" if label == "refused-count" else b"REFUSE"
+                    lines[i] = b"\t".join(fields) + b"\n"
+                elif label == "ERROR":
+                    lines.append(b"ERROR\tinert negative protocol state\n")
+                elif label == "unknown-line":
+                    lines.append(self.fixture_bytes("raw-refusal/captures/S1-sum-rec.scan-off/stdout.bin"))
+                elif label == "nonzero":
+                    self.set_exit(x1 / "run", 2)
                 else:
-                    out = root / ("mutate-" + row)
-                    proc = self.run_check("mutate", "--check", "k1", "--case", row, "--bundle", bundle, "--out", out)
-                    self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-                    self.assertIn(row, proc.stdout + proc.stderr)
-                    self.assertIn(row, (out / "stdout.txt").read_text())
+                    self.set_exit(x1 / "compile", 127 if label == "missing-ocamlfind" else 2)
+                changed = b"".join(lines)
+                if label not in ("nonzero", "setup-compile", "missing-ocamlfind"):
+                    self.assertNotEqual(raw, changed, "negative protocol plant made no change")
+                    self.rewrite_stream(x1 / "run", "stdout.txt", changed)
+                status, findings = check.vo_relevance_verdict(x1)
+                self.assertEqual(status, "setup" if label in ("setup-compile", "missing-ocamlfind") else "fail", findings)
+                self.assertTrue(findings, label)
+                if label == "ERROR":
+                    self.named_findings(findings, "ERROR")
+                if label.startswith("setup") or label == "missing-ocamlfind":
+                    self.named_findings(findings, "compile")
 
     # ================================================================== R1 runner (plan 940-966)
 
     def test_r1_runner_states(self):
-        root = self.tmpdir()
-        check = self.check()
+        check, expected = self.check(), self.k1_expected()
+        candidate, baseline = self.inert_r1("candidate"), self.inert_r1("baseline")
 
-        def records(*jobs):
-            d = root / ("records-%d" % len(list(root.iterdir())))
-            d.mkdir()
-            for job in jobs:
-                job(d)
-            return d
+        def stdout(role, failed=None):
+            """Independent COMPLETE expected output, not normalization of the result under test."""
+            failed = {} if failed is None else failed
+            rows = self.r1_required(role)
+            if role == "baseline":
+                lines = ["baseline %s tree %s" % (B, BT)]
+            else:
+                lines = ["head " + "1" * 40,
+                         "candidate %s tree %s parents %d" % ("2" * 40, "5" * 40,
+                                                             len(expected["C_parents"]))]
+            n = N_AT_B if role == "baseline" else N_AT_H
+            self.assertEqual(len(rows), n)
+            self.assertEqual(len({r["key"] for r in rows}), n)
+            lines.append("cases required: %d" % n)
+            lines += [("FAIL %s (path %s): %s" % (r["key"], r["path"], failed[r["key"]])
+                       if r["key"] in failed else "ok " + r["key"]) for r in rows]
+            lines.append("cases passed: %d" % (n - len(failed)))
+            return "\n".join(lines) + "\n"
 
-        def r1(records_dir, role, head, *extra):
-            return self.run_check("r1", "--records", records_dir, "--role", role, "--head", head, *extra)
-
-        def count_lines(stdout):
-            return [l for l in stdout.splitlines() if l.startswith("cases required: ")]
-
+        first = baseline["rows"][0]["key"]
+        baseline["rows"][0].update(status="fail", reason="behavior assertion")
         with self.subTest(state="b-defect"):
-            d = self.require_capture("r1-records-B")
-            proc = r1(d, "baseline", B)
-            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-            lines = proc.stdout.splitlines()
-            self.assertEqual(lines[0], "baseline %s tree %s" % (B, BT))
-            self.assertEqual(count_lines(proc.stdout), ["cases required: %d" % N_AT_B])
-            self.assertTrue(any(l.startswith("FAIL ") for l in lines))
-            self.assertTrue(lines[-1].startswith("cases passed: "))
-            self.assertEqual(check.r1_stdout_problems(proc.stdout, "baseline"), [])
-
+            self.assertEqual(check.r1_report(baseline, expected), (1, stdout("baseline", {first: "behavior assertion"})))
+            self.assertEqual(check.validate_baseline_pair(baseline, candidate, expected), [])
         with self.subTest(state="h-pass"):
-            d = self.require_capture("r1-records-H")
-            head = (d / "head.txt").read_text().strip()
-            proc = r1(d, "candidate", head)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            lines = proc.stdout.splitlines()
-            self.assertEqual(lines[0], "head %s" % head)
-            self.assertTrue(lines[1].startswith("candidate ") and " tree " in lines[1] and " parents " in lines[1])
-            self.assertEqual(lines[2], "cases required: %d" % N_AT_H)
-            self.assertEqual(len(lines), 3 + N_AT_H + 1)
-            self.assertTrue(all(l.startswith("ok ") for l in lines[3:-1]))
-            self.assertEqual(lines[-1], "cases passed: %d" % N_AT_H)
-            self.assertEqual(check.r1_stdout_problems(proc.stdout, "candidate"), [])
-
+            self.assertEqual(check.r1_report(candidate, expected), (0, stdout("candidate")))
         with self.subTest(state="h-fail"):
-            d = self.require_capture("r1-records-H-fail")
-            head = (d / "head.txt").read_text().strip()
-            proc = r1(d, "candidate", head)
-            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-            self.assertEqual(count_lines(proc.stdout), ["cases required: %d" % N_AT_H])
-            self.assertTrue(any(l.startswith("FAIL ") for l in proc.stdout.splitlines()))
-
-        # A missing module, a deleted fixture and a failed Job: exit 2, never 1, whatever else the records lack.
+            facts = copy.deepcopy(candidate)
+            key = facts["rows"][-1]["key"]
+            facts["rows"][-1].update(status="fail", reason="inert assertion failed")
+            self.assertEqual(check.r1_report(facts, expected), (1, stdout("candidate", {key: "inert assertion failed"})))
         with self.subTest(state="setup"):
+            for stage in ("tool", "job", "module", "compile", "forge", "readback", "reference"):
+                facts = copy.deepcopy(baseline)  # Even beside an assertion failure, setup wins.
+                next(s for s in facts["stages"] if s["name"] == stage).update(status="setup", reason=stage + " failed")
+                code, text = check.r1_report(facts, expected)
+                self.assertEqual((code, text), (2, "READ ERROR setup %s: %s failed\n" % (stage, stage)))
+                self.named_findings(check.validate_baseline_pair(facts, candidate, expected), stage)
             for job in (self.nmh4r_job, lambda d: self.f_plant_job(d, "bet2469-r1-7psnt"), self.failed_x1_job):
-                proc = r1(records(job), "baseline", B)
+                records = self.tmpdir()
+                job(records)
+                proc = self.run_check("r1", "--records", records, "--role", "baseline", "--head", B)
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-
-        # Real records of another commit (F): a binding mismatch, exit 2, naming the commit.
         with self.subTest(state="binding"):
-            d = records(self.jdz4p_job)
-            for role, head in (("baseline", B), ("candidate", F)):
-                proc = r1(d, role, head)
-                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
-                self.assertIn(F, proc.stdout + proc.stderr)
-
+            for field, value in (("B", O), ("B_tree", "0" * 40), ("H", F), ("C", F),
+                                 ("C_tree", "0" * 40), ("C_parents", list(reversed(expected["C_parents"]))),
+                                 ("source_sha256", "0" * 64), ("tests_sha256", "0" * 64),
+                                 ("tests_generation", "987654321"), ("image", "sha256:" + "0" * 64),
+                                 ("ocaml", "5.3.0")):
+                with self.subTest(field=field):
+                    facts = copy.deepcopy(candidate)
+                    facts["bindings"][field] = value
+                    self.assertEqual(check.r1_report(facts, expected), (2, "READ ERROR binding %s\n" % field))
+            for binary in ("rocqchk", "rocq"):
+                facts = copy.deepcopy(candidate)
+                facts["bindings"]["binary_sha256"][binary] = "0" * 64
+                self.assertEqual(check.r1_report(facts, expected),
+                                 (2, "READ ERROR binding binary_sha256/%s\n" % binary))
         with self.subTest(state="b-all-pass"):
-            d = self.require_capture("r1-records-B-all-pass")
-            proc = r1(d, "baseline", B)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            self.assertEqual(count_lines(proc.stdout), ["cases required: %d" % N_AT_B])
-
+            all_pass = self.inert_r1("baseline")
+            self.assertEqual(check.r1_report(all_pass, expected), (0, stdout("baseline")))
+            self.named_findings(check.validate_baseline_pair(all_pass, candidate, expected), "negative control")
+        with self.subTest(state="preserved-failure-is-not-defect-proof"):
+            wrong = self.inert_r1("baseline")
+            row = next(r for r in wrong["rows"] if r["key"].startswith("CMP/"))
+            row.update(status="fail", reason="preserved regression failed")
+            self.named_findings(check.validate_baseline_pair(wrong, candidate, expected), row["key"])
         for state in ("missing-file", "empty", "silence", "partial", "skipped"):
             with self.subTest(state="plant-" + state):
-                d = self.require_capture("r1-records-H")
-                head = (d / "head.txt").read_text().strip()
-                proc = r1(d, "candidate", head, "--plant", state)
-                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-                self.assertEqual(count_lines(proc.stdout), ["cases required: %d" % N_AT_H])
-                self.assertTrue(any(l.startswith("FAIL ") and state in l for l in proc.stdout.splitlines()))
-
+                original = copy.deepcopy(candidate)
+                altered = check.plant_fault("r1", state, candidate)
+                self.assertEqual(candidate, original)
+                wanted = copy.deepcopy(candidate)
+                wanted["rows"][0].update(status="fail", reason=state)
+                self.assertEqual(altered, wanted, "plant must change the deciding row, not add a marker")
+                self.assertEqual(check.r1_report(altered, expected),
+                                 (1, stdout("candidate", {candidate["rows"][0]["key"]: state})))
         with self.subTest(state="without"):
-            d = self.require_capture("r1-records-H")
-            head = (d / "head.txt").read_text().strip()
-            proc = r1(d, "candidate", head, "--without", "checker/marshalScan.ml")
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertTrue(any(l.startswith("FAIL ") and "checker/marshalScan.ml" in l
-                                for l in proc.stdout.splitlines()))
-
-        # The runner's own stdout test on real runner stdout: kit v7's r1 blocks (151 cases, an R4 map line).
+            path = "checker/marshalScan.ml"
+            altered = check.plant_fault("r1", "without=" + path, candidate)
+            wanted = copy.deepcopy(candidate)
+            omitted = {r["key"]: "without " + path for r in wanted["rows"] if r["path"] == path}
+            for row in wanted["rows"]:
+                if row["key"] in omitted:
+                    row.update(status="fail", reason=omitted[row["key"]])
+            self.assertTrue(omitted)
+            self.assertEqual(altered, wanted)
+            self.assertEqual(check.r1_report(altered, expected), (1, stdout("candidate", omitted)))
         with self.subTest(state="stdout-form"):
+            good = stdout("candidate")
+            self.assertEqual(check.r1_stdout_problems(good, "candidate", expected), [])
+            self.assertEqual(check.r1_report(candidate, expected), check.r1_report(candidate, expected))
+            lines = good.splitlines(keepends=True)
+            malformed = {
+                "second-count": good.replace("cases required: 1485\n", "cases required: 1485\n" * 2),
+                "wrong-count": good.replace("cases required: 1485\n", "cases required: 1484\n"),
+                "unsolicited": good + "inert unsolicited stdout\n",
+                "reordered": "".join(lines[:3] + [lines[4], lines[3]] + lines[5:]),
+                "missing": "".join(lines[:3] + lines[4:]),
+                "duplicate": "".join(lines[:4] + [lines[3]] + lines[4:]),
+                "substituted": good.replace("ok BEHAVIOR/S1-sum-rec\n", "ok BEHAVIOR/unexpected\n", 1)}
+            for state, text in malformed.items():
+                with self.subTest(form=state):
+                    self.assertNotEqual(text, good)
+                    self.assertTrue(check.r1_stdout_problems(text, "candidate", expected), state)
+            for state in ("short", "duplicate", "reordered", "substituted"):
+                facts = copy.deepcopy(candidate)
+                if state == "short":
+                    facts["rows"].pop()
+                elif state == "duplicate":
+                    facts["rows"].append(copy.deepcopy(facts["rows"][0]))
+                elif state == "reordered":
+                    facts["rows"][:2] = reversed(facts["rows"][:2])
+                else:
+                    facts["rows"][0]["key"] = "BEHAVIOR/unexpected"
+                self.named_findings(check.validate_r1_rows(facts, expected), "row")
             for job in ("r1-F/bet2469-r1-7psnt", "r1-mutant/bet2469-r1-9fcpl"):
                 text = self.fixture_text("gcs/BET-2469/%s/r1-block.txt" % job)
-                self.assertEqual(count_lines(text), ["cases required: 151"])
-                for role in ("baseline", "candidate"):
-                    problems = check.r1_stdout_problems(text, role)
-                    self.assertTrue(any("151" in p for p in problems), problems)
-                    self.assertTrue(any("R4 map" in p for p in problems), problems)
-            text = self.fixture_text("gcs/BET-2469/r1-mutant/bet2469-r1-9fcpl/r1-block.txt")
-            doubled = text.replace("cases required: 151\n", "cases required: 151\ncases required: 151\n", 1)
-            problems = check.r1_stdout_problems(doubled, "baseline")
-            self.assertTrue(any("count line" in p.lower() for p in problems), problems)
-            # check.py r1 prints the same stdout on a second run of the same records.
-            d = records(self.nmh4r_job)
-            first, second = r1(d, "baseline", B), r1(d, "baseline", B)
-            self.assertEqual(first.stdout, second.stdout)
+                self.assertIn("cases required: 151\n", text)
+                problems = check.r1_stdout_problems(text, "baseline", expected)
+                self.named_findings(problems, "151", "R4 map")
+
 
     # ================================================================== record states (plan 740-771)
 
@@ -1061,52 +1375,44 @@ class ReleaseCheckTests(unittest.TestCase):
                        "unmapped-path", "duplicate-case", "substituted-case", "failed-unit-with-zero-make-exit",
                        "missing-unit-summary", "wrong-source", "wrong-tests", "wrong-runtime",
                        "setup-failure") + SUPPORT_CONTROLS
-    # Every row invokes the same bundle validator, through its retained mutation command (plan 759-766).
+    # Permanent tests exercise the same post-reader core; P3 repeats every mutation on strict real bundles.
     RECORD_STATE_ROWS = {"k1": K1_FAILURE_ROWS, "k2": K2_FAILURE_ROWS,
                          "k3": K3_FAILURE_ROWS, "k4": delivery_controls(False)}
-    # check -> [(manifest name, N, source)], source a real-capture reader below or a NO_REAL_CAPTURE key.
-    COUNT_ROWS = {"k1": [
-        ("behavior", 137, "lazy-common-rows"), ("cyclic-strict", 136, "strict-ids"),
-        ("unit-marshalScan", 10, "unit-ids"), ("diff", 1, "diff-ids"), ("python-judges", 14, "judges-verbose"),
-        ("honest-fixtures", 15, "honest-fixtures"), ("lazy-full", 283, "lazy-full-rows"),
-        ("compare", 532, "compare-532"), ("forge", 9, "forge-ids"), ("support-records", 268, "k1-bundle"),
-        ("support:rocqchk_name_parts", 235, "k1-bundle"), ("support:rocqchk_private_include", 24, "k1-bundle"),
-        ("support:rocqchk_alias_label", 4, "k1-bundle"), ("support:rocqchk_name_library", 2, "k1-bundle"),
-        ("support:rocqchk_admitted_summary", 3, "k1-bundle"), ("support-scripts", 5, "k1-bundle"),
-        ("support-fixed-log", 27, "k1-bundle"), ("support-checker", 241, "k1-bundle"),
-        ("kernel-bug-pairs", 3, "k1-bundle"), ("consumer:checkWorkers_test", 35, "k1-bundle"),
-        ("consumer:validate_tags_test", 1, "k1-bundle"), ("consumer:checkDischarged_capture_test", 18, "k1-bundle"),
-        ("consumer:name_slots_test", 8, "k1-bundle"), ("vo_relevance-files", 4, "x1-files")],
+    # check -> [(manifest name, N, independent source roster or historical capture)].
+    COUNT_ROWS = {"k1": [(name, n, name) for name, n in (
+        ("behavior", 137), ("cyclic-strict", 136), ("unit-marshalScan", 10), ("diff", 1), ("python-judges", 14),
+        ("honest-fixtures", 15), ("lazy-full", 283), ("compare", 532), ("forge", 9), ("support-records", 268),
+        ("support:rocqchk_name_parts", 235), ("support:rocqchk_private_include", 24),
+        ("support:rocqchk_alias_label", 4), ("support:rocqchk_name_library", 2),
+        ("support:rocqchk_admitted_summary", 3), ("support-scripts", 5), ("support-fixed-log", 27),
+        ("support-checker", 241), ("kernel-bug-pairs", 3), ("consumer:checkWorkers_test", 35),
+        ("consumer:validate_tags_test", 1), ("consumer:checkDischarged_capture_test", 18),
+        ("consumer:name_slots_test", 8), ("consumer-misc-logs", 9), ("vo_relevance-files", 4))],
         "k2": [("k2-items", 9, "k2-items"),
                ("parent-reports-baseline", 37, "baseline-report-ids"),
                ("parent-reports-candidate", 37, "candidate-report-ids"),
                ("verify-baseline", 1, "baseline-verify-id"), ("verify-candidate", 1, "candidate-verify-id"),
                ("baseline-positive", 28, "baseline-positive"),
-               ("baseline-non-positive", 9, "baseline-non-positive")],
+               ("baseline-non-positive", 9, "baseline-non-positive"),
+               ("audit-historical-problems", 39, "audit-historical-problems"),
+               ("audit-historical-findings", 39, "audit-historical-findings")],
         "k3": [("k3-items", 7, "k3-items")]}
     # Shared-reader row -> words its RecordError reason holds (lower case, '-' and '_' read as spaces).
     SHARED_READER_ROWS = {"no-data": ("missing",), "empty": ("empty",), "unreadable": ("unreadable",),
                           "tool-failure": ("tool", "fail"), "malformed-json": ("malformed",),
                           "unknown-version": ("unknown", "version"), "silence": ("silence",),
                           "skipped": ("skipped",), "partial": ("partial",),
-                          "contradictory-metadata": ("contradictory",)}
+                          "contradictory-metadata": ("contradictory",), "stream-mismatch": ("contradictory",)}
 
     def observed_from_capture(self, check, source):
-        """The keys a real capture supplies for a count row, read by check.py's own parser."""
-        if source in ("strict-ids", "diff-ids"):
-            rows = check.parse_cyclic_log(self.fixture_text("representative/R/R1-cyclic-diagnostics.log.txt"))
-            ids = [r[0] for r in rows]
-            if source == "strict-ids":
-                return [i for i in ids if i != "DIFF-corpus"]
-            return [i for i in ids if i == "DIFF-corpus"]
-        if source == "unit-ids":
-            return [cid for cid, _ in
-                    check.parse_unit_log(self.fixture_text("representative/R/R1-marshalScan.log.txt"))]
-        if source == "forge-ids":
-            return list(check.parse_forge_rows(self.fixture_text("representative/C/C1-forge-rows.txt")))
-        if source == "x1-files":
-            x1 = self.x1_dir(self.tmpdir())
-            return list(check.vo_relevance_files((x1 / "run" / "stdout.txt").read_text()))
+        """Independent identity inputs for counts; raw parser fidelity has separate authentic tests."""
+        rosters = self.k1_rosters()
+        if source in rosters:
+            return list(rosters[source])
+        if source in ("audit-historical-problems", "audit-historical-findings"):
+            report, entries = self.historical_audit()
+            return (list(report["problems"]) if source.endswith("problems") else
+                    [json.dumps(row["finding"], sort_keys=True) for row in entries])
         if source in ("k2-items", "k3-items"):
             facts = self.inert_facts(source[:2])
             return [row["id"] for row in facts["items"]]
@@ -1123,8 +1429,7 @@ class ReleaseCheckTests(unittest.TestCase):
             if source == "candidate-report-ids":
                 return [r["member"] for r in facts["carriage"]["candidate"]["reports"]]
             return [r["id"] for r in facts["carriage"]["candidate"]["verify_audits"]]
-        self.require_capture(source)
-        self.fail("the capture %s has arrived without its key reader in observed_from_capture" % source)
+        raise AssertionError("unknown count source: " + source)
 
     def test_record_states(self):
         root = self.tmpdir()
@@ -1156,33 +1461,31 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.assertIn("unknown", (proc.stdout + proc.stderr).lower())
                     self.assertIn("no-such-case", proc.stdout + proc.stderr)
                 continue
+            facts, expected = self.inert_k1(), self.k1_expected()
+            self.assertEqual(check.validate_evidence_facts("k1", facts, expected), [])
             for row in rows:
                 with self.subTest(check=name, row=row):
-                    bundle = self.require_capture("k1-bundle")
-                    out = root / ("%s-%s" % (name, row))
-                    proc = self.run_check("mutate", "--check", name, "--case", row, "--bundle", bundle, "--out", out)
-                    self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-                    reason = "port-labelled-original-pr" if row == "reconciliation-port-labelled-pr26" else row
-                    self.assertIn(reason, proc.stdout + proc.stderr)
-                    for f in ("argv.json", "stdout.txt", "stderr.txt", "status.txt", "record.json"):
-                        self.assertTrue((out / f).is_file(), f)
-                    self.assertNotEqual((out / "status.txt").read_text().strip(), "0")
-                    retained = (out / "stdout.txt").read_text() + (out / "stderr.txt").read_text()
-                    self.assertIn(reason, retained)
-            with self.subTest(check=name, row="unknown-case"):
-                bundle = self.require_capture("k1-bundle")
-                proc = self.run_check("mutate", "--check", name, "--case", "no-such-case", "--bundle", bundle,
-                                      "--out", root / (name + "-unknown"))
+                    if row in set(COMMON_FAILURE_ROWS) - {"short-count"}:
+                        self.raw_required_record_state(check, row, run=self.x1_dir(self.tmpdir()) / "run")
+                    else:
+                        self.k1_control(check, row, facts, expected)
+            with self.subTest(check=name, row="unknown-core-case"):
+                with self.assertRaisesRegex(ValueError, "no-such-case"):
+                    check.plant_fault("k1", "no-such-case", facts)
+            with self.subTest(check=name, row="authentic-raw-reader-boundary"):
+                raw = self.x1_dir(root / "raw-cli") / "run"
+                proc = self.run_check("k1", "--bundle", raw / "record.json")
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(proc.stdout.splitlines()[-1], "READ ERROR missing B", proc.stdout + proc.stderr)
+                proc = self.run_check("mutate", "--check", "k1", "--case", "no-such-case",
+                                      "--bundle", raw / "record.json", "--out", root / "k1-unknown")
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("unknown", (proc.stdout + proc.stderr).lower())
+                self.assertIn("no-such-case", proc.stdout + proc.stderr)
 
         for name, rows in self.COUNT_ROWS.items():
             for manifest, n, source in rows:
                 with self.subTest(check=name, count=manifest, n=n):
-                    if source == "judges-verbose":
-                        # The retained cyclic logs hold only the compact "Ran 14 tests" form: no method names.
-                        compact = self.fixture_text("representative/R/R1-cyclic.log.txt")
-                        self.assertIn("Ran 14 tests", compact)
-                        self.assertEqual(list(check.parse_judges_methods(compact)), [])
                     observed = self.observed_from_capture(check, source)
                     self.assertEqual(len(observed), n)
                     self.assertEqual(check.validate_inventory(manifest, observed), [])
@@ -1192,6 +1495,8 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.assertTrue(any(observed[0] in f and "duplicate" in f.lower() for f in duplicate), duplicate)
                     extra = check.validate_inventory(manifest, observed + ["unexpected-row-key"])
                     self.assertTrue(any("unexpected-row-key" in f for f in extra), extra)
+                    replaced = check.validate_inventory(manifest, observed[:-1] + ["unexpected-row-key"])
+                    self.named_findings(replaced, observed[-1], "unexpected-row-key")
 
         # The shared reader on the real X1 vo_relevance run record, one planted state per row.
         x1 = self.x1_dir(root / "reader")
@@ -1225,6 +1530,10 @@ class ReleaseCheckTests(unittest.TestCase):
                     (run / "stderr.txt").unlink()
                 elif row == "contradictory-metadata":
                     (run / "record.json").write_bytes(raw.replace(b'"exit": 0,', b'"exit": 0,\n  "exit": 1,', 1))
+                elif row == "stream-mismatch":
+                    stream = run / "stdout.txt"
+                    stream.write_bytes(stream.read_bytes() + b"\n")
+                    self.assertEqual((run / "record.json").read_bytes(), raw, "hash-mismatch control refreshed metadata")
                 if row in ("empty", "unreadable", "tool-failure", "malformed-json", "unknown-version", "silence",
                            "contradictory-metadata"):
                     self.assertNotEqual((run / "record.json").read_bytes(), raw, "the plant of %s took no effect" % row)
@@ -1376,104 +1685,252 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertNotEqual(planted, text)
         accepted, reason = check.compare_verdict(planted)
         self.assertFalse(accepted, reason)
+        # Authentic full-532 native B log, not current release or sealed-T evidence.
+        full = self.fixture_text("native-support/compare-532.log.txt")
+        self.assertEqual(check.parse_compare_log(full), {"ok": 532, "skipped": 0, "held": 532})
+        expected = self.k1_rosters()["compare"]
+        self.assertEqual(check.compare_run_keys(full), expected)
+        self.assertEqual(check.compare_verdict(full), (True, "532 ok, 0 skipped, 532 held"))
+        forgeries = [line for line in full.splitlines() if line.startswith("  ok forgeries/")]
+        self.assertEqual(len(forgeries), 6)
+        self.assertTrue(all("the challenge does not compile" in line for line in forgeries))
+        # Held assertions include compile guards; the parser must not relabel them comparator executions.
+        classified = check.compare_run_kinds(full)
+        self.assertEqual({key: kind for key, kind in classified.items() if key.startswith("forgeries/")},
+                         {"forgeries/" + name: "challenge-compile-guard" for name in
+                          ("os-22378", "os-22383", "os-22391", "os-22675", "os-vm357", "os-parray630")})
+        for state, changed in (
+                ("missing", full.replace("ok sha256\n", "", 1)),
+                ("duplicate", full.replace("ok sha256\n", "ok sha256\nok sha256\n", 1)),
+                ("substituted", full.replace("ok sha256\n", "ok unexpected-compare-key\n", 1))):
+            with self.subTest(row=state):
+                accepted, reason = check.compare_verdict(changed)
+                self.assertFalse(accepted, reason)
+                self.assertIn("sha256", reason)
 
     # ================================================================== source-path and inherited maps (plan 331-416)
+
+    def source_map_inputs(self):
+        """Source-derived expectations and INERT reviewed-target facts; no future file or approval needed."""
+        census = self.fixture_json("derived/o-f-hunks.json")
+        kinds = {r["path"]: r["kind"] for r in self.fixture_tsv("derived/inherited-conflicts.tsv")}
+        b_blobs = self.ls_tree("derived/b-inherited-ls-tree.txt")
+        fixed_bindings = self.k1_bindings()
+        bindings = {k: fixed_bindings[k] for k in ("B", "H", "C", "C_tree", "C_parents")}
+        audited = self.audited_map()["rows"]
+        evidence = []
+        for row in audited:
+            path = row["path"]
+            kind = "build/API" if path.endswith(".mli") else "claim-review" if path.endswith((".md", ".rst")) else "runtime"
+            evidence.append({"path": path, "kind": kind, "entry": row["evidence_and_entry"],
+                             "call_chain": row["call_chain"],
+                             "required": row["expected_behavior_and_retained_record"]})
+        for path in HARNESS_PATHS:
+            support = path in HARNESS_PATHS[:6]
+            evidence.append({"path": path, "kind": "runtime",
+                             "entry": "complete native support runs, default and retained" if support else
+                                      "release predicate tests through misc harness",
+                             "call_chain": "native script -> retained assertion coordinates" if support else
+                                           "rocqchk_release_contract.sh -> test_check.py -> production core",
+                             "required": "five scripts / 268 assertions at B and C" if support else
+                                         "all ReleaseCheckTests; fixture manifest; no copied validator"})
+        hunks = []
+        for path in census["paths"]:
+            for source in path["hunks"]:
+                target = {"path": path["path"], "start": source["new_start"], "count": source["new_count"],
+                          "body_sha256": sha256(("INERT reviewed target " + source["id"]).encode())}
+                hunks.append({"source": copy.deepcopy(source), "path": path["path"], "target": target,
+                              "disposition": "adapted" if path["path"] in ADAPT_PATHS else "ported"})
+        review = dict(bindings, approved=True, hunk_ids=[h["source"]["id"] for h in hunks],
+                      target_sha256=sha256(json.dumps([h["target"] for h in hunks], sort_keys=True).encode()))
+        resolutions = [{"path": path, "kind": kind, "B_blob": b_blobs[path],
+                        "C_blob": b_blobs[path] if kind == "EQ" else
+                                  sha256(("INERT reviewed ADAPT blob " + path).encode())[:40],
+                        "disposition": "byte-equal" if kind == "EQ" else "reviewed-adaptation",
+                        "review": copy.deepcopy(review)} for path, kind in kinds.items()]
+        facts = {"description": "INERT correspondence/resolution facts, not actual C source or review",
+                 "bindings": bindings, "paths": copy.deepcopy(census["paths"]), "hunks": hunks,
+                 "candidate_paths": [r["path"] for r in evidence], "conflicts": list(kinds),
+                 "harness_paths": list(HARNESS_PATHS), "evidence": evidence,
+                 "resolutions": resolutions, "review": review}
+        # Constructed independently of any mutated observation. The hunk census is the immutable source oracle.
+        expected = {"O": O, "F": F, **bindings, "source_census": census, "inherited": kinds,
+                    "B_blobs": b_blobs, "evidence": copy.deepcopy(evidence),
+                    "target_hunks": copy.deepcopy(hunks), "resolution_blobs": {r["path"]: r["C_blob"] for r in resolutions},
+                    "review": copy.deepcopy(review)}
+        return facts, expected
 
     def test_known_source_path_inventory(self):
         lines = self.fixture_text("derived/o-f-name-status.txt").splitlines()
         self.assertEqual(len(lines), 44)
         self.assertEqual(collections.Counter(l.split("\t")[0] for l in lines), {"A": 30, "M": 14})
         paths = self.source_paths()
-        self.assertEqual(len(set(paths)), 44)
-        audited = self.audited_map()
-        self.assertEqual(sorted(r["path"] for r in audited["rows"] if r["source_delta"]), sorted(paths))
-        self.assertTrue(HUNK_MAP.is_file(), "the hunk map %s is absent: P2 writes it" % HUNK_MAP)
-        hunk_map = json.loads(HUNK_MAP.read_text())
-        self.assertEqual(sorted(hunk_map), sorted(paths), "hunk-map keys differ from the 44 O..F paths")
+        facts, expected = self.source_map_inputs()
+        self.assertEqual((expected["source_census"]["O"], expected["source_census"]["F"]), (O, F))
+        self.assertEqual([r["path"] for r in facts["paths"]], paths)
+        self.assertEqual(len(facts["hunks"]), 81)
+        self.assertEqual(len({h["source"]["id"] for h in facts["hunks"]}), 81)
+        self.assertEqual(sorted(r["path"] for r in self.audited_map()["rows"] if r["source_delta"]), sorted(paths))
         check = self.check()
         self.assertEqual(list(check.manifest("source-paths")), paths)
-        self.assertEqual(check.validate_hunk_map(HUNK_MAP, paths), [])
-        substituted = paths[:-1] + ["checker/values.ml"]
-        findings = check.validate_hunk_map(HUNK_MAP, substituted)
-        self.assertTrue(any("checker/values.ml" in f for f in findings), findings)
-        self.assertTrue(any(paths[-1] in f for f in findings), findings)
+        self.assertEqual(check.validate_hunk_map(facts, expected), [])
+        for state in ("missing", "extra", "duplicate", "substituted"):
+            with self.subTest(row=state):
+                altered = copy.deepcopy(facts)
+                if state == "missing":
+                    altered["paths"].pop()
+                elif state == "duplicate":
+                    altered["paths"].append(copy.deepcopy(altered["paths"][0]))
+                elif state == "extra":
+                    altered["paths"].append({"path": "checker/values.ml", "hunks": []})
+                else:
+                    altered["paths"][-1]["path"] = "checker/values.ml"
+                self.named_findings(check.validate_hunk_map(altered, expected),
+                                    paths[0] if state == "duplicate" else
+                                    "checker/values.ml" if state == "extra" else paths[-1])
+
 
     def test_candidate_path_inventory(self):
-        audited = self.audited_map()
-        audited_paths = [r["path"] for r in audited["rows"]]
+        facts, expected = self.source_map_inputs()
+        audited_paths = [r["path"] for r in self.audited_map()["rows"]]
         self.assertEqual(len(audited_paths), 64)
+        self.assertEqual(set(facts["candidate_paths"]), set(audited_paths) | set(HARNESS_PATHS))
+        self.assertEqual(len(facts["conflicts"]), 24)
+        self.assertEqual(len(facts["harness_paths"]), 10)
         check = self.check()
         self.assertEqual(sorted(check.HARNESS_PATHS), sorted(HARNESS_PATHS))
-        evidence = check.path_evidence(FIXTURES / AUDITED_MAP)
-        population = sorted(set(audited_paths) | set(HARNESS_PATHS))
-        for path in population:
-            self.assertTrue(evidence.get(path), "no evidence for %s" % path)
-        self.assertEqual(check.validate_path_map(population, evidence), [])
-        with self.subTest(row="unmapped-path"):
-            findings = check.validate_path_map(population + ["checker/values.ml"], evidence)
-            self.assertTrue(any("unmapped" in f and "checker/values.ml" in f for f in findings), findings)
-        with self.subTest(row="empty-mapping"):
-            emptied = dict(evidence, **{"checker/scanPool.ml": ""})
-            findings = check.validate_path_map(population, emptied)
-            self.assertTrue(any("checker/scanPool.ml" in f for f in findings), findings)
-        with self.subTest(row="candidate paths"):
-            self.require_capture("c-name-status")
-        with self.subTest(row="candidate conflicts"):
-            self.require_capture("c-conflicts")
+        self.assertEqual(check.validate_path_map(facts, expected), [])
+        for path in facts["candidate_paths"]:
+            for state in ("missing-evidence", "empty-entry", "empty-chain", "empty-required", "wrong-kind"):
+                with self.subTest(path=path, row=state):
+                    altered = copy.deepcopy(facts)
+                    row = next(r for r in altered["evidence"] if r["path"] == path)
+                    if state == "missing-evidence":
+                        altered["evidence"].remove(row)
+                    elif state == "wrong-kind":
+                        row["kind"] = "claim-review" if row["kind"] != "claim-review" else "runtime"
+                    else:
+                        row[{"empty-entry": "entry", "empty-chain": "call_chain", "empty-required": "required"}[state]] = ""
+                    self.named_findings(check.validate_path_map(altered, expected), path)
+        for field in ("candidate_paths", "conflicts", "harness_paths"):
+            for state in ("missing", "duplicate", "substituted"):
+                with self.subTest(field=field, row=state):
+                    altered = copy.deepcopy(facts)
+                    key = altered[field][-1]
+                    if state == "missing":
+                        altered[field].pop()
+                    elif state == "duplicate":
+                        altered[field].append(key)
+                    else:
+                        altered[field][-1] = "checker/unknown-path.ml"
+                    self.named_findings(check.validate_path_map(altered, expected), key)
+        extra = copy.deepcopy(facts)
+        extra["candidate_paths"].append("checker/values.ml")
+        self.named_findings(check.validate_path_map(extra, expected), "unmapped", "checker/values.ml")
+
 
     def test_inherited_resolution_bytes(self):
-        rows = self.fixture_tsv("derived/inherited-conflicts.tsv")
-        kinds = {r["path"]: r["kind"] for r in rows}
+        facts, expected = self.source_map_inputs()
+        kinds = expected["inherited"]
         self.assertEqual(len(kinds), 24)
-        self.assertEqual(sorted(p for p, k in kinds.items() if k == "ADAPT"), list(ADAPT_PATHS))
         self.assertEqual(collections.Counter(kinds.values()), {"EQ": 20, "ADAPT": 4})
-        audited = self.audited_map()
-        self.assertEqual(sorted(r["path"] for r in audited["rows"] if r["inherited_conflict"]), sorted(kinds))
-        b_blobs = self.ls_tree("derived/b-inherited-ls-tree.txt")
-        o_blobs = self.ls_tree("derived/o-inherited-ls-tree.txt")
-        self.assertEqual(sorted(b_blobs), sorted(kinds))
+        self.assertEqual(sorted(p for p, k in kinds.items() if k == "ADAPT"), list(ADAPT_PATHS))
+        self.assertEqual(sorted(r["path"] for r in self.audited_map()["rows"] if r["inherited_conflict"]), sorted(kinds))
         check = self.check()
         self.assertEqual(dict(check.INHERITED_RESOLUTION), kinds)
-        with self.subTest(row="EQ path changed"):
-            path = "kernel/inferCumulativity.ml"
-            self.assertNotEqual(o_blobs[path], b_blobs[path])
-            findings = check.validate_inherited_resolution(b_blobs, dict(b_blobs, **{path: o_blobs[path]}))
-            self.assertTrue(any(path in f and b_blobs[path] in f and o_blobs[path] in f for f in findings), findings)
-        with self.subTest(row="EQ path missing"):
-            missing = {p: v for p, v in b_blobs.items() if p != "dev/doc/critical-bugs.md"}
-            findings = check.validate_inherited_resolution(b_blobs, missing)
-            self.assertTrue(any("dev/doc/critical-bugs.md" in f for f in findings), findings)
-        with self.subTest(row="ADAPT path is the hunk map's"):
-            path = "checker/checkLibrary.ml"
-            self.assertNotEqual(o_blobs[path], b_blobs[path])
-            findings = check.validate_inherited_resolution(b_blobs, dict(b_blobs, **{path: o_blobs[path]}))
-            self.assertFalse(any(path in f for f in findings), findings)
-        with self.subTest(row="C blobs"):
-            c_blobs = self.ls_tree(str(self.require_capture("c-inherited-ls-tree").relative_to(FIXTURES)))
-            self.assertEqual(check.validate_inherited_resolution(b_blobs, c_blobs), [])
+        self.assertEqual(check.validate_inherited_resolution(facts, expected), [])
+        o_blobs = self.ls_tree("derived/o-inherited-ls-tree.txt")
+        for path, kind in kinds.items():
+            for state in ("missing", "wrong-blob", "wrong-kind", "no-disposition", "no-review", "wrong-tree",
+                          "wrong-parents", "wrong-hunks", "wrong-head", "wrong-candidate", "unapproved"):
+                with self.subTest(path=path, row=state):
+                    altered = copy.deepcopy(facts)
+                    row = next(r for r in altered["resolutions"] if r["path"] == path)
+                    if state == "missing":
+                        altered["resolutions"].remove(row)
+                    elif state == "wrong-blob":
+                        # Genuine B/O blob identities where distinct, otherwise an explicitly inert wrong blob.
+                        row["C_blob"] = o_blobs[path] if o_blobs[path] != expected["resolution_blobs"][path] else "0" * 40
+                    elif state == "wrong-kind":
+                        row["kind"] = "ADAPT" if kind == "EQ" else "EQ"
+                    elif state == "no-disposition":
+                        row["disposition"] = ""
+                    elif state == "no-review":
+                        row["review"] = None
+                    elif state == "wrong-tree":
+                        row["review"]["C_tree"] = "0" * 40
+                    elif state == "wrong-parents":
+                        row["review"]["C_parents"].reverse()
+                    elif state == "wrong-head":
+                        row["review"]["H"] = F
+                    elif state == "wrong-candidate":
+                        row["review"]["C"] = B
+                    elif state == "unapproved":
+                        row["review"]["approved"] = False
+                    else:
+                        row["review"]["hunk_ids"] = []
+                    self.named_findings(check.validate_inherited_resolution(altered, expected), path)
+        path = "kernel/inferCumulativity.ml"
+        self.assertNotEqual(o_blobs[path], expected["B_blobs"][path])
+        altered = copy.deepcopy(facts)
+        next(r for r in altered["resolutions"] if r["path"] == path)["C_blob"] = o_blobs[path]
+        self.named_findings(check.validate_inherited_resolution(altered, expected),
+                            path, o_blobs[path], expected["B_blobs"][path])
+
+
+        for state in ("duplicate", "extra"):
+            with self.subTest(row="resolution-" + state):
+                altered = copy.deepcopy(facts)
+                extra = copy.deepcopy(altered["resolutions"][0])
+                if state == "extra":
+                    extra["path"] = "checker/unknown-resolution.ml"
+                altered["resolutions"].append(extra)
+                self.named_findings(check.validate_inherited_resolution(altered, expected), extra["path"])
 
     def test_port_hunk_correspondence(self):
         audited = self.audited_map()
-        rows = audited["rows"]
         self.assertEqual((audited["B"], audited["F"]), (B, F))
         self.assertEqual((audited["source_path_count"], audited["conflict_path_count"],
                           audited["distinct_path_count"]), (44, 24, 64))
-        paths = [r["path"] for r in rows]
-        self.assertEqual(len(rows), 64)
-        self.assertEqual(len(set(paths)), 64)
-        source = {r["path"] for r in rows if r["source_delta"]}
-        inherited = {r["path"] for r in rows if r["inherited_conflict"]}
-        self.assertEqual(source, set(self.source_paths()))
-        self.assertEqual(len(inherited), 24)
-        self.assertEqual(sorted(source & inherited), list(ADAPT_PATHS))
-        self.assertEqual(source | inherited, set(paths))
-        for r in rows:
-            for field in ("evidence_and_entry", "call_chain", "expected_behavior_and_retained_record"):
-                self.assertTrue(r[field].strip(), "%s: empty %s" % (r["path"], field))
-        self.assertFalse(set(HARNESS_PATHS) & set(paths))
-        self.assertTrue(HUNK_MAP.is_file(), "the hunk map %s is absent: P2 writes it" % HUNK_MAP)
+        facts, expected = self.source_map_inputs()
         check = self.check()
-        self.assertEqual(check.validate_port_hunks(HUNK_MAP, FIXTURES / AUDITED_MAP), [])
+        self.assertEqual(check.validate_port_hunks(facts, expected), [])
+        for i, hunk in enumerate(facts["hunks"]):
+            for state in ("missing", "duplicate", "unexpected", "source-range", "source-bytes", "target-range",
+                          "target-bytes", "unknown-disposition"):
+                with self.subTest(hunk=hunk["source"]["id"], row=state):
+                    altered = copy.deepcopy(facts)
+                    row = altered["hunks"][i]
+                    if state == "missing":
+                        altered["hunks"].pop(i)
+                    elif state == "duplicate":
+                        altered["hunks"].append(copy.deepcopy(row))
+                    elif state == "unexpected":
+                        row["source"]["id"] = "checker/unknown.ml#h1"
+                    elif state == "source-range":
+                        row["source"]["new_start"] += 1
+                    elif state == "source-bytes":
+                        row["source"]["body_sha256"] = "0" * 64
+                    elif state == "target-range":
+                        row["target"]["start"] += 1
+                    elif state == "target-bytes":
+                        row["target"]["body_sha256"] = "0" * 64
+                    else:
+                        row["disposition"] = "unreviewed-unknown-kind"
+                    self.named_findings(check.validate_port_hunks(altered, expected), hunk["source"]["id"])
+        for field, wrong in (("H", F), ("C", B), ("C_tree", "0" * 40),
+                             ("C_parents", list(reversed(expected["C_parents"]))),
+                             ("hunk_ids", []), ("target_sha256", "0" * 64), ("approved", False)):
+            with self.subTest(review=field):
+                altered = copy.deepcopy(facts)
+                altered["review"][field] = wrong
+                self.named_findings(check.validate_port_hunks(altered, expected), field)
+        for kind in ("claim-review", "build/API"):
+            with self.subTest(row="runtime-mapped-only-to-" + kind):
+                altered = copy.deepcopy(facts)
+                next(r for r in altered["evidence"] if r["path"] == "checker/marshalScan.ml")["kind"] = kind
+                self.named_findings(check.validate_port_hunks(altered, expected), "checker/marshalScan.ml", "runtime")
+
 
     # ================================================================== source mutants (plan 508-547)
 
@@ -1539,13 +1996,68 @@ class ReleaseCheckTests(unittest.TestCase):
         with self.subTest(row="setup"):
             status, reason = check.mutant_red_verdict("mu-w1-opaques", self.f_plant_job(root, "bet2469-r1-7psnt"), F)
             self.assertEqual(status, "setup", reason)
-        for names, _ in PLAN_MUTANT_ROWS:
-            for name in names:
-                with self.subTest(mutant=name):
-                    d = self.require_capture("mutant-" + name)
-                    head = (d / "head.txt").read_text().strip()
-                    status, reason = check.mutant_red_verdict(name, d, head)
-                    self.assertEqual(status, "red", reason)
+        with self.subTest(row="other-patch-bytes"):
+            job = self.mutant_job(root / "other-patch")
+            patch = job / "inputs" / "mu-w1-opaques.patch"
+            patch.write_bytes(patch.read_bytes() + b"\n# INERT different patch identity\n")
+            self.assertEqual(check.mutant_red_verdict("mu-w1-opaques", job, MUTANT_BASE)[0], "binding")
+        kit_patches = {r["mutant"]: r["sha256"] for r in self.fixture_tsv("derived/kit-v7-mutants.tsv")}
+        for name, required in self.plan_mutants().items():
+            with self.subTest(mutant=name):
+                compile_only = name == "mu-port-stock-signature"
+                # Port patch identities below are explicitly inert until P2 adapts the actual patches.
+                patch_sha = kit_patches.get(name, sha256(("INERT P2 port patch " + name).encode()))
+                expected = {"name": name, "head": "2" * 40, "patch_sha256": patch_sha,
+                            "kind": "compile" if compile_only else "runtime", "required_red": list(required)}
+                facts = {"description": "INERT required-red predicate input, not a mutant execution",
+                         "bindings": {"name": name, "head": "2" * 40, "patch_sha256": patch_sha},
+                         "stages": [{"name": stage, "status": "ok"} for stage in ("setup", "apply", "build")],
+                         "results": [{"id": key, "status": "compile-failed" if compile_only else "assertion-failed",
+                                      "failure_kind": "type-compatibility" if compile_only else "behavior-assertion",
+                                      "assertion": "guided-display" if name == "mu-port-votour-cycles" else
+                                                   "consumer-compile" if compile_only else "behavior",
+                                      "reason": "INERT labelled deciding assertion"} for key in required]}
+                self.assertEqual(check.validate_mutant_red(facts, expected), [])
+                for field, wrong in (("name", "mu-unknown"), ("head", B), ("patch_sha256", "0" * 64)):
+                    with self.subTest(binding=field):
+                        altered = copy.deepcopy(facts)
+                        altered["bindings"][field] = wrong
+                        self.named_findings(check.validate_mutant_red(altered, expected), "binding", field)
+                for stage in ("setup", "apply", "build"):
+                    with self.subTest(stage=stage):
+                        altered = copy.deepcopy(facts)
+                        next(s for s in altered["stages"] if s["name"] == stage)["status"] = "failed"
+                        self.named_findings(check.validate_mutant_red(altered, expected), "setup", stage)
+                for i, key in enumerate(required):
+                    for state in ("passed", "not-run", "setup-failed", "missing", "duplicate", "substituted",
+                                  "wrong-failure-kind"):
+                        with self.subTest(required=key, state=state):
+                            altered = copy.deepcopy(facts)
+                            row = altered["results"][i]
+                            if state == "missing":
+                                altered["results"].pop(i)
+                            elif state == "duplicate":
+                                altered["results"].append(copy.deepcopy(row))
+                            elif state == "substituted":
+                                row["id"] = "INERT/unexpected-case"
+                            elif state == "wrong-failure-kind":
+                                row["status"] = "compile-failed"
+                                row["failure_kind"] = "missing-dependency" if compile_only else "compile-error"
+                            else:
+                                row["status"] = state
+                            self.named_findings(check.validate_mutant_red(altered, expected), key)
+                if compile_only:
+                    self.assertEqual(required, ["EXT/compile", "UT10"])
+                    for i, key in enumerate(required):
+                        for fault in ("missing-tool", "missing-dependency"):
+                            with self.subTest(required=key, setup=fault):
+                                altered = copy.deepcopy(facts)
+                                altered["results"][i]["failure_kind"] = fault
+                                self.named_findings(check.validate_mutant_red(altered, expected), key, "setup")
+                elif name == "mu-port-votour-cycles":
+                    altered = copy.deepcopy(facts)
+                    altered["results"][0]["assertion"] = "unrelated-startup-exit"
+                    self.named_findings(check.validate_mutant_red(altered, expected), "VOTOUR/cyclic-summary")
 
     # ================================================================== k2 content and carriage (220-290, 685-699)
 
@@ -1554,10 +2066,58 @@ class ReleaseCheckTests(unittest.TestCase):
         for needle in needles:
             self.assertTrue(any(needle in str(f) for f in findings), (needle, findings))
 
+    def historical_audit(self):
+        """Derive every exact tuple from authenticated source bytes, with no prefix/count-only allowance."""
+        raw = self.fixture_bytes("audit/historical-object-gap-v1.json")
+        self.assertEqual(sha256(raw), "6b7a72ca9ab25078274d22988ff155606147346832c41207099f300b89d18a09")
+        report = json.loads(raw)
+        problems = report["problems"]
+        drift = [f for f in report["findings"] if f["kind"] == "release-drift"]
+        self.assertEqual((len(problems), len(drift)), (39, 39))
+        self.assertTrue(all(n == 1 for n in collections.Counter(problems).values()))
+        self.assertTrue(all(n == 1 for n in collections.Counter(json.dumps(f, sort_keys=True) for f in drift).values()))
+        entries = []
+        for problem in problems:
+            match = re.fullmatch(
+                r"could not compare publish remote (\S+) at ([0-9a-f]+) with its recorded writes: "
+                r"could not resolve revision `([0-9a-f]{40})`: Revision `\3` doesn't exist", problem)
+            self.assertIsNotNone(match, problem)
+            branch, published, missing = match.groups()
+            subject = {"bookmark": {"Remote": {"branch": branch, "remote": "release"}}}
+            matches = [f for f in drift if f["subject"] == subject and re.fullmatch(
+                re.escape("publish remote %s is at %s but its newest recorded " % (branch, published)) +
+                r"(?:cut|edit)" + re.escape(" names " + missing[:12]), f["detail"])]
+            self.assertEqual(len(matches), 1, (problem, matches))
+            entries.append({"branch": branch, "published_identifier": published, "missing_sha": missing,
+                            "problem": problem, "finding": copy.deepcopy(matches[0])})
+        tuples = [(e["branch"], e["published_identifier"], e["missing_sha"]) for e in entries]
+        self.assertTrue(all(n == 1 for n in collections.Counter(tuples).values()))
+        self.assertEqual(collections.Counter(json.dumps(e["finding"], sort_keys=True) for e in entries),
+                         collections.Counter(json.dumps(f, sort_keys=True) for f in drift))
+        return report, entries
+
+    def audit_expected(self):
+        _, entries = self.historical_audit()
+        return {"historical_source_sha256": "6b7a72ca9ab25078274d22988ff155606147346832c41207099f300b89d18a09",
+                "historical_entries": entries,
+                "protected": {"branches": ["release/9.2/2026-12-08-speed-8.1.4", "bet-2522/base", "legion/BET-2522"],
+                              "commits": [B, "2" * 40], "pull_requests": [999]},
+                "tool_sha256": "343e583d4af642f9af819b0311fb40824b51cf03205b114fab3e245c46765a93"}
+
+    def audit_facts(self):
+        report, _ = self.historical_audit()
+        # Native exit 3: Main's retained proper-shell result, "Auditing before pushing member branch".
+        # No historical record.py envelope existed, and none is manufactured here.
+        return {"argv": ["knives", "audit", "rocq", "--json"], "native_exit": 3, "completed": True,
+                "read_state": "ok", "operational_errors": [], "github_reconciliation": "complete",
+                "tool_sha256": "343e583d4af642f9af819b0311fb40824b51cf03205b114fab3e245c46765a93",
+                "report": report, "unexplained": [], "false_parent_lines": [],
+                "resolution_guard": {"unconflicted_edits": []}}
+
     def expected_bindings(self, include_optional=False):
         """Independent, fixed unit-test expectations; never read from the facts under test."""
         parents = self.fixture_text("baseline-carriage/parents.txt").splitlines()
-        return {"B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
+        return {"audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
                 "C_tree": "5" * 40, "I": "sha256:" + "6" * 64,
                 "B_parents": parents, "C_parents": parents + ["1" * 40] + (["e" * 40] if include_optional else []),
                 "source_paths": self.source_paths(), "include_optional": include_optional,
@@ -1622,8 +2182,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                     "verify_audits": [{"id": "candidate/verify", "target": c}]},
                       "new_ports": [{"member": h, "target": c, "verdict": "carried-exact", "exit": 0}],
                       "original_probe": {"member": F, "target": c, "verdict": "conflicted", "exit": 1}},
-            audit={"exit": 0, "problems": [], "unexplained": [], "false_parent_lines": [],
-                   "github_reconciliation": "complete", "resolution_guard": {"unconflicted_edits": []}},
+            audit=self.audit_facts(),
             cross_family_review=review,
             comparison=dict(review, owner_session="inert-ledger-owner", consumer_head="8" * 40,
                             consumer_binary_sha256="9" * 64, decisions=["scanner object reread changed"]),
@@ -1716,9 +2275,9 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(getattr(check, owner)(facts, expected), [])
         self.core_controls(name, cases, facts=facts, expected=expected, owner=owner)
 
-    def raw_required_record_state(self, check, state):
-        """Plant raw-reader faults only in authentic captures; never an inert complete bundle."""
-        run = self.capture_run("preedit/x5-k2", self.tmpdir() / "reader")
+    def raw_required_record_state(self, check, state, run=None):
+        """Plant raw-reader faults in authentic streams; never an inert complete bundle."""
+        run = self.capture_run("preedit/x5-k2", self.tmpdir() / "reader") if run is None else Path(run)
         self.assertEqual(check.read_record(run, "tool")["exit"], 0)
         path, kind, reason = run, "tool", "missing"
         if state == "missing-file":
@@ -1811,8 +2370,154 @@ class ReleaseCheckTests(unittest.TestCase):
                          ("port-not-carried", "adapted-disposition-missing", "unknown-carriage-shape"))
 
     def test_audit_and_resolution_guard(self):
-        self.core_rule("k2", "validate_audit_and_resolution",
-                         ("audit-unreadable", "audit-problems", "resolution-unconflicted-edit", "false-parent-lines"))
+        """v32 item 7 only: an authentic bounded audit positive, never a full k2/current pass."""
+        check = self.check()
+        facts, expected = self.audit_facts(), self.audit_expected()
+        raw = self.fixture_bytes("audit/historical-object-gap-v1.json")
+        pinned = expected["historical_source_sha256"]
+        self.assertEqual(check.audit_historical_entries(raw, pinned), expected["historical_entries"])
+
+        def exact_report_lines(report):
+            return (["known historical problems: 39"] + ["problem: " + p for p in report["problems"]] +
+                    ["finding: " + json.dumps(f, sort_keys=True) for f in report["findings"]] +
+                    ["note: " + n for n in report["notes"]] +
+                    ["branch: " + json.dumps(b, sort_keys=True) for b in report["branches"]])
+
+        with self.subTest(row="audit-pinned-historical-positive"):
+            accepted, findings, lines = check.audit_item_verdict(facts, expected)
+            self.assertEqual((accepted, findings), (True, []))
+            self.assertEqual(lines, exact_report_lines(facts["report"]))
+            self.assertEqual(len(facts["report"]["problems"]), 39)
+            self.assertEqual(collections.Counter(f["kind"] for f in facts["report"]["findings"]),
+                             {"release-drift": 39, "zombie-branch": 544, "remote-drift": 8})
+            self.assertEqual(facts["native_exit"], 3)
+            self.assertEqual(check.validate_audit_and_resolution(self.inert_facts("k2"), self.expected_bindings()), [])
+        with self.subTest(row="order-is-not-identity"):
+            altered = copy.deepcopy(facts)
+            altered["report"]["problems"].reverse()
+            altered["report"]["findings"].reverse()
+            accepted, findings, lines = check.audit_item_verdict(altered, expected)
+            self.assertEqual((accepted, findings), (True, []))
+            self.assertEqual(lines, exact_report_lines(altered["report"]))
+        self.core_controls("k2", ("audit-unreadable", "audit-no-github", "audit-new-problem",
+                                  "audit-bet2522-finding", "resolution-unconflicted-edit", "false-parent-lines"),
+                           owner="validate_audit_and_resolution")
+
+        def reject(altered, *needles):
+            accepted, findings, _ = check.audit_item_verdict(altered, expected)
+            self.assertFalse(accepted, findings)
+            self.named_findings(findings, *needles)
+
+        for state in ("missing", "empty", "unreadable", "malformed", "incomplete", "authentication", "network", "parse"):
+            with self.subTest(row="audit-unreadable", state=state):
+                altered = copy.deepcopy(facts)
+                if state == "incomplete":
+                    altered["completed"] = False
+                elif state in ("authentication", "network", "parse"):
+                    altered["operational_errors"].append("INERT %s read failure" % state)
+                else:
+                    altered["read_state"] = state
+                reject(altered, "audit-unreadable", state)
+        for label, data, digest in (("missing", None, pinned), ("empty", b"", pinned),
+                                    ("unreadable", b"\xff", sha256(b"\xff")),
+                                    ("malformed", b"{", sha256(b"{")), ("wrong-digest", raw, "0" * 64)):
+            with self.subTest(row="audit-unreadable", source=label):
+                with self.assertRaises(check.RecordError):
+                    check.audit_historical_entries(data, digest)
+        for state in ("argv", "skipped-reconciliation"):
+            with self.subTest(row="audit-no-github", state=state):
+                altered = copy.deepcopy(facts)
+                if state == "argv":
+                    altered["argv"].append("--no-github")
+                else:
+                    altered["github_reconciliation"] = "skipped"
+                reject(altered, "audit-no-github")
+        entries = expected["historical_entries"]
+        for entry in entries:
+            for state in ("missing-pair", "missing-problem", "missing-finding", "duplicate-problem",
+                          "duplicate-finding", "duplicate-equal-count", "duplicate-findings-equal-count",
+                          "subject", "published-identifier",
+                          "missing-sha-tail", "problem-text", "finding-text", "unmatched-pair"):
+                with self.subTest(row="audit-new-problem", branch=entry["branch"], state=state):
+                    altered = copy.deepcopy(facts)
+                    report = altered["report"]
+                    problem = entry["problem"]
+                    finding = next(f for f in report["findings"] if f == entry["finding"])
+                    if state in ("missing-pair", "missing-problem"):
+                        report["problems"].remove(problem)
+                    if state in ("missing-pair", "missing-finding"):
+                        report["findings"].remove(finding)
+                    elif state == "duplicate-problem":
+                        report["problems"].append(problem)
+                    elif state == "duplicate-finding":
+                        report["findings"].append(copy.deepcopy(finding))
+                    elif state == "duplicate-equal-count":
+                        other = next(p for p in report["problems"] if p != problem)
+                        report["problems"][report["problems"].index(other)] = problem
+                    elif state == "duplicate-findings-equal-count":
+                        other = next(f for f in report["findings"] if f["kind"] == "release-drift" and f != finding)
+                        report["findings"][report["findings"].index(other)] = copy.deepcopy(finding)
+                    elif state == "subject":
+                        finding["subject"]["bookmark"]["Remote"]["branch"] += "-changed"
+                    elif state in ("published-identifier", "missing-sha-tail", "problem-text"):
+                        if state == "published-identifier":
+                            changed = problem.replace(entry["published_identifier"], "0" * len(entry["published_identifier"]))
+                        elif state == "missing-sha-tail":
+                            missing = entry["missing_sha"]
+                            changed = problem.replace(missing, missing[:-1] + ("1" if missing[-1] == "0" else "0"))
+                        else:
+                            changed = problem + "."
+                        self.assertNotEqual(changed, problem)
+                        report["problems"][report["problems"].index(problem)] = changed
+                    elif state == "finding-text":
+                        finding["detail"] += "."
+                    elif state == "unmatched-pair":
+                        finding["detail"] = next(e["finding"]["detail"] for e in entries if e != entry)
+                    reject(altered, "audit-new-problem")
+        with self.subTest(row="audit-new-problem", state="extra-unclassified-problem"):
+            altered = copy.deepcopy(facts)
+            altered["report"]["problems"].append("INERT unexpected new audit problem")
+            reject(altered, "audit-new-problem")
+        protected = expected["protected"]
+        subjects = ([{"branch": branch} for branch in protected["branches"]] +
+                    [{"bookmark": {"Remote": {"branch": branch, "remote": "origin"}}}
+                     for branch in protected["branches"]] +
+                    [{"commit": commit} for commit in protected["commits"]] +
+                    [{"pull-request": pr} for pr in protected["pull_requests"]])
+        for kind in ("zombie-branch", "remote-drift"):
+            for subject in subjects:
+                with self.subTest(row="audit-bet2522-finding", kind=kind, subject=subject):
+                    altered = copy.deepcopy(facts)
+                    next(f for f in altered["report"]["findings"] if f["kind"] == kind)["subject"] = subject
+                    reject(altered, "audit-bet2522-finding")
+        for token in protected["branches"] + protected["commits"] + ["#999", "8.1.4"]:
+            for location in ("problem", "finding"):
+                with self.subTest(row="audit-bet2522-finding", token=token, location=location):
+                    altered = copy.deepcopy(facts)
+                    if location == "problem":
+                        altered["report"]["problems"].append("INERT protected problem: " + token)
+                    else:
+                        next(f for f in altered["report"]["findings"] if f["kind"] == "zombie-branch")[
+                            "detail"] += " INERT protected " + token
+                    reject(altered, "audit-bet2522-finding")
+        for kind in ("forbidden", "release-drift", "misplaced-ref", "broken-claim", "unadopted", "unknown-structural"):
+            with self.subTest(row="structural-or-forbidden-anywhere", kind=kind):
+                altered = copy.deepcopy(facts)
+                altered["report"]["findings"].append(
+                    {"kind": kind, "subject": {"branch": "unrelated/inert-foreign-branch"}, "detail": "INERT " + kind})
+                reject(altered, kind)
+        with self.subTest(row="optional-scan-absence-is-not-empty"):
+            self.assertTrue(all("forbidden" not in b for b in facts["report"]["branches"]))
+            altered = copy.deepcopy(facts)
+            altered["report"]["branches"][0]["forbidden"] = []
+            accepted, findings, lines = check.audit_item_verdict(altered, expected)
+            self.assertEqual((accepted, findings), (True, []))
+            self.assertEqual(lines, exact_report_lines(altered["report"]))
+            self.assertNotEqual(lines, exact_report_lines(facts["report"]))
+        with self.subTest(row="forbidden-hit-on-unrelated-branch"):
+            altered = copy.deepcopy(facts)
+            altered["report"]["branches"][-1]["forbidden"] = ["INERT forbidden hit"]
+            reject(altered, "forbidden")
 
     def test_cross_family_review_identity(self):
         self.core_rule("k2", "validate_cross_family_review",
@@ -1916,8 +2621,6 @@ class ReleaseCheckTests(unittest.TestCase):
         self.core_rule("k2", "validate_parent_carriage", ("port-not-carried", "optional-port-not-carried"))
 
     def test_no_restored_defect(self):
-        before = self.fixture_bytes("baseline-content/B/test-suite/misc/rocqchk-private-include/forge.ml")
-        self.assertIn(b"The library segment is re-marshaled after these edits", before)
         self.core_rule("k2", "validate_parent_carriage",
                          ("d2-comment-restored", "indmerge-present", "indmerge-interface-present"))
 
