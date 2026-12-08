@@ -1,0 +1,9 @@
+{
+  "capture": "X5",
+  "exit": 3,
+  "fixture_count": 1,
+  "last_line": "CARRIED 59383824a0b0 -> f89a66dc2071: the change since the R1 after commit edits comments in checker/checkLibrary.ml, test-suite/misc/rocqchk_cyclic.sh and test-suite/misc/rocqchk_lazyopaque.sh only",
+  "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x5-k1/record.json",
+  "standing_release_pass": false,
+  "subcommand": "k1"
+}

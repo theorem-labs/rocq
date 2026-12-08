@@ -425,6 +425,10 @@ let rec explain_exn = function
       hov 0 (anomaly_string () ++ str "uncaught exception Sys_error " ++ guill msg ++ report() )
   | UserError pps ->
       hov 1 (str "User error: " ++ pps)
+  | MarshalScan.Load_refused r ->
+      (* One [Pp.str], with no break hint: the whole refusal stays on the
+         line of the fatal prefix, where graders read it. *)
+      str ("User error: " ^ MarshalScan.refusal_text r)
   | Out_of_memory ->
       hov 0 (str "Out of memory")
   | Stack_overflow ->
@@ -534,8 +538,16 @@ let rec explain_exn = function
     NameRefusal.explain_bad_constant cst why
 
   | CheckWorkers.CheckError (job, e) ->
-    explain_exn e ++ fnl () ++
-    hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    (* A refusal's block holds the constant's name as the refusal holds a
+       piece of a file: through [CheckNames.text], and on one line, with no
+       break hint before it. *)
+    let doing = match job with
+      | CheckWorkers.Proof c when MarshalScan.is_load_refusal e ->
+        str ("while checking the opaque proof of " ^ CheckNames.text (Constant.to_string c) ^ ".")
+      | CheckWorkers.Proof _ | CheckWorkers.Table _ ->
+        hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    in
+    explain_exn e ++ fnl () ++ doing
 
   | CheckWorkers.WorkerFailed (pid, status, batch) ->
     let status = match status with
@@ -771,13 +783,20 @@ let run senv =
    context summary. The run goes on to exit 0, so the warning escapes the text
    of the exception, which can quote a name read from a library (checkNames.mli).
    The text is the one [explain_exn] returns: it prints the terms of a
-   [CantApplyBadType] type error itself, but nothing in the report raises one. *)
+   [CantApplyBadType] type error itself, but nothing in the report raises one.
+   A loader refusal ([MarshalScan.Load_refused], from a table of opaque proofs
+   the report reads after the libraries were interned, such as one whose
+   bytes changed since) is not a report that cannot be completed: it ends the
+   run as [fatal_exn] does, exit 1, as the same refusal does when the library
+   is interned. *)
 let print_statement_report env requests =
   try
     let own = own_libraries () in
     let library dp = List.exists (DirPath.equal dp) own in
     Check_closure.print ~library env CheckLibrary.indirect_accessor requests
-  with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
+  with
+  | e when MarshalScan.is_load_refusal e -> fatal_exn e
+  | e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
     Feedback.msg_warning
       (str "Statement report stopped: " ++
        str (String.escaped (Pp.string_of_ppcmds (explain_exn e))))

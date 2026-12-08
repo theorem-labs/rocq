@@ -1,0 +1,132 @@
+==========> TESTING misc/compare.sh <==========
+compare suite revision: f89a66dc2071a95fcac37358103271d32f099b9d
+compare rocqchk: /w/src/_build/install/default//bin/rocqchk
+The Rocq Proof Checker, version 9.2+rc2
+ok sha256
+  ok answer-universe-constraints/bad-admitted
+  ok answer-universe-constraints/bad-changed-statement
+  ok answer-universe-constraints/bad-drops-challenge-constraint
+  ok answer-universe-constraints/refuse-object-on-answer-universe-constraints
+  ok answer-universe-constraints/fail-config
+ok answer-universe-constraints
+  ok axioms/bad-admitted
+  ok axioms/bad-guard
+  ok axioms/bad-own-axiom
+  ok axioms/bad-rewrite-rule
+  ok axioms/bad-sealed-axiom
+  ok axioms/bad-uip
+  ok axioms/fail-config
+ok axioms
+  ok challenge-rewrite-rule/bad-own-symbol
+  ok challenge-rewrite-rule/fail-config
+ok challenge-rewrite-rule
+  ok challenge-symbol/bad-rule-on-challenge-symbol
+ok challenge-symbol
+  ok cut/bad-other-axiom
+ok cut
+  ok definitions/bad-body
+  ok definitions/bad-constructor
+  ok definitions/bad-deleted
+  ok definitions/bad-mono
+  ok definitions/bad-opaque
+  ok definitions/bad-proof-transparent
+ok definitions
+  ok equivalence/bad-field-type
+ok equivalence
+  ok flags-kind-only/refuse-exact-assumed-positive
+  ok flags-kind-only/refuse-exact-type-in-type
+  ok flags-kind-only/refuse-exact-unsafe-fixpoint
+  ok flags-kind-only/refuse-kind-only-assumed-positive
+  ok flags-kind-only/refuse-kind-only-type-in-type
+  ok flags-kind-only/refuse-kind-only-unchecked-eliminations
+  ok flags-kind-only/refuse-kind-only-unsafe-fixpoint
+  ok flags-kind-only/fail-config
+ok flags-kind-only
+  ok flags-uip/bad-own-seq
+  ok flags-uip/bad-own-seq/uip
+  ok flags-uip/bad-task-seq
+  ok flags-uip/bad-task-seq/uip
+ok flags-uip
+  ok forged-flag/bad-forged-flag
+  ok forged-flag/bad-own-object
+  ok forged-flag/refuse-exact-assumed-positive-task
+  ok forged-flag/fail-config
+ok forged-flag
+  ok forged-module-path/bad-forged-module
+  ok forged-module-path/bad-forged-nested
+ok forged-module-path
+  ok forged-names/bad-changed
+ok forged-names
+  ok forged-theorem/bad-forged-theorem
+ok forged-theorem
+ok honest-routes
+  ok honest/bad-changed-definition
+ok honest
+ok image-universes-glued
+ok image-universes
+  ok levels/bad-level-twice
+ok levels
+  ok open-definition/bad-defines-P
+ok open-definition
+  ok own-image/bad-forged
+  ok own-image/bad-forged/answer-universe-constraints
+ok own-image
+  ok own-universes/bad-drops-constraint
+  ok own-universes/bad-equates-own
+  ok own-universes/bad-equates-own-via-image
+ok own-universes
+  ok prechecked/refuse-bad-flag
+  ok prechecked/refuse-challenge-sha
+  ok prechecked/refuse-duplicate-key
+  ok prechecked/refuse-no-theorems
+  ok prechecked/refuse-nonstring-name
+  ok prechecked/refuse-prechecked-sha
+  ok prechecked/refuse-repeated-theorem
+  ok prechecked/refuse-trailing-bytes
+  ok prechecked/refuse-unknown-key
+  ok prechecked/refuse-unknown-theorem
+  ok prechecked/refuse-invalid-utf8
+ok prechecked
+  ok rewrite-rules-library/bad-rule-in-library
+  ok rewrite-rules-library/bad-rule-in-sealed-module
+  ok rewrite-rules-library/bad-rule-on-library-symbol
+ok rewrite-rules-library
+  ok rewrite-rules-symbol/bad-symbol-axiom
+ok rewrite-rules-symbol
+  ok sealed-given/bad-forged-module
+  ok sealed-given/bad-forged-sealed
+  ok sealed-given/bad-hidden-in-changed-file
+  ok sealed-given/bad-sealed-retyped
+ok sealed-given
+  ok shared-sealed-given/bad-cwd-library
+  ok shared-sealed-given/bad-shadow-root
+ok shared-sealed-given
+  ok shared-universes/bad-shadow-root
+  ok shared-universes/bad-vendor-root
+ok shared-universes
+  ok statement/bad-constraint
+  ok statement/bad-hypothesis
+  ok statement/bad-missing
+  ok statement/bad-other-statement
+  ok statement/bad-section-variable
+  ok statement/bad-shared-constraint
+ok statement
+ok undecided-chain
+ok undecided-swapped
+  ok undecided/bad-already-image
+  ok undecided/bad-already-mapped
+  ok undecided/bad-stuck
+  ok undecided/bad-type-missing
+ok undecided
+ok vos
+ok digest
+ok sibling
+  ok norec/norec
+  ok norec/positional
+ok norec
+skip forgeries (no /mnt/durable/sami/eval-driven-development/round4/verified-grading/wrong-answers-e2e/trees)
+compare.sh: 122 ok, 7 skipped, 129 held
+0m0.000000s 0m0.000000s
+0m25.090000s 0m13.340000s
+==========> SUCCESS <==========
+    misc/compare.sh ... Ok

@@ -1,0 +1,13 @@
+TEST SUCCEEDED: UT1 each accepted marshal code, against Marshal.from_channel
+TEST SUCCEEDED: UT2 each refused item and disallowed tag, each length bound at its limit
+TEST SUCCEEDED: UT3 header and framing checks 1-9, in order
+TEST SUCCEEDED: UT4 three-colour cycle detection
+TEST SUCCEEDED: UT5 a chain 1,000,000 deep
+TEST SUCCEEDED: UT6 differential oracle on Dep snapshots
+TEST SUCCEEDED: UT7 chunked binding digest and input window invariant
+TEST SUCCEEDED: UT8 forward blocks built by Analyze.instantiate
+TEST SUCCEEDED: UT9 32-bit runtime rules
+TEST SUCCEEDED: UT10 Analyze.parse_channel and parse_string with their stock signatures
+*** Ran 10 tests, with 10 successes and 0 failures ***
+==========> SUCCESS <==========
+    unit-tests/checker/marshalScan_test.ml ... Ok

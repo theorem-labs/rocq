@@ -1,0 +1,103 @@
+[intern /w/fixtures/runs/T2b-sr.scan-off/tree/UseSwap.vo ...
+ done]
+
+[intern /w/fixtures/runs/T2b-sr.scan-off/tree/Swap.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Prelude.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Sumbool.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Specif.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Datatypes.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Logic.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Ltac.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Notations.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Tauto.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Tactics.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Wf.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Peano.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Nat.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Number.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Hexadecimal.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Decimal.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Byte.vo ...
+ done]
+
+[intern /w/rel/inst/lib/coq/theories/Init/Equality.vo ...
+ done]
+
+
+Ordered list:
+  Corelib.Init.Ltac
+  Corelib.Init.Notations
+  Corelib.Init.Logic
+  Corelib.Init.Datatypes
+  Corelib.Init.Specif
+  Corelib.Init.Sumbool
+  Corelib.Init.Tauto
+  Corelib.Init.Tactics
+  Corelib.Init.Wf
+  Corelib.Init.Decimal
+  Corelib.Init.Hexadecimal
+  Corelib.Init.Number
+  Corelib.Init.Nat
+  Corelib.Init.Peano
+  Corelib.Init.Byte
+  Corelib.Init.Equality
+  Corelib.Init.Prelude
+  T.Swap
+  T.UseSwap
+  
+Admitting library: Corelib.Init.Ltac
+Admitting library: Corelib.Init.Notations
+Admitting library: Corelib.Init.Logic
+Admitting library: Corelib.Init.Datatypes
+Admitting library: Corelib.Init.Specif
+Admitting library: Corelib.Init.Sumbool
+Admitting library: Corelib.Init.Tauto
+Admitting library: Corelib.Init.Tactics
+Admitting library: Corelib.Init.Wf
+Admitting library: Corelib.Init.Decimal
+Admitting library: Corelib.Init.Hexadecimal
+Admitting library: Corelib.Init.Number
+Admitting library: Corelib.Init.Nat
+Admitting library: Corelib.Init.Peano
+Admitting library: Corelib.Init.Byte
+Admitting library: Corelib.Init.Equality
+Admitting library: Corelib.Init.Prelude
+Admitting library: T.Swap
+Checking library: T.UseSwap
+  checking module: T.UseSwap
+  checking cst:T.UseSwap.use
+Modules were successfully checked
+STATEMENT REPORT
+Fatal Error: User error: Corrupted file "/w/fixtures/runs/T2b-sr.scan-off/tree/Swap.vo": library T.Swap, segment opaques: its opaque proofs changed while it was being checked. Try to rebuild it.
