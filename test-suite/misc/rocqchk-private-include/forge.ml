@@ -29,7 +29,8 @@
    - kerpair <module'> <other>: give the first constant that its body names
      the user name of the first constant that the body of <module'>.<other>
      names, and keep its canonical name.
-   Every other byte of every segment stays as it is.
+   The library segment is re-marshaled after these edits; all other
+   segment payloads are copied byte for byte.
 
    It uses only the OCaml standard library: a forger is an untrusted file
    producer, not another path through the kernel API. The value layouts it
