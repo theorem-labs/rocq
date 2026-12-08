@@ -21,6 +21,9 @@ One wire format (paths below are relative to the bundle, never '..'):
     candidate/release scopes, optional_port is separately bound when included.
     k3's expected.I is an independently supplied promoted-image result binding,
     NOT a prerequisite measurement in a pre-publication command's input.
+    k2's expected.consumer_base and consumer_head are the reviewed consumer
+    execution binding's baseline and repair source pins, two distinct 40-hex
+    commits; a frozen roster's source_commit is census provenance, not a pin.
   records: {capture_id: {path: directory, kind: execution|reader|tool,
                          bindings: identity_input_file, output: selected_output_name}}
   files: {retained_relative_path: {bytes: integer, sha256: lower_hex}}
@@ -121,6 +124,11 @@ DELIVERY_ROWS = (
  ('3b680668-ef87-4b09-8b5f-ef922c2e7088','a482dba7-0674-479a-a80b-200a10326e37','0bbffb90-14df-4b6c-ac83-0c2d529d68bf','BET-2469'),
  ('be050065-bdfb-4cde-b5fe-a28b36145f41','3a65e93a-d86b-4306-9781-78a0ce900742','5f9720d5-8034-474f-90e3-56f4a2a36e3e','BET-2469'),
  ('162f53af-ac3b-4d10-ad1c-ea0fccaaef67','3158436d-a585-434b-9905-c8a195f40688','e75570ff-9eab-4cd4-92fb-58fcb38ad7ef','BET-2483'))
+# Plan v32 "Register delivery": the protected cells pinned at BET-783/spec v1240, keyed by stable row ID.
+DELIVERY_PINNED_CELLS = {
+ '3b680668-ef87-4b09-8b5f-ef922c2e7088':dict(Kind='other',Owner='BET-790',Fixed='\u2014'),
+ 'be050065-bdfb-4cde-b5fe-a28b36145f41':dict(Kind='other',Owner='BET-790',Fixed='\u2014'),
+ '162f53af-ac3b-4d10-ad1c-ea0fccaaef67':dict(Kind='grading',Owner='BET-790',Fixed='\u2014')}
 HARNESS_PATHS = tuple('test-suite/misc/' + p for p in (
  'rocqchk_admitted_summary.sh','rocqchk_alias_label.sh','rocqchk_name_library.sh',
  'rocqchk_name_parts.sh','rocqchk_names/lib.sh','rocqchk_private_include.sh',
@@ -168,7 +176,9 @@ PINS = {
  'consumer/proposed-cases-roster.json.gz':'c2987accd28eeab7b9ffdd830822bbab5e7fed7f6f49226f09df11df555efb16',
  'consumer/existing-controls-roster.json':'2d545f15ff9d5c34577d123d494c2911e779fa02669d9d1d92177e0baf9c5ce3',
  'consumer/execution-plan.json':'78a5a2464e20ed85453750daead8a29195285f86cf9cfff9f5bde99ab00b9569',
- 'audit/historical-object-gap-v1.json':AUDIT_SHA256}
+ 'audit/historical-object-gap-v1.json':AUDIT_SHA256,
+ # The public excerpt of the three selected rows of the REGISTER_SHA256 document (MANIFEST provenance).
+ 'register/spec-v1240-rows.md':'6a7bcca813d8f36c627fe370b2d9cca3f3ba17efcae17711c4e527695ab5a723'}
 
 
 class RecordError(Exception):
@@ -683,10 +693,10 @@ def support_script_findings(script, text):
     return [] if ok and '==========> FAILURE <==========' not in text else [script + ' missing SUCCESS or failed log']
 
 
-def consumer_log_findings(check_name, text):
+def consumer_log_findings(check_name, text, make_exit=0):
     if check_name not in CONSUMER_UNITS:
         return ['unknown consumer unit '+str(check_name)]
-    return native_unit_findings(check_name,text)
+    return native_unit_findings(check_name,text,make_exit)
 
 
 # The one identity-binding policy. Each purpose names exactly the identities
@@ -709,7 +719,7 @@ BINDING_CONTROLS = {'source_sha256':'wrong-source','tests_sha256':'wrong-tests',
 def _identity_type_ok(field, value):
     hex40 = lambda v: type(v) is str and re.fullmatch('[0-9a-f]{40}',v) is not None
     hex64 = lambda v: type(v) is str and re.fullmatch('[0-9a-f]{64}',v) is not None
-    if field in ('B','B_tree','H','C','C_tree','M','A'):
+    if field in ('B','B_tree','H','C','C_tree','M','A','consumer_base','consumer_head'):
         return hex40(value)
     if field=='C_parents':
         return type(value) is list and bool(value) and all(map(hex40,value)) and len(set(value))==len(value)
@@ -2005,16 +2015,47 @@ def delivery_snapshot(text, row_bindings):
     return result
 
 
-def delivery_row_findings(rows, protected_rows, include_optional):
+def _fix_primary(fix_cell):
+    """The first `Legion child dispatch://BET-<n>` primary of a register Fix cell, or None."""
+    match = re.search(r'Legion child dispatch://(BET-\d+)(?![A-Za-z0-9])',fix_cell)
+    return match[1] if match else None
+
+
+def delivery_protected_snapshot():
+    """The pure v1240 protected-field snapshot: {row_id: snapshot row}.
+
+    Derived from the pinned public excerpt of the REGISTER_SHA256 document's three
+    selected rows through delivery_snapshot and DELIVERY_ROWS. Each row must keep
+    its primary child and the exact Kind, Owner and Fixed cells that the plan pins
+    (DELIVERY_PINNED_CELLS by row ID, canonical one-space cell padding). A drifted cell
+    or a pin population different from the selected rows fails closed.
+    """
+    rows = delivery_snapshot(_frozen('register/spec-v1240-rows.md'),DELIVERY_ROWS)
+    if set(DELIVERY_PINNED_CELLS)!={row['row_id'] for row in rows}:
+        raise RecordError('register protected pin population')
+    for row in rows:
+        pinned = DELIVERY_PINNED_CELLS[row['row_id']]
+        if any(row['cells'][column]!=' '+value+' ' for column,value in pinned.items()):
+            raise RecordError('register protected snapshot differs from the plan pin '+row['row_id'])
+        if _fix_primary(row['cells']['Fix'])!=row['primary']:
+            raise RecordError('register protected snapshot primary '+row['row_id'])
+    return {row['row_id']:row for row in rows}
+
+
+DELIVERY_PROTECTED = _source_constant(delivery_protected_snapshot)
+
+
+def delivery_row_findings(rows, include_optional):
+    """Exact roster, markers and protected cells; protected values come from DELIVERY_PROTECTED only."""
     wanted = DELIVERY_ROWS if include_optional else DELIVERY_ROWS[:2]
     ids = [r['row_id'] for r in rows]
     findings = _inventory('delivery rows',ids,[r[0] for r in wanted])
-    protected = {r['row_id']:r for r in protected_rows}
     for row in rows:
         key = row['row_id']
-        if key not in protected:
+        before = DELIVERY_PROTECTED.get(key)
+        if before is None:
+            findings.append(str(key)+' has no pinned protected entry')
             continue
-        before = protected[key]
         for field in ('defect_cell_id','fix_cell_id','primary'):
             if row.get(field)!=before[field]:
                 findings.append(key+' '+field)
@@ -2024,8 +2065,7 @@ def delivery_row_findings(rows, protected_rows, include_optional):
                 findings.append(key+' '+column)
         if not re.search(re.escape(DELIVERY_MARKER)+r'(?![A-Za-z0-9])',cells.get('Fix','')):
             findings.append(key+' delivery marker missing in Fix')
-        primaries = re.findall(r'Legion child dispatch://(BET-\d+)(?![A-Za-z0-9])',cells.get('Fix',''))
-        if not primaries or primaries[0]!=before['primary']:
+        if _fix_primary(cells.get('Fix',''))!=before['primary']:
             findings.append(key+' primary missing')
     return findings
 
@@ -2090,7 +2130,7 @@ def validate_delivery_rows(facts, expected):
     data = facts.get('delivery',{})
     optional = expected['include_optional']
     rows = data.get('rows',[])
-    findings = delivery_row_findings(rows,data.get('protected_rows',[]),optional)
+    findings = delivery_row_findings(rows,optional)
     # Stable codes annotate the semantic failure, not a mutation marker.
     ids = [r['row_id'] for r in rows]
     wanted = [r[0] for r in (DELIVERY_ROWS if optional else DELIVERY_ROWS[:2])]
@@ -2102,14 +2142,13 @@ def validate_delivery_rows(facts, expected):
         findings.append('unexpected-row')
     for row in rows:
         key = row['row_id']
-        protected = next((r for r in data.get('protected_rows',[]) if r['row_id']==key),None)
-        if not protected:
-            continue
+        protected = DELIVERY_PROTECTED.get(key)
+        if protected is None:
+            continue  # delivery_row_findings names the row without a pinned protected entry.
         cells = row['cells']
         if not re.search(re.escape(DELIVERY_MARKER)+r'(?![A-Za-z0-9])',cells.get('Fix','')):
             findings += [case+'-'+key for case in ('remove-marker','plain-link','wrong-column','primary-substituted')]
-        primaries = re.findall(r'Legion child dispatch://(BET-\d+)(?![A-Za-z0-9])',cells.get('Fix',''))
-        if not primaries or primaries[0]!=protected['primary']:
+        if _fix_primary(cells.get('Fix',''))!=protected['primary']:
             findings += ['primary-removed-'+key,'primary-substituted-'+key]
         for field in ('Kind','Owner','Fixed'):
             if cells.get(field)!=protected['cells'][field]:
@@ -2676,6 +2715,11 @@ def capture_purposes(header):
     return assigned
 
 
+def _recorded_path(cwd, argument):
+    """A recorded argv path, made absolute under that record's cwd and normalized lexically."""
+    return os.path.normpath(os.path.join(cwd,argument))
+
+
 def _relative(root, name):
     if not isinstance(name,str) or not name or Path(name).is_absolute() or '..' in Path(name).parts:
         raise RecordError('malformed relative path '+repr(name))
@@ -2685,10 +2729,8 @@ def _relative(root, name):
     return path
 
 
-def _digest_file(path, spec):
-    if (not isinstance(spec,dict) or set(spec)!={'bytes','sha256'} or type(spec['bytes']) is not int or spec['bytes']<0 or
-        type(spec['sha256']) is not str or not re.fullmatch('[0-9a-f]{64}',spec['sha256'])):
-        raise RecordError('malformed file identity '+str(path))
+def _file_identity(path):
+    """{bytes, sha256} of one file, read in 1 MiB blocks: the one streaming hash owner."""
     digest=hashlib.sha256()
     size=0
     try:
@@ -2698,7 +2740,14 @@ def _digest_file(path, spec):
                 size+=len(block)
     except OSError as exc:
         raise RecordError(('missing ' if isinstance(exc,FileNotFoundError) else 'unreadable ')+str(path)) from exc
-    if size!=spec['bytes'] or digest.hexdigest()!=spec['sha256']:
+    return dict(bytes=size,sha256=digest.hexdigest())
+
+
+def _digest_file(path, spec):
+    if (not isinstance(spec,dict) or set(spec)!={'bytes','sha256'} or type(spec['bytes']) is not int or spec['bytes']<0 or
+        type(spec['sha256']) is not str or not re.fullmatch('[0-9a-f]{64}',spec['sha256'])):
+        raise RecordError('malformed file identity '+str(path))
+    if _file_identity(path)!=spec:
         raise RecordError('contradictory file identity '+str(path))
     return Path(path)
 
@@ -2935,7 +2984,7 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
                 for i,arg in enumerate(argv) if arg=='--input' or arg.startswith('--input=')]
         if inputs:
             argument=inputs[0]
-            original_path=os.path.normpath(str(Path(argument) if Path(argument).is_absolute() else Path(record['cwd'])/argument))
+            original_path=_recorded_path(record['cwd'],argument)
             if original_path not in capture.get('input_files',{}):
                 raise RecordError('missing writable publisher input '+original_path)
             target=capture['input_files'][original_path]
@@ -3128,10 +3177,7 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
 
 
 def _captured_input(capture, argument):
-    path=Path(argument)
-    if not path.is_absolute():
-        path=Path(capture['record']['cwd'])/path
-    original=os.path.normpath(str(path))
+    original=_recorded_path(capture['record']['cwd'],argument)
     if original not in capture.get('inputs',{}):
         raise RecordError('missing authenticated request input '+original)
     raw=capture['inputs'][original]
@@ -3443,6 +3489,37 @@ def collect_bundle(header, captures, blobs):
     return facts
 
 
+def _producer(argv):
+    """The one classification of a recorded command: 'make', 'compiler', 'checker' or None."""
+    executable=Path(argv[0]).name
+    if executable in ('make','gmake'):
+        return 'make'
+    if executable=='coqc' or (executable=='rocq' and len(argv)>1 and argv[1] in ('c','compile')):
+        return 'compiler'
+    if executable=='rocqchk':
+        return 'checker'
+    return None
+
+
+def _compiler_inputs(argv, filename):
+    """A compiler command's non-option arguments that name the source file filename."""
+    return [arg for arg in argv[1:] if not arg.startswith('-') and Path(arg).name==filename]
+
+
+def _invocation(key, records, producer):
+    """The record of a row's one invocation of producer in its actual execution map.
+
+    A row bound to one capture names that invocation itself. A row bound to several
+    must hold exactly one capture of that producer; any other mapping is ambiguous.
+    """
+    if len(records)==1:
+        return records[0]['record']
+    matches=[r['record'] for r in records if _producer(r['record']['argv'])==producer]
+    if len(matches)!=1:
+        raise RecordError('ambiguous %s invocation %s: %d of %d captures' % (producer,key,len(matches),len(records)))
+    return matches[0]
+
+
 def target_run_findings(key, captures):
     """Compiler/checker proof for a bound source target, not a Make exit-code mirror."""
     suite,case=key.split('/',1)
@@ -3456,8 +3533,8 @@ def target_run_findings(key, captures):
     for capture in captures:
         record=capture['record']
         argv=record['argv']
-        executable=Path(argv[0]).name
-        if executable in ('make','gmake'):
+        kind=_producer(argv)
+        if kind=='make':
             target=source+'.log'
             if target not in argv:
                 findings.append(key+' Make did not name '+target)
@@ -3492,21 +3569,21 @@ def target_run_findings(key, captures):
                         findings.append(key+' checker log lacks bound target/completion')
             if record['exit']!=0:
                 findings.append(key+' Make invocation failed '+str(record['exit']))
-        elif executable=='coqc' or (executable=='rocq' and len(argv)>1 and argv[1] in ('c','compile')):
-            inputs=[arg for arg in argv[1:] if not arg.startswith('-') and Path(arg).name==filename]
+        elif kind=='compiler':
+            inputs=_compiler_inputs(argv,filename)
             if len(inputs)!=1 or record['exit']!=0:
                 findings.append(key+' compiler command/target/exit mismatch')
             else:
                 compiled+=1
                 if suite=='FIXTURE' and _capture_value(capture,'case-id')!=key:
                     findings.append(key+' compiler source coordinate mismatch')
-        elif executable=='rocqchk':
+        elif kind=='checker':
             if library not in argv[1:] or record['exit']!=0:
                 findings.append(key+' checker command/target/exit mismatch')
             else:
                 checked+=1
         else:
-            findings.append(key+' unknown compiler/checker producer '+executable)
+            findings.append(key+' unknown compiler/checker producer '+Path(argv[0]).name)
     if compiled!=1:
         findings.append(key+' compiler member count %d, required 1' % compiled)
     if suite in ('BUG','GUARD') and checked!=1:
@@ -3514,22 +3591,183 @@ def target_run_findings(key, captures):
     return findings
 
 
-def _raw_row(key, records):
+# B's honest private-include controls, test-suite/misc/rocqchk_private_include.sh:140.
+PRIVATE_INCLUDE_HONEST = ('Ctl','Lib','Stay','Univ','Opq','OpqC','KP','Bound')
+
+
+def honest_include_findings(key, module, captures, text, expected):
+    """One honest private-include control from its own process records.
+
+    B (rocqchk_private_include.sh:140-147) runs `rocq c -R $d PI $d/<M>.v`, then
+    `rocqchk -o -bytecode-compiler yes -R $d PI -norec PI.<M>`; it prints nothing on
+    success and a refusal sentence on failure. The row needs exactly one such compile
+    and one such check, each with exit 0. Both invocations must uniquely map -R <d> PI
+    to the compiler source's parent. Relative paths are made absolute under each
+    record's cwd, then normalized lexically; the validator must not follow local
+    symlinks for paths from another machine. Any other record, malformed/ambiguous
+    mapping or refusal sentence is a finding. Unknown expectations are refused.
+    """
+    if module not in PRIVATE_INCLUDE_HONEST or not _same(expected,{'exit':0,'fixture_compiles':True,'occurrences':1}):
+        raise RecordError('unknown native support expectation '+key)
+    findings,compiled,checked=[],0,0
+    compiled_dirs,checked_dirs=[],[]
+
+    def recorded_path(record, value, role, label):
+        cwd=record.get('cwd')
+        if type(cwd) is not str or not cwd or '\0' in cwd or not os.path.isabs(cwd):
+            findings.append(key+' malformed honest '+role+' recorded cwd')
+            return None
+        if type(value) is not str or not value or '\0' in value:
+            findings.append(key+' malformed honest '+role+' '+label)
+            return None
+        return _recorded_path(cwd,value)
+
+    def pi_directory(record, role):
+        argv=record['argv']
+        mappings=[]
+        for index,arg in enumerate(argv):
+            if arg not in ('-R','-Q'):
+                continue
+            if index+2>=len(argv):
+                findings.append(key+' malformed honest '+role+' PI mapping')
+                return None
+            directory,logical=argv[index+1:index+3]
+            if any(type(value) is not str or not value or '\0' in value or value.startswith('-')
+                   for value in (directory,logical)):
+                findings.append(key+' malformed honest '+role+' PI mapping')
+                return None
+            if logical=='PI':
+                mappings.append((arg,directory))
+        if not mappings:
+            findings.append(key+' missing honest '+role+' PI mapping')
+            return None
+        if len(mappings)!=1:
+            findings.append(key+' ambiguous honest '+role+' PI mapping')
+            return None
+        if mappings[0][0]!='-R':
+            findings.append(key+' honest '+role+' PI mapping uses -Q, not -R')
+            return None
+        return recorded_path(record,mappings[0][1],role,'PI mapping')
+
+    for capture in captures:
+        record=capture['record']
+        argv=record['argv']
+        kind=_producer(argv)
+        if kind=='compiler' and Path(argv[0]).name=='rocq' and argv[1]=='c':
+            inputs=_compiler_inputs(argv,module+'.v')
+            directory=pi_directory(record,'compile')
+            if len(inputs)==1 and record['exit']==0:
+                compiled+=1
+                if directory is not None:
+                    source=recorded_path(record,inputs[0],'compile','source path')
+                    if source is not None and os.path.dirname(source)!=directory:
+                        findings.append(key+' source/PI mapping mismatch')
+                    compiled_dirs.append(directory)
+            else:
+                findings.append(key+' honest compile target/exit mismatch')
+        elif kind=='checker':
+            pairs=list(zip(argv[1:],argv[2:]))
+            directory=pi_directory(record,'check')
+            if ('-o' in argv[1:] and ('-bytecode-compiler','yes') in pairs and ('-norec','PI.'+module) in pairs and
+                    record['exit']==0):
+                checked+=1
+                if directory is not None:
+                    checked_dirs.append(directory)
+            else:
+                findings.append(key+' honest check target/exit mismatch')
+        else:
+            findings.append(key+' unexpected honest-control record '+Path(argv[0]).name)
+    if len(compiled_dirs)==len(checked_dirs)==1 and compiled_dirs[0]!=checked_dirs[0]:
+        findings.append(key+' compile/check directory mismatch')
+    if compiled!=1:
+        findings.append(key+' honest compile count %d, required 1' % compiled)
+    if checked!=1:
+        findings.append(key+' honest check count %d, required 1' % checked)
+    for sentence in ('rocq c refused the honest '+module+'.v','rocqchk refused the honest '+module+'.vo'):
+        if sentence in text:
+            findings.append(key+' '+sentence)
+    return findings
+
+
+def name_library_probe_findings(key, probe, captures, text, expected):
+    """One both_vm refuse probe of rocqchk_name_library.sh from its native log lines.
+
+    B's probe (misc/rocqchk_names/lib.sh:84-121) prints `--- <id>: rocqchk <args> ;
+    exit <rc> ---`, rocqchk's cat -v output, `--- end <id> ---`, then `RESULT <id>:
+    <verdict> (exit <rc>, raw line: <yes|no>, expected text: <yes|no>, report
+    start/end/stopped: ...)`. The -vmon probe adds -bytecode-compiler yes; -vmoff does
+    not. The fixed message must occur in the block, and the one RESULT must be
+    PASS-REFUSED with no raw line, the expected text and the block's refusal exit.
+    A rocqchk record of the row must have that exit. An unknown expectation is refused.
+    """
+    if (type(expected) is not dict or set(expected)!={'result','exit','forged_raw_ib_line','message','occurrences'} or
+            expected['result']!='PASS-REFUSED' or expected['exit']!='nonzero' or
+            expected['forged_raw_ib_line'] is not False or type(expected['message']) is not str or
+            not expected['message'] or not _same(expected['occurrences'],1) or not probe.endswith(('-vmoff','-vmon'))):
+        raise RecordError('unknown native support expectation '+key)
+    findings=[]
+    lines=text.splitlines()
+    headers=[(i,m) for i,line in enumerate(lines)
+             if (m:=re.fullmatch('--- '+re.escape(probe)+r': rocqchk (.*) ; exit (-?\d+) ---',line))]
+    ends=[i for i,line in enumerate(lines) if line=='--- end '+probe+' ---']
+    rc=None
+    if len(headers)!=1 or len(ends)!=1 or ends[0]<headers[0][0]:
+        findings.append(key+' probe header/end count or order')
+    else:
+        (start,header),end=headers[0],ends[0]
+        rc=int(header[2])
+        tokens=header[1].split(' ')
+        if (('-bytecode-compiler','yes') in zip(tokens,tokens[1:]))!=probe.endswith('-vmon'):
+            findings.append(key+' probe vm_compute arguments')
+        if expected['message'] not in '\n'.join(lines[start+1:end]):
+            findings.append(key+' probe expected message missing')
+        if rc<=0 or rc in (124,126,127):
+            findings.append(key+' probe exit %d is not a refusal' % rc)
+    results=[line for line in lines if line.startswith('RESULT '+probe+':')]
+    result=(re.fullmatch('RESULT '+re.escape(probe)+r': (\S+) \(exit (-?\d+), raw line: (yes|no), '
+                         r'expected text: (yes|no), report start/end/stopped: [^()]*\)',results[0])
+            if len(results)==1 else None)
+    if result is None:
+        findings.append(key+' probe RESULT count/form')
+    elif (result[1],result[3],result[4])!=('PASS-REFUSED','no','yes') or rc is None or int(result[2])!=rc:
+        findings.append('%s probe RESULT %s exit %s raw line %s expected text %s' % ((key,)+result.groups()))
+    for capture in captures:
+        if _producer(capture['record']['argv'])=='checker' and capture['record']['exit']!=rc:
+            findings.append('%s rocqchk record exit %d differs from probe exit %s' % (key,capture['record']['exit'],rc))
+    return findings
+
+
+def _raw_row(key, records, compare_cache=None):
+    """One regression row's (passed, reason) from its actual captures.
+
+    compare_cache, owned by one collection, holds each distinct comparison text's
+    held-key Counter and compare_verdict, so the collection computes the held-key
+    Counter and verdict once per distinct text for its 532 CMP rows.
+    """
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
     if suite=='CY' or suite=='DIFF':
         matches = [r for r in parse_cyclic_log(text) if r[0]==case]
         return len(matches)==1 and matches[0][1]=='ok', 'cyclic assertion '+case
     if suite=='UNIT':
+        make_exit = _invocation(key,records,'make')['exit']
         if case.startswith('UT'):
             matches = [r for r in parse_unit_log(text) if r[0]==case]
-            return (len(matches)==1 and matches[0][1]=='succeeded' and
-                    not native_unit_findings('marshalScan_test',text)), 'unit assertion '+case
-        unit,name = case.split('/',1)
-        successes = [l for l in text.splitlines() if l=='TEST SUCCEEDED: '+name]
-        return len(successes)==1 and not consumer_log_findings(unit,text), 'unit assertion '+case
+            findings = native_unit_findings('marshalScan_test',text,make_exit)
+            passed = len(matches)==1 and matches[0][1]=='succeeded'
+        else:
+            unit,name = case.split('/',1)
+            successes = [l for l in text.splitlines() if l=='TEST SUCCEEDED: '+name]
+            findings = consumer_log_findings(unit,text,make_exit)
+            passed = len(successes)==1
+        reason = 'unit assertion '+case
+        return passed and not findings, (reason+': '+'; '.join(findings)) if findings else reason
     if suite=='CMP':
-        return compare_run_keys(text).count(case)==1 and compare_verdict(text)[0], 'compare held assertion '+case
+        cache = {} if compare_cache is None else compare_cache
+        if text not in cache:
+            cache[text] = (collections.Counter(compare_run_keys(text)),compare_verdict(text)[0])
+        held,accepted = cache[text]
+        return held[case]==1 and accepted, 'compare held assertion '+case
     if suite=='GRADE':
         parsed = parse_forge_rows(text)
         return case in parsed and not forge_row_findings(case,parsed[case]), 'forge four assertions '+case
@@ -3556,7 +3794,13 @@ def _raw_row(key, records):
         expected = row['expected']
         if script=='rocqchk_name_parts':
             return len(re.findall(r'^RESULT '+re.escape(case_id)+r' ok$',text,re.M))==1, 'native support RESULT '+case
-        process = records[0]['record']
+        if script=='rocqchk_private_include' and case_id.startswith('honest/'):
+            findings = honest_include_findings(key,case_id.removeprefix('honest/'),records,text,expected)
+            return not findings, '; '.join(findings) if findings else 'honest control '+case
+        if script=='rocqchk_name_library':
+            findings = name_library_probe_findings(key,case_id,records,text,expected)
+            return not findings, '; '.join(findings) if findings else 'name library probe '+case
+        process = _invocation(key,records,'checker')
         want = expected.get('outcome')
         if want is not None:
             accepted = process['exit']==0 if want=='accept' else process['exit'] not in (0,124,126,127) and process['exit']>0
@@ -3574,6 +3818,34 @@ def _raw_row(key, records):
     raise RecordError('unknown R1 suite '+suite)
 
 
+def behavior_execution(key, capture):
+    """One behavior row from its one actual capture: (setup stage or None, passed, reason).
+
+    A process or parsed outcome exit of 126 or 127 (not executable, command not
+    found) is a setup stage in the regression branch's shape, never a behavior
+    observation. Timeouts (124) and signals stay behavior observations.
+    """
+    if _capture_value(capture,'case-id')!=key:
+        raise RecordError('binding actual behavior case '+key)
+    name = key.removeprefix('BEHAVIOR/')
+    if name in manifest('behavior-cyclic'):
+        population = 'S1-S15'
+    else:
+        coordinate = next(r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==name)
+        group,selection = coordinate['group'],coordinate['selection']
+        population = group
+        if group=='o':
+            population = ('o-object' if selection in ('corrupt-checked','corrupt-dep','corrupt-admitted','truncated','digest-checked')
+                          else 'o-schema' if selection in ('illtyped','wrongtype-checked') else 'o-honest')
+    outcome = _capture_value(capture,'outcome')
+    missing = [code for code in (capture['record']['exit'],outcome['exit']) if code in (126,127)]
+    if missing:
+        reason = 'missing tool exit %d' % missing[0]
+        return dict(name='execution '+key,status='setup',reason=reason),False,'not run: '+reason
+    status,reason = behavior_verdict(population,outcome)
+    return None,status=='pass',reason
+
+
 def collect_execution_profile(header, captures, role):
     """Collect one actual role, without borrowing another role's identities or rows."""
     required = r1_required(role)
@@ -3584,7 +3856,7 @@ def collect_execution_profile(header, captures, role):
     stages = [dict(name=name,status='ok' if captures[identifier]['record']['exit']==0 else 'setup',
                    reason=_text(captures[identifier]['stderr'],name).strip())
               for name,identifier in header['stages'][role].items()]
-    rows,behavior_captures = [],set()
+    rows,behavior_captures,compare_cache = [],set(),{}
     for row in required:
         ids = mapping[row['key']]
         records = [captures[identifier] for identifier in ids]
@@ -3592,24 +3864,13 @@ def collect_execution_profile(header, captures, role):
             if len(ids)!=1 or ids[0] in behavior_captures:
                 raise RecordError('duplicate/multiple behavior execution '+row['key'])
             behavior_captures.add(ids[0])
-            if _capture_value(records[0],'case-id')!=row['key']:
-                raise RecordError('binding actual behavior case '+row['key'])
-            key = row['key'].removeprefix('BEHAVIOR/')
-            if key in manifest('behavior-cyclic'):
-                population = 'S1-S15'
-            else:
-                coordinate = next(r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==key)
-                group,selection = coordinate['group'],coordinate['selection']
-                population = group
-                if group=='o':
-                    population = ('o-object' if selection in ('corrupt-checked','corrupt-dep','corrupt-admitted','truncated','digest-checked')
-                                  else 'o-schema' if selection in ('illtyped','wrongtype-checked') else 'o-honest')
-            status,reason = behavior_verdict(population,_capture_value(records[0],'outcome'))
-            passed = status=='pass'
+            stage,passed,reason = behavior_execution(row['key'],records[0])
+            if stage is not None:
+                stages.append(stage)
         else:
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
-            passed,reason = _raw_row(row['key'],records)
+            passed,reason = _raw_row(row['key'],records,compare_cache)
         rows.append(dict(row,status='ok' if passed else 'fail',reason='' if passed else reason))
     first = captures[next(iter(mapping.values()))[0]]
     return dict(role=role,bindings=copy.deepcopy(first['bindings']),stages=stages,rows=rows)
@@ -3722,12 +3983,20 @@ def _bundle_expected(header):
         existing = _source_json('consumer/existing-controls-roster.json')
         groups = _source_json('consumer/execution-plan.json')['groups']
         runtime = expected.get('consumer_runtime',{})
+        # The reviewed consumer execution binding pins both sources; the roster's source_commit is census only.
+        for key in ('consumer_base','consumer_head'):
+            if key not in expected:
+                raise RecordError('missing independently expected '+key)
+            if not _identity_type_ok(key,expected[key]):
+                raise RecordError('malformed independently expected '+key)
+        if expected['consumer_base']==expected['consumer_head']:
+            raise RecordError('binding consumer_base equals consumer_head')
         expected['consumer']={}
         for stage in ('baseline','repair'):
             if stage not in runtime:
                 raise RecordError('missing independently expected consumer runtime '+stage)
             bindings = runtime[stage]
-            consumer_sha = existing['source_commit'] if stage=='baseline' else expected['consumer_head']
+            consumer_sha = expected['consumer_base' if stage=='baseline' else 'consumer_head']
             if bindings.get('consumer_sha')!=consumer_sha:
                 raise RecordError('binding consumer source '+stage)
             binary_names = {'C':('lean-reader','rocq-twin'),'real-beta':('bet-grade',),
@@ -3860,7 +4129,61 @@ def authenticate_native_roots(header, captures, blobs, facts, expected):
             raise RecordError('native delivery '+'; '.join(problems))
 
 
+def _identity_index(rows, field, label):
+    """{identity: row} built in one pass; a repeated identity is refused, never matched first."""
+    index = {}
+    for row in rows:
+        if row[field] in index:
+            raise RecordError('duplicate '+label+' '+str(row[field]))
+        index[row[field]] = row
+    return index
+
+
+def authenticate_consumer_group(group, collected, native, collection_lines, normalized_rows, cases):
+    """Join one group's parsed native/normalized rows using its duplicate-preserving collection Counter.
+
+    Called after raw authentication; native is the JUnit parser's rows, normalized_rows
+    is the stage's duplicate-checked case_id index. No observation expectation is made
+    here: cases selects the properties that must equal the independently checked rows.
+    """
+    junit_rows = {}
+    for row in native:
+        if row['collected_id'] in junit_rows:
+            raise RecordError('duplicate JUnit identity '+group)
+        junit_rows[row['collected_id']] = row
+    matched = {}
+    for key,binding in collected.items():
+        if binding['group']!=group:
+            continue
+        if '?' in key and binding['nodeid']==key:
+            raise RecordError('unresolved non-printable parameter descriptor '+key)
+        if collection_lines[binding['nodeid']]!=1:
+            raise RecordError('missing collected pytest ID '+key)
+        row = junit_rows.get(binding['junit_id'])
+        if row is None:
+            raise RecordError('missing JUnit execution '+key)
+        normalized = normalized_rows.get(key)
+        if normalized is None:
+            raise RecordError('missing normalized consumer row '+key)
+        if row['status']!=normalized['status']:
+            raise RecordError('contradictory JUnit status '+key)
+        if key in cases and not _same(row['scanner_observed'],normalized.get('scanner_observed')):
+            raise RecordError('contradictory scanner_observed '+key)
+        matched[key]=True
+    if len(native)!=len(matched):
+        raise RecordError('unexpected JUnit executions '+group)
+    return matched
+
+
 def authenticate_consumer(header, captures, facts, expected):
+    """Bind every collected consumer descriptor to its native JUnit row and normalized row.
+
+    header.consumer_runs is {stage: {group: {execution, collection, junit}}}: the
+    pytest execution and collection capture IDs and the retained JUnit sidecar name.
+    expected.consumer_collected is {stage: {case key: {group, nodeid, junit_id}}}.
+    Each stage's normalized rows and each group's collection lines and JUnit rows
+    are indexed once; a repeated identity is refused, never matched first.
+    """
     runs = header.get('consumer_runs')
     collected = expected.get('consumer_collected')
     if not isinstance(runs,dict) or not isinstance(collected,dict):
@@ -3873,6 +4196,7 @@ def authenticate_consumer(header, captures, facts, expected):
         problems = _inventory('consumer collected descriptors',list(collected[stage]),keys)
         if problems:
             raise RecordError(problems[0])
+        normalized_rows = _identity_index(facts['consumer'][stage]['rows'],'case_id','normalized consumer row')
         for group in wanted['groups']:
             run = runs[stage][group]
             execution = captures[run['execution']]
@@ -3884,29 +4208,9 @@ def authenticate_consumer(header, captures, facts, expected):
             required_digests = [runtime['harness_sha256']]+list(runtime['binary_sha256_by_group'][group].values())
             if any(d not in execution['record']['inputs'].values() for d in required_digests):
                 raise RecordError('consumer actual harness/binary inputs '+stage+'/'+group)
-            ids = [r['collected_id'] for r in native]
-            if len(ids)!=len(set(ids)):
-                raise RecordError('duplicate JUnit identity '+group)
-            collection_text = _text(collection['stdout'],'consumer collection')
-            for key,binding in collected[stage].items():
-                if binding['group']!=group:
-                    continue
-                if '?' in key and binding['nodeid']==key:
-                    raise RecordError('unresolved non-printable parameter descriptor '+key)
-                if collection_text.splitlines().count(binding['nodeid'])!=1:
-                    raise RecordError('missing collected pytest ID '+key)
-                matches = [r for r in native if r['collected_id']==binding['junit_id']]
-                if len(matches)!=1:
-                    raise RecordError('missing JUnit execution '+key)
-                row = matches[0]
-                normalized = next(r for r in facts['consumer'][stage]['rows'] if r['case_id']==key)
-                if row['status']!=normalized['status']:
-                    raise RecordError('contradictory JUnit status '+key)
-                if key in wanted['cases'] and not _same(row['scanner_observed'],normalized.get('scanner_observed')):
-                    raise RecordError('contradictory scanner_observed '+key)
-                all_rows[key]=True
-            if len(native)!=sum(1 for b in collected[stage].values() if b['group']==group):
-                raise RecordError('unexpected JUnit executions '+group)
+            collection_lines = collections.Counter(_text(collection['stdout'],'consumer collection').splitlines())
+            all_rows.update(authenticate_consumer_group(group,collected[stage],native,collection_lines,
+                                                       normalized_rows,wanted['cases']))
         if set(all_rows)!=set(keys):
             raise RecordError('partial consumer execution '+stage)
 
@@ -4189,6 +4493,7 @@ def _plant_captured_facts(root, header, before, after):
 
 
 def _refresh_copy(root, header, bundle):
+    """Rebind the private copy's record and file identities, hashing each retained file in streams."""
     for descriptor in header['records'].values():
         directory = _relative(root,descriptor['path'])
         path = directory/'record.json'
@@ -4197,16 +4502,16 @@ def _refresh_copy(root, header, bundle):
         record = _json(_bytes(path))
         for original in record['inputs']:
             relative = header['input_paths'][original]
-            record['inputs'][original]=sha256(_bytes(_relative(root,relative)))
+            record['inputs'][original]=_file_identity(_relative(root,relative))['sha256']
         record['inputs_after']=dict(record['inputs'])
         for name in record['files']:
             output = directory/name
-            record['files'][name]=dict(path=str(output),bytes=output.stat().st_size,sha256=sha256(_bytes(output)))
+            record['files'][name]=dict(path=str(output),**_file_identity(output))
         _save_json(path,record)
     for name in header['files']:
         path = _relative(root,name)
         if path.is_file():
-            header['files'][name]=dict(bytes=path.stat().st_size,sha256=sha256(_bytes(path)))
+            header['files'][name]=_file_identity(path)
     _save_json(bundle,header)
 
 
