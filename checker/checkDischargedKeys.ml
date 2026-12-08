@@ -32,6 +32,11 @@ exception Fallback
    test-only trace of [CheckDischarged.check] names it. *)
 exception Leaf_clash
 
+(* Raised by [find_keys] on a native cast in its [roots]: the check falls
+   back as on [Fallback]; the test-only trace of [CheckDischarged.check]
+   names it. *)
+exception Native_cast
+
 (* A key: a section constant applied to variables of the named block, given
    by their Rels at depth 0 ([head]). Two occurrences have the same
    key when their constants have the same user name, by which the
@@ -235,10 +240,12 @@ let holds_key key_of memo =
     | () -> false
     | exception Found -> true
 
-(* [cast_gate ~spend holds roots]: falls back when a VM or native cast in
-   [roots] can reach a key ([holds]), with the VM or the native compiler on
-   (native conversion runs the VM when the native compiler is off,
-   [Nativeconv.native_conv_gen]). Typing a cast runs the compiled
+(* [cast_gate ~spend holds roots]: falls back when a compiled cast (a VM or
+   native cast) in [roots] can reach a key ([holds]). Its one caller,
+   [find_keys], calls it only with the VM on, after it has fallen back on
+   every native cast of [roots] ([Native_cast]), so of the compiled casts
+   it meets VM casts only, and the [NATIVEcast] of its cast pattern never
+   matches. Typing a compiled cast runs the compiled
    conversion on the type inferred for its term and on its type
    ([Typeops.check_cast]). That keeps a constant with no code, as [c'], as
    an atom ([Vmsymtable.slot_for_getglobal]), and a match on the atom is
@@ -685,7 +692,7 @@ type to_read =
    It binds nothing, and the stock check runs, on any of these:
    - a [Var] in a term that it reads: a cooked term holds none, and a
      variable of the named block could capture it
-     ([CheckDischarged.prepare]). This one and the next two are for the
+     ([CheckDischarged.prepare]). This one and the next three are for the
      verdict;
    - a constant of [roots] with section hypotheses, or an inductive with
      some: typing one checks them against the named context, which is
@@ -693,9 +700,17 @@ type to_read =
    - a constant that names the module path of the keys' constants
      ([in_key_path]) in a term that it reads but [roots], which the leaf
      gate reads: it raises [Leaf_clash] (checkDischarged.ml says why);
-   - with the VM or the native compiler on, a VM or native cast in [roots]
-     that can reach a key ([cast_gate]), which is for speed, as are the
-     next three; [cast_gate] runs once the chain gate has passed;
+   - a native cast in [roots], on which the scan of [roots] raises
+     [Native_cast], before the chain gate. In the body under the named
+     block, the stock check closes the cast's two types over a rel context
+     that holds the named block, and the try's does not, so the stock check
+     can compare them by CONV where the try compares them by CUMUL
+     ([CheckDischarged.prepare] says more); one in the statement falls
+     back too, though the verdict does not need it there
+     ([CheckDischarged.prepare] says why);
+   - with the VM on, a VM cast in [roots] that can reach a key
+     ([cast_gate]), which is for speed, as are the next three; [cast_gate]
+     runs once the chain gate has passed;
    - no candidate whose value holds keys at least twice, the chain gate
      ([chain_gate]), decided once [roots] are scanned, before any key is
      bound (checkDischarged.ml says why);
@@ -717,10 +732,7 @@ type to_read =
    which conversion reads from a constant ([irr_flex]). *)
 let find_keys ks ~in_key_path env ctx roots =
   let { sec; values; key_of; holds; _ } = ks in
-  let compiled =
-    let flags = typing_flags env in
-    flags.enable_VM || flags.enable_native_compiler
-  in
+  let compiled = (typing_flags env).enable_VM in
   let infos = CstTbl.create 64 in
   let info cst = match CstTbl.find_opt infos cst with
     | Some s -> s
@@ -792,7 +804,8 @@ let find_keys ks ~in_key_path env ctx roots =
           if root then incr root_nodes else spend ();
           if not (canonical c) then raise Fallback;
           let () = match kind c with
-            | Cast (_, (VMcast | NATIVEcast), _) -> if root && compiled then compiled_casts := true
+            | Cast (_, NATIVEcast, _) when root -> raise Native_cast
+            | Cast (_, VMcast, _) -> if root && compiled then compiled_casts := true
             | _ -> ()
           in
           match key_of k c with

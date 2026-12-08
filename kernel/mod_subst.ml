@@ -501,7 +501,13 @@ let rec map_kn f f' c =
           let bl' = Array.Smart.map func bl in
             if (bl == bl'&& tl == tl') then c
             else mkCoFix (ln,(lna,tl',bl'))
-      | _ -> c
+      | Array (u,t,def,ty) ->
+          let t' = Array.Smart.map func t in
+          let def' = func def in
+          let ty' = func ty in
+            if (def'==def && t==t' && ty==ty') then c
+            else mkArray (u,t',def',ty')
+      | (Rel _ | Meta _ | Var _ | Sort _ | Int _ | Float _ | String _) -> c
 
 let subst_mps_flat subst c =
   let subst_pcon_term subst (con,u) =
@@ -710,7 +716,7 @@ let update_delta_resolver resolver1 resolver2 =
   in
   let kn_apply_rslv kkey hint1 rslv =
     let hint = match hint1 with
-      | Equiv kequ -> solve_delta_kn resolver2 kequ
+      | Equiv kequ -> Equiv (kn_of_delta resolver2 kequ)
       | Inline (_,Some _) -> hint1
       | Inline (_,None) ->
         (try Deltamap.find_kn kkey resolver2 with Not_found -> hint1)
