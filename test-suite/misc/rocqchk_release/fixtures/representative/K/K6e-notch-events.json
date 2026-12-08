@@ -1,0 +1,42 @@
+{
+  "repo": "rocq",
+  "entries": [
+    {
+      "ts": "2026-12-08T00:13:26.377238592Z",
+      "owner": "01a206c0-2bc4-71f7-8018-ac35be242a81",
+      "subject": "bet-1269/member/crafted-vo-fixes",
+      "kind": "event",
+      "text": "claimed: Rebuild the crafted-vo fixes on the frozen 9.2 base as final release 8.1.2 lines, for release 8.1.3; no existing ref moves",
+      "claim_change": "claimed",
+      "claim_change_why": "Rebuild the crafted-vo fixes on the frozen 9.2 base as final release 8.1.2 lines, for release 8.1.3; no existing ref moves"
+    },
+    {
+      "ts": "2026-12-08T00:13:31.425771792Z",
+      "owner": "01a206c0-2bc4-71f7-8018-ac35be242a81",
+      "subject": "bet-1269/member/crafted-vo-fixes",
+      "kind": "event",
+      "text": "claim released",
+      "claim_change": "released",
+      "claim_change_why": "knives start could not open the workspace: command `jj` failed (exit status: 255): Created Git worktree for the new workspace.\nCreated workspace in \"../knives-ws/bet-1269-member-crafted-vo-fixes\"\nInternal error: Failed to check out commit 620dd93902f59eb91b0ba9592c06730e5d9f63a3\nCaused by:\n1: Internal backend error\n2: Object 488b7dd2768e800ec26d3f00922003660a943c35 of type file not found"
+    },
+    {
+      "ts": "2026-12-08T00:15:24.364677179Z",
+      "owner": "01a206c0-2bc4-71f7-8018-ac35be242a81",
+      "subject": "bet-1269/member/crafted-vo-fixes",
+      "kind": "event",
+      "text": "claimed: Rebuild the crafted-vo fixes on the frozen 9.2 base as final release 8.1.2 lines, for release 8.1.3; no existing ref moves (adopted existing workspace)",
+      "claim_change": "claimed",
+      "claim_change_why": "Rebuild the crafted-vo fixes on the frozen 9.2 base as final release 8.1.2 lines, for release 8.1.3; no existing ref moves"
+    },
+    {
+      "ts": "2026-12-08T01:48:30.072710608Z",
+      "owner": "01a206c0-2bc4-71f7-8018-ac35be242a81",
+      "subject": "bet-1269/member/crafted-vo-fixes",
+      "kind": "event",
+      "text": "claim released",
+      "anchor": "aef865c8cfd84c53d3ae6f5998a9d083ff8f027e",
+      "claim_change": "released"
+    }
+  ],
+  "matched": 4
+}

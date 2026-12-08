@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/before-exit-0.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 278,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-0/argv.json",
+      "sha256": "daf5e4f735ca0b7925806a9a6bf18c58c71ff4b8246e17b52445f31de067628f"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-0/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-0/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1092,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-0/stdout.txt",
+      "sha256": "f6e148a16c0319cb56a8c2070607f208dde3c8ebb634a90af86251b8bdb881aa"
+    }
+  },
+  "finished": "2026-12-08T11:54:53.062163+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/before-exit-0.md": "e464cdc59f41bcec23c35441cf0981074d58ed2de1cd8ecbc8fc0aa92296a877"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/before-exit-0.md": "e464cdc59f41bcec23c35441cf0981074d58ed2de1cd8ecbc8fc0aa92296a877"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:52.878532+00:00"
+}

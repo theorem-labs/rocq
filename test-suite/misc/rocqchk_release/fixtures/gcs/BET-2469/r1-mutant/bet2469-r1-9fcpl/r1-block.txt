@@ -1,0 +1,154 @@
+cases required: 151
+ok S1-sum-rec
+ok S2-sum-depval
+ok S3-sum-dep
+ok S3b-sum-admit
+ok S4-sum-chal
+ok S5-lib-rec-c4
+ok S5-lib-rec-c2
+ok S6-lib-depval-c4
+ok S6-lib-depval-c2
+ok S7-lib-dep-c4
+ok S7-lib-dep-c2
+ok S7b-lib-admit-c4
+ok S7b-lib-admit-c2
+ok S8b-lib-chaldep-c4
+ok S8-lib-chal-c4
+ok S8-lib-chal-c2
+FAIL S9-opaq-rec-j1-o (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S9-opaq-rec-j1-sr (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S9-opaq-rec-j1-cmp (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+ok S10-opaq-rec-j2
+FAIL S11-opaq-depval-j1 (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+ok S11-opaq-depval-j2
+ok S12-opaq-dep-j1-sr
+ok S12-opaq-dep-j1-cmp
+ok S12-opaq-dep-j1-o
+ok S13-opaq-dep-j2-sr
+ok S13-opaq-dep-j2-cmp
+ok S13-opaq-dep-j2-o
+ok S14-opaq-chal-j1
+ok S15-opaq-chal-j2
+ok S15-opaq-chal-j4
+ok S16-vm
+ok B1-parsed
+ok B2-hashed-rec
+ok B3-hashed-dep
+ok B4-chal-unused
+ok M1-len-past-rec
+ok M1-len-zero-rec
+ok M1-len-neg-rec
+ok M1-len-past-dep
+ok M1-len-zero-dep
+ok M1-len-neg-dep
+ok M1b-digest-dep
+ok M1b-nodigest-dep
+ok M2-empty-rec
+ok M2-empty-dep
+ok M2-short1-dep
+ok M2-short7-dep
+ok M2-short19-dep
+ok M2-short-rec
+ok M2-magic-rec
+ok M2-magic-dep
+ok M2-datalen-dep
+ok M2-past-dep
+ok M2-nobj-rec
+ok M2-nobj-dep
+ok M2-nobj1-dep
+ok M2-arity32-rec
+ok M2-arity32-dep
+ok M2-arity64-rec
+ok M2-arity64-dep
+ok M2-str-rec
+ok M2-str-dep
+ok M2-code-rec
+ok M2-code-dep
+ok M2-chal-frame-j2
+ok M2-chal-schema-j2
+ok M2b-whsize1-dep-j1
+ok M2b-whsize1-dep-j2
+ok M2b-whsize-huge-dep-j1
+ok M2b-whsize-huge-dep-j2
+ok M3-ref0-rec
+ok M3-ref0-dep
+ok M3-refbig-rec
+ok M3-refbig-dep
+ok M3-noobj-dep
+ok M4-schema-rec
+ok M4-schema-dep
+ok M5-deep-rec
+ok M5-deep-dep
+ok M6-self-rec
+ok M6-self-dep
+ok M7-two-rec
+ok M7-two-dep
+ok M8-schema-cycle-rec
+ok U1-tag-246
+ok U1-tag-247
+ok U1-tag-248s1
+ok U1-tag-248s2
+ok U1-tag-249
+ok U1-tag-250s2
+ok U1-tag-251
+ok U1-tag-252
+ok U1-tag-253
+ok U1-tag-254
+ok U1-tag-255
+ok U1-fwd-int
+ok U1-fwd-block
+ok U1-fwd-double
+ok U1-fwd-fwd-double
+ok U1-tag-limit
+ok U1-fwd0
+ok U2-codeptr
+ok U2-infix
+ok U3-custom-_i
+ok U3-custom-_j
+ok U3-custom-_n
+ok U3-custom-_j-old
+ok U3-custom-_bigarr02
+ok U3-custom-_zz
+ok U4-wsize-below
+ok U4-wsize-major
+ok U4-wsize-max
+ok U4-nobj-below
+ok U4-wsize-zero
+ok U4-datalen-above
+ok U5-dblarr8-big
+ok U5-dblarr8-little
+ok U5-dblarr32-big
+ok U5-dblarr32-little
+ok U5-dblarr64-big
+ok U5-dblarr64-little
+ok T1a-swap
+ok T1b-captured
+ok T2a-worker
+ok T2b-sr
+ok T2b-cmp
+ok T2a-io-dir
+ok T2b-io-dir-sr
+ok T2b-io-dir-cmp
+ok T2b-io-open-sr
+ok T2b-io-short-cmp
+ok C6-N
+ok C6-2N
+ok C6-4N
+ok C6-linear
+FAIL UT-scanner (path W1, W2, W6, W8, W10): the unit test did not succeed
+ok DIFF-corpus
+ok H1-lazyopaque
+ok H1-compare
+ok H1-forge
+ok H1-statement
+ok H1-parallel
+ok H1-votour
+ok H1-loader
+FAIL H2-corpus-j1 (path W9): not run under mutant=mu-w1-opaques
+FAIL H2-corpus-j16 (path W9): not run under mutant=mu-w1-opaques
+FAIL STD-rss-p-j1 (path W9): not run under mutant=mu-w1-opaques
+FAIL STD-rss-p-j16 (path W9): not run under mutant=mu-w1-opaques
+FAIL STD-rss-h2-j1 (path W9): not run under mutant=mu-w1-opaques
+FAIL STD-rss-h2-j16 (path W9): not run under mutant=mu-w1-opaques
+R4 map: W1 -> S1-sum-rec, S2-sum-depval, S5-lib-rec-c4, S5-lib-rec-c2, S6-lib-depval-c4, S6-lib-depval-c2, S9-opaq-rec-j1-o, S9-opaq-rec-j1-sr, S9-opaq-rec-j1-cmp, S11-opaq-depval-j1, M2-code-rec, M3-ref0-rec, M3-ref0-dep, M3-refbig-rec, M3-refbig-dep, M3-noobj-dep, M6-self-rec, M6-self-dep, M7-two-rec, M7-two-dep, M8-schema-cycle-rec, UT-scanner; W2 -> S3-sum-dep, S3b-sum-admit, S4-sum-chal, S7-lib-dep-c4, S7-lib-dep-c2, S7b-lib-admit-c4, S7b-lib-admit-c2, S8b-lib-chaldep-c4, S8-lib-chal-c4, S8-lib-chal-c2, S12-opaq-dep-j1-sr, S12-opaq-dep-j1-cmp, S12-opaq-dep-j1-o, S14-opaq-chal-j1, M3-ref0-rec, M3-ref0-dep, M3-refbig-rec, M3-refbig-dep, M3-noobj-dep, M6-self-rec, M6-self-dep, M7-two-rec, M7-two-dep, UT-scanner, DIFF-corpus; W3 -> S10-opaq-rec-j2, S11-opaq-depval-j2, S13-opaq-dep-j2-sr, S13-opaq-dep-j2-cmp, S13-opaq-dep-j2-o, S15-opaq-chal-j2, S15-opaq-chal-j4, B2-hashed-rec, B3-hashed-dep, B4-chal-unused, M1-len-past-rec, M1-len-zero-rec, M1-len-neg-rec, M1-len-past-dep, M1-len-zero-dep, M1-len-neg-dep, M2-chal-frame-j2, M2-chal-schema-j2, U1-tag-246, U1-tag-247, U1-tag-248s1, U1-tag-248s2, U1-tag-249, U1-tag-250s2, U1-tag-251, U1-tag-252, U1-tag-253, U1-tag-254, U1-tag-255, U1-fwd-int, U1-fwd-block, U1-fwd-double, U1-fwd-fwd-double, U2-codeptr, U2-infix, U3-custom-_i, U3-custom-_j, U3-custom-_n, U3-custom-_j-old, U3-custom-_bigarr02, U3-custom-_zz, U4-wsize-below, U4-wsize-major, U4-wsize-max, U4-nobj-below, U4-wsize-zero, U4-datalen-above, U5-dblarr8-big, U5-dblarr8-little, U5-dblarr32-big, U5-dblarr32-little, U5-dblarr64-big, U5-dblarr64-little; W4 -> B2-hashed-rec, B3-hashed-dep, T1a-swap, T1b-captured, T2a-io-dir, T2b-io-dir-sr, T2b-io-dir-cmp, T2b-io-open-sr, T2b-io-short-cmp; W5 -> S12-opaq-dep-j1-sr, S12-opaq-dep-j1-cmp, S12-opaq-dep-j1-o, S13-opaq-dep-j2-sr, S13-opaq-dep-j2-cmp, S13-opaq-dep-j2-o, T2a-worker, T2b-sr, T2b-cmp, T2a-io-dir, T2b-io-dir-sr, T2b-io-dir-cmp, T2b-io-open-sr, T2b-io-short-cmp; W6 -> M2-datalen-dep, M2-past-dep, M2-nobj-rec, M2-nobj-dep, M2-nobj1-dep, M2-arity32-rec, M2-arity32-dep, M2-arity64-rec, M2-arity64-dep, M2-str-rec, M2-str-dep, M2b-whsize1-dep-j1, M2b-whsize1-dep-j2, M2b-whsize-huge-dep-j1, M2b-whsize-huge-dep-j2, UT-scanner; W7 -> B1-parsed, M2-empty-rec, M2-empty-dep, M2-short1-dep, M2-short7-dep, M2-short19-dep, M2-short-rec, M2-magic-rec, M2-magic-dep, M2-code-dep; W8 -> M5-deep-rec, M5-deep-dep, C6-N, C6-2N, C6-4N, C6-linear, UT-scanner; W9 -> S16-vm, M1-len-past-rec, M1-len-zero-rec, M1-len-neg-rec, M1-len-past-dep, M1-len-zero-dep, M1-len-neg-dep, M1b-digest-dep, M1b-nodigest-dep, M4-schema-rec, M4-schema-dep, C6-N, C6-2N, C6-4N, C6-linear, H1-lazyopaque, H1-compare, H1-forge, H1-statement, H1-parallel, H1-votour, H1-loader, H2-corpus-j1, H2-corpus-j16, STD-rss-p-j1, STD-rss-p-j16, STD-rss-h2-j1, STD-rss-h2-j16; W10 -> U1-tag-246, U1-tag-247, U1-tag-248s1, U1-tag-248s2, U1-tag-249, U1-tag-250s2, U1-tag-251, U1-tag-252, U1-tag-253, U1-tag-254, U1-tag-255, U1-fwd-int, U1-fwd-block, U1-fwd-double, U1-fwd-fwd-double, U1-tag-limit, U1-fwd0, U2-codeptr, U2-infix, U3-custom-_i, U3-custom-_j, U3-custom-_n, U3-custom-_j-old, U3-custom-_bigarr02, U3-custom-_zz, U4-wsize-below, U4-wsize-major, U4-wsize-max, U4-nobj-below, U4-wsize-zero, U4-datalen-above, U5-dblarr8-big, U5-dblarr8-little, U5-dblarr32-big, U5-dblarr32-little, U5-dblarr64-big, U5-dblarr64-little, UT-scanner
+cases passed: 140

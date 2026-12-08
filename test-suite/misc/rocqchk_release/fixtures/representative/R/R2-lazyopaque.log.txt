@@ -1,0 +1,15 @@
+==========> TESTING misc/rocqchk_lazyopaque.sh <==========
+misc/rocqchk_lazyopaque.sh: line 605: 30205 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30222 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30254 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30284 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30317 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30377 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30395 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30430 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30466 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+misc/rocqchk_lazyopaque.sh: line 605: 30484 Segmentation fault      (core dumped) "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1
+0m0.000000s 0m0.000000s
+1m13.560000s 0m22.750000s
+==========> SUCCESS <==========
+    misc/rocqchk_lazyopaque.sh ... Ok

@@ -7,11 +7,11 @@ foo : nat
 Axioms:
 foo : nat
 Axioms:
-M.bar : nat
+foo : nat
 Axioms:
-M.bar : nat
+foo : nat
 Axioms:
-P.bar : nat
+foo : nat
 Axioms:
 foo : nat
 Axioms:

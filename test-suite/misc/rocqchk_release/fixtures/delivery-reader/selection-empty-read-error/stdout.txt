@@ -1,0 +1,1 @@
+READ ERROR delivery children file /legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/delivery.txt is empty

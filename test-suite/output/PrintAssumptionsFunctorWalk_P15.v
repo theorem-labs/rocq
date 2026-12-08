@@ -1,0 +1,50 @@
+Module Type FT. Parameter p : nat. End FT.
+Module Type ST. Parameter q : nat. End ST.
+Module Type FSIG (X : FT). Parameter q : nat. End FSIG.
+Module Z : FT. Axiom z : nat. Definition p := z. End Z.
+Module FTh (X : FT) : ST. Axiom a : nat. Definition q := a + X.p. End FTh.
+Module Apply (X : FSIG) (Y : FT) := X Y.
+Module A0 := Apply FTh.
+Module A1 := Apply A0.
+Module A2 := Apply A1.
+Module A3 := Apply A2.
+Module A4 := Apply A3.
+Module A5 := Apply A4.
+Module A6 := Apply A5.
+Module A7 := Apply A6.
+Module A8 := Apply A7.
+Module A9 := Apply A8.
+Module A10 := Apply A9.
+Module A11 := Apply A10.
+Module A12 := Apply A11.
+Module A13 := Apply A12.
+Module A14 := Apply A13.
+Module A15 := Apply A14.
+Module A16 := Apply A15.
+Module A17 := Apply A16.
+Module A18 := Apply A17.
+Module A19 := Apply A18.
+Module A20 := Apply A19.
+Module A21 := Apply A20.
+Module A22 := Apply A21.
+Module A23 := Apply A22.
+Module A24 := Apply A23.
+Module A25 := Apply A24.
+Module A26 := Apply A25.
+Module A27 := Apply A26.
+Module A28 := Apply A27.
+Module A29 := Apply A28.
+Module A30 := Apply A29.
+Module A31 := Apply A30.
+Module A32 := Apply A31.
+Module A33 := Apply A32.
+Module A34 := Apply A33.
+Module A35 := Apply A34.
+Module A36 := Apply A35.
+Module A37 := Apply A36.
+Module A38 := Apply A37.
+Module A39 := Apply A38.
+Module A40 := Apply A39.
+Module R := Apply A40 Z.
+Definition f := R.q.
+Print Assumptions f.

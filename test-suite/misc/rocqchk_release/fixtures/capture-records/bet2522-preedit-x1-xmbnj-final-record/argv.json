@@ -1,0 +1,10 @@
+[
+  "kubectl",
+  "-n",
+  "builds-bet",
+  "get",
+  "job",
+  "bet2522-preedit-x1-xmbnj",
+  "-o",
+  "json"
+]

@@ -1,0 +1,15 @@
+{
+  "repo": "rocq",
+  "revision": "bf896c0e2b7efaa637ca690a006e4d0d971202e9 @ bf896c0e2b7e",
+  "checks": [
+    {
+      "target": "release/9.2/2026-12-08-speed-8.1.4",
+      "commit": "a21277fb70e55ae59fa6df524377bce8befcedb1",
+      "role": "live-release",
+      "verdict": "carried-exact",
+      "evidence": "bf896c0e2b7efaa637ca690a006e4d0d971202e9"
+    }
+  ],
+  "notes": [],
+  "problems": []
+}
