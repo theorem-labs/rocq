@@ -1,0 +1,269 @@
+script	id	kind
+rocqchk_name_parts	G1 fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G1-verdict fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G2 fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G2-empty fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G3 fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G3-error fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G3-j2 fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G4 fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G4-anomaly-first fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G4b fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G4b-stray fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G5-anomaly fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-user fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-corrupted fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-failure fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-related fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-error-nospace fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-type-nospace fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-name fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-last fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5-worker fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G5-worker-killed fixed j2	fixed-log policy assertion
+rocqchk_name_parts	G5b-absent fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5b-binary fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G5b-exit0 fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G6 fixed j1	fixed-log policy assertion
+rocqchk_name_parts	G6-progress fixed j2	fixed-log policy assertion
+rocqchk_name_parts	A1-const grader j1	checker target assertion
+rocqchk_name_parts	A1-const grader j2	checker target assertion
+rocqchk_name_parts	A1-ind grader j1	checker target assertion
+rocqchk_name_parts	A1-ind grader j2	checker target assertion
+rocqchk_name_parts	A1-construct grader j1	checker target assertion
+rocqchk_name_parts	A1-construct grader j2	checker target assertion
+rocqchk_name_parts	A1-proj grader j1	checker target assertion
+rocqchk_name_parts	A1-proj grader j2	checker target assertion
+rocqchk_name_parts	A2-type grader j1	checker target assertion
+rocqchk_name_parts	A2-type grader j2	checker target assertion
+rocqchk_name_parts	A2-body grader j1	checker target assertion
+rocqchk_name_parts	A2-body grader j2	checker target assertion
+rocqchk_name_parts	A2-opaque grader j1	checker target assertion
+rocqchk_name_parts	A2-opaque grader j2	checker target assertion
+rocqchk_name_parts	A2-ind grader j1	checker target assertion
+rocqchk_name_parts	A2-ind grader j2	checker target assertion
+rocqchk_name_parts	A2-modtype grader j1	checker target assertion
+rocqchk_name_parts	A2-modtype grader j2	checker target assertion
+rocqchk_name_parts	A2-fbody grader j1	checker target assertion
+rocqchk_name_parts	A2-fbody grader j2	checker target assertion
+rocqchk_name_parts	A2-fparam grader j1	checker target assertion
+rocqchk_name_parts	A2-fparam grader j2	checker target assertion
+rocqchk_name_parts	A2-sealed grader j1	checker target assertion
+rocqchk_name_parts	A2-sealed grader j2	checker target assertion
+rocqchk_name_parts	A2-opaque-ind grader j1	checker target assertion
+rocqchk_name_parts	A2-opaque-ind grader j2	checker target assertion
+rocqchk_name_parts	A2-opaque-construct grader j1	checker target assertion
+rocqchk_name_parts	A2-opaque-construct grader j2	checker target assertion
+rocqchk_name_parts	A3-type grader j1	checker target assertion
+rocqchk_name_parts	A3-type grader j2	checker target assertion
+rocqchk_name_parts	A3-type default j1	checker target assertion
+rocqchk_name_parts	A3-type default j2	checker target assertion
+rocqchk_name_parts	A3-body grader j1	checker target assertion
+rocqchk_name_parts	A3-body grader j2	checker target assertion
+rocqchk_name_parts	A3-body default j1	checker target assertion
+rocqchk_name_parts	A3-body default j2	checker target assertion
+rocqchk_name_parts	A3-opaque grader j1	checker target assertion
+rocqchk_name_parts	A3-opaque grader j2	checker target assertion
+rocqchk_name_parts	A3-opaque default j1	checker target assertion
+rocqchk_name_parts	A3-opaque default j2	checker target assertion
+rocqchk_name_parts	A3-ind grader j1	checker target assertion
+rocqchk_name_parts	A3-ind grader j2	checker target assertion
+rocqchk_name_parts	A3-ind default j1	checker target assertion
+rocqchk_name_parts	A3-ind default j2	checker target assertion
+rocqchk_name_parts	A3-modtype grader j1	checker target assertion
+rocqchk_name_parts	A3-modtype grader j2	checker target assertion
+rocqchk_name_parts	A3-modtype default j1	checker target assertion
+rocqchk_name_parts	A3-modtype default j2	checker target assertion
+rocqchk_name_parts	A3-fbody grader j1	checker target assertion
+rocqchk_name_parts	A3-fbody grader j2	checker target assertion
+rocqchk_name_parts	A3-fbody default j1	checker target assertion
+rocqchk_name_parts	A3-fbody default j2	checker target assertion
+rocqchk_name_parts	A3-fparam grader j1	checker target assertion
+rocqchk_name_parts	A3-fparam grader j2	checker target assertion
+rocqchk_name_parts	A3-fparam default j1	checker target assertion
+rocqchk_name_parts	A3-fparam default j2	checker target assertion
+rocqchk_name_parts	A3-sealed grader j1	checker target assertion
+rocqchk_name_parts	A3-sealed grader j2	checker target assertion
+rocqchk_name_parts	A3-sealed default j1	checker target assertion
+rocqchk_name_parts	A3-sealed default j2	checker target assertion
+rocqchk_name_parts	A3-opaque-ind grader j1	checker target assertion
+rocqchk_name_parts	A3-opaque-ind grader j2	checker target assertion
+rocqchk_name_parts	A3-opaque-ind default j1	checker target assertion
+rocqchk_name_parts	A3-opaque-ind default j2	checker target assertion
+rocqchk_name_parts	A3-opaque-construct grader j1	checker target assertion
+rocqchk_name_parts	A3-opaque-construct grader j2	checker target assertion
+rocqchk_name_parts	A3-opaque-construct default j1	checker target assertion
+rocqchk_name_parts	A3-opaque-construct default j2	checker target assertion
+rocqchk_name_parts	A3i-opaque grader j1	checker target assertion
+rocqchk_name_parts	A3i-opaque grader j2	checker target assertion
+rocqchk_name_parts	A3s-include grader j1	checker target assertion
+rocqchk_name_parts	A3s-include grader j2	checker target assertion
+rocqchk_name_parts	A3s-functor grader j1	checker target assertion
+rocqchk_name_parts	A3s-functor grader j2	checker target assertion
+rocqchk_name_parts	A3s-touched-include grader j1	checker target assertion
+rocqchk_name_parts	A3s-touched-include grader j2	checker target assertion
+rocqchk_name_parts	A3s-touched-functor grader j1	checker target assertion
+rocqchk_name_parts	A3s-touched-functor grader j2	checker target assertion
+rocqchk_name_parts	A3s-touched-include-src grader j1	checker target assertion
+rocqchk_name_parts	A3s-touched-include-src grader j2	checker target assertion
+rocqchk_name_parts	A3s-touched-include-src default j1	checker target assertion
+rocqchk_name_parts	A3s-touched-include-src default j2	checker target assertion
+rocqchk_name_parts	A3s-touched-functor-src grader j1	checker target assertion
+rocqchk_name_parts	A3s-touched-functor-src grader j2	checker target assertion
+rocqchk_name_parts	A3s-touched-functor-src default j1	checker target assertion
+rocqchk_name_parts	A3s-touched-functor-src default j2	checker target assertion
+rocqchk_name_parts	A3f-good grader j1	checker target assertion
+rocqchk_name_parts	A3f-good grader j2	checker target assertion
+rocqchk_name_parts	A3f-good default j1	checker target assertion
+rocqchk_name_parts	A3f-good default j2	checker target assertion
+rocqchk_name_parts	A3f-before grader j1	checker target assertion
+rocqchk_name_parts	A3f-before grader j2	checker target assertion
+rocqchk_name_parts	A3f-before default j1	checker target assertion
+rocqchk_name_parts	A3f-before default j2	checker target assertion
+rocqchk_name_parts	A3f-after grader j1	checker target assertion
+rocqchk_name_parts	A3f-after grader j2	checker target assertion
+rocqchk_name_parts	A3f-after default j1	checker target assertion
+rocqchk_name_parts	A3f-after default j2	checker target assertion
+rocqchk_name_parts	A4-otherdecl grader j1	checker target assertion
+rocqchk_name_parts	A4-otherdecl grader j2	checker target assertion
+rocqchk_name_parts	A5-case-before grader j1	checker target assertion
+rocqchk_name_parts	A5-case-before grader j2	checker target assertion
+rocqchk_name_parts	A5-case-after grader j1	checker target assertion
+rocqchk_name_parts	A5-case-after grader j2	checker target assertion
+rocqchk_name_parts	A5-proj-before grader j1	checker target assertion
+rocqchk_name_parts	A5-proj-before grader j2	checker target assertion
+rocqchk_name_parts	A5-proj-after grader j1	checker target assertion
+rocqchk_name_parts	A5-proj-after grader j2	checker target assertion
+rocqchk_name_parts	A5-proj-other-record-before grader j1	checker target assertion
+rocqchk_name_parts	A5-proj-other-record-before grader j2	checker target assertion
+rocqchk_name_parts	A5-proj-other-record-after grader j1	checker target assertion
+rocqchk_name_parts	A5-proj-other-record-after grader j2	checker target assertion
+rocqchk_name_parts	A6-recarg-other grader j1	checker target assertion
+rocqchk_name_parts	A6-recarg-other grader j2	checker target assertion
+rocqchk_name_parts	A6-recarg-own grader j1	checker target assertion
+rocqchk_name_parts	A6-recarg-own grader j2	checker target assertion
+rocqchk_name_parts	A6-recarg-client grader j1	checker target assertion
+rocqchk_name_parts	A6-recarg-client grader j2	checker target assertion
+rocqchk_name_parts	A6-recarg-include grader j1	checker target assertion
+rocqchk_name_parts	A6-recarg-include grader j2	checker target assertion
+rocqchk_name_parts	A6-recarg-include-fix grader j1	checker target assertion
+rocqchk_name_parts	A6-recarg-include-fix grader j2	checker target assertion
+rocqchk_name_parts	A6-recprim grader j1	checker target assertion
+rocqchk_name_parts	A6-recprim grader j2	checker target assertion
+rocqchk_name_parts	A6-proj-name grader j1	checker target assertion
+rocqchk_name_parts	A6-proj-name grader j2	checker target assertion
+rocqchk_name_parts	A6-proj-label grader j1	checker target assertion
+rocqchk_name_parts	A6-proj-label grader j2	checker target assertion
+rocqchk_name_parts	A6-register-own grader j1	checker target assertion
+rocqchk_name_parts	A6-register-own grader j2	checker target assertion
+rocqchk_name_parts	A6-register-other grader j1	checker target assertion
+rocqchk_name_parts	A6-register-other grader j2	checker target assertion
+rocqchk_name_parts	A6-rules-symbol grader j1	checker target assertion
+rocqchk_name_parts	A6-rules-symbol grader j2	checker target assertion
+rocqchk_name_parts	A6-rules-head grader j1	checker target assertion
+rocqchk_name_parts	A6-rules-head grader j2	checker target assertion
+rocqchk_name_parts	A6-rules-rhs grader j1	checker target assertion
+rocqchk_name_parts	A6-rules-rhs grader j2	checker target assertion
+rocqchk_name_parts	A6-block-nf-lc grader j1	checker target assertion
+rocqchk_name_parts	A6-block-nf-lc grader j2	checker target assertion
+rocqchk_name_parts	A6-block-user-lc grader j1	checker target assertion
+rocqchk_name_parts	A6-block-user-lc grader j2	checker target assertion
+rocqchk_name_parts	A6-block-arity-ctxt grader j1	checker target assertion
+rocqchk_name_parts	A6-block-arity-ctxt grader j2	checker target assertion
+rocqchk_name_parts	A6-block-user-arity grader j1	checker target assertion
+rocqchk_name_parts	A6-block-user-arity grader j2	checker target assertion
+rocqchk_name_parts	A6-block-params grader j1	checker target assertion
+rocqchk_name_parts	A6-block-params grader j2	checker target assertion
+rocqchk_name_parts	A6-block-record-tys grader j1	checker target assertion
+rocqchk_name_parts	A6-block-record-tys grader j2	checker target assertion
+rocqchk_name_parts	A6-block-boom grader j1	checker target assertion
+rocqchk_name_parts	A6-block-boom grader j2	checker target assertion
+rocqchk_name_parts	A7-const grader j1	checker target assertion
+rocqchk_name_parts	A7-const grader j2	checker target assertion
+rocqchk_name_parts	A7-ind grader j1	checker target assertion
+rocqchk_name_parts	A7-ind grader j2	checker target assertion
+rocqchk_name_parts	A7-construct grader j1	checker target assertion
+rocqchk_name_parts	A7-construct grader j2	checker target assertion
+rocqchk_name_parts	A7-case grader j1	checker target assertion
+rocqchk_name_parts	A7-case grader j2	checker target assertion
+rocqchk_name_parts	A7-transparent grader j1	checker target assertion
+rocqchk_name_parts	A7-transparent grader j2	checker target assertion
+rocqchk_name_parts	A7-alias-canonical grader j1	checker target assertion
+rocqchk_name_parts	A7-alias-canonical grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-norecord grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-norecord grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-npars grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-npars grader j2	checker target assertion
+rocqchk_name_parts	A7-ind-last grader j1	checker target assertion
+rocqchk_name_parts	A7-ind-last grader j2	checker target assertion
+rocqchk_name_parts	A7-ind-n grader j1	checker target assertion
+rocqchk_name_parts	A7-ind-n grader j2	checker target assertion
+rocqchk_name_parts	A7-ind-n1 grader j1	checker target assertion
+rocqchk_name_parts	A7-ind-n1 grader j2	checker target assertion
+rocqchk_name_parts	A7-ind-neg grader j1	checker target assertion
+rocqchk_name_parts	A7-ind-neg grader j2	checker target assertion
+rocqchk_name_parts	A7-cons-k grader j1	checker target assertion
+rocqchk_name_parts	A7-cons-k grader j2	checker target assertion
+rocqchk_name_parts	A7-cons-k1 grader j1	checker target assertion
+rocqchk_name_parts	A7-cons-k1 grader j2	checker target assertion
+rocqchk_name_parts	A7-cons-0 grader j1	checker target assertion
+rocqchk_name_parts	A7-cons-0 grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-m1 grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-m1 grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-m grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-m grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-neg grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-neg grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-array grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-array grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-array-record grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-array-record grader j2	checker target assertion
+rocqchk_name_parts	A7-proj-relabel grader j1	checker target assertion
+rocqchk_name_parts	A7-proj-relabel grader j2	checker target assertion
+rocqchk_name_parts	A7-hash-user grader j1	checker target assertion
+rocqchk_name_parts	A7-hash-user grader j2	checker target assertion
+rocqchk_name_parts	A7-hash-can grader j1	checker target assertion
+rocqchk_name_parts	A7-hash-can grader j2	checker target assertion
+rocqchk_name_parts	A8-compare grader j1	checker target assertion
+rocqchk_name_parts	A8-compare grader j2	checker target assertion
+rocqchk_name_parts	A9-gate grader j1	checker target assertion
+rocqchk_name_parts	A9-gate grader j2	checker target assertion
+rocqchk_name_parts	A9-gate default j1	checker target assertion
+rocqchk_name_parts	A9-gate default j2	checker target assertion
+rocqchk_name_parts	A9-chain grader j1	checker target assertion
+rocqchk_name_parts	A9-chain grader j2	checker target assertion
+rocqchk_name_parts	A9-chain default j1	checker target assertion
+rocqchk_name_parts	A9-chain default j2	checker target assertion
+rocqchk_private_include	target/ctl	checker target assertion
+rocqchk_private_include	target/native	checker target assertion
+rocqchk_private_include	target/stay	checker target assertion
+rocqchk_private_include	target/body	checker target assertion
+rocqchk_private_include	target/type	checker target assertion
+rocqchk_private_include	target/gone	checker target assertion
+rocqchk_private_include	target/guard	checker target assertion
+rocqchk_private_include	target/relev	checker target assertion
+rocqchk_private_include	target/univs	checker target assertion
+rocqchk_private_include	target/univs2	checker target assertion
+rocqchk_private_include	target/opaque	checker target assertion
+rocqchk_private_include	target/opqcopy	checker target assertion
+rocqchk_private_include	target/annot	checker target assertion
+rocqchk_private_include	target/kerpair	checker target assertion
+rocqchk_private_include	target/bound	checker target assertion
+rocqchk_private_include	target/boundbody	checker target assertion
+rocqchk_private_include	honest/Ctl	honest checker setup/control
+rocqchk_private_include	honest/Lib	honest checker setup/control
+rocqchk_private_include	honest/Stay	honest checker setup/control
+rocqchk_private_include	honest/Univ	honest checker setup/control
+rocqchk_private_include	honest/Opq	honest checker setup/control
+rocqchk_private_include	honest/OpqC	honest checker setup/control
+rocqchk_private_include	honest/KP	honest checker setup/control
+rocqchk_private_include	honest/Bound	honest checker setup/control
+rocqchk_alias_label	honest/grader	checker target assertion
+rocqchk_alias_label	honest/default	checker target assertion
+rocqchk_alias_label	forged/grader	checker target assertion
+rocqchk_alias_label	forged/default	checker target assertion
+rocqchk_name_library	c-admit-vmoff	checker target assertion
+rocqchk_name_library	c-admit-vmon	checker target assertion
+rocqchk_admitted_summary	admitted	checker target assertion
+rocqchk_admitted_summary	checked	checker target assertion
+rocqchk_admitted_summary	indices	checker target assertion

@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 281,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-absent/argv.json",
+      "sha256": "47a8540ca914140cba20c8a9e810a9fa927a80c5a55c01eef34009367c818959"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 993,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-absent/stdout.txt",
+      "sha256": "68f6eb77516f86ca67eaba66240383ad7092b5fbb5b946493601cfb1d13bf258"
+    }
+  },
+  "finished": "2026-12-08T11:54:51.938569+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-absent.md": "f6458f732e8d58bfe8b267435601eda98b41098479c98c1aa9761d3b49735279"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-absent.md": "f6458f732e8d58bfe8b267435601eda98b41098479c98c1aa9761d3b49735279"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:51.755444+00:00"
+}

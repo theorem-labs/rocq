@@ -1,0 +1,17 @@
+[
+  "prlimit",
+  "--as=2147483648",
+  "python3",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+  "k2",
+  "--body-file",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r2-statements-empty.md",
+  "--head",
+  "f89a66dc2071a95fcac37358103271d32f099b9d",
+  "--base",
+  "8b0dac4d15b1feb5568f6c14de9ec4412ca77825",
+  "--repo",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/rocq",
+  "--owner-sessions",
+  "/legion/scratch/tmp/bet2522-preedit.DgOQlm/owner-sessions.txt"
+]

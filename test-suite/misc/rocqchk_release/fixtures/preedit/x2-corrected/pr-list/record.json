@@ -1,0 +1,44 @@
+{
+  "argv": [
+    "gh",
+    "pr",
+    "list",
+    "--repo",
+    "sjawhar/rocq",
+    "--head",
+    "legion/BET-2522",
+    "--state",
+    "all",
+    "--json",
+    "number"
+  ],
+  "cwd": "/legion/workspaces/sjawhar/rocq/bet-2522",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 138,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/pr-list/argv.json",
+      "sha256": "a15e7e1b8e0f05396a009ec8e2502046ac45c2ad22f43c6a38c3da5af0c57767"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/pr-list/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/pr-list/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 3,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/pr-list/stdout.txt",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    }
+  },
+  "finished": "2026-12-08T12:08:45.082725+00:00",
+  "inputs": {},
+  "inputs_after": {},
+  "schema_version": 1,
+  "started": "2026-12-08T12:08:44.083837+00:00"
+}

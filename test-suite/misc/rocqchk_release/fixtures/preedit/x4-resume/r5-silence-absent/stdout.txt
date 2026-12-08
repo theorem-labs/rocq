@@ -1,0 +1,19 @@
+k5 (R5): the check passes only on a positive answer
+required: R1 check `<command>`, a plain command (none of '(' ')' ';' '&' '|' '<' '>' '`' '$('); R5 cases <N > 0>; five mutation commands: R5 missing file, R5 empty, R5 silence, R5 partial, R5 skipped, each exactly the R1 command (the text in its backticks, as a literal prefix) followed by nothing or by a space and space-separated mutation arguments, each matching ^[A-Za-z0-9_./=:,+-]+$ and none the token `cases`, `required`, `required:` (any case) (any other command, a bare `false` or `exit 1`, fails)
+limit: the count line shows the runner ran and failed; it does not show that each mutation planted its state (the child's tester checks each state's FAIL line by hand)
+found:
+  R5 cases: 1485
+  R1 check: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py`
+  R1 command: python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py
+  R1 command is plain: yes
+  R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file`
+  R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty`
+  R5 silence: (absent)
+  R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial`
+  R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped`
+  mutation commands found: 4 of 5
+  R5 missing file is the R1 command and arguments: yes
+  R5 empty is the R1 command and arguments: yes
+  R5 partial is the R1 command and arguments: yes
+  R5 skipped is the R1 command and arguments: yes
+FAIL R5 silence: absent

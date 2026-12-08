@@ -1,0 +1,21 @@
+2026-12-08T00:35:32Z +0s start job=bet2469-r1-phtqf node=gke-theorem-us-centr-nap-n4-highmem-8-635787b1-l7fl identity=builds-bet-jobs@theorem-agent-infra.iam.gserviceaccount.com
+2026-12-08T00:35:33Z +1s R1 at f89a66dc2071a95fcac37358103271d32f099b9d, argument 'plant=empty'
+2026-12-08T00:35:33Z +1s stage test_kit: start
+2026-12-08T00:35:36Z +4s stage test_kit: 3s, status 0
+2026-12-08T00:35:37Z +5s tree build env: dune 3.23.1, ocaml 4.14.2, zstd no, nproc 80, cpu.max 1600000 100000; recipe 271bb8449a02
+2026-12-08T00:35:37Z +5s stage tree-build: start
+2026-12-08T00:35:40Z +8s commit f89a66dc2071a95fcac37358103271d32f099b9d tree ef3b161d25f487b3f7a9dc8179681c72a3c442d1 checked out in /w/src
+2026-12-08T00:35:51Z +19s tree build restored from gs://theorem-build-io/out/bet/BET-2469/treebuild/f89a66dc2071a95fcac37358103271d32f099b9d.2106f3c76138.271bb8449a02.tar.gz (336165336 bytes, sha256 d293be2131dea6c0) in 11s; built by: job=bet2469-r1-7psnt seconds=14 end=2026-12-08T00:33:57Z 
+2026-12-08T00:35:52Z +20s stage tree-build: 15s, status 0
+2026-12-08T00:35:52Z +20s plant: applied: truncated test-suite/misc/rocqchk_cyclic/src/C4.v to 0 bytes
+2026-12-08T00:35:53Z +21s stage ounit: start
+2026-12-08T00:35:58Z +26s opam's dry run for ounit2.2.2.7 failed or plans more than installs (the switch is left as it is):  - install seq base [required by ounit2]; - remove coq-hammer-tactics 1.3.2+9.2*; - remove linux-process-semantics dev*; - install ounit2 2.2.7;
+2026-12-08T00:35:58Z +26s the switch had no findlib package seq: wrote /opt/opam-root/harness/lib/seq/META, as opam's seq.base does
+2026-12-08T00:35:59Z +27s ounit2 2.2.7 built from ounit (sha256 90f6e63bd1240a51) and installed into /opt/opam-root/harness/lib
+2026-12-08T00:36:00Z +28s ocamlfind list | grep ounit: ounit2              (version: 2.2.7);ounit2.advanced     (version: 2.2.7);ounit2.threads      (version: 2.2.7);
+2026-12-08T00:36:00Z +28s stage ounit: 7s, status 0
+2026-12-08T00:36:01Z +29s stage tests: start
+2026-12-08T00:36:12Z +40s stage tests: 11s, status 0
+2026-12-08T00:36:13Z +41s plant after the runs: intact
+2026-12-08T00:36:14Z +42s R1 judge exit 1: 6 ids ok, 145 FAIL
+2026-12-08T00:36:14Z +42s END rc=0

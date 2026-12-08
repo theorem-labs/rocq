@@ -1,0 +1,10 @@
+k4 (R4): every edited decision path maps to the tests or rows that reach it, and the check fails without one path's tests
+required: R4 map: <path> -> <test>, <test>; ... (at least one path, each with at least one test); R4 without `<command>`; with --run, R4 without runs (not exit 126/127 or the shell's own `not found`), exits non-zero and its output names a path of the R4 map
+found:
+  R4 map: checker/marshalScan.ml -> CY/S1-sum-rec
+  R4 without: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py exit-zero`
+  path checker/marshalScan.ml: 1 test(s): CY/S1-sum-rec
+  ran R4 without in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-4700: exit 0
+    | checker/marshalScan.ml
+  map paths named in its output: checker/marshalScan.ml
+FAIL R4 without exits 0: the check passes with a listed path's tests removed

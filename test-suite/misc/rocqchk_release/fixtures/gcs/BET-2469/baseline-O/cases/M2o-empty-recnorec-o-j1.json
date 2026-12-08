@@ -1,0 +1,77 @@
+{
+ "id": "M2o-empty-recnorec-o-j1",
+ "route": "rec",
+ "j": "1",
+ "mode": "o",
+ "template": "@RC@ -silent -o -bytecode-compiler yes -j 1 -R @TREE:m2o-empty@ T -norec T.X",
+ "what": "M2: X's opaques segment: empty segment data",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/M2o-empty-recnorec-o-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/M2o-empty-recnorec-o-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m2o-empty",
+  "T",
+  "-norec",
+  "T.X"
+ ],
+ "cwd": "/w/cases/M2o-empty-recnorec-o-j1",
+ "exit": 1,
+ "signal": null,
+ "elapsed_s": 0.022,
+ "peak_rss_kib": 24848,
+ "user_s": 0.007,
+ "sys_s": 0.012,
+ "marks": {
+  "intern": [
+   "before-160345"
+  ],
+  "check": []
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 160342,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id M2o-empty-recnorec-o-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 3768,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m2o-empty",
+  "T",
+  "-norec",
+  "T.X"
+ ],
+ "trees": [
+  "m2o-empty"
+ ],
+ "forge": "m2o-empty: ok: verified stream: /w/trees/m2o-empty/X.vo: opaques is the stream empty, 0 bytes, marshal absent (0 bytes); every table MD5 and trailing digest right; first bytes",
+ "diag_head": "Raised at Exninfo.iraise in file \"clib/exninfo.ml\", line 79, characters 4-11\\nCalled from Coq_checklib__Coqchk_main.compile_files in file \"checker/coqchk_main.ml\", line 292, characters 2-182\\nFatal Error: User error: Corrupted file \"/w/trees/m2o-empty/X.vo\"",
+ "diag_tail": "path: <> -> /w/inst/lib/coq/user-contrib\\npath: <> -> .\\npath: T -> /w/trees/m2o-empty\\nRaised at Exninfo.iraise in file \"clib/exninfo.ml\", line 79, characters 4-11\\nCalled from Coq_checklib__Coqchk_main.compile_files in file \"checker/coqchk_main.ml\", line 292, characters 2-182\\nFatal Error: User error: Corrupted file \"/w/trees/m2o-empty/X.vo\""
+}

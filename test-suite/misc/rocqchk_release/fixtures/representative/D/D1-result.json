@@ -1,0 +1,48 @@
+{
+  "actor": {
+    "id": "01a2511f-7c38-7316-96fd-07b26ffbd621",
+    "kind": "session",
+    "origin": {
+      "cwd": "/legion/scratch/tmp/tester-j8UC/rec4",
+      "host": "omp",
+      "machine": "legion-bet-daemon",
+      "session_title": "Legion tester \u00b7 BET-2469"
+    }
+  },
+  "check_artifact_id": "85d33ea5-40ee-45b2-8f70-195eb61c5fbd",
+  "check_block_id": "k1",
+  "check_issue_key": "BET-2469",
+  "check_sha256": "b15b72b378a245c7ee44ac89f2e8c4e5b1a92bf66a81d0e5770aa8e98b72a5a7",
+  "check_version": 9,
+  "check_words_moved": false,
+  "commit_sha": "f89a66dc2071a95fcac37358103271d32f099b9d",
+  "commit_stands": {
+    "answer": "at_basis",
+    "basis": {
+      "commit": "f89a66dc2071a95fcac37358103271d32f099b9d",
+      "kind": "pull_request",
+      "learned_at": {
+        "at": "2026-12-08T03:44:00.95325Z",
+        "kind": "read_at"
+      },
+      "merged": true,
+      "pull_request": 26
+    }
+  },
+  "created_at": "2026-12-07T23:42:46.591367Z",
+  "currency": "current",
+  "event_seq": 162,
+  "excluded": 0,
+  "failed": 0,
+  "id": "4c6964a1-b0dc-4956-9ada-564bc62fd31d",
+  "issue_key": "BET-2469",
+  "negative_control": "At the before commit 026258bb (the base's checker with the head's tests), the same R1 check exits 1 with cases passed: 38 of 151 (Job bet2469-r1-64k2s), stdout byte for byte the implementer's bet2469-r1-kvwk5: every cycle row, every R4 refusal row, every T row including T2a-io-dir and the four T2b-io rows FAIL. The T4a negative control by hand: the head with read_opaque_table's capture narrowed to the open-error and short-read handlers makes the repository test FAIL T2a-io-dir, T2b-io-dir-sr and T2b-io-dir-cmp (\"not refused with the changed-table diagnostic for T.Swap, segment opaques\") while T2b-io-open-sr, T2b-io-short-cmp and T1a-T2b stay ok (Job bet2469-dev-f6b8h). The base 07e45e36 build of grading-tools' vo_relevance loops on the cyclic C4.vo (timeout, exit 124) and accepts the cyclic C2.vo (exit 0, FILE ok). Each R5 plant exits 1 with one cases required: 151 line and stdout FAIL lines (145, 145, 135, 115, 14 FAIL); each without=W1..W10 exits 1 with its FAIL set equal to its path's inventory ids; each of the 44 kit v7 mutants exits 1 with every row plan v30's section Mutants lists FAIL.\n",
+  "observed": "carried from 59383824a0b0705dcbb9b0afc863e76a252c7d7a: since b83d042b (itself carried from 59383824, comments only), two commits, 8b0dac4d and f89a66dc, change one file, test-suite/misc/rocqchk_lazyopaque.sh, +23/-28: every added and removed line begins with '#' (0 changed lines that are not comments), at lines 709-935 above cases (p)/(u), (u), (v) and (w), all outside the script's one here-document (lines 164-323, vo.py). No code, test command, fixture or inventory line changed, so no run of the R1 check (H1-lazyopaque included), a plant, a without= path, a mutant, perf or the hand tests can differ from the pass at 59383824. git apply --check of all 44 kit v7 mutant patches at f89a66dc: 44 apply, 0 fail.\n",
+  "role": "tester",
+  "run": "Carried from 59383824a0b0705dcbb9b0afc863e76a252c7d7a (the tester's pass, result 387cc9b2-839a-4ad3-bc4f-8092afeca718), per the architect's rulings dispatch://BET-2469/comment/38951ce6-f3a8-482c-a2dd-0b941ba76852 and dispatch://BET-2469/comment/d85a749d-c627-4bd7-b509-021febcc2811. In a clone of sjawhar/rocq under $TMPDIR: git diff b83d042b34b7ca3044c6e18c2bc7fa240592f9e7 f89a66dc2071a95fcac37358103271d32f099b9d (59383824..b83d042b was checked comment-only at the carry recorded at b83d042b); and, in a detached worktree at f89a66dc, git apply --check of each of the 44 patches of kit v7 (sha256 0eb4f92be9fcb291574262a0bc65bcd5a1a39aedf648e6ec25264dfc98177f31) mutants/. No build and no R1 Job.\n",
+  "screenshots": [],
+  "session": "01a2511f-7c38-7316-96fd-07b26ffbd621",
+  "skipped": 0,
+  "surface": "cli",
+  "verdict": "pass"
+}

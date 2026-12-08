@@ -1,0 +1,51 @@
+Module Type FT. Parameter p : nat. End FT.
+Module Type ST. Parameter q : nat. End ST.
+Module Type F2 (A : FT) (B : FT). Parameter q : nat. End F2.
+Module Za : FT. Axiom a : nat. Definition p := a. End Za.
+Module Zb : FT. Axiom b : nat. Definition p := b. End Zb.
+Module Fst (A : FT) (B : FT) : ST. Definition q := A.p. End Fst.
+Module Swap (X : F2) (A : FT) (B : FT) := X B A.
+Module P1 := Swap Fst.
+Module P2 := Swap P1.
+Module P3 := Swap P2.
+Module P4 := Swap P3.
+Module P5 := Swap P4.
+Module P6 := Swap P5.
+Module P7 := Swap P6.
+Module P8 := Swap P7.
+Module P9 := Swap P8.
+Module P10 := Swap P9.
+Module P11 := Swap P10.
+Module P12 := Swap P11.
+Module P13 := Swap P12.
+Module P14 := Swap P13.
+Module P15 := Swap P14.
+Module P16 := Swap P15.
+Module P17 := Swap P16.
+Module P18 := Swap P17.
+Module P19 := Swap P18.
+Module P20 := Swap P19.
+Module P21 := Swap P20.
+Module P22 := Swap P21.
+Module P23 := Swap P22.
+Module P24 := Swap P23.
+Module P25 := Swap P24.
+Module P26 := Swap P25.
+Module P27 := Swap P26.
+Module P28 := Swap P27.
+Module P29 := Swap P28.
+Module P30 := Swap P29.
+Module P31 := Swap P30.
+Module P32 := Swap P31.
+Module P33 := Swap P32.
+Module P34 := Swap P33.
+Module P35 := Swap P34.
+Module P36 := Swap P35.
+Module P37 := Swap P36.
+Module P38 := Swap P37.
+Module P39 := Swap P38.
+Module P40 := Swap P39.
+Module P41 := Swap P40.
+Module R := Swap P41 Za Zb.
+Definition h := R.q.
+Print Assumptions h.

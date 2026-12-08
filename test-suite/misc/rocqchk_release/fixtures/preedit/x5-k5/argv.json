@@ -1,0 +1,11 @@
+[
+  "prlimit",
+  "--as=2147483648",
+  "python3",
+  "bet790_reads.py",
+  "k5",
+  "--pr",
+  "26",
+  "--pr-repo",
+  "sjawhar/rocq"
+]
