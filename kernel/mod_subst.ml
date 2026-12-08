@@ -59,8 +59,12 @@ module Deltamap = struct
 
   let find_mp mp reso = ModPath.Map.find mp reso.mmap
   let find_kn kn reso = KerName.Map.find kn reso.kmap
-  let mem_mp mp reso = ModPath.Map.mem mp reso.mmap
   let fold_kn f reso i = KerName.Map.fold f reso.kmap i
+  (** the hints of [reso] rewritten by [f]; [reso] itself when [f] returns
+      each hint unchanged *)
+  let map_kn f reso =
+    let kmap = KerName.Map.Smart.map f reso.kmap in
+    if kmap == reso.kmap then reso else { reso with kmap }
   let fold fmp fkn reso accu =
     ModPath.Map.fold fmp reso.mmap (KerName.Map.fold fkn reso.kmap accu)
   let join map1 map2 = fold add_mp add_kn map1 map2
@@ -230,6 +234,26 @@ let add_kn_delta_resolver kn kn' =
 
 let add_mp_delta_resolver mp1 mp2 = Deltamap.add_mp mp1 mp2
 
+(* rocqchk does not trust the term an [Inline] hint of a file carries, see
+   checker/safe_checking.ml. *)
+let drop_inline_bodies resolver =
+  let drop = function
+    | Inline (lev, Some _) -> Inline (lev, None)
+    | Inline (_, None) | Equiv _ as hint -> hint
+  in
+  Deltamap.map_kn drop resolver
+
+(* Folds [fmp] over the module equivalences, [fkn] over the [Equiv] hints
+   (which rename a key to its canonical name), and [finline] over the key of
+   each [Inline] hint (which renames nothing, but which a reader of every key
+   of a resolver must still see). *)
+let fold_delta_resolver fmp fkn finline resolver accu =
+  let fkn kn hint accu = match hint with
+    | Equiv kn' -> fkn kn kn' accu
+    | Inline _ -> finline kn accu
+  in
+  Deltamap.fold fmp fkn resolver accu
+
 let map_mbid_flat mbid mp resolve =
   let () = assert (ModPath.equal mp (Deltamap.root resolve)) in
   Umap.add_mbi mbid resolve Umap.empty
@@ -242,11 +266,6 @@ let map_mbid mbid mp resolve = Flat (map_mbid_flat mbid mp resolve)
 
 let map_mp mp1 mp2 resolve = Flat (map_mp_flat mp1 mp2 resolve)
 
-let mp_in_delta mp = Deltamap.mem_mp mp
-
-let mp_of_delta resolve mp =
- try Deltamap.find_mp mp resolve with Not_found -> mp
-
 let find_prefix resolve mp =
   let rec sub_mp = function
     | MPdot(mp,l) as mp_sup ->
@@ -255,6 +274,11 @@ let find_prefix resolve mp =
     | p -> Deltamap.find_mp p resolve
   in
   try sub_mp mp with Not_found -> mp
+
+(* TODO: remove the indirection at some point *)
+let mp_of_delta = find_prefix
+
+let mp_is_alias resolve mp = not (ModPath.equal mp (find_prefix resolve mp))
 
 (** Applying a resolver to a kernel name *)
 
@@ -556,12 +580,24 @@ let subst_mps_aux subst = function
   end
 | Inr t -> Inr (subst_mps subst t)
 
+(* The keys of [subst_mps_list]'s caches: a name, by both of its parts. A
+   leaf whose canonical part differs from an earlier leaf's of the same user
+   part gets its own image, not the earlier leaf's. Equal keys have
+   equal user parts, so the user part's hash serves. *)
+module BothParts (U : EqType) (C : EqType with type t = U.t) = HMap.Make (struct
+  type t = U.t
+  let compare x y = let c = U.compare x y in if Int.equal c 0 then C.compare x y else c
+  let hash = U.hash
+end)
+module Cmap_both = BothParts (Constant.UserOrd) (Constant.CanOrd)
+module Mindmap_both = BothParts (MutInd.UserOrd) (MutInd.CanOrd)
+
 let subst_mps_list substs c =
   if List.is_empty substs || List.for_all is_empty_subst substs then c
   else
-    let cache_const = ref Cmap_env.empty in
-    let cache_ind = ref Mindmap_env.empty in
-    let subst_const (con, u as pcon) = match Cmap_env.find_opt con !cache_const with
+    let cache_const = ref Cmap_both.empty in
+    let cache_ind = ref Mindmap_both.empty in
+    let subst_const (con, u as pcon) = match Cmap_both.find_opt con !cache_const with
     | Some ans ->
       if ans == con then raise No_subst else mkConstU (ans, u)
     | None ->
@@ -569,15 +605,15 @@ let subst_mps_list substs c =
       (* Do not cache arbitrary inline terms *)
       match ans with
       | Inl (con', _ as ans) ->
-        let () = cache_const := Cmap_env.add con con' !cache_const in
+        let () = cache_const := Cmap_both.add con con' !cache_const in
         if con' == con then raise No_subst else mkConstU ans
       | Inr ans -> ans
     in
-    let subst_mind ind = match Mindmap_env.find_opt ind !cache_ind with
+    let subst_mind ind = match Mindmap_both.find_opt ind !cache_ind with
     | Some ans -> ans
     | None ->
       let ans = List.fold_right subst_mind substs ind in
-      let () = cache_ind := Mindmap_env.add ind ans !cache_ind in
+      let () = cache_ind := Mindmap_both.add ind ans !cache_ind in
       ans
     in
     map_kn subst_mind subst_const c

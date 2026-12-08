@@ -98,6 +98,11 @@ COQFLAGS?=$(COQEXTRAFLAGS)
 
 coqc := $(BIN)rocq c -q -R prerequisite TestSuite $(COQFLAGS)
 coqchk := $(BIN)rocqchk -R prerequisite TestSuite
+# Every coqchk the suite runs also cooks each opaque body the stock way and
+# fails unless that equals the shared cook (checker/checkLibrary.ml). The
+# same variable also runs CheckDischarged's put-back check on each body that
+# the discharged check rewrites (checker/checkDischarged.ml).
+export ROCQCHK_COOK_CROSS_CHECK := 1
 coqdoc := $(BIN)rocq doc
 coqtop := $(BIN)rocq repl -q -test-mode -R prerequisite TestSuite
 
@@ -500,7 +505,10 @@ $(addsuffix .log,$(wildcard output-coqchk/*.v)): %.v.log: %.v %.out $(PREREQUISI
 	  output=$*.out.real; \
 	  export LC_CTYPE=C; \
 	  export LANG=C; \
-	  $(call WITH_TIMER,$(patsubst %.v.log,%.chk.log,$@),$(coqchk) -o -silent $(call get_coqchk_prog_args,"$<") -Q $(shell dirname $<) "" -norec $(shell basename $< .v) > $$output 2>&1) ; \
+	  { $(call WITH_TIMER,$(patsubst %.v.log,%.chk.log,$@),$(coqchk) -o -silent $(call get_coqchk_prog_args,"$<") -Q $(shell dirname $<) "" -norec $(shell basename $< .v) 2>&1); \
+	      R=$$?; \
+	      if ! [ $$R = 0 ]; then printf '\nrocqchk exited with code %s\n' "$$R"; fi; \
+	  } > $$output; \
 	  diff -a -u --strip-trailing-cr $*.out $$output 2>&1; R=$$?; times; \
 	  if [ $$R = 0 ]; then \
 	    echo $(log_success); \

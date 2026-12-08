@@ -34,6 +34,7 @@ type 'constr pcofix_guard_error =
   | RecCallInTypeOfAbstraction of 'constr
   | RecCallInNonRecArgOfConstructor of 'constr
   | RecCallInTypeOfDef of 'constr
+  | RecCallInNonMainMutual of 'constr
   | RecCallInCaseFun of 'constr
   | RecCallInCaseArg of 'constr
   | RecCallInCasePred of 'constr
@@ -86,6 +87,7 @@ type ('constr, 'types, 'r) ptype_error =
   | UndeclaredUsedVariables of { declared_vars : Id.Set.t; inferred_vars : Id.Set.t }
   | IllFormedConstant of Constant.t * KerName.t
   | IllFormedInductive of MutInd.t * KerName.t
+  | ArrayTooLong of int
 
 type type_error = (constr, types, Sorts.relevance) ptype_error
 
@@ -108,6 +110,33 @@ type inductive_error =
   (* each universe in the set should have been <= the other one *)
 
 exception InductiveError of env * inductive_error
+
+(** A name of a term that the environment gives no declaration for, or
+    whose own parts do not agree with the declaration: rocqchk reads such
+    names from a .vo file. Raised where a lookup would otherwise
+    end in an anomaly, a user error or [Invalid_argument]. *)
+type name_error =
+  | UnknownConstant of Constant.t
+  (** the environment has no constant of this user part *)
+  | UnknownInductive of MutInd.t
+  (** the environment has no inductive block of this user part *)
+  | NoPacket of inductive
+  (** the index is not one of a packet of the block *)
+  | NoConstructor of constructor
+  (** the index is not one of a constructor of the packet *)
+  | ProjectionParameters of Projection.Repr.t * int
+  (** the projection's parameter count is not the block's, the [int] *)
+  | NotPrimitiveRecord of Projection.Repr.t
+  (** the projection's packet is not a primitive record *)
+  | NoProjectionField of Projection.Repr.t
+  (** the projection's field index is not one of the record's *)
+  | ProjectionName of Projection.Repr.t * Id.t
+  (** the projection's own name is not the field's, whose label is the
+      [Id.t], in the inductive's module path, on each of its parts *)
+
+exception NameError of name_error
+
+val error_name : name_error -> 'a
 
 (** Raising functions *)
 
@@ -178,6 +207,8 @@ val error_undeclared_used_variables : env -> declared_vars:Id.Set.t -> inferred_
 val error_ill_formed_constant : env -> Constant.t -> KerName.t -> 'a
 
 val error_ill_formed_inductive : env -> MutInd.t -> KerName.t -> 'a
+
+val error_array_too_long : env -> int -> 'a
 
 val map_pguard_error : ('c -> 'd) -> 'c pguard_error -> 'd pguard_error
 val map_ptype_error : ('r1 -> 'r2) -> ('c -> 'd) -> ('c, 'c, 'r1) ptype_error -> ('d, 'd, 'r2) ptype_error

@@ -16,6 +16,8 @@ open Util
 
 [@@@ocaml.warning "+9+27"]
 
+type ind_retroknowledge = (int * CPrimitives.prim_ind_ex) option
+
 exception InductiveMismatch of MutInd.t * string
 
 let check mind field b = if not b then raise (InductiveMismatch (mind,field))
@@ -165,14 +167,48 @@ let eq_in_context (ctx1, t1) (ctx2, t2) =
 
 let check_same_record r1 r2 = match r1, r2 with
   | NotRecord, NotRecord | FakeRecord, FakeRecord -> true
-  | PrimRecord { relevances = r1; tys = tys1 ; _ }, PrimRecord { relevances = r2; tys = tys2 ; _ } ->
-    (* The kernel doesn't care about the names, we just need to check
-       that the saved types are correct. *)
+  | PrimRecord { projections = p1; relevances = r1; tys = tys1; _ },
+    PrimRecord { projections = p2; relevances = r2; tys = tys2; _ } ->
+    (* [Typeops.projection_field] checks each projection's name against
+       [projections], so the stored projection labels must match the rebuilt
+       record too. *)
+    Array.equal Id.equal p1 p2 &&
     Array.equal Sorts.relevance_equal r1 r2 &&
     Array.equal Constr.equal tys1 tys2
   | (NotRecord | FakeRecord | PrimRecord _), _ -> false
 
-let check_packet mind ind
+exception RecargLabel of {
+  block : MutInd.t; label_user : KerName.t; label_can : KerName.t; env_can : KerName.t option }
+
+(* The labels of the stored recursive-argument tree [tree] of a packet of
+   [mind], which [add_mind] puts in the environment and the guard reads by
+   canonical part ([Inductive.match_inductive]); [eq_recarg_type] compares
+   user parts only. A label of the block's own inductives must have the
+   canonical part that the block is checked under, [mind]'s; any other, the
+   one that [env] gives its user part. *)
+let check_recarg_labels env mind tree =
+  let against user can env_can = match env_can with
+    | Some k when KerName.equal can k -> ()
+    | Some _ | None ->
+      raise (RecargLabel { block = mind; label_user = user; label_can = can; env_can })
+  in
+  let check_label = function
+    | Norec -> ()
+    | Mrec (RecArgInd (m, _)) ->
+      let env_can =
+        if MutInd.UserOrd.equal m mind then Some (MutInd.canonical mind)
+        else Option.map pi3 (Environ.lookup_mind_key_opt m env)
+      in
+      against (MutInd.user m) (MutInd.canonical m) env_can
+    | Mrec (RecArgPrim c) ->
+      against (Constant.user c) (Constant.canonical c)
+        (Option.map pi3 (Environ.lookup_constant_key_opt c env))
+  in
+  (* Visits each label once, and allocates nothing as it returns each. *)
+  let _ : recarg Rtree.t = Rtree.Smart.map (fun l -> check_label l; l) tree in
+  ()
+
+let check_packet env mind ind
     { mind_typename; mind_arity_ctxt; mind_user_arity; mind_record; mind_sort; mind_consnames; mind_user_lc;
       mind_nrealargs; mind_nrealdecls; mind_squashed; mind_nf_lc;
       mind_consnrealargs; mind_consnrealdecls; mind_recargs; mind_relevance;
@@ -198,6 +234,7 @@ let check_packet mind ind
   check "mind_consnrealdecls" (Array.equal Int.equal ind.mind_consnrealdecls mind_consnrealdecls);
 
   check "mind_recargs" (Rtree.equal eq_recarg ind.mind_recargs mind_recargs);
+  check_recarg_labels env mind ind.mind_recargs;
 
   check "mind_relevant" (Sorts.relevance_equal ind.mind_relevance mind_relevance);
 
@@ -213,7 +250,16 @@ let check_packet mind ind
 
   ()
 
-let check_inductive env mind mb =
+exception RegistrationRefused of { ind : inductive; prim : CPrimitives.prim_ind_ex; reason : Pp.t }
+
+(* [Safe_typing.check_register_ind], whose refusals are user errors, with
+   the registration that it refuses, which the printer names. *)
+let check_register_ind (type a) ind (prm : a CPrimitives.prim_ind) spec =
+  try Safe_typing.check_register_ind ind prm spec
+  with CErrors.UserError reason ->
+    raise (RegistrationRefused { ind; prim = CPrimitives.PIE prm; reason })
+
+let check_inductive env mind mb retro =
   let entry = to_entry mind mb in
   let { mind_packets; mind_finite; mind_hyps; mind_univ_hyps;
         mind_nparams; mind_nparams_rec; mind_params_ctxt;
@@ -223,12 +269,17 @@ let check_inductive env mind mb =
     (* Locally set typing flags for further typechecking *)
     let env = CheckFlags.set_local_flags mb.mind_typing_flags env in
     let mib, not_prim_record = Indtypes.check_inductive env ~sec_univs:None mind entry in
+    let () = match retro with
+    | None -> ()
+    | Some (i, CPrimitives.PIE retro) ->
+      check_register_ind (mind, i) retro (mib, Inductive.known_packet mib (mind, i))
+    in
     assert (Option.is_empty not_prim_record);
     mib
   in
   let check = check mind in
 
-  Array.iter2 (check_packet mind) mb.mind_packets mind_packets;
+  Array.iter2 (check_packet env mind) mb.mind_packets mind_packets;
   check "mind_finite" (mb.mind_finite == mind_finite);
   check "mind_hyps" (List.is_empty mind_hyps);
   check "mind_univ_hyps" (UVars.Instance.is_empty mind_univ_hyps);
@@ -250,10 +301,29 @@ let check_inductive env mind mb =
   ignore mind_typing_flags;
   (* TODO non oracle flags *)
 
-  add_mind mind mb env
+  let env = add_mind mind mb env in
+  (* [check_packet] and [check_inductive] compare stored terms against the
+     rebuilt block by [Constr.equal] (canonical parts only), while [add_mind]
+     stores [mb] itself and case/projection typing read its terms; check
+     every name occurrence against [env] by user part too. *)
+  let check_rel_context = Context.Rel.iter (Typeops.check_names env) in
+  check_rel_context mb.mind_params_ctxt;
+  Array.iter (fun ind ->
+      check_rel_context ind.mind_arity_ctxt;
+      Typeops.check_names env ind.mind_user_arity;
+      (match ind.mind_record with
+       | NotRecord | FakeRecord -> ()
+       | PrimRecord { tys; _ } -> Array.iter (Typeops.check_names env) tys);
+      Array.iter (Typeops.check_names env) ind.mind_user_lc;
+      Array.iter (fun (ctx, t) ->
+          check_rel_context ctx;
+          Typeops.check_names env t)
+        ind.mind_nf_lc)
+    mb.mind_packets;
+  env
 
-let check_inductive env mind mb : Environ.env =
+let check_inductive env mind mb retro : Environ.env =
   NewProfile.profile "check_inductive"
     ~args:(fun () -> [("name", `String (MutInd.to_string mind))])
-    (fun () -> check_inductive env mind mb)
+    (fun () -> check_inductive env mind mb retro)
     ()

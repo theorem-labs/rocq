@@ -592,6 +592,9 @@ let explain_ill_formed_cofix_body env sigma = function
   | RecCallInTypeOfDef c ->
       str "Recursive call forbidden in the type of a recursive definition" ++
       spc () ++ pr_leconstr_env env sigma c
+  | RecCallInNonMainMutual c ->
+    str "Recursive call forbidden in non-main cofix in nested mutual cofixpoints" ++
+    spc () ++ pr_leconstr_env env sigma c
   | RecCallInCaseFun c ->
       str "Invalid recursive call in a branch of" ++
       spc () ++ pr_leconstr_env env sigma c
@@ -1002,6 +1005,11 @@ let explain_ill_formed_inductive env sigma mind kn =
   strbrk "expected canonical name" ++ spc () ++ KerName.print kn ++ spc () ++
   strbrk "but found" ++ spc () ++ KerName.print (MutInd.canonical mind)
 
+let explain_array_too_long len =
+  strbrk "Array literal of length" ++ spc () ++ int len ++ spc () ++
+  strbrk "exceeds the maximum array length" ++ spc () ++
+  str (Uint63.to_string Parray.max_length) ++ str "."
+
 let explain_type_error env sigma err =
   let env = make_all_name_different env sigma in
   match err with
@@ -1063,6 +1071,8 @@ let explain_type_error env sigma err =
     explain_ill_formed_constant env sigma cst kn
   | IllFormedInductive (mind, kn) ->
     explain_ill_formed_inductive env sigma mind kn
+  | ArrayTooLong len ->
+    explain_array_too_long len
 
 let pr_position (cl,pos) =
   let clpos = match cl with
@@ -1183,8 +1193,15 @@ let rec explain_pretype_error env sigma err =
 
 (* Module errors *)
 
-let pr_modpath mp =
-  Libnames.pr_qualid (Nametab.shortest_qualid_of_module mp)
+let rec pr_modpath mp = match Nametab.shortest_qualid_of_module mp with
+| qid -> Libnames.pr_qualid qid
+| exception Not_found ->
+  (* [mp] has no name in scope, e.g. a functor parameter outside its functor.
+     Mark a parameter as such: a module of the same name may be in scope. *)
+  match mp with
+  | MPbound mbid -> str "parameter " ++ Id.print (MBId.to_id mbid)
+  | MPdot (mp', id) -> pr_modpath mp' ++ str "." ++ Id.print id
+  | MPfile dp -> DirPath.print dp
 
 let pr_modtype_subpath upper mp =
   let rec aux mp =
@@ -1260,14 +1277,23 @@ let explain_not_match_error = function
     str "expected" ++ spc () ++ Id.print expected ++ spc () ++
     str "but found" ++ spc () ++ Id.print got
   | FiniteInductiveFieldExpected isfinite ->
-    str "type is expected to be " ++
-    str (if isfinite then "coinductive" else "inductive")
+    let pr_rec = function
+    | Declarations.Finite -> "inductive"
+    | CoFinite -> "coinductive"
+    | BiFinite -> "non-recursive"
+    in
+    str "type is expected to be " ++ str (pr_rec isfinite)
   | InductiveNumbersFieldExpected { got; expected } ->
     str "number of inductive types differs:" ++ spc () ++
     str "expected" ++ spc () ++ int expected ++ spc () ++
     str "but found" ++ spc () ++ int got
-  | InductiveParamsNumberField { got; expected } ->
-    str "number of parameters differs:" ++ spc () ++
+  | InductiveParams { env; got; expected } ->
+    let sigma = Evd.from_env env in
+    str "parameters differs:" ++ spc () ++
+    str "expected" ++ spc () ++ pr_rel_context env sigma expected ++ spc () ++
+    str "but found" ++ spc () ++ pr_rel_context env sigma got
+  | InductiveUniformParams { got; expected } ->
+    str "number of uniform parameters differ:" ++ spc () ++
     str "expected" ++ spc () ++ int expected ++ spc () ++
     str "but found" ++ spc () ++ int got
   | RecordFieldExpected isrecord ->
@@ -1290,6 +1316,16 @@ let explain_not_match_error = function
     let status b = if b then str"polymorphic" else str"monomorphic" in
       str "a " ++ status b ++ str" declaration was expected, but a " ++
         status (not b) ++ str" declaration was found"
+  | TemplateStatusExpected b ->
+    let status b = if b then str"template" else str"non-template" in
+    str "a " ++ status b ++ str" declaration was expected, but a " ++
+      status (not b) ++ str" declaration was found"
+  | PrivateStatusExpected b ->
+    let status = function
+    | None -> str"non-private"
+    | Some b -> if b then str"locally private" else str"private"
+    in
+    str "a " ++ status b ++ str" declaration was expected"
   | IncompatibleUniverses { err; env; t1; t2 } ->
     let sigma = Evd.from_env env in
     let t1, t2 = pr_explicit env sigma (EConstr.of_constr t1) (EConstr.of_constr t2) in
@@ -1765,6 +1801,35 @@ let explain_exn_default = function
 
 let _ = CErrors.register_handler (wrap_unhandled explain_exn_default)
 
+(* rocqchk prints these errors itself, with the library
+   ([NameRefusal], [Coqchk_main.explain_exn]); this printer serves
+   [rocq compile], so that an unknown or ill-named name it reads through a
+   [NameError] prints the name and the kind of error instead of an uncaught
+   exception. The wording of each kind matches its description in
+   type_errors.mli. *)
+let pr_name_error = function
+  | UnknownConstant c ->
+    str "Constant " ++ Constant.print c ++ str " does not appear in the environment."
+  | UnknownInductive m ->
+    str "Inductive " ++ MutInd.print m ++ str " does not appear in the environment."
+  | NoPacket (m, i) ->
+    str "Inductive " ++ MutInd.print m ++ str " has no packet " ++ int i ++ str "."
+  | NoConstructor ((m, i), j) ->
+    str "Packet " ++ int i ++ str " of inductive " ++ MutInd.print m ++
+    str " has no constructor " ++ int j ++ str "."
+  | ProjectionParameters (r, n) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " does not have " ++ int n ++ str " parameters."
+  | NotPrimitiveRecord r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not a primitive record projection."
+  | NoProjectionField r ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not a field of its record."
+  | ProjectionName (r, lbl) ->
+    str "The projection " ++ Constant.print (Projection.Repr.constant r) ++
+    str " is not the field " ++ Id.print lbl ++ str "."
+
 let rec vernac_interp_error_handler = function
   | UGraph.UniverseInconsistency i ->
     str "Universe inconsistency." ++ spc() ++
@@ -1789,6 +1854,8 @@ let rec vernac_interp_error_handler = function
     explain_typeclass_error env sigma te
   | InductiveError (env,e) ->
     explain_inductive_error env e
+  | NameError e ->
+    pr_name_error e
   | Primred.IncompatibleDeclarations (act,x,y) ->
     explain_incompatible_prim_declarations act x y
   | Modops.ModuleTypingError e ->

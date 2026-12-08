@@ -181,6 +181,7 @@ let init_document opts =
   Global.set_VM opts.config.enable_VM;
   Global.set_native_compiler (match opts.config.native_compiler with NativeOff -> false | NativeOn _ -> true);
   Global.set_rewrite_rules_allowed opts.config.logic.rewrite_rules;
+  Opaques.skip_qed_typecheck := opts.config.skip_qed_typecheck;
 
   (* XXX these flags should probably be in the summary *)
   (* Native output dir *)
@@ -255,12 +256,19 @@ let set_option (opt,v) =
   | OptionSet None -> set_bool_option_value_gen ~locality:OptLocal opt true
   | OptionSet (Some v) -> set_option_value ~locality:OptLocal (interp_set_option opt) opt v
 
+let warn_skip_qed_typecheck_ignored =
+  CWarnings.create ~name:"skip-qed-typecheck-ignored"
+    Pp.(fun () -> strbrk "-skip-qed-typecheck has no effect here: this command \
+                          writes no .vo for rocqchk to check, so it \
+                          typechecks every opaque proof it runs.")
+
 let handle_injection ~intern = let open Coqargs in function
   | RequireInjection {lib;prefix;export;allow_failure} ->
     require_file ~intern ~lib ~prefix ~export ~allow_failure
   | OptionInjection o -> set_option o
   | WarnNoNative s -> warn_no_native_compiler s
   | WarnNativeDeprecated -> warn_deprecated_native_compiler ()
+  | WarnSkipQedTypecheckIgnored -> warn_skip_qed_typecheck_ignored ()
 
 let start_library ~intern ~top injections =
   Flags.verbosely Declaremods.start_library top;

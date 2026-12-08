@@ -226,6 +226,8 @@ let lookup_constant_key kn env =
   | None ->
     anomaly Pp.(str "Constant " ++ Constant.print kn ++ str" does not appear in the environment.")
 
+let lookup_constant_key_opt kn env = Cmap_env.find_opt kn env.env_constants
+
 let lookup_constant kn env =
   pi1 (lookup_constant_key kn env)
 
@@ -250,6 +252,8 @@ let lookup_mind_key kn env =
   | Some v -> v
   | None ->
     anomaly Pp.(str "Inductive " ++ MutInd.print kn ++ str" does not appear in the environment.")
+
+let lookup_mind_key_opt kn env = Mindmap_env.find_opt kn env.env_inductives
 
 let lookup_mind kn env =
   pi1 (lookup_mind_key kn env)
@@ -342,9 +346,6 @@ let deactivated_guard env = not (typing_flags env).check_guarded
 let indices_matter env = env.env_typing_flags.indices_matter
 
 let universes env = env.env_universes
-
-let set_universes g env =
-  {env with env_universes=g}
 
 let qualities env = env.env_qualities
 let qvars env = QGraph.qvar_domain @@ qualities env
@@ -454,6 +455,14 @@ let fold_named_context_reverse f ~init env =
 
 (* Universe constraints *)
 
+let set_universes g env =
+  let g =
+    if Bool.equal (UGraph.type_in_type g) env.env_typing_flags.check_universes then
+      UGraph.set_type_in_type (not env.env_typing_flags.check_universes) g
+    else g
+  in
+  {env with env_universes=g}
+
 let map_universes f env = set_universes (f env.env_universes) env
 
 let map_qualities f env = set_qualities (f env.env_qualities) env
@@ -555,13 +564,11 @@ let same_flags {
   allow_uip == alt.allow_uip
 [@warning "+9"]
 
-let set_type_in_type b = map_universes (UGraph.set_type_in_type b)
-
 let set_typing_flags c env =
   if same_flags env.env_typing_flags c then env
   else
     let env = { env with env_typing_flags = c } in
-    let env = set_type_in_type (not c.check_universes) env in
+    let env = { env with env_universes = UGraph.set_type_in_type (not c.check_universes) env.env_universes } in
     let env = { env with env_qualities = QGraph.set_ignore_constraints (not c.check_eliminations) env.env_qualities } in
     env
 
@@ -779,7 +786,18 @@ let template_polymorphic_pind (ind,u) env =
   if not (UVars.Instance.is_empty u) then false
   else template_polymorphic_ind ind env
 
+(* A private inductive may be matched on (mind_private = Some false) only in
+   the module that declares it, where its name is its canonical name. A name
+   whose canonical name is another one, as Include gives the fields it copies,
+   is a copy from outside that module: enter it locked, as
+   Modops.add_structure does, so that no match on the copy reaches the
+   original (rocq-prover/rocq#21113). The stored body is left as it is. *)
 let add_mind_key kn mind link env =
+  let mind = match mind.mind_private with
+    | Some false when not (KerName.equal (MutInd.user kn) (MutInd.canonical kn)) ->
+      { mind with mind_private = Some true }
+    | None | Some _ -> mind
+  in
   let mind_key = (mind, ref link, MutInd.canonical kn) in
   let new_inds = Mindmap_env.add kn mind_key env.env_inductives in
   let irr_inds = Array.fold_left_i (fun i irr_inds mip ->
@@ -792,6 +810,20 @@ let add_mind_key kn mind link env =
 
 let add_mind kn mib env =
   let li = no_link_info in add_mind_key kn mib li env
+
+(* The entry under the user name of [kn], entered open to matching again when
+   it is locked and the canonical name it was entered with is not that user
+   name: a copy that [add_mind_key] locked, or one that Modops.add_structure
+   locked. Any other entry is left as it is. rocqchk uses it only to type a
+   copy of a constant of the inductive's own module, or of a module nested in
+   it (Mod_checking). *)
+let unlock_private_copy kn env =
+  match Mindmap_env.find_opt kn env.env_inductives with
+  | Some (({ mind_private = Some true; _ } as mind), link, canonical)
+    when not (KerName.equal (MutInd.user kn) canonical) ->
+    let mind_key = ({ mind with mind_private = Some false }, link, canonical) in
+    { env with env_inductives = Mindmap_env.add kn mind_key env.env_inductives }
+  | Some _ | None -> env
 
 (* Lookup of section variables *)
 

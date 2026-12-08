@@ -99,6 +99,12 @@ let add_rec_path ~unix_path ~rocq_root =
 
 (* By the option -R/-Q of the command line *)
 let includes = ref []
+(* The same list, kept past [init_with_argv]: the challenge load of
+   [-compare] binds the challenge directory, on the load path, in front of
+   each of these physical directories whose root the challenge stands in
+   for, under the same logical root; the answer's directories stay behind
+   it. *)
+let user_includes = ref []
 let push_include (s, alias) = includes := (s,alias) :: !includes
 
 let set_include d p =
@@ -106,15 +112,68 @@ let set_include d p =
   let p = dirpath_of_string p in
   push_include (d,p)
 
-(* Initializes the LoadPath *)
-let init_load_path rocqenv =
+
+(* The top-level names the load path can serve WITHOUT a -Q: the corelib
+   root, and the subdirectories of every directory bound RECURSIVELY under
+   the empty root -- user-contrib, the XDG directories and ROCQPATH. The
+   working directory is bound non-recursively, so its subdirectories serve
+   no library and are not names here; its own top-level .vo files are
+   served under one-word names this check cannot see, which is why a
+   graded run starts in a working directory that holds no .vo. A -compare
+   run refuses a -Q that binds one of these names, or the empty root,
+   which would let the answer's directory shadow a library the challenge
+   reads from the image. Filled by [init_load_path]; empty under -boot,
+   which a graded run never uses. *)
+let image_roots = ref []
+
+let note_image_roots ~unix_path ~rocq_root =
+  match List.rev (DirPath.repr rocq_root) with
+  | id :: _ -> image_roots := Id.to_string id :: !image_roots
+  | [] ->
+    if exists_dir unix_path then
+      (* a directory we cannot list, or one removed since the test
+         above, gives no root rather than raising, as [all_subdirs]
+         does through [System]'s own guarded readdir; a root we cannot
+         see shadows nothing *)
+      let entries = try Sys.readdir unix_path with Sys_error _ -> [||] in
+      Array.iter (fun e ->
+          if exists_dir (Filename.concat unix_path e) then
+            image_roots := e :: !image_roots)
+        entries
+
+(* The checker's own library roots, Corelib's [theories/] and [user-contrib],
+   as real paths. Filled by [init_load_path]; empty under -boot. *)
+let own_roots = ref []
+
+(* The libraries that the statement report reads as libraries the answer
+   cannot write: those the checker read from one of its own library roots.
+   Both the directory the loader found the file in and the file's own real
+   path must lie under one, so that a link there to a file elsewhere is the
+   answer's; a path that cannot be resolved is the answer's too. Each loaded
+   library is tested once, from the file the loader recorded. *)
+let own_libraries () =
+  let under p = List.exists (fun dir -> Check_compare.path_under ~dir p) !own_roots in
+  List.filter_map (fun (dp, file) ->
+      match Check_compare.realpath (Filename.dirname file), Check_compare.realpath file with
+      | Some d, Some f when under d && under f -> Some dp
+      | _ -> None)
+    (CheckLibrary.interned_files ())
+
+(* [rocqpath] is the list of directories of ROCQPATH and COQPATH, computed
+   once by the caller: [Envars.coqpath] warns on each call while COQPATH is
+   set to other than ROCQPATH. *)
+let init_load_path rocqenv ~rocqpath =
   (* the to_string casting won't be necessary once Boot handles
      include paths *)
   let plugins = Boot.Env.plugins rocqenv |> Boot.Path.to_string in
   let theories = Boot.Env.corelib rocqenv |> Boot.Path.to_string in
   let user_contrib = Boot.Env.user_contrib rocqenv |> Boot.Path.to_string in
+  own_roots := List.filter_map Check_compare.realpath [theories; user_contrib];
   let xdg_dirs = Envars.xdg_dirs in
-  let rocqpath = Envars.coqpath in
+  let add_rec_path ~unix_path ~rocq_root =
+    note_image_roots ~unix_path ~rocq_root;
+    add_rec_path ~unix_path ~rocq_root
+  in
   (* NOTE: These directories are searched from last to first *)
   (* first standard library *)
   add_rec_path ~unix_path:theories ~rocq_root:(Names.DirPath.make[rocq_root]);
@@ -127,14 +186,29 @@ let init_load_path rocqenv =
   List.iter (fun s -> add_rec_path ~unix_path:s ~rocq_root:CheckLibrary.default_root_prefix)
     (xdg_dirs ~warn:(fun x -> Feedback.msg_warning (str x)));
   (* then directories in ROCQPATH *)
-  List.iter (fun s -> add_rec_path ~unix_path:s ~rocq_root:CheckLibrary.default_root_prefix) (rocqpath());
-  (* then current directory *)
+  List.iter (fun s -> add_rec_path ~unix_path:s ~rocq_root:CheckLibrary.default_root_prefix) rocqpath;
+  (* then current directory: bound non-recursively, so it adds no image
+     root (see [image_roots]) *)
   add_path ~unix_path:"." ~rocq_root:CheckLibrary.default_root_prefix
 
-let init_load_path env : unit =
+let init_load_path env ~rocqpath : unit =
   NewProfile.profile "init_load_path"
-    (fun () -> init_load_path env)
+    (fun () -> init_load_path env ~rocqpath)
     ()
+
+(* The directories a -compare run trusts for the image's own libraries
+   ([Check_compare.prepare]'s [trusted]): the corelib directory, user-contrib
+   and [rocqpath], the directories of ROCQPATH and COQPATH that
+   [init_load_path] binds. The plugins directory and the XDG directories are
+   left out, so a shared library found only there is refused; an XDG
+   directory is one the answer's side can write. Set right after
+   [init_load_path]; it stays empty under -boot, which binds none of them. *)
+let compare_trusted = ref []
+
+let trusted_dirs rocqenv ~rocqpath =
+  Boot.Path.to_string (Boot.Env.corelib rocqenv)
+  :: Boot.Path.to_string (Boot.Env.user_contrib rocqenv)
+  :: rocqpath
 
 let impredicative_set = ref false
 let set_impredicative_set () = impredicative_set := true
@@ -149,6 +223,14 @@ let indices_matter = ref false
 
 let enable_vm = ref false
 
+let statement_report = ref None
+
+(* [rocqchk -compare CONFIG -challenge DIR -compare-out FILE] *)
+let compare_config = ref None
+let compare_challenge = ref None
+let compare_out = ref None
+let sha256_files = ref []
+
 let jobs = ref 1
 let set_jobs s =
   match int_of_string_opt s with
@@ -160,6 +242,64 @@ let set_worker_budget s =
   | Some t when t >= 0. -> CheckWorkers.set_budget t
   | _ ->
     fatal_error (str "Option -worker-budget expects a number of seconds, got " ++ qstring s ++ str ".") 1
+
+(* "<library> <seconds>" per line; a later line for a library replaces an
+   earlier one. Costs only order the workers' checks, so nothing about the
+   file can stop the check: a malformed line is skipped, and anything but a
+   regular file of at most [max_cost_hints_bytes] that can be read to its
+   end is ignored whole, with a warning. The bound is on the bytes read,
+   not on the size the file reports. *)
+let max_cost_hints_bytes = 16 * 1024 * 1024
+
+let set_cost_hints f =
+  let ignored why =
+    Feedback.msg_warning (str "Ignoring the cost hints " ++ qstring f ++ str " (" ++
+                          str why ++ str "); the checks are dealt without them.")
+  in
+  let parse line =
+    let fields = List.filter (fun s -> s <> "")
+        (String.split_on_char ' ' (String.map (fun c -> if c = '\t' then ' ' else c) line)) in
+    match fields with
+    | [lib; s] ->
+      (match float_of_string_opt s with
+       | Some c when c >= 0. && Float.is_finite c -> Some (lib, c)
+       | _ -> None)
+    | _ -> None
+  in
+  (* At most [max_cost_hints_bytes + 1] bytes, so that a source reporting
+     a wrong size, or growing, cannot make the read unbounded. *)
+  let read_bounded ch =
+    let buf = Buffer.create 65536 in
+    let chunk = Bytes.create 65536 in
+    let rec go () =
+      let want = min (Bytes.length chunk) (max_cost_hints_bytes + 1 - Buffer.length buf) in
+      if want <= 0 then Error "too large"
+      else match input ch chunk 0 want with
+        | 0 -> Ok (Buffer.contents buf)
+        | n -> Buffer.add_subbytes buf chunk 0 n; go ()
+    in
+    go ()
+  in
+  (* Opened without blocking, and its kind read from the open descriptor:
+     whatever the path names when it is opened, a FIFO cannot block the
+     check and only a regular file is read. *)
+  match Unix.openfile f [Unix.O_RDONLY; Unix.O_NONBLOCK; Unix.O_CLOEXEC] 0 with
+  | exception Unix.Unix_error (e, _, _) -> ignored (Unix.error_message e)
+  | fd ->
+    let contents =
+      match (Unix.fstat fd).Unix.st_kind with
+      | exception Unix.Unix_error (e, _, _) -> Unix.close fd; Error (Unix.error_message e)
+      | Unix.S_REG ->
+        Unix.clear_nonblock fd;
+        let ch = Unix.in_channel_of_descr fd in
+        set_binary_mode_in ch true;
+        Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
+            try read_bounded ch with Sys_error e -> Error e)
+      | _ -> Unix.close fd; Error "not a regular file"
+    in
+    match contents with
+    | Error why -> ignored why
+    | Ok s -> CheckWorkers.set_cost_hints (List.filter_map parse (String.split_on_char '\n' s))
 
 let make_senv () =
   let senv = Safe_typing.empty_environment in
@@ -185,10 +325,21 @@ let add_compile s =
     We no longer use [Arg.parse], in order to use share [Usage.print_usage]
     between coqtop and coqc. *)
 
+(* Under -compare, the pin of each pre-checked library is checked before any
+   library is read ([Check_compare.check_prechecked_files]), and the
+   pre-checked libraries then join the admit list, after the libraries given
+   with -admit: [admit_list] itself holds only the latter ([run_compare]). *)
 let compile_files senv =
-  CheckLibrary.recheck_library senv
+  let prechecked = match !compare_config with
+    | None -> []
+    | Some cfg ->
+      Check_compare.check_prechecked_files cfg;
+      List.map (fun dp -> CheckLibrary.LogicalFile (CheckLibrary.path_of_dirpath dp))
+        (Check_compare.prechecked_libraries cfg)
+  in
+  CheckLibrary.recheck_library ~output_context:!Check_stat.output_context senv
     ~norec:(List.rev !norec_list)
-    ~admit:(List.rev !admit_list)
+    ~admit:(List.rev_append !admit_list prechecked)
     ~check:(List.rev !compile_list)
 
 let version () =
@@ -208,7 +359,13 @@ let print_usage_channel co command =
 \n  -boot                       don't initialize the library paths automatically\
 \n\
 \n  -admit module               load module and dependencies without checking\
+\n                              (with -compare, the verdict lists the -admit modules)\
 \n  -norec module               check module but admit dependencies without checking\
+\n                              (with -compare, a module under a root the challenge\
+\n                              stands in for that loads without checking, as a\
+\n                              dependency of an -admit or -norec module, must be\
+\n                              pre-checked by the config, pinned by its sha256 as a\
+\n                              challenge file, or given with -admit itself)\
 \n\
 \n  -d (d1,..,dn)               enable specified debug messages\
 \n  -debug                      enable all debug messages\
@@ -223,6 +380,18 @@ let print_usage_channel co command =
 \n  -worker-budget s            with -j, a worker process stops after s seconds\
 \n                              (default is 20) and its remaining checks are given\
 \n                              to another one; this bounds the memory it uses\
+\n  -cost-hints f               with -j, deal first the checks of the libraries that f\
+\n                              says cost most (\"<library> <seconds>\" per line)\
+\n  -statement-report f         print, for each statement named in f, whether its model\
+\n                              constant has its trusted constant's type and the axioms its\
+\n                              closure uses\
+\n  -compare config             grade the checked answer against a challenge: compare every\
+\n                              challenge declaration with the answer's declaration of the\
+\n                              same kernel name and judge each named theorem's axioms\
+\n                              (needs -challenge and -compare-out)\
+\n  -challenge dir              the directory holding the challenge's .vo files\
+\n  -compare-out f              write the comparator's JSON verdict to f\
+\n  -sha256 f                   print the SHA-256 of f and exit\
 \n\
 \n  -impredicative-set          set sort Set impredicative\
 \n  -indices-matter             levels of indices (and nonuniform parameters)\
@@ -288,6 +457,15 @@ let rec explain_exn = function
       else
         mt() in
     hov 0 (str "Error: Elimination error" ++ msg ++ str ".")
+  | NameError e -> NameRefusal.explain_name_error e
+  | CheckInductive.RecargLabel { block; label_user; label_can; env_can } ->
+    NameRefusal.explain_recarg_label block label_user label_can env_can
+  | CheckInductive.RegistrationRefused { ind = (m, i); prim; reason } ->
+    NameRefusal.explain_registration_refused m i prim reason
+  | Mod_checking.RegistrationError e ->
+    NameRefusal.explain_registration_error e
+  | Primred.IncompatibleDeclarations (kind, c1, c2) ->
+    NameRefusal.explain_incompatible_declarations kind c1 c2
   | TypeError(ctx,te) ->
       hov 0 (str "Type error: " ++
       (match te with
@@ -339,25 +517,25 @@ let rec explain_exn = function
       | BadVariance _ -> str "BadVariance"
       | BadQVariance _ -> str "BadQVariance"
       | UndeclaredUsedVariables _ -> str "UndeclaredUsedVariables"
-      | IllFormedConstant _ -> str "IllFormedConstant"
-      | IllFormedInductive _ -> str "IllFormedInductive"
+      | IllFormedConstant (cst, can) ->
+        NameRefusal.explain_ill_formed "Constant" (Constant.user cst) (Constant.canonical cst) can
+      | IllFormedInductive (mind, can) ->
+        NameRefusal.explain_ill_formed "Inductive" (MutInd.user mind) (MutInd.canonical mind) can
+      | ArrayTooLong _ -> str "ArrayTooLong"
       ))
 
-  | InductiveError (env,e) ->
-      hov 0 (str "Error related to inductive types")
-(*      let ctx = Check.get_env() in
-      hov 0
-        (str "Error:" ++ spc () ++ Himsg.explain_inductive_error ctx e)*)
+  | InductiveError (_env, e) ->
+    NameRefusal.explain_inductive_error e
 
-  | CheckInductive.InductiveMismatch (mind,field) ->
-    hov 0 (MutInd.print mind ++ str ": field " ++ str field ++ str " is incorrect.")
+  | CheckInductive.InductiveMismatch (mind, field) ->
+    NameRefusal.explain_inductive_mismatch mind field
 
   | Mod_checking.BadConstant (cst, why) ->
-    hov 0 (Constant.print cst ++ spc() ++ why)
+    NameRefusal.explain_bad_constant cst why
 
-  | CheckWorkers.CheckError (cst, e) ->
+  | CheckWorkers.CheckError (job, e) ->
     explain_exn e ++ fnl () ++
-    hov 0 (str "while checking the opaque proof of" ++ spc () ++ Constant.print cst ++ str ".")
+    hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
 
   | CheckWorkers.WorkerFailed (pid, status, batch) ->
     let status = match status with
@@ -367,6 +545,18 @@ let rec explain_exn = function
     in
     hov 0 (str "Worker process " ++ int pid ++ spc () ++ status ++ spc () ++
            str "while checking " ++ CheckWorkers.pr_batch batch ++ str ".")
+
+  | Mod_checking.ModuleTypingRefused { library; entry; error } ->
+    ModuleRefusal.typing_refused library entry error
+  (* The check of a library's modules raises
+     [Mod_checking.ModuleTypingRefused] (the arm above), not this one, and no
+     other path of rocqchk is known to raise [ModuleTypingError]. This arm is
+     a defensive printer: such an error prints as a refusal, not as an
+     anomaly. *)
+  | Modops.ModuleTypingError e -> ModuleRefusal.typing e
+  | Mod_checking.UnknownModule { library; mp } -> ModuleRefusal.unknown_module library mp
+  | CheckResolvers.UnjustifiedEntry { library; owner; why } ->
+    ModuleRefusal.unjustified library owner why
 
   | Assert_failure (s,b,e) ->
       hov 0 (anomaly_string () ++ str "assert failure" ++ spc () ++
@@ -379,6 +569,24 @@ let rec explain_exn = function
   | e -> CErrors.print e (* for anomalies and other uncaught exceptions *)
 
 let profile = ref None
+
+(* The verdict file of a -compare run goes first, before the command line is
+   parsed or anything is checked, so that a run that stops early -- a usage
+   error, a malformed config, a challenge file's sha256, an answer that fails
+   its check -- leaves no earlier run's verdict where a reader would take it
+   for this run's (dispatch://BET-895, P2-1). The file is the argument after
+   any "-compare-out" token. One that cannot be removed is emptied, which no
+   reader takes for a verdict. *)
+let remove_stale_verdicts args =
+  let rec scan = function
+    | "-compare-out" :: f :: rem ->
+      (try Sys.remove f with Sys_error _ ->
+         try close_out (open_out_gen [Open_wronly; Open_trunc] 0 f) with Sys_error _ -> ());
+      scan rem
+    | _ :: rem -> scan rem
+    | [] -> ()
+  in
+  scan args
 
 let parse_args argv =
   let rec parse = function
@@ -446,11 +654,50 @@ let parse_args argv =
     | "-worker-budget" :: s :: rem -> set_worker_budget s; parse rem
     | "-worker-budget" :: [] -> usage 1
 
+    | "-cost-hints" :: f :: rem -> set_cost_hints f; parse rem
+    | "-cost-hints" :: [] -> usage 1
+
+    | "-statement-report" :: f :: rem ->
+        (* Read now, so that a malformed file stops the run before any
+           library is loaded. *)
+        statement_report := Some (Check_closure.read_requests f); parse rem
+    | "-statement-report" :: [] -> usage 1
+
+    | "-compare" :: f :: rem ->
+        (* Read now, so that a malformed config stops the run before any
+           library is loaded. A pre-checked library loads without a check,
+           through the admit list ([compile_files]). *)
+        compare_config := Some (Check_compare.read_config f); parse rem
+    | "-compare" :: [] -> usage 1
+
+    | "-challenge" :: d :: rem ->
+        if not (exists_dir d) then
+          fatal_error (str "Directory '" ++ str d ++ str "' does not exist") 1;
+        compare_challenge := Some d; parse rem
+    | "-challenge" :: [] -> usage 1
+
+    | "-compare-out" :: f :: rem -> compare_out := Some f; parse rem
+    | "-compare-out" :: [] -> usage 1
+
+    | "-sha256" :: f :: rem ->
+        print_endline (Check_compare.sha256_of_file f);
+        sha256_files := f :: !sha256_files; parse rem
+    | "-sha256" :: [] -> usage 1
+
     | s :: _ when s<>"" && s.[0]='-' ->
         fatal_error (str "Unknown option " ++ str s) 1
     | s :: rem ->  add_compile s; parse rem
   in
-  parse (List.tl (Array.to_list argv))
+  let args = List.tl (Array.to_list argv) in
+  remove_stale_verdicts args;
+  parse args;
+  (* [-sha256] is a probe of the comparator's own digest, nothing else. *)
+  if not (CList.is_empty !sha256_files) then exit 0;
+  match !compare_config, !compare_challenge, !compare_out with
+  | None, None, None | Some _, Some _, Some _ -> ()
+  | _ ->
+    fatal_error
+      (str "Options -compare, -challenge and -compare-out go together.") 1
 
 let init_profile ~file =
   let ch = open_out file in
@@ -475,7 +722,10 @@ let init_with_argv argv =
     Flags.if_verbose (fun () -> print_header coqenv ()) ();
     let () = match coqenv with
       | Boot -> ()
-      | Env coqenv -> init_load_path coqenv
+      | Env coqenv ->
+        let rocqpath = Envars.coqpath () in
+        init_load_path coqenv ~rocqpath;
+        compare_trusted := trusted_dirs coqenv ~rocqpath
     in
     (* additional loadpath, given with -R/-Q options *)
     NewProfile.profile "add_load_paths" (fun () ->
@@ -483,6 +733,7 @@ let init_with_argv argv =
           (fun (unix_path, rocq_root) -> add_rec_path ~unix_path ~rocq_root)
           (List.rev !includes))
       ();
+    user_includes := List.rev !includes;
     includes := [];
     make_senv ()
   with e ->
@@ -496,8 +747,14 @@ let exit_code = function
   | CheckWorkers.WorkerFailed _ -> 1
   | e -> CErrors.exit_code e
 
-(* A worker reports its error as [run] does, then exits with the same
-   code, which the main process passes on. *)
+(* The error [e] ends the run: its backtrace with -d misc, its text, then its
+   exit code. *)
+let fatal_exn e =
+  if CDebug.(get_flag misc) then Printexc.print_backtrace stderr;
+  fatal_error (explain_exn e) (exit_code e)
+
+(* Prints a worker's error as [fatal_exn] does but does not exit; the
+   worker's handler returns the exit code. *)
 let () = CheckWorkers.set_error_printer (fun e ->
     if CDebug.(get_flag misc) then Printexc.print_backtrace stderr;
     print_fatal_error (explain_exn e))
@@ -506,12 +763,184 @@ let run senv =
   try
     let senv = compile_files senv in
     flush_all(); senv
-  with e ->
-    if CDebug.(get_flag misc) then Printexc.print_backtrace stderr;
-    fatal_error (explain_exn e) (exit_code e)
+  with e -> fatal_exn e
+
+(* The report is evidence beside the verdict, never the verdict: a report
+   that cannot be completed is left without its end marker, which a reader
+   takes as no report, and the exit status is unchanged. It comes before the
+   context summary. The run goes on to exit 0, so the warning escapes the text
+   of the exception, which can quote a name read from a library (checkNames.mli).
+   The text is the one [explain_exn] returns: it prints the terms of a
+   [CantApplyBadType] type error itself, but nothing in the report raises one. *)
+let print_statement_report env requests =
+  try
+    let own = own_libraries () in
+    let library dp = List.exists (DirPath.equal dp) own in
+    Check_closure.print ~library env CheckLibrary.indirect_accessor requests
+  with e when (match e with Sys.Break | Out_of_memory -> false | _ -> true) ->
+    Feedback.msg_warning
+      (str "Statement report stopped: " ++
+       str (String.escaped (Pp.string_of_ppcmds (explain_exn e))))
+
+(* The comparator's verdict is the point of the run, not evidence beside it:
+   a run that could not complete -- a challenge file whose sha256 differs, a
+   pre-checked library the two sides disagree on, a theorem the challenge
+   does not hold -- exits non-zero and writes no verdict file. A verdict,
+   whatever it says, leaves the exit status at 0, except with -o: the context
+   summary is printed after the verdict file is written, and a summary the
+   walk of mod_impl.ml could not complete makes the run exit 1. *)
+let run_compare env =
+  match !compare_config with
+  | None -> ()
+  | Some cfg ->
+    let dir = Option.get !compare_challenge and out = Option.get !compare_out in
+    let answer_deps = CheckLibrary.interned_deps () in
+    (* The challenge directory stands in for the answer's directory under
+       each root that an answer library named on the command line lives
+       under, by the one rule of "under a root" below: a checked name equal
+       to a root does not select it. A root that only a pre-checked library
+       or another shared tree uses is left alone: the challenge directory
+       does not hold it.
+
+       Both selection forms that name a library to CHECK count: the
+       positional names ([compile_list], checked with their dependencies)
+       and -norec ([norec_list], checked alone), which is the form the
+       grading side sends. -admit names a library to load WITHOUT
+       checking it and never selects an answer library, so [admit_list]
+       is left out. It holds only the libraries given with -admit: the
+       config's pre-checked libraries join the admit list in
+       [compile_files], not there. *)
+    let name_of = function
+      | CheckLibrary.LogicalFile p ->
+        String.concat "." (List.rev p.CheckLibrary.dirpath @ [p.CheckLibrary.basename])
+      | CheckLibrary.PhysicalFile f -> Filename.remove_extension (Filename.basename f)
+    in
+    let checked_names =
+      List.map name_of !compile_list @ List.map name_of !norec_list
+    in
+    let substitutes root =
+      let r = DirPath.to_string root in
+      List.exists (fun n -> CString.is_prefix (r ^ ".") n) checked_names
+    in
+    (* [challenge_roots] are the roots the challenge stands in for, one per
+       -Q or -R that binds such a root, in command-line order, and
+       [prefixes] each of them with the dot after it, which starts every
+       library name under it. A library is under a root when its name is
+       the root's followed by at least one more component; a library whose
+       name is a root's own is not under that root, since that root's
+       directory cannot hold it (with -Q d1 A -Q d2 A.B, the library A.B is
+       under A and not under A.B). [substitutes] applies that one rule to
+       the checked names, and [path_below_root] to every library, which the
+       comparator counts as under such a root exactly when it gives a path,
+       and [open_roots] are the bound roots not in the list.
+
+       A library under one of those roots, unless pre-checked, is the
+       answer's own: the challenge directory holds its counterpart, at the
+       path [path_below_root] gives. Every other library the answer loaded,
+       unless pre-checked, is a shared one -- one of the image's own, which
+       a -compare run takes only from the directories it trusts for them
+       ([compare_trusted]) -- and the challenge environment loads the same
+       ones, so that a constraint one of them carries is not read as a
+       constraint the answer invented.
+
+       The premise, from R5 of dispatch://BET-894, is that the command line
+       names for a check a library under each root that holds an answer
+       library: a library of the answer's own then lives under a root the
+       challenge stands in for, and what is left over is the image's. A
+       library under such a root is not always checked itself. One given
+       with -admit is loaded without a check and accepted so, and the
+       verdict lists it ([admitted]). Any other one the run loads without a
+       check -- a dependency of a library given with -norec or -admit -- is
+       refused by [Check_compare.run] ([check_unchecked]) unless the config
+       pre-checks it or pins its sha256 as a challenge file. *)
+    let challenge_roots =
+      CList.map_filter (fun (_, rocq_root) ->
+          if substitutes rocq_root then Some rocq_root else None)
+        !user_includes
+    in
+    let prefixes = List.map (fun root -> DirPath.to_string root ^ ".") challenge_roots in
+    (* The path of a library's .vo file below the directory of the root the
+       challenge stands in for that holds it, one directory per name
+       component ("X/Y.vo" for <root>.X.Y): the challenge directory holds the
+       challenge's file of that library there. When several such roots hold
+       it, the path is the one below the longest root. *)
+    let path_below_root lib =
+      let l = DirPath.to_string lib in
+      let below = CList.map_filter (fun p ->
+          if CString.is_prefix p l then
+            let n = String.length p in
+            Some (String.sub l n (String.length l - n))
+          else None)
+          prefixes
+      in
+      match List.sort (fun a b -> Int.compare (String.length a) (String.length b)) below with
+      | [] -> None
+      | rel :: _ -> Some (String.concat Filename.dir_sep (String.split_on_char '.' rel) ^ ".vo")
+    in
+    (* The bound roots the challenge does NOT stand in for. The answer's
+       build can write under one of them, so the comparator refuses a run
+       that loaded a library from one unless the config pre-checks it. *)
+    let open_roots =
+      CList.map_filter (fun (unix_path, rocq_root) ->
+          if List.exists (DirPath.equal rocq_root) challenge_roots then None
+          else Some (rocq_root, unix_path))
+        !user_includes
+    in
+    (* A -Q that binds one of the image's own top-level names, or the empty
+       root, puts the answer's directory where a library the challenge reads
+       from the image is looked up: the two sides would then read different
+       files under one name, and the one the answer wrote would decide. The
+       empty root binds EVERY name. Refused outright, because no config can
+       make it safe, and nothing a graded run does needs it: the route binds
+       one root, the project's own. *)
+    List.iter (fun (unix_path, rocq_root) ->
+        let head = match List.rev (DirPath.repr rocq_root) with
+          | [] -> None
+          | id :: _ -> Some (Id.to_string id)
+        in
+        match head with
+        | None ->
+          fatal_error
+            (str ("The directory " ^ unix_path ^ " is bound to the empty root, which binds \
+                   every library name the image serves. A -compare run refuses it."))
+            1
+        | Some h when List.exists (String.equal h) !image_roots ->
+          fatal_error
+            (str ("The directory " ^ unix_path ^ " is bound to " ^ DirPath.to_string rocq_root ^
+                  ", a name the image's own load path serves. A -compare run refuses it: the \
+                   two sides would read different files under one library name."))
+            1
+        | Some _ -> ())
+      !user_includes;
+    try
+      let t =
+        Check_compare.prepare cfg ~dir ~out ~path_below_root ~open_roots
+          ~bound_dirs:(List.map fst !user_includes) ~trusted:!compare_trusted
+          ~add_challenge_load_path:(fun () ->
+              List.iter (fun rocq_root -> add_rec_path ~unix_path:dir ~rocq_root)
+                challenge_roots)
+      in
+      (* The libraries given with -admit, each by its full logical name, once,
+         in command-line order. *)
+      let admitted =
+        List.rev
+          (List.fold_left (fun acc lib ->
+               CList.add_set DirPath.equal (CheckLibrary.library_name lib) acc)
+              [] (List.rev !admit_list))
+      in
+      Check_compare.run t env CheckLibrary.indirect_accessor (make_senv ()) ~answer_deps
+        ~admitted
+    with e -> fatal_exn e
+
 
 let main () =
   let senv = init() in
+  Check_stat.start_summary !Check_stat.output_context;
   let senv, opac = run senv in
-  Check_stat.stats (Safe_typing.env_of_safe_env senv) opac;
+  let env = Safe_typing.env_of_safe_env senv in
+  Option.iter (print_statement_report env) !statement_report;
+  run_compare env;
+  (* A summary the walk of mod_impl.ml could not complete is refused with a
+     user error, reported as a check's error is. *)
+  (try Check_stat.stats env opac with e -> fatal_exn e);
   exit 0

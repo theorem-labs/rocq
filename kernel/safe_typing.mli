@@ -119,6 +119,20 @@ val check_opaque : safe_environment -> Opaqueproof.opaque_handle ->
     filled. *)
 val fill_opaque : opaque_certificate -> safe_transformer0
 
+(** Same as {!fill_opaque}, but for a proof that the kernel does not type. Only
+    its section variables are checked. The caller is responsible for storing
+    the proof in the opaque table. *)
+val fill_unchecked_opaque : Opaqueproof.opaque_handle -> Constr.t ->
+  Univ.ContextSet.t Opaqueproof.delayed_universes -> safe_transformer0
+
+(** The universe substitution that {!check_opaque} applies to a proof for this
+    handle, and to its private constraints when the constant is polymorphic.
+    A caller that stores a proof through {!fill_unchecked_opaque} applies it
+    first, so that the stored term uses the constant's bound universes.
+    Precondition: the handle must exist and must not have been filled. *)
+val delayed_universe_subst : safe_environment -> Opaqueproof.opaque_handle ->
+  UVars.sort_level_subst
+
 (** Check whether a handle was filled. It assumes that the handle was introduced
     in the opaque table and throws an anomaly otherwise. *)
 val is_filled_opaque : Opaqueproof.opaque_handle -> safe_environment -> bool
@@ -241,7 +255,11 @@ val module_of_library : compiled_library -> Mod_declarations.module_body
 val replace_module_of_library : compiled_library -> Mod_declarations.module_body -> compiled_library
 (** Used by the checker, which recompiles the VM bytecode of every constant
     instead of trusting the one serialized in the file. *)
+val deps_of_library : compiled_library -> (DirPath.t * vodigest) array
+(** Used by the checker, which refuses a library whose dependencies have a
+    name that is not made of identifiers. *)
 val univs_of_library : compiled_library -> Sorts.QContextSet.t * Univ.ContextSet.t
+val retroknowledge_of_library : compiled_library -> Retroknowledge.action list
 val check_flags_for_library : compiled_library -> safe_transformer0
 
 val start_library : DirPath.t -> ModPath.t safe_transformer
@@ -278,6 +296,7 @@ val mind_of_delta_kn_senv : safe_environment -> KerName.t -> MutInd.t
 
 val register_inline : Constant.t -> safe_transformer0
 val register_inductive : inductive -> 'a CPrimitives.prim_ind -> safe_transformer0
+val check_register_ind : inductive -> 'a CPrimitives.prim_ind -> Declarations.mind_specif -> unit
 
 val set_oracle : Conv_oracle.oracle -> safe_transformer0
 val set_strategy : Conv_oracle.evaluable -> Conv_oracle.level -> safe_transformer0
