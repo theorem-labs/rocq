@@ -491,6 +491,57 @@ let check_constant ?(cache=true) (cst, ustate) trace env mp1 l strengthen1 info1
       in
       cst'
       end
+let check_constant_alias env cst cb =
+  let user = Constant.user cst in
+  let canonical = Constant.canonical cst in
+  if KerName.equal user canonical then ()
+  else
+    (* coqc writes an alias only for a field that it strengthened, whose
+       body is then [Def]. Any other alias would be compared below as a
+       signature parameter, on its type alone, and in the type of a sealed
+       module nothing else compares a constant's canonical name with the
+       implementation: the implementation could give the two names
+       different values. *)
+    let () = match cb.const_body with
+      | Def _ -> ()
+      | Undef _ | OpaqueDef _ | Primitive _ | Symbol _ ->
+        error_signature_mismatch [] (KerName.label user) (NotConvertibleBodyField None)
+    in
+    let target = Constant.make1 canonical in
+    (* An enclosing module's resolver can name a target that is not, or not
+       yet, in the environment: refuse it instead of failing on an anomaly. *)
+    let target_body = match Environ.lookup_constant_opt target env with
+      | Some target_body -> target_body
+      | None ->
+        error_signature_mismatch [] (KerName.label user) (NotConvertibleBodyField None)
+    in
+    (* An honest alias is a field that [Modops.strengthen_const] turned
+       into [Def target], whatever the target's own body: a parameter, an
+       opaque constant, a primitive operator or a symbol. Strengthen the
+       target the same way, so that such an alias converts with it. *)
+    let target_body =
+      match target_body.const_body, cb.const_body with
+      | (Undef _ | OpaqueDef _ | Primitive _ | Symbol _), Def _ ->
+        let instance =
+          make_abstract_instance (constant_polymorphic_context target_body)
+        in
+        { target_body with const_body = Def (mkConstU (target, instance)) }
+      | _ -> target_body
+    in
+    let state = Environ.universes env, Conversion.checked_universes in
+    (* The cache of [check_constant] is not used here. Its verdicts assume
+       that canonical names are trustworthy, which is what this check
+       establishes, and an environment that only grows, which rocqchk does
+       not have: it checks a module's type and then its implementation
+       under the same names. A verdict recorded in one of these
+       environments would skip this check in the other. *)
+    let _ =
+      check_constant ~cache:false state [] env (KerName.modpath canonical)
+        (KerName.label user) None (Constant target_body) cb
+        empty_subst empty_subst
+    in
+    ()
+
 (* Compare the block [mib] of the alias [mind] with [target], the target that
    [check_inductive_alias_name] returned: the names agree when it is [None]. *)
 let check_inductive_alias env mind mib = function
@@ -520,6 +571,10 @@ exception AliasMismatch of KerName.t * KerName.t * module_typing_error
    (checker/moduleRefusal.ml). *)
 let as_alias_mismatch user canonical f =
   try f () with ModuleTypingError e -> raise (AliasMismatch (user, canonical, e))
+
+let check_constant_alias env cst cb =
+  as_alias_mismatch (Constant.user cst) (Constant.canonical cst)
+    (fun () -> check_constant_alias env cst cb)
 
 let check_inductive_alias env mind mib target =
   as_alias_mismatch (MutInd.user mind) (MutInd.canonical mind)
