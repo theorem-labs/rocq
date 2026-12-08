@@ -51,6 +51,8 @@ The interface of check.py that these tests fix (one owner function per rule):
   parse_judges_methods(text) -> names of the C6LinearRule methods the log names (verbose unittest output)
   parse_unit_log(text) -> [(case id, "succeeded"|"failed")]; unit_summary_verdict(text, make_exit) -> (accepted,
       reason)
+      parse_native_unit_log preserves full native labels; unit_suite_records/native_unit_findings apply the
+      independent suite roster (MarshalScan UT prefixes versus full consumer names) and exact framework totals.
   parse_lazy_rows(text) -> lazyopaque target keys the log holds; lazy_log_verdict(text) -> (accepted, reason)
   parse_forge_rows(text) -> {row: {assertion: (exit, error or None)}}, assertions "reverted-chk Control",
       "reverted-chk Forge", "control", "base-chk"; forge_verdict(rows) -> (accepted, findings)
@@ -81,6 +83,8 @@ The interface of check.py that these tests fix (one owner function per rule):
       facts holds bindings, role, stages [{name,status,reason}], rows [{key,path,kind,status,reason}].
       kind is behavior or regression; row status is ok or fail. Exact keys/order are frozen in r1_required.
       Setup returns (2, "READ ERROR setup <stage>: <reason>\\n"); binding failures name the mismatched field.
+      Raw collection uses separate baseline/candidate identities and pre-build/post-build phases. A950-key
+      baseline collection is not full k1 evidence; pure INERT role-policy rows below prove no actual executions.
   validate_r1_rows(facts, expected), validate_baseline_pair(baseline, candidate, expected) -> findings.
       All-pass B runs report exit0 but fail the required paired negative control. Preserved failures are not it.
   plant_fault("r1", state, facts) shares the real --plant helper: change the first row to fail/reason=state.
@@ -482,6 +486,65 @@ class ReleaseCheckTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(CHECK_PY)] + [str(a) for a in args], cwd=str(TEST_SUITE),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1800)
 
+    def native_proof_root(self, name):
+        """Retain isolated raw-leaf proofs in the external Job's collected out/."""
+        parent = TEST_SUITE.parent / "out"
+        if parent.is_dir():
+            return Path(tempfile.mkdtemp(prefix="native-validator-" + name + "-", dir=parent))
+        return self.tmpdir()  # Ordinary CI still keeps the actual result on stdout.
+
+    def invoke_native_validator(self, check, root, kind, suite="marshalScan_test", expected=None):
+        """Call production leaf owners in a child; this is NOT a complete CLI release bundle."""
+        script = root / "invoke.py"
+        script.write_text(
+            "import importlib.util,json,sys\n"
+            "from pathlib import Path\n"
+            "spec=importlib.util.spec_from_file_location('release_check',sys.argv[1])\n"
+            "check=importlib.util.module_from_spec(spec);spec.loader.exec_module(check)\n"
+            "capture=check.capture_from_record(Path(sys.argv[2]))\n"
+            "kind,suite=sys.argv[3:5]\n"
+            "if kind=='unit':\n"
+            " findings=check.native_unit_findings(suite,capture['stdout'].decode(),capture['record']['exit'])\n"
+            " status=1 if findings else 0\n"
+            "elif kind=='setup':\n"
+            " facts={'stages':[{'name':'forge','status':check.capture_leaf(capture,'status'),"
+            "'reason':check.capture_leaf(capture,'reason')}],'rows':[]}\n"
+            " result=check.profile_verdict(facts)\n"
+            " status=2 if result['status']=='setup' else 0\n"
+            " findings=[result['reason']] if status else []\n"
+            "elif kind=='audit':\n"
+            " expected=json.loads(Path(sys.argv[5]).read_text())\n"
+            " facts={'argv':capture['record']['argv'],'native_exit':capture['record']['exit'],"
+            "'completed':True,'read_state':'ok','operational_errors':[],"
+            "'github_reconciliation':'complete','tool_sha256':check.KNIVES_SHA256,"
+            "'report':check.capture_leaf(capture,'json')}\n"
+            " accepted,findings,lines=check.audit_item_verdict(facts,expected)\n"
+            " status=0 if accepted else 1\n"
+            "elif kind=='bug':\n"
+            " findings=check.target_run_findings('BUG/bug_22383',[capture])\n"
+            " status=1 if findings else 0\n"
+            "else:\n"
+            " raise RuntimeError('unknown proof kind '+kind)\n"
+            "print('recorded process exit:',capture['record']['exit'])\n"
+            "print('\\n'.join(findings))\n"
+            "print(('FAIL '+findings[0]) if findings else 'PASS native leaf only')\n"
+            "sys.exit(status)\n")
+        command = [sys.executable, str(script), str(CHECK_PY), str(root / "mutated"), kind, suite]
+        if expected is not None:
+            expected_path = root / "independent-expectations.json"
+            expected_path.write_text(json.dumps(expected, sort_keys=True) + "\n")
+            command.append(str(expected_path))
+        destination = root / "validator"
+        status = check.run_validator(command, destination, inputs=[CHECK_PY, script])
+        output = (destination / "stdout.txt").read_text()
+        self.assertEqual(int((destination / "status.txt").read_text()), status)
+        record = check.read_record(destination, "execution")
+        self.assertEqual(record["exit"], status)
+        self.assertEqual(record["argv"], command)
+        print(json.dumps({"native_leaf_proof": kind, "root": str(root), "exit": status,
+                          "stdout": output, "stderr": (destination / "stderr.txt").read_text()}, sort_keys=True))
+        return status, output
+
     # ------------------------------------------------------------------ frozen inventories
 
     def f_inventory(self):
@@ -813,6 +876,7 @@ class ReleaseCheckTests(unittest.TestCase):
         for name, data in streams.items():
             (dest / name).write_bytes(data)
         record = {"schema_version": 1, "argv": argv, "cwd": str(dest),
+                  "description": "INERT local transport around authentic streams; not an observed execution",
                   "exit": exit_code, "started": "2000-01-01T00:00:00+00:00",
                   "finished": "2000-01-01T00:00:01+00:00", "inputs": dict(inputs or {}), "inputs_after": dict(inputs or {}),
                   "files": {name: {"path": str(dest / name), "bytes": len(data), "sha256": sha256(data)}
@@ -1133,6 +1197,42 @@ class ReleaseCheckTests(unittest.TestCase):
     def test_support_runs(self):
         root, check = self.tmpdir(), self.check()
         facts, expected = self.inert_k1(), self.k1_expected()
+        for unit, count in CONSUMER_UNITS.items():
+            native = self.fixture_text("native-support/units/" + unit + ".ml.log.txt")
+            names = self.k1_rosters()["consumer:" + unit]
+            with self.subTest(native_unit=unit, row="complete-authentic-B-log"):
+                self.assertEqual(check.parse_native_unit_log(native), [(name, "succeeded") for name in names])
+                self.assertEqual(check.unit_suite_records(unit, native), [(name, "succeeded") for name in names])
+                self.assertEqual(check.consumer_log_findings(unit, native), [])
+                cap = self.transport(self.tmpdir() / "native", native.encode())
+                observed = check.capture_from_record(cap)
+                self.assertEqual(check.capture_leaf(observed, "unit:" + unit),
+                                 [{"id": name, "status": "succeeded"} for name in names])
+                accepted, reason = check._raw_row("UNIT/" + unit + "/" + names[0], [observed])
+                self.assertEqual((accepted, reason), (True, "unit assertion " + unit + "/" + names[0]))
+            first = "TEST SUCCEEDED: " + names[0] + "\n"
+            summary = "*** Ran %d tests, with %d successes and 0 failures ***" % (count, count)
+            variants = {
+                "missing": native.replace(first, "", 1),
+                "duplicate": native.replace(first, first + first, 1),
+                "substituted": native.replace(first, "TEST SUCCEEDED: INERT unexpected native label\n", 1),
+                "failure-under-zero": native.replace(first, "TEST FAILED: " + names[0] + " (INERT failure)\n", 1),
+                "did-not-succeed": native.replace(first, "TEST DID NOT SUCCEED: " + names[0] + " (INERT skip)\n", 1),
+                "missing-summary": native.replace(summary + "\n", "", 1),
+                "duplicate-summary": native.replace(summary, summary + "\n" + summary, 1),
+                "contradictory-summary": native.replace(summary, "*** Ran %d tests, with %d successes and 1 failures ***" % (count, max(0, count-1)), 1),
+                "wrong-total": native.replace(summary, "*** Ran %d tests, with %d successes and 0 failures ***" % (count+1, count+1), 1),
+            }
+            for state, changed in variants.items():
+                with self.subTest(native_unit=unit, row=state):
+                    self.assertNotEqual(changed, native)
+                    findings = check.consumer_log_findings(unit, changed)
+                    self.named_findings(findings, unit)
+                    if state in ("missing", "duplicate", "substituted", "failure-under-zero", "did-not-succeed"):
+                        self.named_findings(findings, names[0])
+                    if state == "substituted":
+                        self.named_findings(findings, "INERT unexpected native label")
+
         with self.subTest(row="pass"):
             self.assertEqual(check.validate_support_runs(facts, expected), [])
             for role in ("baseline", "candidate"):
@@ -1140,6 +1240,47 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(len(support["assertions"]), 268)
                 self.assertEqual(sum(r["checker_runs"] for r in support["assertions"]), 241)
             self.assertEqual(check.vo_relevance_verdict(self.x1_dir(root / "pass")), ("pass", []))
+        # INERT local record envelope around authentic bound-target log excerpts,
+        # not a fabricated complete baseline/candidate execution bundle.
+        compile_log = self.fixture_bytes("native-support/bugs/bug_22383.v.log.txt")
+        checker_log = self.fixture_bytes("native-support/bugs/bug_22383.chk.log.txt")
+        proof = self.native_proof_root("bug-log-failure-under-zero")
+        original = self.transport(proof / "original", compile_log, argv=["make", "-j1", "bugs/bug_22383.v.log"])
+        metadata = json.loads((original / "record.json").read_text())
+        for name, data in (("bug_22383.v.log", compile_log), ("bug_22383.chk.log", checker_log)):
+            (original / name).write_bytes(data)
+            metadata["files"][name] = {"path":str(original / name), "bytes":len(data), "sha256":sha256(data)}
+        (original / "record.json").write_text(json.dumps(metadata))
+        native = check.capture_from_record(original)
+        self.assertEqual(check.target_run_findings("BUG/bug_22383", [native]), [])
+        for state in ("compiler-failure", "checker-missing", "compiler-target", "checker-target", "checker-incomplete"):
+            with self.subTest(native_bug=state):
+                altered = copy.deepcopy(native)
+                if state == "compiler-failure":
+                    altered["outputs"]["bug_22383.v.log"] = compile_log.replace(b"SUCCESS", b"FAILURE")
+                elif state == "checker-missing":
+                    del altered["outputs"]["bug_22383.chk.log"]
+                elif state == "compiler-target":
+                    altered["outputs"]["bug_22383.v.log"] = compile_log.replace(b"bug_22383", b"wrong_target")
+                elif state == "checker-target":
+                    altered["outputs"]["bug_22383.chk.log"] = checker_log.replace(b"bug_22383", b"wrong_target")
+                else:
+                    altered["outputs"]["bug_22383.chk.log"] = checker_log.replace(b"Modules were successfully checked\n", b"")
+                self.named_findings(check.target_run_findings("BUG/bug_22383", [altered]), "BUG/bug_22383")
+        with self.subTest(native_bug="duplicate-compiler-and-checker-member"):
+            self.named_findings(check.target_run_findings("BUG/bug_22383", [native, native]),
+                                "compiler member count 2", "checker member count 2")
+        before = {p.name:p.read_bytes() for p in original.iterdir()}
+        shutil.copytree(original, proof / "mutated")
+        capture = check.capture_from_record(proof / "mutated", output="bug_22383.v.log")
+        check.plant_capture_leaf(capture, "text", "", compile_log.decode().replace("SUCCESS", "FAILURE"))
+        self.assertEqual(check.read_record(proof / "mutated", "execution")["exit"], 0)
+        status, output = self.invoke_native_validator(check, proof, "bug")
+        self.assertEqual(status, 1, output)
+        self.assertIn("BUG/bug_22383", output)
+        self.assertIn("SUCCESS", output)
+        self.assertEqual({p.name:p.read_bytes() for p in original.iterdir()}, before)
+
         for row in SUPPORT_CONTROLS:
             with self.subTest(row=row):
                 altered = self.k1_control(check, row, facts, expected, owner="validate_support_runs")
@@ -1367,6 +1508,135 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertIn("cases required: 151\n", text)
                 problems = check.r1_stdout_problems(text, "baseline", expected)
                 self.named_findings(problems, "151", "R4 map")
+        # INERT identity-policy inputs, never serialized as captured executions or successful bundles.
+        common = self.k1_bindings()
+        b_identity = {k:copy.deepcopy(common[k]) for k in check.CAPTURE_FIELDS["baseline"]}
+        b_identity["source_sha256"] = "6" * 64
+        b_identity["binary_sha256"] = {"rocqchk":"7" * 64, "rocq":"8" * 64}
+        c_identity = {k:copy.deepcopy(common[k]) for k in check.CAPTURE_FIELDS["candidate"]}
+        mutant_identity = {k:copy.deepcopy(c_identity[k]) for k in check.CAPTURE_FIELDS["mutant-assertion"]
+                           if k in c_identity}
+        mutant_identity.update(mutant="mu-w1-opaques", patch_sha256="9" * 64,
+                               binary_sha256={"rocqchk":"a" * 64, "rocq":"b" * 64})
+        policies = {
+            "baseline": b_identity,
+            "candidate": c_identity,
+            "baseline-build": {k:b_identity[k] for k in check.CAPTURE_FIELDS["baseline-build"]},
+            "candidate-build": {k:c_identity[k] for k in check.CAPTURE_FIELDS["candidate-build"]},
+            "mutant-build": {k:mutant_identity[k] for k in check.CAPTURE_FIELDS["mutant-build"]},
+            "mutant-assertion": mutant_identity,
+            "release-read": {k:c_identity[k] for k in check.CAPTURE_FIELDS["release-read"]},
+            "publication-create": dict({k:c_identity[k] for k in check.CAPTURE_FIELDS["release-read"]},
+                                      M="3" * 40, tag="bet/inert-unit"),
+            "publication-read": dict({k:c_identity[k] for k in check.CAPTURE_FIELDS["release-read"]},
+                                     M="3" * 40, A="4" * 40, tag="bet/inert-unit")}
+        for purpose, independent in policies.items():
+            with self.subTest(identity_purpose=purpose, row="exact"):
+                self.assertEqual(check.identity_findings(purpose, copy.deepcopy(independent), independent), [])
+            for field in independent:
+                with self.subTest(identity_purpose=purpose, row="missing-" + field):
+                    observed = copy.deepcopy(independent)
+                    del observed[field]
+                    self.named_findings(check.identity_findings(purpose, observed, independent), field)
+            for field, value in (("source_sha256", "0" * 64), ("tests_sha256", "0" * 64),
+                                 ("tests_generation", "987654321"), ("C", F), ("H", F),
+                                 ("patch_sha256", "0" * 64), ("ocaml", "5.3.0")):
+                if field in independent:
+                    with self.subTest(identity_purpose=purpose, row="wrong-" + field):
+                        observed = copy.deepcopy(independent)
+                        observed[field] = value
+                        self.named_findings(check.identity_findings(purpose, observed, independent), field)
+            for field, values in (("tests_generation", (True, 0, "", "0", "01", "1.0", None)),
+                                  ("binary_sha256", ({}, [], None, {"rocqchk":True}, {"rocqchk":"F" * 64},
+                                                     {"wrong name":"a" * 64}))):
+                if field in independent:
+                    for value in values:
+                        with self.subTest(identity_purpose=purpose, row="typed-" + field, value=value):
+                            observed = copy.deepcopy(independent)
+                            observed[field] = value
+                            self.named_findings(check.identity_findings(purpose, observed, independent), field)
+            if "binary_sha256" in independent:
+                with self.subTest(identity_purpose=purpose, row="wrong-phase-binary"):
+                    observed = copy.deepcopy(independent)
+                    observed["binary_sha256"] = copy.deepcopy(c_identity["binary_sha256"] if purpose != "candidate"
+                                                              else b_identity["binary_sha256"])
+                    self.named_findings(check.identity_findings(purpose, observed, independent), "binary_sha256")
+        for purpose in ("baseline-build", "candidate-build", "mutant-build"):
+            with self.subTest(identity_purpose=purpose, row="no-future-binary"):
+                observed = dict(policies[purpose], binary_sha256=copy.deepcopy(c_identity["binary_sha256"]))
+                self.named_findings(check.identity_findings(purpose, observed, policies[purpose]),
+                                    "unexpected binary_sha256")
+                self.named_findings(check.identity_findings(purpose, policies[purpose], policies[purpose],
+                                    argv=["/sealed/rocqchk", "-norec", "T.X"]), "purpose/command")
+        for purpose in ("baseline", "candidate", "mutant-assertion"):
+            with self.subTest(identity_purpose=purpose, row="read-is-not-a-test"):
+                self.named_findings(check.identity_findings(purpose, policies[purpose], policies[purpose],
+                                    argv=["dispatch", "api", "--path", "/api/v1/issues/BET-2522"]), "purpose/command")
+        with self.subTest(identity_purpose="publication-create", row="no-post-write-measurements-in-input"):
+            observed = dict(policies["publication-create"], A="4" * 40, I="sha256:" + "5" * 64)
+            self.named_findings(check.identity_findings("publication-create", observed, policies["publication-create"]),
+                                "unexpected A", "unexpected I")
+        for purpose, expected_post in (("baseline", b_identity), ("candidate", c_identity),
+                                       ("mutant-assertion", mutant_identity)):
+            with self.subTest(identity_purpose=purpose, row="post-build-output-not-pre-build-input"):
+                cap = {"record":{"exit":0}, "outputs":{"build-identity.json":json.dumps(expected_post).encode()}}
+                self.assertIsNone(check._build_measurement(cap, purpose, expected_post))
+                changed = copy.deepcopy(expected_post)
+                changed["binary_sha256"]["rocqchk"] = "0" * 64
+                cap["outputs"]["build-identity.json"] = json.dumps(changed).encode()
+                with self.assertRaisesRegex(check.RecordError, "post-build.*binary_sha256"):
+                    check._build_measurement(cap, purpose, expected_post)
+                with self.assertRaisesRegex(check.RecordError, "missing post-build"):
+                    check._build_measurement({"record":{"exit":0}, "outputs":{}}, purpose, expected_post)
+
+        with self.subTest(identity_purpose="baseline", row="no-future-candidate"):
+            observed = dict(b_identity, H=common["H"], C=common["C"])
+            self.named_findings(check.identity_findings("baseline", observed, b_identity), "unexpected H", "unexpected C")
+        with self.subTest(identity_purpose="baseline", row="baseline-only-report"):
+            facts = self.inert_r1("baseline")
+            facts["bindings"] = b_identity
+            key = facts["rows"][0]["key"]
+            facts["rows"][0].update(status="fail", reason="behavior assertion")
+            bound = dict(self.k1_expected(), roles={"baseline":b_identity, "candidate":c_identity})
+            self.assertEqual(check.r1_report(facts, bound), (1, stdout("baseline", {key:"behavior assertion"})))
+            header = {"B":B, "B_tree":BT, "scope":"baseline", "identities":{"baseline":b_identity}}
+            self.assertEqual(check.bundle_identities(header), {"baseline":b_identity})
+            with self.assertRaisesRegex(check.RecordError, "population"):
+                check.bundle_identities(dict(header, identities={"baseline":b_identity, "candidate":c_identity}))
+        with self.subTest(identity_purpose="candidate", row="candidate-only-report"):
+            facts = self.inert_r1("candidate")
+            facts["bindings"] = c_identity
+            bound = dict(self.k1_expected(), roles={"candidate":c_identity})
+            self.assertEqual(check.r1_report(facts, bound), (0, stdout("candidate")))
+        with self.subTest(identity_purpose="pair", row="both-role-and-mutant-identities"):
+            mutants = {}
+            for name in self.plan_mutants():
+                identity = copy.deepcopy(mutant_identity)
+                identity["mutant"] = name
+                mutants[name] = identity
+            header = {"B":B, "B_tree":BT, "scope":"pair", "identities":{
+                      "baseline":b_identity, "candidate":c_identity, "mutants":mutants}}
+            self.assertEqual(check.bundle_identities(header), header["identities"])
+            altered = copy.deepcopy(header)
+            altered["identities"]["baseline"]["tests_sha256"] = "0" * 64
+            with self.assertRaisesRegex(check.RecordError, "common tests_sha256"):
+                check.bundle_identities(altered)
+        # An authentic transport is not a successful release bundle. These deliberately
+        # malformed metadata plants must stop at the live identity boundary, not count rows.
+        raw_run = self.x1_dir(self.tmpdir()) / "run"
+        for field, value in (("source_sha256", False), ("binary_sha256", {}), ("tests_generation", "0")):
+            with self.subTest(raw_cli_binding=field):
+                document = json.loads((raw_run / "record.json").read_text())
+                identity = copy.deepcopy(b_identity)
+                identity[field] = value
+                document.update(B=B, B_tree=BT, scope="baseline", check="k1",
+                                identities={"baseline":identity})
+                path = self.tmpdir() / "INERT-negative-metadata.json"
+                path.write_text(json.dumps(document))
+                proc = self.run_check("k1", "--bundle", path)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn(field, proc.stdout)
+                self.assertNotIn("PASS", proc.stdout)
 
 
     # ================================================================== record states (plan 740-771)
@@ -1543,6 +1813,37 @@ class ReleaseCheckTests(unittest.TestCase):
                 for word in words:
                     self.assertIn(word, reason)
 
+        # An extra native sidecar is hashed in streams; a lazily read retained file is re-authenticated.
+        sidecar_run = root / "reader-sidecar"
+        shutil.copytree(x1 / "run", sidecar_run)
+        metadata = json.loads((sidecar_run / "record.json").read_text())
+        data = (sidecar_run / "stdout.txt").read_bytes()
+        (sidecar_run / "native.log").write_bytes(data)
+        metadata["files"]["native.log"] = {"path": str(sidecar_run / "native.log"), "bytes": len(data),
+                                           "sha256": sha256(data)}
+        (sidecar_run / "record.json").write_text(json.dumps(metadata))
+        self.assertEqual(check.read_record(sidecar_run, "tool")["files"]["native.log"]["sha256"], sha256(data))
+        for row, word in (("sidecar-missing", "partial"), ("sidecar-mismatch", "contradictory")):
+            with self.subTest(reader=row):
+                run = root / ("reader-" + row)
+                shutil.copytree(sidecar_run, run)
+                if row == "sidecar-missing":
+                    (run / "native.log").unlink()
+                else:
+                    (run / "native.log").write_bytes(data + b"\n")
+                with self.assertRaises(check.RecordError) as raised:
+                    check.read_record(run, "tool")
+                self.assertIn(word, raised.exception.reason)
+                self.assertIn("native.log", raised.exception.reason)
+        with self.subTest(reader="retained-bytes-changed-after-authentication"):
+            retained = root / "retained.bin"
+            retained.write_bytes(data)
+            index = check.CaptureBytes({"retained": retained}, {"retained": sha256(data)})
+            self.assertEqual(index["retained"], data)
+            retained.write_bytes(data + b"\n")
+            with self.assertRaisesRegex(check.RecordError, "contradictory retained bytes"):
+                index["retained"]
+
     # ================================================================== representative parser fixtures (plan 576-579)
 
     def test_unit_summary_verdict(self):
@@ -1571,6 +1872,56 @@ class ReleaseCheckTests(unittest.TestCase):
             accepted, reason = check.unit_summary_verdict(cut, 0)
             self.assertFalse(accepted)
             self.assertIn("UT7", reason)
+        for case, parser, pointer, replacement, needle, kind, code in (
+                ("unit-failure-under-make-zero", "unit", "/3/status", "failed", "UT4", "unit", 1),
+                ("unit-summary-removed", "unit-summary", "", False, "summary", "unit", 1),
+                ("exit-derived-setup", "status", "", "setup", "forge", "setup", 2)):
+            with self.subTest(raw_inverse=case):
+                root = self.native_proof_root(case)
+                original = self.transport(root / "original", good.encode())
+                saved = {p.name: p.read_bytes() for p in original.iterdir()}
+                shutil.copytree(original, root / "mutated")
+                capture = check.capture_from_record(root / "mutated")
+                check.plant_capture_leaf(capture, parser, pointer, replacement)
+                actual = check.capture_leaf(check.capture_from_record(root / "mutated"), parser, pointer)
+                self.assertEqual(actual, replacement)
+                if kind == "unit":
+                    self.assertEqual(check.read_record(root / "mutated", "execution")["exit"], 0)
+                status, output = self.invoke_native_validator(check, root, kind)
+                self.assertEqual(status, code, output)
+                self.assertIn(needle, output)
+                self.assertEqual({p.name: p.read_bytes() for p in original.iterdir()}, saved)
+        for case in ("failed-unit-with-zero-make-exit", "missing-unit-summary"):
+            with self.subTest(composed_raw_inverse=case):
+                root = self.native_proof_root("composed-" + case)
+                identity = root / "identity.json"
+                identity.write_text('{"description":"INERT local parser identity, not release evidence"}\n')
+                original = self.transport(root / "original", good.encode(),
+                                          inputs={str(identity):sha256(identity.read_bytes())})
+                saved = {p.name:p.read_bytes() for p in original.iterdir()}
+                shutil.copytree(original, root / "mutated")
+                capture = check.capture_from_record(root / "mutated")
+                before = {"unit":{"make_exit":0, "summary":check.capture_leaf(capture, "unit-summary"),
+                                  "cases":check.capture_leaf(capture, "unit")}}
+                # This in-memory isolated recipe is deliberately NOT a CLI bundle.
+                header = {"records":{"unit":{"path":"mutated", "kind":"execution", "output":"stdout.txt",
+                                             "bindings":"identity.json"}},
+                          "input_paths":{str(identity):"identity.json"},
+                          "evidence":{"unit":{
+                              "cases":{"capture":"unit", "parser":"unit", "pointer":""},
+                              "summary":{"capture":"unit", "parser":"unit-summary", "pointer":""},
+                              "make_exit":{"capture":"unit", "parser":"record", "pointer":"/exit"}}}}
+                altered = check.plant_fault("k1", case, before)
+                check._plant_captured_facts(root, header, before, altered)
+                parsed = check.capture_from_record(root / "mutated")
+                self.assertEqual(check.capture_leaf(parsed, "unit"), altered["unit"]["cases"])
+                self.assertEqual(check.capture_leaf(parsed, "unit-summary"), altered["unit"]["summary"])
+                status, output = self.invoke_native_validator(check, root, "unit")
+                self.assertEqual(status, 1, output)
+                self.assertIn("UT4" if case.startswith("failed-") else "summary", output)
+                self.assertEqual({p.name:p.read_bytes() for p in original.iterdir()}, saved)
+
+
 
     def test_cyclic_result_failures(self):
         check = self.check()
@@ -1849,8 +2200,11 @@ class ReleaseCheckTests(unittest.TestCase):
                     if state == "missing":
                         altered["resolutions"].remove(row)
                     elif state == "wrong-blob":
-                        # Genuine B/O blob identities where distinct, otherwise an explicitly inert wrong blob.
-                        row["C_blob"] = o_blobs[path] if o_blobs[path] != expected["resolution_blobs"][path] else "0" * 40
+                        # A genuine distinct O blob where O has the path; seven inherited paths are absent at O,
+                        # so those use an explicitly inert wrong blob instead.
+                        o_blob = o_blobs.get(path)
+                        row["C_blob"] = (o_blob if o_blob is not None and o_blob != expected["resolution_blobs"][path]
+                                         else "0" * 40)
                     elif state == "wrong-kind":
                         row["kind"] = "ADAPT" if kind == "EQ" else "EQ"
                     elif state == "no-disposition":
@@ -2518,6 +2872,58 @@ class ReleaseCheckTests(unittest.TestCase):
             altered = copy.deepcopy(facts)
             altered["report"]["branches"][-1]["forbidden"] = ["INERT forbidden hit"]
             reject(altered, "forbidden")
+        with self.subTest(row="caller-cannot-redefine-historical-allowance"):
+            for mutation in ("remove", "change", "append"):
+                altered = copy.deepcopy(expected)
+                if mutation == "remove":
+                    altered["historical_entries"].pop()
+                elif mutation == "change":
+                    altered["historical_entries"][0]["problem"] += " changed"
+                else:
+                    altered["historical_entries"].append(copy.deepcopy(altered["historical_entries"][0]))
+                accepted, findings, _ = check.audit_item_verdict(facts, altered)
+                self.assertEqual(accepted, False)
+                self.named_findings(findings, "pinned source")
+            self.assertEqual(check.pinned_audit_entries(), expected["historical_entries"])
+        with self.subTest(row="raw-nested-native-audit-mutation"):
+            root = self.native_proof_root("audit-new-problem")
+            original = self.transport(root / "original", raw, exit_code=3,
+                                      argv=["knives", "audit", "rocq", "--json"])
+            before = {p.name: p.read_bytes() for p in original.iterdir()}
+            shutil.copytree(original, root / "mutated")
+            capture = check.capture_from_record(root / "mutated")
+            problems = check.capture_leaf(capture, "json", "/problems")
+            problems.append("INERT new audit problem")
+            check.plant_capture_leaf(capture, "json", "/problems", problems)
+            self.assertEqual(check.capture_leaf(check.capture_from_record(root / "mutated"), "json", "/problems"), problems)
+            status, output = self.invoke_native_validator(check, root, "audit", expected=expected)
+            self.assertEqual(status, 1, output)
+            self.assertIn("audit-new-problem", output)
+            self.assertIn("INERT new audit problem", output)
+            self.assertEqual({p.name: p.read_bytes() for p in original.iterdir()}, before)
+        with self.subTest(row="live-audit-protection-and-source-derived-entries"):
+            independent = self.expected_bindings()
+            del independent["audit"]
+            release = {"B":B, "B_tree":BT, "H":independent["H"], "C":independent["C"],
+                       "C_tree":independent["C_tree"], "C_parents":independent["C_parents"]}
+            independent["consumer_runtime"] = {
+                stage:{"consumer_sha":CONSUMER_BASE if stage == "baseline" else independent["consumer_head"],
+                       "harness_sha256":"d" * 64, "binary_sha256_by_group":self.consumer_group_binaries()}
+                for stage in ("baseline", "repair")}
+            header = {"B":B, "B_tree":BT, "check":"k2", "scope":"release",
+                      "identities":{"release":release}, "expected":independent}
+            live = check._bundle_expected(header)["audit"]
+            self.assertEqual(live["historical_entries"], expected["historical_entries"])
+            self.assertEqual(live["historical_source_sha256"], pinned)
+            self.assertEqual(live["tool_sha256"], expected["tool_sha256"])
+            self.assertEqual(live["protected"]["commits"], [B, independent["H"], independent["C"]])
+            self.assertIn(independent["port_pr"]["branch"], live["protected"]["branches"])
+            self.assertEqual(live["protected"]["pull_requests"], [independent["port_pr"]["number"]])
+            forged = copy.deepcopy(header)
+            forged["expected"]["audit"] = {"historical_entries":[]}
+            with self.assertRaisesRegex(check.RecordError, "pinned source"):
+                check._bundle_expected(forged)
+
 
     def test_cross_family_review_identity(self):
         self.core_rule("k2", "validate_cross_family_review",
@@ -2680,6 +3086,26 @@ class ReleaseCheckTests(unittest.TestCase):
         altered = copy.deepcopy(result)
         altered["verdict"] = "fail"
         self.named_findings(check.review_result_findings(altered, F, result["session"]), "verdict")
+        # Isolated typed transport around an authentic public result excerpt;
+        # not an observed call of this endpoint and not a complete live bundle.
+        for argv in (["dispatch", "api", "--path", "/api/v1/issues/BET-2469/handoffs/test/latest"],
+                     ["dispatch", "results", "--issue", "BET-2469", "--json"]):
+            with self.subTest(native_json_reader=argv[1]):
+                directory = self.transport(self.tmpdir() / "result", self.fixture_bytes("representative/D/D1-result.json"),
+                                           argv=argv)
+                observed = check.capture_leaf(check.capture_from_record(directory), "json")
+                self.assertEqual(observed, result)
+                self.assertEqual(check.review_result_findings(observed, F, result["session"]), [])
+        for argv in (["python3", "normalized-facts.py"],
+                     ["dispatch", "api", "--path", "/api/v1/issues/BET-2469", "--jq", "{verdict:\"pass\"}"],
+                     ["dispatch", "api", "--path", "/api/v1/issues/BET-2469/comments", "--method", "POST"],
+                     ["dispatch", "api", "--path-file", "route.txt"]):
+            with self.subTest(refused_json_reader=argv):
+                directory = self.transport(self.tmpdir() / "not-native", self.fixture_bytes("representative/D/D1-result.json"),
+                                           argv=argv)
+                with self.assertRaises(check.RecordError):
+                    check.capture_leaf(check.capture_from_record(directory), "json")
+
 
     def test_optional_member_boundary(self):
         check = self.check()
@@ -3244,6 +3670,39 @@ class ReleaseCheckTests(unittest.TestCase):
                 else:
                     altered["preparation"]["ref_confirmed"] = False
                 self.assert_publication(before, altered, "api-creation-inputs")
+        check = self.check()
+        request = copy.deepcopy(after["api"]["request"])
+        request["message"] += '\nINERT raw text {"braces":"are not typed placeholders"}'
+        root = self.tmpdir()
+        body = root / "request.json"
+        body.write_text(json.dumps(request))
+        # INERT request-parser input with an authentic but unrelated API response.
+        # The request must come from --input/argv, never from this response.
+        directory = self.transport(root / "capture", self.fixture_bytes("representative/G/G1-commit.json"),
+            argv=["gh", "api", "repos/theorem-labs/rocq/git/commits", "--method", "POST", "--input", str(body)],
+            inputs={str(body):sha256(body.read_bytes())})
+        capture = check.capture_from_record(directory, input_paths={str(body):body})
+        self.assertEqual(check.publisher_request(capture), request)
+        self.assertEqual(check.capture_leaf(capture, "request-json", "/tree"), request["tree"])
+        original = body.read_bytes()
+        copied = root / "request-copy.json"
+        copied.write_bytes(original)
+        capture = check.capture_from_record(directory, input_paths={str(body):copied})
+        check.plant_capture_leaf(capture, "request-json", "/tree", F)
+        observed = check.publisher_request(check.capture_from_record(directory, input_paths={str(body):copied}))
+        self.assertEqual(observed["tree"], F)
+        self.assertEqual(body.read_bytes(), original)
+        self.assertEqual({k:v for k,v in observed.items() if k != "tree"},
+                         {k:v for k,v in request.items() if k != "tree"})
+        arguments = ["gh", "api", "repos/theorem-labs/rocq/git/commits", "-f", "tree=" + request["tree"],
+                     "-f", "message=" + request["message"]]
+        for parent in request["parents"]:
+            arguments += ["-f", "parents[]=" + parent]
+        directory = self.transport(root / "argv-request", self.fixture_bytes("representative/G/G1-commit.json"), argv=arguments)
+        self.assertEqual(check.publisher_request(check.capture_from_record(directory)), request)
+        with self.assertRaisesRegex(check.RecordError, "authenticated request input"):
+            check.publisher_request(check.capture_from_record(root / "capture"))
+
 
     def test_api_response_failure(self):
         for status in ("failed", "ambiguous", "unreadable"):
@@ -3544,7 +4003,8 @@ class ReleaseCheckTests(unittest.TestCase):
         self.named_findings(check.delivery_body_read_findings(text, ["BET-2469", "BET-2522"], lists),
                             "BET-2522", "body-read-no-pr-yet")
         self.assertEqual(check.delivery_body_read_findings(text, ["BET-2469"], lists), [])
-        line = next(l for l in text.splitlines() if l.startswith("BET-2469: reads the body of rocq#26:"))
+        # The pinned reader indents this line four spaces; keep the whole native line for each mutation.
+        line = next(l for l in text.splitlines() if l.lstrip().startswith("BET-2469: reads the body of rocq#26:"))
         for row, altered in (
                 ("missing", text.replace(line, "")), ("second", text + line + "\n"),
                 ("foreign-pr", text.replace("BET-2469: reads the body of rocq#26:",

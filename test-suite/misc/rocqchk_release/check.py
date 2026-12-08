@@ -1,0 +1,4365 @@
+#!/usr/bin/env python3
+"""Release-evidence predicates and the authenticated capture CLI (standard library only).
+
+Pure APIs take normalized values and INDEPENDENT expectations. CLI input is not
+those values: it is a v1 bundle of record.py captures, actual retained files and
+a native collector recipe. Header expectations come from the independent Job
+request, source/T exports, post-build measurements and reviewed dispositions.
+No fixture mode or facts-only input can produce a release pass.
+
+One wire format (paths below are relative to the bundle, never '..'):
+  schema_version: 1; check: k1|k2|k3|k4
+  B, B_tree: the fixed baseline identities
+  scope: baseline|candidate|pair|release
+  identities: purpose-specific independent expectations:
+    baseline: B,B_tree,source_sha256,binary_sha256,tests_sha256,tests_generation,image,ocaml
+    candidate: baseline fields plus H,C,C_tree,C_parents (ordered), using C's OWN source/binaries
+    mutants: {name: H,C,C_tree,C_parents,source_sha256,tests_sha256,tests_generation,
+              image,ocaml,mutant,patch_sha256,binary_sha256}, using that patched build's measurements
+    release: B,B_tree,H,C,C_tree,C_parents; k3 also M,A,tag
+  expected: independent semantic bindings; include_optional is a Boolean for
+    candidate/release scopes, optional_port is separately bound when included.
+    k3's expected.I is an independently supplied promoted-image result binding,
+    NOT a prerequisite measurement in a pre-publication command's input.
+  records: {capture_id: {path: directory, kind: execution|reader|tool,
+                         bindings: identity_input_file, output: selected_output_name}}
+  files: {retained_relative_path: {bytes: integer, sha256: lower_hex}}
+  input_paths: {original_captured_input_path: retained_relative_path}
+  evidence: nested objects/lists of native projections (collect_bundle).
+
+A baseline scope contains ONLY identities.baseline. Candidate contains ONLY
+identities.candidate. Pair contains baseline,candidate,mutants. Release contains
+ONLY identities.release. Old global H/C/source/binary headers are not accepted.
+Every binary-name/hash map is nonempty and typed; T generation is a positive
+decimal string. B/C share T/hash/generation and the pinned image/OCaml context.
+
+Purpose is inferred from executions/stages/mutant_runs, not selected by a record
+descriptor. A test input identity contains its phase's measured binaries.
+Setup/compile/apply/build input identities OMIT not-yet-created binary hashes.
+Successful compile/build captures retain a genuine post-build output named
+build-identity.json. The same identity_findings policy checks that output and
+the later assertion inputs against the independently expected measured build.
+Publisher api_create inputs omit future A/I; later publisher reads bind A, and
+the returned production data is compared with independently expected I.
+
+Record transport: record.json plus argv.json/stdout.txt/stderr.txt/status.txt;
+every extra native log/JUnit sidecar is in that record's files map. Streams are
+read beside record.json, never from stale absolute files[].path locations.
+Every original input is retained and hash-checked through input_paths. Large
+artifacts are hashed in streams; only parsed values are loaded into memory.
+This authenticates a trusted capture kit's retained evidence, not arbitrary
+scripts which print asserted facts or a cryptographic signature.
+
+k1/R1 additionally carry:
+  stages: {role: {tool,job,module,compile,forge,readback,reference: capture_id}}
+  executions: {role: {frozen_R1_key: [capture_id,...]}}
+  support_captures: {role: [additional support capture_id,...]} when needed
+  mutant_runs: {name: {stages:{setup,apply,build:capture_id}, results:{red_id:capture_id}}}
+Profiles/bindings/mutant results are COLLECTED from those real executions, never
+supplied as a second recipe. Behavior invocations consume a retained input
+release-case.json containing exactly {"key":"BEHAVIOR/<frozen key>"}.
+Full k1 requires pair scope, both 950/1485-key roles and all 46 mutant outcomes.
+r1 --records DIR reads DIR/k1.json and accepts baseline or candidate scope for
+that role without demanding unrelated roles/mutants. A baseline-only report is
+never a full k1 release PASS. Each real native unit/Make target log must be retained;
+a zero Make exit is not per-case evidence.
+
+k2/k3/k4 require native roots documented by authenticate_native_roots. In k3,
+raw.api_create names the actual gh api commit-creation capture. request-json
+reads the captured --input file or native field flags, NEVER its response.
+dispatch api --path is a native JSON reader; arbitrary facts scripts and output
+transformations are refused. k2's historical allowance is always derived from
+the immutable AUDIT_SHA256 source; caller-provided expected.audit is refused.
+
+Example after the REAL recorder runs knives audit rocq --json:
+  evidence.audit.report = {"capture":"audit","parser":"json","pointer":""}
+  evidence.audit.argv = {"capture":"audit","parser":"record","pointer":"/argv"}
+  evidence.audit.native_exit = {"capture":"audit","parser":"record","pointer":"/exit"}
+  raw.audit = "audit"
+Retain the original sidecars and pre-command inputs; native exit 3 stays 3.
+These projections alone are not a complete k2 bundle.
+
+Consumer JUnit/collection/runtime maps are documented by authenticate_consumer.
+Object-only observations, exact independent stage-value checks and 2073/454
+frozen populations remain strict. Reviewed typed/prose/symbol bindings are an
+external integration prerequisite; planning prose must not be emitted as data.
+
+mutate makes a private copy, plants the deciding raw value with the inverse of
+the SAME parser, and runs the SAME validator. source-validator/ retains a real
+preflight; the root argv/stdout/stderr/status/record retain the actual planted
+validator run. A preparation failure is explicitly not a validator refusal.
+"""
+import argparse
+import collections
+import copy
+import csv
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+import xml.etree.ElementTree as ET
+
+B = 'a21277fb70e55ae59fa6df524377bce8befcedb1'
+BT = 'f8fd3e66140972109d3083500d2733966f8e3bb1'
+O = '07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72'
+F = 'f89a66dc2071a95fcac37358103271d32f099b9d'
+V60_SHA256 = '98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f'
+K7_SHA256 = '7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9'
+DELIVERY_SHA256 = '1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3'
+REGISTER_SHA256 = 'c757b6d9b63e5c611cecf440d537381ae91f6818c8a0f6e8cc12bf308c8d90fb'
+AUDIT_SHA256 = '6b7a72ca9ab25078274d22988ff155606147346832c41207099f300b89d18a09'
+TABLE_ID = 'ab088bc7-cdca-4a74-adff-341eea9c70ce'
+DELIVERY_MARKER = 'Release delivery dispatch://BET-2522'
+DELIVERY_ROWS = (
+ ('3b680668-ef87-4b09-8b5f-ef922c2e7088','a482dba7-0674-479a-a80b-200a10326e37','0bbffb90-14df-4b6c-ac83-0c2d529d68bf','BET-2469'),
+ ('be050065-bdfb-4cde-b5fe-a28b36145f41','3a65e93a-d86b-4306-9781-78a0ce900742','5f9720d5-8034-474f-90e3-56f4a2a36e3e','BET-2469'),
+ ('162f53af-ac3b-4d10-ad1c-ea0fccaaef67','3158436d-a585-434b-9905-c8a195f40688','e75570ff-9eab-4cd4-92fb-58fcb38ad7ef','BET-2483'))
+HARNESS_PATHS = tuple('test-suite/misc/' + p for p in (
+ 'rocqchk_admitted_summary.sh','rocqchk_alias_label.sh','rocqchk_name_library.sh',
+ 'rocqchk_name_parts.sh','rocqchk_names/lib.sh','rocqchk_private_include.sh',
+ 'rocqchk_release/check.py','rocqchk_release/fixtures/','rocqchk_release/test_check.py',
+ 'rocqchk_release_contract.sh'))
+KERNEL_BUGS = ('bug_22383','bug_22947','bug_22947_quality')
+CONSUMER_UNITS = ('checkWorkers_test','validate_tags_test','checkDischarged_capture_test','name_slots_test')
+CONSUMER_MISC_LOGS = tuple('misc/' + p + '.log' for p in ('votour','rocqchk_parallel','rocqchk_release',
+ 'rocqchk_cook','rocqchk_reorder','rocqchk_releasetable','statement_report_unreadable',
+ 'statement_report_incomplete','norec-validation-order'))
+VO_FILES = ('Init/Prelude.vo','Init/Datatypes.vo','Init/Logic.vo','Init/Nat.vo')
+PARENT_LABELS = ('R1 setup','R1 check','R1 before','R1 after','R1 grade','R2 statements',
+ 'R2 specification','R2 implementation','R2 approval','R3 review','R3 grading decision',
+ 'R3 open blocking findings','R4 map','R4 without','R5 cases','R5 missing file','R5 empty',
+ 'R5 silence','R5 partial','R5 skipped','R5 negative control','R7 row','R7 new defects','R11')
+COMMON_FAILURES = ('missing-file','empty-output','silent-zero','skipped-one','skipped-all','short-count')
+SUPPORT_CONTROLS = ('support-log-missing','support-log-empty','support-fail-under-make-zero',
+ 'support-success-row-missing','support-report-failed','support-count-short','support-duplicate-case',
+ 'support-substituted-case','support-fixed-log-as-run','support-bug-pair-missing','support-consumer-short',
+ 'support-consumer-extra','support-consumer-log-missing','support-votour-refusal','support-ext-count',
+ 'support-ext-refuse','support-ext-error','support-ext-setup')
+K4_GLOBAL = ('incomplete-roster','normal-child-delivery-only','reader-digest','input-digest',
+ 'document-identity','duplicate-row','unexpected-row','children-omits-delivery-child','children-extra-key',
+ 'children-duplicate-key','children-empty','reader-fail-complete-roster','reader-read-error',
+ 'body-read-no-pr-yet','body-read-via-r7-comment','body-read-line-missing') + COMMON_FAILURES
+K4_ROW = ('remove-marker','plain-link','wrong-column','primary-removed','primary-substituted',
+ 'changed-kind','changed-owner','changed-fixed')
+FIXTURES = Path(__file__).resolve().parent / 'fixtures'
+# These are immutable source/plan rosters, not observed execution answers.
+PINS = {
+ 'derived/f-cyclic-inventory.tsv':'3a382c633f79ae39bccaddcc575b1fdac9daf99ec987fee3d39f46a3d4ffb11b',
+ 'derived/f-case-table.tsv':'30c5aba96f1eecd87a48b042156910d4edc8e9a2ce006f0a23b1400085be6763',
+ 'derived/f-lazyopaque-targets.tsv':'ba20c9c177146879e8d69f08b155a9f2c6c5d43dfa3f144dac9ca39c134366a7',
+ 'derived/b-compare-runs.tsv':'fd45a6ce84774a0bea20ba12a5d7b4f9a7d50c5ed707f34d72ee17c216245e60',
+ 'derived/b-consumer-unit-names.json':'de3120b9bd703e6660ccc9396beccd4bfcc4ea2833f815118678846541e0bce9',
+ 'derived/inherited-conflicts.tsv':'6c07957f9496ab3a597d907d7f8a62707cf39431eba56659f95ec1d73066aacc',
+ 'derived/o-f-name-status.txt':'3ebcaba2932f3eed9cee77bb9aff31e1f4aa08e9484897055f20af68338d8298',
+ 'derived/o-f-hunks.json':'80f60124cb2692a957282f728cbb374b6058a94ee558fa1663a24bd8185da5cb',
+ 'derived/kit-v7-mutants.tsv':'d3967d084d273366c5be9026585b21afaeeb62337ac71685b9f50a4833cd12dd',
+ 'audited-reaching-map/misc-support-cases.tsv':'69fa0b574819dc9441ffa828f0e0b343b0ec362bcc1f62c1713dd7b53dcd4edd',
+ 'audited-reaching-map/misc-support-roster.json':'f462acfca4f2e1947ca7832651946b1ca0852f048ddbabf34bfe0787a0bb8735',
+ 'audited-reaching-map/audited-reaching-map.json':'15ecff1d6a8353af448c96973e7c59285f3627c47647fca8cb773d337ddbd42b',
+ 'baseline-carriage/parents.txt':'6705a3d39275f0e4f5813d95e5ce3971ec27d2c341dbf07483bd697b17e75960',
+ 'baseline-carriage/baseline-carriage-roster.json':'7b10f1f75921b1c0e0462d412e9ed846dc86749bc76dcfb85bcb87b54443229b',
+ 'consumer/proposed-cases-roster.json.gz':'c2987accd28eeab7b9ffdd830822bbab5e7fed7f6f49226f09df11df555efb16',
+ 'consumer/existing-controls-roster.json':'2d545f15ff9d5c34577d123d494c2911e779fa02669d9d1d92177e0baf9c5ce3',
+ 'consumer/execution-plan.json':'78a5a2464e20ed85453750daead8a29195285f86cf9cfff9f5bde99ab00b9569',
+ 'audit/historical-object-gap-v1.json':AUDIT_SHA256}
+
+
+class RecordError(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _bytes(path):
+    try:
+        return Path(path).read_bytes()
+    except FileNotFoundError as exc:
+        raise RecordError('missing ' + str(path)) from exc
+    except OSError as exc:
+        raise RecordError('unreadable ' + str(path) + ': ' + str(exc)) from exc
+
+
+def _text(data, label):
+    try:
+        return data.decode('utf-8')
+    except UnicodeError as exc:
+        raise RecordError('unreadable ' + str(label)) from exc
+
+
+def _pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise RecordError('contradictory duplicate key ' + key)
+        result[key] = value
+    return result
+
+
+def _json(data, label='JSON'):
+    text = _text(data, label) if isinstance(data, bytes) else data
+    if not text.strip():
+        raise RecordError('empty ' + str(label))
+    try:
+        return json.loads(text, object_pairs_hook=_pairs,
+                          parse_constant=lambda v: (_ for _ in ()).throw(ValueError(v)))
+    except (ValueError, TypeError) as exc:
+        raise RecordError('malformed ' + str(label) + ': ' + str(exc)) from exc
+
+
+def _frozen(name):
+    raw = _bytes(FIXTURES / name)
+    if sha256(raw) != PINS[name]:
+        raise RecordError('source authentication ' + name)
+    if name.endswith('.gz'):
+        raw = gzip.decompress(raw)
+    return _text(raw, name)
+
+
+def _source_json(name):
+    return _json(_frozen(name), name)
+
+
+def _tsv(name):
+    return list(csv.DictReader(io.StringIO(_frozen(name)), delimiter='\t'))
+
+
+def _same(a, b):
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+def _inventory(name, observed, expected):
+    counts = collections.Counter(observed)
+    want = set(expected)
+    findings = [name + ' missing ' + str(k) for k in expected if k not in counts]
+    findings += [name + ' duplicate ' + str(k) for k, n in counts.items() if n > 1]
+    findings += [name + ' unexpected ' + str(k) for k in counts if k not in want]
+    return findings
+
+
+def _lazy_key(r):
+    return '{group}/{selection}/{mutation}/j{j}/{debug}'.format(**r)
+
+
+def consumer_keys(proposed_roster, existing_roster):
+    return {'proposed':[r['node'] + '[' + r['case'] + ']' for r in proposed_roster['cases']],
+            'existing':[r['function'] + '[' + c['id'] + ']' for r in existing_roster['selectors'] for c in r['cases']]}
+
+
+def manifest(name):
+    literal = [l.split('\t') for l in _frozen('derived/f-cyclic-inventory.tsv').splitlines()]
+    primary = [r[0] for r in literal if len(r) < 3 or r[2] != 'tag-above-limit']
+    behavior = [k for k in primary if k.startswith('S') and k != 'S16-vm']
+    lazy = _tsv('derived/f-lazyopaque-targets.tsv')
+    common = [_lazy_key(r) for r in lazy if r['group'] in ('o','p','t','u')]
+    support = _tsv('audited-reaching-map/misc-support-cases.tsv')
+    skeys = [r['script'] + '/' + r['id'] for r in support]
+    scripts = list(dict.fromkeys(r['script'] for r in support))
+    units = _source_json('derived/b-consumer-unit-names.json')
+    roster = _source_json('baseline-carriage/baseline-carriage-roster.json')['parents']
+    table = {
+        'cyclic-literal':[r[0] for r in literal], 'cyclic-strict':[k for k in primary if k != 'DIFF-corpus'],
+        'behavior-cyclic':behavior, 'behavior':behavior + common, 'lazy-full':[_lazy_key(r) for r in lazy],
+        'lazy-common':common, 'unit-marshalScan':['UT%d' % i for i in range(1,11)], 'diff':['DIFF-corpus'],
+        'python-judges':['test_' + n for n in ('growth_2_24_ok','growth_2_25_ok','growth_just_above_2_25_fails',
+          'growth_2_26_fails','lookups_equal_edges_ok','lookups_edges_plus_one_fails','bytes_equal_length_ok',
+          'bytes_length_plus_one_fails','bytes_length_minus_one_fails','order_growth_counter_before_step',
+          'order_growth_steps_in_order','order_growth_before_lookups','order_lookups_in_run_order','c6_linear_not_run')],
+        'honest-fixtures':['chaldep/ClC4.v','lazyu/Dep.v'] + ['src/' + n + '.v' for n in
+          ('C2','C4','C5','C5s','ClC2','ClC4','ClC5','ClC5s','ClX','Swap','UseSwap','X')] + ['swapj/Swap.v'],
+        'compare':[r['key'] for r in _tsv('derived/b-compare-runs.tsv')],
+        'forge':['parray-630','rocq-22760','rocq-fdelta-sealed','rocq-fdelta-sealedac','rocq-private-functor',
+          'rocq-private-include','rocqchk-alias-label','rocqchk-register-type','rocqchk-repeated-label'],
+        'support-records':skeys, 'support-scripts':scripts,
+        'support-fixed-log':[k for k,r in zip(skeys,support) if r['kind'] == 'fixed-log policy assertion'],
+        'support-checker':[k for k,r in zip(skeys,support) if r['kind'] != 'fixed-log policy assertion'],
+        'kernel-bug-pairs':list(KERNEL_BUGS), 'consumer-misc-logs':list(CONSUMER_MISC_LOGS),
+        'vo_relevance-files':list(VO_FILES), 'source-paths':[l.split('\t')[1] for l in _frozen('derived/o-f-name-status.txt').splitlines()],
+        'parent-reports-baseline':[r['parent'] for r in roster], 'parent-reports-candidate':[r['parent'] for r in roster],
+        'verify-baseline':['baseline/verify'], 'verify-candidate':['candidate/verify'],
+        'baseline-positive':[r['parent'] for r in roster if r['class'] == 'positive'],
+        'baseline-non-positive':[r['parent'] for r in roster if r['class'] == 'non-positive'],
+        'parent-record-labels':list(PARENT_LABELS), 'k2-items':['k2/%d' % i for i in range(1,10)],
+        'k3-items':['k3/%d' % i for i in range(1,8)]}
+    if name.startswith('case-table-'):
+        return [r['name'] for r in _tsv('derived/f-case-table.tsv') if r['limit'] == name.rsplit('-',1)[1]]
+    if name.startswith('support:'):
+        return [k for k in skeys if k.startswith(name[8:] + '/')]
+    if name.startswith('consumer:'):
+        return list(units[name[9:]]['names'])
+    if name.startswith('scanner-'):
+        return consumer_keys(_source_json('consumer/proposed-cases-roster.json.gz'),
+                             _source_json('consumer/existing-controls-roster.json'))[name[8:]]
+    if name.startswith('audit-historical-'):
+        entries = audit_historical_entries(_frozen('audit/historical-object-gap-v1.json').encode(), AUDIT_SHA256)
+        return ([e['problem'] for e in entries] if name.endswith('problems') else
+                [json.dumps(e['finding'], sort_keys=True) for e in entries])
+    if name not in table:
+        raise ValueError('unknown manifest ' + name)
+    return list(table[name])
+
+
+def validate_inventory(name, observed_keys):
+    return _inventory(name, observed_keys, manifest(name))
+
+
+def _source_constant(load):
+    try:
+        return load()
+    except RecordError as exc:
+        if __name__=='__main__':
+            print('READ ERROR '+exc.reason)
+            raise SystemExit(2) from exc
+        raise
+
+
+INHERITED_RESOLUTION = _source_constant(lambda: {r['path']:r['kind'] for r in _tsv('derived/inherited-conflicts.tsv')})
+
+
+def read_record(path, kind):
+    """Authenticate one record.py transport (or one required text log).
+
+    reader retains exits 0..3; execution retains process exits, including signals;
+    tool additionally requires exit zero. All three authenticate all four streams.
+    Input bytes are authenticated by load_bundle, where relocated paths are known.
+    """
+    path = Path(path)
+    if kind == 'log':
+        text = _text(_bytes(path), path)
+        if not text.strip():
+            raise RecordError('empty ' + str(path))
+        if re.search(r'^\s*skip(?:ped)?\b', text, re.M | re.I):
+            raise RecordError('skipped ' + str(path))
+        return {'text':text}
+    if kind not in ('tool','reader','execution'):
+        raise RecordError('unknown record kind ' + kind)
+    meta = path / 'record.json' if path.is_dir() else path
+    raw = _bytes(meta)
+    record = _json(raw, meta)
+    if not isinstance(record, dict):
+        raise RecordError('malformed record object ' + str(meta))
+    if type(record.get('schema_version')) is not int or record['schema_version'] != 1:
+        raise RecordError('unknown version ' + str(meta))
+    required = ('argv','cwd','exit','started','finished','files','inputs','inputs_after')
+    for key in required:
+        if key not in record:
+            raise RecordError('partial ' + str(meta) + ' missing ' + key)
+    if (not isinstance(record['argv'], list) or not record['argv'] or
+        any(not isinstance(v,str) for v in record['argv']) or type(record['exit']) is not int or
+        not isinstance(record['cwd'],str) or not isinstance(record['files'],dict) or
+        not isinstance(record['inputs'],dict) or not isinstance(record['inputs_after'],dict)):
+        raise RecordError('malformed metadata ' + str(meta))
+    if not record['argv'][0] or not record['cwd']:
+        raise RecordError('malformed empty executable/cwd '+str(meta))
+    for path,digest in record['inputs'].items():
+        if type(path) is not str or not path or type(digest) is not str or not re.fullmatch('[0-9a-f]{64}',digest):
+            raise RecordError('malformed input identity '+str(meta))
+    try:
+        start, finish = (datetime.fromisoformat(record[k].replace('Z','+00:00')) for k in ('started','finished'))
+        if finish < start:
+            raise ValueError('finish before start')
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise RecordError('contradictory timestamps ' + str(meta)) from exc
+    if record['inputs'] != record['inputs_after']:
+        raise RecordError('contradictory inputs changed ' + str(meta))
+    streams = {}
+    required_streams = ('argv.json','stdout.txt','stderr.txt','status.txt')
+    if any(name not in record['files'] for name in required_streams):
+        raise RecordError('partial required streams '+str(meta))
+    for name,spec in record['files'].items():
+        if not isinstance(name,str) or Path(name).name!=name:
+            raise RecordError('malformed stream name '+str(name))
+        if not isinstance(spec,dict) or set(spec) != {'path','bytes','sha256'}:
+            raise RecordError('partial ' + str(meta) + ' ' + name)
+        if name not in required_streams:
+            try:
+                _digest_file(meta.parent/name,{'bytes':spec['bytes'],'sha256':spec['sha256']})
+            except RecordError as exc:
+                prefix='partial ' if exc.reason.startswith(('missing','unreadable')) else 'contradictory stream '
+                raise RecordError(prefix+str(meta.parent/name)) from exc
+            continue
+        try:
+            data = _bytes(meta.parent / name)
+        except RecordError as exc:
+            raise RecordError('partial ' + exc.reason) from exc
+        if type(spec['bytes']) is not int or len(data) != spec['bytes'] or sha256(data) != spec['sha256']:
+            raise RecordError('contradictory stream ' + str(meta.parent / name))
+        streams[name] = data
+    if _json(streams['argv.json'], 'argv.json') != record['argv']:
+        raise RecordError('contradictory argv ' + str(meta))
+    if streams['status.txt'] != ('%d\n' % record['exit']).encode():
+        raise RecordError('contradictory status ' + str(meta))
+    if record.get('skipped') or record.get('status') in ('skipped','partial','not run'):
+        raise RecordError('skipped or partial ' + str(meta))
+    if kind == 'tool' and record['exit'] != 0:
+        raise RecordError('tool failure exit %d %s' % (record['exit'], meta))
+    if kind == 'reader' and record['exit'] not in range(4):
+        raise RecordError('tool failure reader exit %d' % record['exit'])
+    if kind != 'execution' and not streams['stdout.txt'].strip() and not streams['stderr.txt'].strip():
+        raise RecordError('silence ' + str(meta))
+    # tool output is a required stdout result, not just a successful stderr banner.
+    if kind == 'tool' and not streams['stdout.txt'].strip():
+        raise RecordError('silence ' + str(meta))
+    return record
+
+
+def behavior_verdict(population, outcome):
+    text = (outcome.get('output') or '') + (outcome.get('diagnostic') or '')
+    lower = text.lower()
+    code = outcome.get('exit')
+    compare = outcome.get('compare_out')
+    if outcome.get('timed_out'):
+        reason = 'timeout'
+    elif outcome.get('signal') or (isinstance(code,int) and code < 0):
+        reason = 'signal ' + str(outcome.get('signal') or code)
+    elif 'stack overflow' in lower or 'stack_overflow' in lower:
+        reason = 'stack overflow'
+    elif 'out of memory' in lower:
+        reason = 'out of memory'
+    elif 'anomaly' in lower:
+        reason = 'anomaly'
+    elif population != 'o-honest' and compare and re.search(r'pass|success|true', str(compare), re.I):
+        reason = 'passing compare verdict'
+    elif re.search(r'Fatal Error:.*(?:Corrupted file|changed while it was being checked|premature end of file)', text, re.S):
+        reason = 'fatal object refusal' if code == 1 else 'fatal object refusal with wrong exit ' + str(code)
+    elif 'validation failed' in lower:
+        reason = 'validation failed'
+    elif 'type error' in lower:
+        reason = 'type error'
+    elif code == 0:
+        reason = 'exit 0'
+    else:
+        reason = 'incomplete outcome exit ' + str(code)
+    if population == 'o-honest':
+        complete = bool(compare) or ('CONTEXT SUMMARY' in text and '* Axioms:' in text and 'Inductives' in text)
+        if reason == 'exit 0' and not complete:
+            return 'fail','incomplete exit 0 result'
+        return ('pass' if reason == 'exit 0' and complete else 'fail'), reason
+    if population == 'o-schema':
+        return ('pass' if reason in ('validation failed','type error') and code not in (None,0) else 'fail'), reason
+    if population not in ('S1-S15','o-object','p','t','u'):
+        return 'fail','unknown population ' + str(population)
+    return ('pass' if reason == 'fatal object refusal' else 'fail'), reason
+
+
+def parse_cyclic_log(text):
+    rows = []
+    for line in text.splitlines():
+        m = re.fullmatch(r'ok (\S+)',line)
+        if m:
+            rows.append((m[1],'ok',None,None))
+        m = re.fullmatch(r'FAIL (\S+) \(path (.+)\): (.*)',line)
+        if m:
+            rows.append((m[1],'FAIL',m[2],m[3]))
+    return rows
+
+
+def cyclic_log_verdict(text):
+    rows = parse_cyclic_log(text)
+    expected = [k for k in manifest('cyclic-literal') if k not in ('U1-tag-244','U1-tag-245')]
+    findings = _inventory('cyclic', [r[0] for r in rows], expected)
+    findings += [l for l in text.splitlines() if l.startswith('FAIL ')]
+    return not findings, findings
+
+
+def parse_judges_methods(text):
+    return re.findall(r'^(test_\w+) \([^\n]*C6LinearRule\.',text,re.M)
+
+
+UNIT_STATUS = {'SUCCEEDED':'succeeded','FAILED':'failed','DID NOT SUCCEED':'did-not-succeed'}
+UNIT_SUMMARY = re.compile(r'^\*\*\* Ran (\d+) tests, with (\d+) successes and (\d+) failures \*\*\*$',re.M)
+
+
+def parse_native_unit_log(text, known=()):
+    """utest.ml's per-test records: [(full label, status)] in log order.
+
+    The framework prints ``TEST SUCCEEDED: <label>`` and ``TEST FAILED: <label>
+    (<message>)``; a message may continue on later lines. A known label wins
+    over the first ``" ("`` split so labels containing parentheses stay whole.
+    """
+    records = []
+    for match in re.finditer(r'^TEST (SUCCEEDED|FAILED|DID NOT SUCCEED): (.*)$',text,re.M):
+        status,rest = UNIT_STATUS[match[1]],match[2]
+        if status=='succeeded':
+            label = rest
+        else:
+            names = [n for n in known if rest.startswith(n+' (')]
+            label = max(names,key=len) if names else rest.split(' (',1)[0]
+        records.append((label,status))
+    return records
+
+
+def _unit_identity(suite, label):
+    """MarshalScan's suite exposes its UT<n> prefix; consumer suites use full labels."""
+    if suite=='marshalScan_test':
+        match = re.match(r'(UT\d+) ',label)
+        return match[1] if match else label
+    return label
+
+
+def parse_unit_log(text):
+    """MarshalScan view of the native records: [(UT id, status)]."""
+    return [(_unit_identity('marshalScan_test',label),status) for label,status in parse_native_unit_log(text)]
+
+
+def unit_suite_records(suite, text):
+    """[(suite identity, status)] of one native unit log; suite is its .ml basename."""
+    roster = manifest('unit-marshalScan' if suite=='marshalScan_test' else 'consumer:'+suite)
+    known = () if suite=='marshalScan_test' else roster
+    return [(_unit_identity(suite,label),status) for label,status in parse_native_unit_log(text,known)]
+
+
+def native_unit_findings(suite, text, make_exit=0, require_success=True):
+    """The single native utest.ml record/summary/trailer rule of one suite log."""
+    expected_ids = manifest('unit-marshalScan' if suite=='marshalScan_test' else 'consumer:'+suite)
+    records = unit_suite_records(suite,text)
+    findings = _inventory(suite,[k for k,_ in records],expected_ids)
+    findings += [suite+' '+k+' '+status for k,status in records
+                 if status=='did-not-succeed' or (require_success and status!='succeeded')]
+    if any(line.startswith('TEST ') and not re.match(r'^TEST (SUCCEEDED|FAILED|DID NOT SUCCEED): ',line)
+           for line in text.splitlines()):
+        findings.append(suite+' unknown native framework record')
+    if sum(line.startswith('*** Ran ') for line in text.splitlines())!=len(UNIT_SUMMARY.findall(text)):
+        findings.append(suite+' malformed native summary')
+    summaries = list(UNIT_SUMMARY.finditer(text))
+    if len(summaries)!=1:
+        findings.append('%s summary count %d: %s' % (suite,len(summaries),'; '.join(m[0] for m in summaries)))
+    else:
+        total,successes,failures = map(int,summaries[0].groups())
+        succeeded = sum(1 for _,status in records if status=='succeeded')
+        if total!=len(expected_ids) or (require_success and (successes,failures)!=(len(expected_ids),0)):
+            findings.append('%s summary %s; required %d tests, %d successes and 0 failures'
+                            % (suite,summaries[0][0],len(expected_ids),len(expected_ids)))
+        if (total,successes,failures)!=(len(records),succeeded,len(records)-succeeded):
+            findings.append(suite+' summary contradicts its per-test records')
+    failed=any(status!='succeeded' for _,status in records)
+    expected_banner='==========> FAILURE <==========' if failed else '==========> SUCCESS <=========='
+    other_banner='==========> SUCCESS <==========' if failed else '==========> FAILURE <=========='
+    if text.splitlines().count(expected_banner)!=1 or other_banner in text:
+        findings.append(suite+' framework summary banner contradicts per-test results')
+    trailer='    unit-tests/checker/%s.ml ... %s' % (suite,'Error!' if failed else 'Ok')
+    if text.splitlines().count(trailer)!=1:
+        findings.append(suite+' framework file trailer missing')
+    if make_exit!=0:
+        findings.append(suite+' make exit %s' % make_exit)
+    return findings
+
+
+def unit_summary_verdict(text, make_exit):
+    findings = native_unit_findings('marshalScan_test',text,make_exit)
+    return not findings, '; '.join(findings)
+
+
+def parse_lazy_rows(text):
+    # Retention emits explicit coordinates; native SUCCESS/group names are not rows.
+    return re.findall(r'^LAZY (\S+) (?:ok|FAIL)(?:\s|$)',text,re.M)
+
+
+def lazy_log_verdict(text):
+    if 'Segmentation fault' in text:
+        return False,'Segmentation fault'
+    findings = validate_inventory('lazy-full',parse_lazy_rows(text))
+    return not findings, 'row inventory: '+'; '.join(findings) if findings else '283 rows'
+
+
+def parse_forge_rows(text):
+    rows = {}
+    for name, assertion, code, error in re.findall(
+            r'forge ([\w-]+): (reverted-chk Control|reverted-chk Forge|control|base-chk) exit=(-?\d+)(?: error=([^\n]*))?',text):
+        slot = rows.setdefault(name,{})
+        if assertion in slot:
+            raise RecordError('contradictory duplicate forge ' + name + '/' + assertion)
+        slot[assertion] = (int(code), error or None)
+    return rows
+
+
+def forge_row_findings(name, assertions):
+    findings=[]
+    for assertion in ('reverted-chk Control','reverted-chk Forge','control','base-chk'):
+        row=assertions.get(assertion)
+        if row is None or (row[0] not in (1,129) or not row[1] if assertion=='base-chk' else row[0]!=0):
+            findings.append(name+' '+assertion+' missing or wrong outcome')
+        elif assertion=='base-chk' and re.search(r'anomaly|stack.overflow|out.of.memory',row[1],re.I):
+            findings.append(name+' base-chk crash/resource failure is not a controlled refusal')
+    return findings
+
+
+def forge_verdict(rows):
+    findings=validate_inventory('forge',list(rows))
+    for name in manifest('forge'):
+        findings+=forge_row_findings(name,rows.get(name,{}))
+    return not findings,findings
+
+
+def _compare_rows(text):
+    rows = []
+    for match in re.finditer(r'^\s*ok (\S+)([^\n]*)',text,re.M):
+        key,detail = match.groups()
+        guard = 'the challenge does not compile' in detail
+        if guard and key.startswith('forgeries/') and key.endswith(':'):
+            key = key[:-1]
+        rows.append((key,'challenge-compile-guard' if guard else 'comparator'))
+    return rows
+
+
+def compare_run_keys(text):
+    """Return manifest-ordered held identities, preserving duplicates/extras."""
+    order = {key:i for i,key in enumerate(manifest('compare'))}
+    return sorted((key for key,_ in _compare_rows(text)),key=lambda key:order.get(key,len(order)))
+
+
+def compare_run_kinds(text):
+    return dict(_compare_rows(text))
+
+
+def parse_compare_log(text):
+    m = re.search(r'compare.sh: (\d+) ok, (\d+) skipped, (\d+) held',text)
+    return dict(zip(('ok','skipped','held'),map(int,m.groups()))) if m else {'ok':0,'skipped':0,'held':0}
+
+
+def compare_verdict(text):
+    counts = parse_compare_log(text)
+    findings = validate_inventory('compare',compare_run_keys(text))
+    summary = '{ok} ok, {skipped} skipped, {held} held'.format(**counts)
+    if counts != {'ok':532,'skipped':0,'held':532} or re.search(r'^skip ',text,re.M):
+        findings.append(summary + '; required 532 ok, 0 skipped, 532 held')
+    return not findings, '; '.join(findings) if findings else summary
+
+
+def vo_relevance_files(stdout):
+    return [next((p for p in VO_FILES if cols[1].endswith('/' + p) or cols[1] == p),cols[1])
+            for line in stdout.splitlines() if (cols := line.split('\t'))[0] == 'FILE' and len(cols) >= 2]
+
+
+def vo_relevance_verdict(x1_dir):
+    root = Path(x1_dir)
+    try:
+        if read_record(root/'compile','execution')['exit'] != 0:
+            return 'setup',['compile tool failure']
+    except RecordError as exc:
+        return 'setup',['compile ' + exc.reason]
+    try:
+        record = read_record(root/'run','execution')
+        stdout = _text(_bytes(root/'run/stdout.txt'),'stdout')
+        stderr = _text(_bytes(root/'run/stderr.txt'),'stderr')
+    except RecordError as exc:
+        return 'fail',[exc.reason]
+    findings = validate_inventory('vo_relevance-files',vo_relevance_files(stdout))
+    if record['exit'] or stderr:
+        findings.append('vo_relevance exit/stderr ' + str(record['exit']))
+    for line in stdout.splitlines():
+        cols = line.split('\t')
+        if cols[0] == 'FILE':
+            if len(cols) != 5 or cols[-2:] != ['0','ok']:
+                findings.append('support-ext-refuse ' + line)
+        elif cols[0] == 'PACKET':
+            if len(cols) != 14 or cols[-1] != 'ok':
+                findings.append('support-ext-error ' + line)
+        else:
+            findings.append('support-ext-error ' + line)
+    return ('fail' if findings else 'pass'),findings
+
+
+def support_script_findings(script, text):
+    ok = ('==========> TESTING misc/' + script + '.sh <==========' in text and
+          '==========> SUCCESS <==========' in text and
+          re.search(re.escape(script) + r'\.sh?[^\n]*',text) is not None)
+    return [] if ok and '==========> FAILURE <==========' not in text else [script + ' missing SUCCESS or failed log']
+
+
+def consumer_log_findings(check_name, text):
+    if check_name not in CONSUMER_UNITS:
+        return ['unknown consumer unit '+str(check_name)]
+    return native_unit_findings(check_name,text)
+
+
+# The one identity-binding policy. Each purpose names exactly the identities
+# an execution of that phase can observe; no phase may require a future one.
+COMMON_RUN_FIELDS = ('tests_sha256','tests_generation','image','ocaml')
+CAPTURE_FIELDS = {
+    'baseline': ('B','B_tree','source_sha256','binary_sha256')+COMMON_RUN_FIELDS,
+    'candidate': ('B','B_tree','H','C','C_tree','C_parents','source_sha256','binary_sha256')+COMMON_RUN_FIELDS,
+    'mutant-build': ('H','C','C_tree','C_parents','source_sha256')+COMMON_RUN_FIELDS+('mutant','patch_sha256'),
+    'mutant-assertion': ('H','C','C_tree','C_parents','source_sha256','binary_sha256')+COMMON_RUN_FIELDS+
+                        ('mutant','patch_sha256'),
+    'release-read': ('B','B_tree','H','C','C_tree','C_parents'),
+    'publication-create': ('B','B_tree','H','C','C_tree','C_parents','M','tag'),
+    'publication-read': ('B','B_tree','H','C','C_tree','C_parents','M','A','tag'),
+}
+BINDING_CONTROLS = {'source_sha256':'wrong-source','tests_sha256':'wrong-tests','tests_generation':'wrong-tests',
+                    'ocaml':'wrong-runtime','image':'wrong-runtime','binary_sha256':'wrong-runtime'}
+
+
+def _identity_type_ok(field, value):
+    hex40 = lambda v: type(v) is str and re.fullmatch('[0-9a-f]{40}',v) is not None
+    hex64 = lambda v: type(v) is str and re.fullmatch('[0-9a-f]{64}',v) is not None
+    if field in ('B','B_tree','H','C','C_tree','M','A'):
+        return hex40(value)
+    if field=='C_parents':
+        return type(value) is list and bool(value) and all(map(hex40,value)) and len(set(value))==len(value)
+    if field in ('source_sha256','tests_sha256','patch_sha256'):
+        return hex64(value)
+    if field=='tests_generation':
+        return type(value) is str and re.fullmatch('[1-9][0-9]*',value) is not None
+    if field=='binary_sha256':
+        return (type(value) is dict and bool(value) and
+                all(type(k) is str and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]*',k) and hex64(v) for k,v in value.items()))
+    if field in ('image','I'):
+        return type(value) is str and re.fullmatch('sha256:[0-9a-f]{64}',value) is not None
+    if field=='ocaml':
+        return type(value) is str and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',value) is not None
+    if field=='mutant':
+        return type(value) is str and value in MUTANT_BINDINGS
+    if field=='tag':
+        return type(value) is str and re.fullmatch(r'bet/[A-Za-z0-9._/-]+',value) is not None
+    raise ValueError('unknown identity field '+field)
+
+
+def role_expectation(expected, role):
+    """Resolve a role's identities: role-specific values override the shared ones."""
+    resolved = {k:v for k,v in expected.items() if k!='roles'}
+    resolved.update(expected.get('roles',{}).get(role,{}))
+    return resolved
+
+
+def identity_findings(purpose, observed, expected, exact=True, argv=None):
+    """Field names whose observed identity is absent, mistyped or not the expected one.
+
+    ``exact`` additionally refuses observed identities outside the purpose, such
+    as a baseline record that claims the future candidate head.
+    """
+    fields = CAPTURE_FIELDS[purpose]
+    if not isinstance(expected,dict):
+        raise RecordError('malformed independent expectation '+purpose)
+    for field in fields:
+        if not _identity_type_ok(field,expected.get(field)):
+            raise RecordError('malformed independent expectation '+field)
+    if not isinstance(observed,dict):
+        return list(fields)
+    findings = ['unexpected '+k for k in sorted(set(observed)-set(fields))] if exact else []
+    for field in fields:
+        value = observed.get(field)
+        if field=='binary_sha256' and _identity_type_ok(field,value):
+            findings += ['binary_sha256/'+name for name in expected[field] if value.get(name)!=expected[field][name]]
+            if set(value)!=set(expected[field]):
+                findings.append('binary_sha256')
+        elif not _identity_type_ok(field,value) or not _same(value,expected[field]):
+            findings.append(field)
+    if argv is not None:
+        programs = [Path(arg).name for arg in argv if isinstance(arg,str)]
+        if (purpose.endswith('-build') and any(p in ('rocqchk','rocq','coqc') for p in programs)):
+            findings.append('purpose/command: a test executable cannot use a pre-build identity')
+        if purpose in ('baseline','candidate','mutant-assertion') and programs and programs[0] in ('gh','dispatch','knives'):
+            findings.append('purpose/command: an API read is not a test execution')
+    return findings
+
+
+def r1_required(role, rosters=None):
+    get = (lambda name:rosters[name]) if rosters is not None else manifest
+    groups = [('BEHAVIOR','behavior','checker/marshalScan.ml','behavior')]
+    if role == 'candidate':
+        groups += [('CY','cyclic-strict','checker/marshalScan.ml','regression'),
+          ('UNIT','unit-marshalScan','checker/marshalScan.ml','regression'),
+          ('DIFF','diff','test-suite/misc/rocqchk_cyclic/diff.ml','regression'),
+          ('PY','python-judges','test-suite/misc/rocqchk_cyclic/judges.py','regression'),
+          ('FIXTURE','honest-fixtures','test-suite/misc/rocqchk_cyclic/run.py','regression'),
+          ('LAZY','lazy-full','test-suite/misc/rocqchk_lazyopaque.sh','regression')]
+    groups += [('CMP','compare','test-suite/misc/compare.sh','regression'),
+               ('GRADE','forge','dev/ci/forge-check.sh','regression')]
+    rows = [dict(key=p+'/'+k,path=path,kind=kind) for p,n,path,kind in groups for k in get(n)]
+    rows += [dict(key='GUARD/bug_guard_filter_stack_env',path='test-suite/bugs/bug_guard_filter_stack_env.v',kind='regression')]
+    rows += [dict(key='SUPPORT/'+k,path='test-suite/misc/'+k.split('/')[0]+'.sh',kind='regression') for k in get('support-records')]
+    rows += [dict(key='BUG/'+b,path='test-suite/bugs/'+b+'.v',kind='regression') for b in KERNEL_BUGS]
+    if role == 'candidate':
+        rows += [dict(key='MISC/'+p,path='test-suite/'+p.removesuffix('.log')+'.sh',kind='regression') for p in CONSUMER_MISC_LOGS]
+        rows += [dict(key='UNIT/'+u+'/'+k,path='test-suite/unit-tests/checker/'+u+'.ml',kind='regression')
+                 for u in CONSUMER_UNITS for k in get('consumer:'+u)]
+        rows += [dict(key='VOTOUR/cyclic-summary',path='checker/votour.ml',kind='regression')]
+        rows += [dict(key='EXT/'+p,path='checker/analyze.ml',kind='regression') for p in VO_FILES]
+    return rows
+
+
+def profile_verdict(facts):
+    rows = facts.get('rows',[])
+    for stage in facts.get('stages',[]):
+        if stage.get('status') != 'ok':
+            return dict(status='setup',reason=stage['name'] + ': ' + stage.get('reason','failed'),
+                        rows={r['key']:'not run' for r in rows},defect_rows=[])
+    failed = [r for r in rows if r.get('status') != 'ok']
+    return dict(status='fail' if failed else 'pass',reason='; '.join(r['key']+': '+r.get('reason','failed') for r in failed),
+                rows={r['key']:r['status'] for r in rows},defect_rows=[r['key'] for r in failed if r['kind']=='behavior'])
+
+
+def collect_profile(job_dir):
+    root = Path(job_dir)
+    texts = '\n'.join(_text(_bytes(p),p) for p in root.rglob('*') if p.is_file() and p.suffix in ('.txt','.log','.json'))
+    for needle in ('vo_segments','vo_segments.py','vo_segments import','BackoffLimitExceeded'):
+        if needle in texts:
+            return dict(status='setup',reason=needle,rows={},defect_rows=[])
+    rows = []
+    for path in root.glob('logs/misc/rocqchk_cyclic.log'):
+        rows = parse_cyclic_log(_text(_bytes(path),path))
+    mapped = {k:('ok' if s=='ok' else 'not run' if reason=='not run' else 'fail') for k,s,_,reason in rows}
+    behavior = manifest('behavior-cyclic')
+    if not rows or all(mapped.get(key)=='not run' for key in behavior):
+        return dict(status='setup',reason='not run: fixture/setup failure',
+                    rows={k:'ok' if status=='ok' else 'not run' for k,status in mapped.items()},defect_rows=[])
+    failed = [k for k,v in mapped.items() if v != 'ok']
+    return dict(status='fail' if failed else 'pass',reason='; '.join(k + ' ' + mapped[k] for k in failed),rows=mapped,
+                defect_rows=[k for k in failed if mapped[k]=='fail'])
+
+
+def validate_r1_rows(facts, expected):
+    want = r1_required(facts.get('role'),expected.get('rosters'))
+    rows = facts.get('rows',[])
+    findings = _inventory('row',[r.get('key') for r in rows],[r['key'] for r in want])
+    if [r.get('key') for r in rows] != [r['key'] for r in want]:
+        findings.append('row order/population mismatch')
+    for row, target in zip(rows,want):
+        for field in ('path','kind'):
+            if row.get(field) != target[field]:
+                findings.append('row ' + target['key'] + ' ' + field)
+        if row.get('status') not in ('ok','fail'):
+            findings.append('row ' + target['key'] + ' partial status')
+    return findings
+
+
+def r1_report(facts, expected):
+    profile = profile_verdict(facts)
+    if profile['status'] == 'setup':
+        return 2,'READ ERROR setup ' + profile['reason'] + '\n'
+    role = facts.get('role')
+    if role not in ('baseline','candidate'):
+        return 2,'READ ERROR unknown role '+str(role)+'\n'
+    mismatches = identity_findings(role,facts.get('bindings',{}),role_expectation(expected,role),exact=False)
+    if mismatches:
+        return 2,'READ ERROR binding ' + mismatches[0] + '\n'
+    rows_bad = validate_r1_rows(facts,expected)
+    if rows_bad:
+        return 2,'READ ERROR ' + rows_bad[0] + '\n'
+    bind, role = facts['bindings'],facts['role']
+    lines = (['baseline %s tree %s' % (bind['B'],bind['B_tree'])] if role == 'baseline' else
+             ['head '+bind['H'],'candidate %s tree %s parents %d' % (bind['C'],bind['C_tree'],len(bind['C_parents']))])
+    lines.append('cases required: %d' % len(facts['rows']))
+    passed = 0
+    for row in facts['rows']:
+        if row['status'] == 'ok':
+            lines.append('ok '+row['key'])
+            passed += 1
+        else:
+            lines.append('FAIL %s (path %s): %s' % (row['key'],row['path'],row['reason']))
+    lines.append('cases passed: %d' % passed)
+    if role=='baseline':
+        preserved = [r for r in facts['rows'] if r['kind']!='behavior' and r['status']!='ok']
+        if preserved:
+            return 2,'READ ERROR preserved regression '+preserved[0]['key']+'\n'
+    return (0 if passed==len(facts['rows']) else 1),'\n'.join(lines)+'\n'
+
+
+def validate_baseline_pair(baseline, candidate, expected):
+    findings = []
+    for facts in (baseline,candidate):
+        code,text = r1_report(facts,expected)
+        if code == 2:
+            findings.append(text.strip())
+    behavior = [r for r in baseline.get('rows',[]) if r.get('status')=='fail' and r.get('kind')=='behavior']
+    if not behavior:
+        findings.append('negative control missing real baseline behavior failure')
+    findings += ['baseline preserved '+r['key'] for r in baseline.get('rows',[]) if r.get('status')!='ok' and r.get('kind')!='behavior']
+    findings += ['candidate '+r['key'] for r in candidate.get('rows',[]) if r.get('status')!='ok']
+    return findings
+
+
+def r1_stdout_problems(text, role, expected):
+    rows = r1_required(role,expected.get('rosters'))
+    bindings = {k:role_expectation(expected,role)[k] for k in CAPTURE_FIELDS[role]}
+    facts = dict(role=role,bindings=bindings,stages=[],rows=[dict(r,status='ok',reason='') for r in rows])
+    lines = text.splitlines()
+    for line in lines:
+        m = re.fullmatch(r'FAIL (\S+) \(path (.+)\): (.*)',line)
+        if m:
+            for row in facts['rows']:
+                if row['key']==m[1] and row['path']==m[2]:
+                    row.update(status='fail',reason=m[3])
+    _,canonical = r1_report(facts,expected)
+    return [] if canonical==text else ['R4 map: R1 stdout row/count/identity mismatch: '+text]
+
+
+def validate_support_runs(facts, expected):
+    findings = []
+    roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
+    by_key = {r['script']+'/'+r['id']:r for r in roster}
+    for role in ('baseline','candidate'):
+        data = facts.get('support',{}).get(role,{})
+        if data.get('revision') != expected['B' if role=='baseline' else 'C']:
+            findings.append('support revision '+role)
+        if data.get('make_exit') != 0:
+            findings.append('support make failed '+role)
+        if data.get('report_exit') != 0:
+            findings.append('support-report-failed '+role)
+        scripts = data.get('scripts',[])
+        findings += validate_inventory('support-scripts',[r['id'] for r in scripts])
+        for row in scripts:
+            if row.get('log_state') != 'present':
+                findings.append('support-log-'+str(row.get('log_state'))+' '+row['id'])
+            if row.get('success') is not True:
+                findings.append('support-success-row-missing '+row['id'])
+        assertions = data.get('assertions',[])
+        keys = [r['script']+'/'+r['id'] for r in assertions]
+        findings += ['support-count-short '+f for f in validate_inventory('support-records',keys) if 'missing' in f]
+        findings += ['support-duplicate-case '+f for f in validate_inventory('support-records',keys) if 'duplicate' in f]
+        findings += ['support-substituted-case '+f for f in validate_inventory('support-records',keys) if 'unexpected' in f]
+        for row,key in zip(assertions,keys):
+            target = by_key.get(key)
+            if target is None:
+                # Substitution must identify both the removed and inserted coordinates.
+                findings.append('support-substituted-case '+key)
+                for missing in set(by_key)-set(keys):
+                    findings.append('support-substituted-case missing '+missing)
+                continue
+            if row.get('status') != 'ok' or not _same(row.get('observed'),target['expected']):
+                findings.append('support-fail-under-make-zero '+key)
+            runs = 0 if target['kind']=='fixed-log policy assertion' else 1
+            if row.get('kind') != target['kind'] or type(row.get('checker_runs')) is not int or row['checker_runs'] != runs:
+                findings.append('support-fixed-log-as-run '+key)
+        for twin in data.get('cached_twins',[]):
+            if twin.get('checker_runs') != 0 or twin.get('status') != 'ok':
+                findings.append('support-fixed-log-as-run cached '+twin.get('id',''))
+        bugs = data.get('bugs',[])
+        findings += validate_inventory('kernel-bug-pairs',[r['id'] for r in bugs])
+        for row in bugs:
+            if row.get('compile') != 'ok' or row.get('checker') != 'ok':
+                findings.append('support-bug-pair-missing '+row['id'])
+        units = data.get('units',[])
+        findings += _inventory('consumer units',[r['id'] for r in units],CONSUMER_UNITS)
+        for unit in units:
+            name = unit['id']
+            if name not in CONSUMER_UNITS:
+                continue
+            if unit.get('log_state') != 'present' or unit.get('summary') is not True or unit.get('make_exit') != 0:
+                findings.append('support-consumer-log-missing '+name)
+            cases = unit.get('cases',[])
+            problems = validate_inventory('consumer:'+name,[r['id'] for r in cases])
+            for problem in problems:
+                findings.append(('support-consumer-short ' if 'missing' in problem else 'support-consumer-extra ')+problem)
+            findings += [name+' '+r['id']+' failed' for r in cases if r.get('status')!='succeeded']
+        logs = data.get('misc',[])
+        findings += validate_inventory('consumer-misc-logs',[r['id'] for r in logs])
+        findings += [r['id']+' missing/failed log' for r in logs if r.get('log_state')!='present' or r.get('success') is not True]
+        if data.get('votour',{}).get('status') != 'guided-display':
+            findings.append('support-votour-refusal VOTOUR/cyclic-summary')
+        ext = data.get('external',{})
+        if ext.get('compile') != 'ok' or ext.get('tool') != 'ok':
+            findings.append('support-ext-setup compile')
+        if ext.get('exit') != 0 or ext.get('errors') or ext.get('unknown_lines'):
+            findings.append('support-ext-error '+repr(ext.get('errors'))+' '+repr(ext.get('unknown_lines')))
+        files = ext.get('files',[])
+        findings += ['support-ext-count '+f for f in validate_inventory('vo_relevance-files',[r['id'] for r in files])]
+        findings += ['support-ext-refuse '+r['id'] for r in files if r.get('refused')!=0 or r.get('status')!='ok']
+    return findings
+
+
+def validate_path_map(facts, expected):
+    findings = []
+    want = [r['path'] for r in expected['evidence']]
+    for field,keys in (('candidate_paths',want),('conflicts',list(expected['inherited'])),('harness_paths',list(HARNESS_PATHS))):
+        findings += _inventory(field,facts.get(field,[]),keys)
+    findings += ['unmapped '+p for p in facts.get('candidate_paths',[]) if p not in want]
+    evidence = facts.get('evidence',[])
+    findings += _inventory('path evidence',[r['path'] for r in evidence],want)
+    targets = {r['path']:r for r in expected['evidence']}
+    for row in evidence:
+        path = row['path']
+        if path not in targets:
+            findings.append('unmapped '+path)
+            continue
+        for key in ('kind','entry','call_chain','required'):
+            if not row.get(key) or row[key] != targets[path][key]:
+                findings.append(path+' '+key+' required '+str(targets[path][key]))
+    return findings
+
+
+def validate_hunk_map(facts, expected):
+    want = expected['source_census']['paths']
+    findings = _inventory('source paths',[r['path'] for r in facts.get('paths',[])],[r['path'] for r in want])
+    by_path = {r['path']:r for r in want}
+    for row in facts.get('paths',[]):
+        if row != by_path.get(row['path']):
+            findings.append(row['path']+' source census changed')
+    return findings
+
+
+def _review_findings(review, expected):
+    if not isinstance(review,dict):
+        return ['review missing']
+    keys = ('B','H','C','C_tree','C_parents','approved','hunk_ids','target_sha256')
+    return ['review '+k for k in keys if k in expected and not _same(review.get(k),expected[k])]
+
+
+def validate_inherited_resolution(facts, expected):
+    rows = facts.get('resolutions',[])
+    findings = _inventory('resolution',[r['path'] for r in rows],expected['inherited'])
+    for row in rows:
+        path = row['path']
+        if path not in expected['inherited']:
+            continue
+        kind = expected['inherited'][path]
+        blob = expected['resolution_blobs'][path]
+        if row.get('kind')!=kind or row.get('B_blob')!=expected['B_blobs'][path]:
+            findings.append(path+' resolution kind/B_blob')
+        if row.get('C_blob') != blob:
+            findings.append(path+' C_blob '+str(row.get('C_blob'))+' expected '+blob)
+        if row.get('disposition') != ('byte-equal' if kind=='EQ' else 'reviewed-adaptation'):
+            findings.append(path+' disposition')
+        findings += [path+' '+f for f in _review_findings(row.get('review'),expected['review'])]
+    return findings
+
+
+def validate_port_hunks(facts, expected):
+    rows = facts.get('hunks',[])
+    wanted = {r['source']['id']:r for r in expected['target_hunks']}
+    findings = _inventory('hunk',[r['source']['id'] for r in rows],wanted)
+    for row in rows:
+        key = row['source']['id']
+        if row != wanted.get(key):
+            findings.append(key+' hunk correspondence')
+    findings += _review_findings(facts.get('review'),expected['review'])
+    findings += validate_path_map(facts,expected)
+    return findings
+
+
+def _expand(text):
+    out = []
+    for word in text.split(', '):
+        if word in ('UT8','UT10','EXT/compile','VOTOUR/cyclic-summary'):
+            out.append(word)
+            continue
+        first,*rest = word.split('/')
+        out.append(first)
+        prefix = first[:first.rindex('-')+1]
+        out.extend(prefix+alt for alt in rest)
+    return out
+
+
+def _mutants():
+    rows = {
+      'w1-summary':'S1-sum-rec, S2-sum-depval, M6-self-rec, M7-two-rec, M8-schema-cycle-rec',
+      'w1-library':'S5-lib-rec-c4/c2, S6-lib-depval-c4/c2',
+      'w1-opaques':'S9-opaq-rec-j1-o/sr/cmp, S11-opaq-depval-j1',
+      'w2-summary':'S3-sum-dep, S3b-sum-admit, S4-sum-chal, M6-self-dep, M7-two-dep',
+      'w2-library':'S7-lib-dep-c4/c2, S7b-lib-admit-c4/c2, S8-lib-chal-c4/c2',
+      'w2-opaques':'S12-opaq-dep-j1-sr/cmp/o, S14-opaq-chal-j1',
+      'w2-challenge':'S4-sum-chal, S8-lib-chal-c4/c2, S8b-lib-chaldep-c4, S14-opaq-chal-j1, S15-opaq-chal-j2/j4',
+      'w3-hash-only':'S10-opaq-rec-j2, S11-opaq-depval-j2, S13-opaq-dep-j2-sr/cmp/o, S15-opaq-chal-j2/j4, M2-chal-frame-j2',
+      'w4-two-pass':'T1b-captured','w4-no-digest':'T1a-swap','w5-closure':'T2b-sr, T2b-cmp',
+      'w5-report':'T2b-sr','w5-worker-exit':'T2a-worker','w6-datalen':'M2-datalen-dep',
+      'w6-nobj':'M2-nobj-rec, M2-nobj-dep, M2-nobj1-dep',
+      'w6-whsize':'M2b-whsize1-dep-j1/j2, M2b-whsize-huge-dep-j1/j2',
+      'w6-arity':'M2-arity32-rec/dep, M2-arity64-rec/dep, M2-str-rec/dep',
+      'w8-grey-black':', '.join(manifest('behavior-cyclic'))+', M6-self-rec/dep, M7-two-rec/dep, M8-schema-cycle-rec',
+      'w8-recursive':'M5-deep-rec, M5-deep-dep','w8-hashtbl':'C6-linear','w10-fwd-build':'UT8',
+      'port-stock-signature':'EXT/compile, UT10','port-votour-cycles':'VOTOUR/cyclic-summary'}
+    groups = {
+      'u1':'U1-tag-246/247/248s1/248s2/249/250s2/251/252/253/254/255, U1-fwd-int, U1-fwd-block',
+      'u2':'U2-codeptr, U2-infix','u3':'U3-custom-_i/_j/_n/_j-old',
+      'u4':'U4-wsize-below/major/max/zero, U4-nobj-below, U4-datalen-above',
+      'u5':'U5-dblarr8-big/little, U5-dblarr32-big/little, U5-dblarr64-big/little'}
+    for group,text in groups.items():
+        for mode in (('dep','chal') if group=='u4' else ('rec','depval','dep','chal')):
+            extra = ', U1-fwd0' if group=='u1' and mode in ('rec','dep') else ''
+            if group=='u3' and mode in ('dep','chal'):
+                extra = ', U3-custom-_bigarr02, U3-custom-_zz'
+            rows['w10-'+group+'-'+mode] = text+extra
+        rows['w3-'+group+'-scan'] = text + (', U3-custom-_bigarr02, U3-custom-_zz' if group=='u3' else '')
+    return {'mu-'+name:{'red':_expand(text),'kind':'compile' if name=='port-stock-signature' else 'runtime'}
+            for name,text in rows.items()}
+
+
+MUTANT_BINDINGS = _source_constant(_mutants)
+
+
+def validate_mutant_red(facts, expected):
+    observed = facts.get('bindings',{})
+    findings = ['binding '+f for f in ('name','head','patch_sha256') if observed.get(f)!=expected[f]]
+    stages = facts.get('stages',[])
+    findings += _inventory('setup stages',[s['name'] for s in stages],('setup','apply','build'))
+    findings += ['setup '+s['name'] for s in stages if s.get('status')!='ok']
+    rows = facts.get('results',[])
+    findings += _inventory('required red',[r['id'] for r in rows],expected['required_red'])
+    for row in rows:
+        compile_only = expected['kind']=='compile'
+        status = 'compile-failed' if compile_only else 'assertion-failed'
+        kind = 'type-compatibility' if compile_only else 'behavior-assertion'
+        assertion = ('consumer-compile' if compile_only else
+                     'guided-display' if expected['name']=='mu-port-votour-cycles' else 'behavior')
+        if row.get('status')!=status or row.get('failure_kind')!=kind or row.get('assertion')!=assertion:
+            findings.append(row['id']+' required red assertion (setup failure is not red): '+str(row))
+    return findings
+
+
+def mutant_red_verdict(mutant, job_dir, head):
+    root = Path(job_dir)
+    if not (root/'apply.log').is_file() or not (root/'stages.txt').is_file():
+        return 'setup','mutant not applied/built'
+    steps = _text(_bytes(root/'steps.txt'),'steps')
+    patches = {r['mutant']:r['sha256'] for r in _tsv('derived/kit-v7-mutants.tsv')}
+    patch = root/'inputs'/(mutant+'.patch')
+    if ('R1 at '+head+',') not in steps or ("mutant="+mutant+"'") not in steps:
+        return 'binding','mutant/head binding'
+    if not patch.is_file() or mutant not in patches or sha256(_bytes(patch))!=patches[mutant]:
+        return 'binding','patch binding '+mutant
+    stages = list(csv.DictReader(io.StringIO(_text(_bytes(root/'stages.txt'),'stages')),delimiter='\t'))
+    for stage in ('tree-build','mutant-apply','mutant-rebuild'):
+        found = [r for r in stages if r['stage']==stage]
+        if len(found)!=1 or found[0]['status']!='0':
+            return 'setup',stage
+    if 'Applied patch' not in _text(_bytes(root/'apply.log'),'apply'):
+        return 'setup','apply'
+    rows = {k:(status,reason) for k,status,_,reason in parse_cyclic_log(_text(_bytes(root/'logs/misc/rocqchk_cyclic.log'),'cyclic'))}
+    for key in MUTANT_BINDINGS[mutant]['red']:
+        if key not in rows or rows[key][1]=='not run':
+            return 'missing-case',key
+        if rows[key][0]!='FAIL':
+            return 'not-red',key
+    return 'red',mutant+' required assertions red'
+
+
+def native_carriage_verdict(text, exit, member, target):
+    try:
+        record = _json(text)
+    except RecordError as exc:
+        return 'operational',[exc.reason]
+    if (not isinstance(record,dict) or record.get('problems') or
+        record.get('revision','').split(' ')[0]!=member or len(record.get('checks',[]))!=1):
+        return 'operational',['carriage missing/misbound/problemed '+member]
+    row = record['checks'][0]
+    if row.get('commit')!=target:
+        return 'operational',['carriage target '+str(row.get('commit'))+' expected '+target]
+    verdict = row.get('verdict')
+    if exit==0 and verdict in ('carried-exact','rewritten','rebased'):
+        return 'positive',[]
+    if exit==3 and verdict=='merged-then-edited':
+        return 'non-positive',[]
+    if exit==1 and verdict in ('conflicted','not-carried','missing'):
+        return 'diagnostic',[]
+    return 'operational',['carriage exit/verdict '+str(exit)+' '+str(verdict)]
+
+
+def parse_own_lines(text):
+    data = _json(text)
+    if not isinstance(data,dict) or not isinstance(data.get('audit',{}).get('members'),list):
+        raise RecordError('malformed own-lines audit')
+    ids = [r.get('commit') for r in data['audit']['members']]
+    if len(ids)!=len(set(ids)):
+        raise RecordError('contradictory duplicate own-lines member')
+    return data
+
+
+def validate_baseline_carriage(roster, reports, audit):
+    frozen = _source_json('baseline-carriage/baseline-carriage-roster.json')
+    findings = []
+    if roster.get('target') != frozen['target'] or audit.get('commit')!=B:
+        findings.append('rehearsal-target-substituted baseline must be '+B)
+    if roster.get('tool')!=frozen['tool']:
+        findings.append('carriage tool binding')
+    parents = [r['parent'] for r in frozen['parents']]
+    findings += _inventory('baseline reports',list(reports),parents)
+    findings += _inventory('baseline roster',[r['parent'] for r in roster.get('parents',[])],parents)
+    findings += _inventory('baseline witnesses',[m['commit'] for m in audit.get('audit',{}).get('members',[])],parents)
+    if audit.get('parent_count')!=37:
+        findings.append('baseline verify parent_count')
+    members = {m['commit']:m for m in audit.get('audit',{}).get('members',[])}
+    by_parent = {r['parent']:r for r in roster.get('parents',[])}
+    for row in frozen['parents']:
+        parent = row['parent']
+        actual = by_parent.get(parent,{})
+        for field in ('verdict','exit'):
+            if actual.get('carries',{}).get(field)!=row['carries'][field]:
+                findings.append(parent+' frozen '+field)
+        report = reports.get(parent)
+        if not isinstance(report,dict) or not isinstance(report.get('text'),str):
+            findings.append('parent-report-unreadable '+parent)
+            continue
+        cls,errors = native_carriage_verdict(report['text'],report.get('exit'),parent,B)
+        findings += ['parent-report-unreadable '+parent+' '+f for f in errors]
+        if cls!=row['class']:
+            findings.append(parent+' frozen carriage classification')
+        if sha256(report['text'].encode())!=row['carries']['report_sha256']:
+            findings.append(parent+' frozen report witness/diagnostic hash')
+        native = _json(report['text']) if not errors else {}
+        if report.get('exit')!=row['carries']['exit']:
+            findings.append(parent+' exit')
+        if native.get('checks') and native['checks'][0].get('verdict')!=row['carries']['verdict']:
+            findings.append(parent+' verdict')
+        member = members.get(parent)
+        if member is None:
+            findings.append(parent+' missing witness')
+            continue
+        witnesses = {k:member[k] for k in ('lost','held_by_words')}
+        if sha256(json.dumps(witnesses,sort_keys=True,separators=(',',':')).encode())!=row['verify']['witnesses_sha256']:
+            findings.append(parent+' witness hash')
+        for field in ('reading','fork_point','word_step_skipped'):
+            if member.get(field)!=row['verify'].get(field):
+                findings.append(parent+' witness '+field)
+    return findings
+
+
+def inherited_witness_verdict(b_member, c_member, disposition, context):
+    parent = context['parent']
+    findings = []
+    witnesses = {k:b_member[k] for k in ('lost','held_by_words')}
+    if any(c_member.get(k)!=v for k,v in witnesses.items()):
+        findings.append(parent+' changed witnesses')
+    if not isinstance(disposition,dict):
+        return False,[parent+' inherited disposition missing']
+    for key,value in context.items():
+        if disposition.get(key)!=value:
+            findings.append(parent+' disposition '+key)
+    if disposition.get('kind')!='inherited-content' or disposition.get('verdict')!='pass' or disposition.get('witnesses')!=witnesses:
+        findings.append(parent+' disposition witnesses/verdict')
+    review = disposition.get('review',{})
+    for field,value in (('head',context['H']),('target',context['C']),('source',context['source']),
+                        ('verdict','pass'),('witnesses',witnesses)):
+        if review.get(field)!=value:
+            findings.append(parent+' review '+field)
+    return not findings,findings
+
+
+def provenance_note_findings(notch, subject, anchor):
+    found = [r for r in notch.get('entries',[]) if r.get('subject')==subject and r.get('kind')=='note'
+             and r.get('anchor')==anchor and anchor in r.get('evidence',[])]
+    return [] if found else ['note missing anchored evidence '+subject+' '+anchor]
+
+
+def fold_requirements(notch, subject):
+    result = []
+    for row in notch.get('entries',[]):
+        if row.get('subject')!=subject:
+            continue
+        statement = row.get('statement',{})
+        value = statement.get('value')
+        if statement.get('kind')=='depends' and value not in result:
+            result.append(value)
+        elif statement.get('kind') in ('undepends','remove-dependency') and value in result:
+            result.remove(value)
+    return result
+
+
+def review_result_findings(result, head, session):
+    findings = []
+    for field,value in (('commit_sha',head),('session',session),('verdict','pass')):
+        if result.get(field)!=value:
+            findings.append(('head' if field=='commit_sha' else field)+' mismatch')
+    return findings
+
+
+def optional_member_boundary(pr, before_cut, after_cut):
+    if not isinstance(pr,dict) or pr.get('state') not in ('OPEN','CLOSED','MERGED') or 'mergedAt' not in pr:
+        raise RecordError('unreadable membership state')
+    try:
+        before,after = (datetime.fromisoformat(t.replace('Z','+00:00')) for t in (before_cut,after_cut))
+        if before>after:
+            raise ValueError('cut order')
+        if pr['state']=='MERGED':
+            merged = datetime.fromisoformat(pr['mergedAt'].replace('Z','+00:00'))
+            return 'include' if merged<before else 'exclude'
+    except (ValueError,AttributeError,TypeError) as exc:
+        raise RecordError('unreadable membership time') from exc
+    return 'exclude'
+
+
+def audit_historical_entries(raw_bytes, pinned_sha256):
+    if raw_bytes is None:
+        raise RecordError('missing audit historical source')
+    if not raw_bytes:
+        raise RecordError('empty audit historical source')
+    if pinned_sha256 != AUDIT_SHA256 or sha256(raw_bytes)!=pinned_sha256:
+        raise RecordError('audit historical source authentication')
+    report = _json(raw_bytes,'audit historical source')
+    problems = report.get('problems',[])
+    drift = [f for f in report.get('findings',[]) if f.get('kind')=='release-drift']
+    if len(problems)!=39 or len(drift)!=39 or len(set(problems))!=39:
+        raise RecordError('audit historical population')
+    encoded = [json.dumps(f,sort_keys=True) for f in drift]
+    if len(set(encoded))!=39:
+        raise RecordError('audit historical duplicate finding')
+    entries = []
+    for problem in problems:
+        match = re.fullmatch(r"could not compare publish remote (\S+) at ([0-9a-f]{12}) with its recorded writes: could not resolve revision `([0-9a-f]{40})`: Revision `\3` doesn't exist",problem)
+        if not match:
+            raise RecordError('audit historical malformed problem '+problem)
+        branch,published,missing = match.groups()
+        subject = {'bookmark':{'Remote':{'branch':branch,'remote':'release'}}}
+        matches = [f for f in drift if f.get('subject')==subject and re.fullmatch(
+            re.escape('publish remote %s is at %s but its newest recorded ' % (branch,published))+
+            r'(?:cut|edit)'+re.escape(' names '+missing[:12]),f.get('detail',''))]
+        if len(matches)!=1:
+            raise RecordError('audit historical unmatched '+problem)
+        entries.append(dict(branch=branch,published_identifier=published,missing_sha=missing,problem=problem,finding=matches[0]))
+    if len({json.dumps(e['finding'],sort_keys=True) for e in entries})!=39:
+        raise RecordError('audit historical associations not one-to-one')
+    return entries
+
+
+def pinned_audit_entries():
+    """The exact 39 associations derived from the pinned v32 historical source."""
+    return audit_historical_entries(_bytes(FIXTURES/'audit/historical-object-gap-v1.json'),AUDIT_SHA256)
+
+
+def audit_expectation(bindings):
+    """Derive the live audit allowance and protected subjects from independent bindings."""
+    for key in ('B','H','C'):
+        if not _identity_type_ok(key,bindings.get(key)) or (key=='B' and bindings[key]!=B):
+            raise RecordError('missing protected commit '+key)
+    port=bindings.get('port_pr',{})
+    if not isinstance(port,dict) or port.get('branch')!='legion/BET-2522' or type(port.get('number')) is not int or port['number']<=0:
+        raise RecordError('missing protected port branch/PR binding')
+    release_branch=bindings.get('release_branch')
+    if type(release_branch) is not str or not release_branch.startswith('release/9.2/'):
+        raise RecordError('missing protected release branch')
+    return dict(historical_source_sha256=AUDIT_SHA256,historical_entries=pinned_audit_entries(),
+        tool_sha256=KNIVES_SHA256,protected=dict(
+            branches=[_source_json('baseline-carriage/baseline-carriage-roster.json')['target']['name'],
+                      'bet-2522/base',port['branch'],release_branch],
+            commits=[B,bindings['H'],bindings['C']],pull_requests=[port['number']]))
+
+
+def audit_item_verdict(facts, expected):
+    findings = []
+    state = facts.get('read_state','missing')
+    if state!='ok' or facts.get('completed') is not True or facts.get('operational_errors'):
+        findings.append('audit-unreadable '+state+' '+('incomplete' if facts.get('completed') is not True else '')+
+                        ' '+str(facts.get('operational_errors')))
+    if '--no-github' in facts.get('argv',[]) or facts.get('github_reconciliation')!='complete':
+        findings.append('audit-no-github')
+    if facts.get('tool_sha256')!=KNIVES_SHA256 or expected.get('tool_sha256')!=KNIVES_SHA256:
+        findings.append('audit-unreadable tool authentication')
+    if facts.get('native_exit')!=3:
+        findings.append('audit-new-problem native exit '+str(facts.get('native_exit'))+' expected retained 3')
+    if expected.get('historical_source_sha256')!=AUDIT_SHA256:
+        findings.append('audit-unreadable historical source authentication')
+    report = facts.get('report')
+    if not isinstance(report,dict) or any(not isinstance(report.get(k),list) for k in ('problems','findings','notes','branches')):
+        return False,findings+['audit-unreadable malformed report'],[]
+    # The allowance is the pinned source's derivation. A caller list never redefines it.
+    expected_entries = pinned_audit_entries()
+    if 'historical_entries' in expected and expected['historical_entries']!=expected_entries:
+        findings.append('audit-unreadable supplied historical entries differ from the pinned source derivation')
+    problems = report['problems']
+    drift = [f for f in report['findings'] if f.get('kind')=='release-drift']
+    findings += ['audit-new-problem '+f for f in _inventory('historical problem',problems,[e['problem'] for e in expected_entries])]
+    findings += ['audit-new-problem '+f for f in _inventory('historical finding',
+        [json.dumps(f,sort_keys=True) for f in drift],[json.dumps(e['finding'],sort_keys=True) for e in expected_entries])]
+    protected = expected['protected']
+    tokens = protected['branches']+protected['commits']+['#'+str(pr) for pr in protected['pull_requests']]+['8.1.4']
+    for problem in problems:
+        if any(t in problem for t in tokens):
+            findings.append('audit-bet2522-finding '+problem)
+    for row in report['findings']:
+        encoded = json.dumps(row,sort_keys=True)
+        subject = row.get('subject',{})
+        protected_pr = subject.get('pull-request') in protected['pull_requests']
+        if protected_pr or any(t in encoded for t in tokens):
+            findings.append('audit-bet2522-finding '+encoded)
+        if row.get('kind') not in ('release-drift','zombie-branch','remote-drift'):
+            findings.append('audit structural '+str(row.get('kind'))+' '+encoded)
+        if row.get('kind')=='remote-drift' and not isinstance(subject.get('pull-request'),int):
+            findings.append('audit structural remote-drift is not an upstream PR '+encoded)
+    for row in report['branches']:
+        if row.get('forbidden'):
+            findings.append('audit forbidden '+json.dumps(row,sort_keys=True))
+    lines = ['known historical problems: 39']+['problem: '+p for p in problems]
+    lines += ['finding: '+json.dumps(f,sort_keys=True) for f in report['findings']]
+    lines += ['note: '+n for n in report['notes']]
+    lines += ['branch: '+json.dumps(b,sort_keys=True) for b in report['branches']]
+    return not findings,findings,lines
+
+
+def audit_verdict(text, exit, argv):
+    try:
+        data = _json(text)
+    except RecordError as exc:
+        return False,[exc.reason]
+    findings = []
+    if '--no-github' in argv:
+        findings.append('audit-no-github')
+    if exit!=0 or data.get('problems') or data.get('findings'):
+        findings.append('audit problems/findings/native exit '+str(exit))
+    return not findings,findings
+
+
+def validate_baseline_content(facts, expected):
+    row = facts.get('baseline_content',{})
+    findings = []
+    if row.get('B')!=expected['B'] or row.get('original')!=expected['F'] or row.get('comparison_base')!=O or row.get('direct_read') is not True:
+        findings.append('baseline content binding')
+    findings += ['content-path-missing '+f for f in _inventory('content paths',row.get('source_paths',[]),expected['source_paths'])]
+    census = {l.split('\t')[1]:l.split()[2] for l in _bytes(FIXTURES/'baseline-content/source-ls-tree.txt').decode().splitlines()}
+    for path,blob in census.items():
+        if row.get('blob_census',{}).get(path)!=blob:
+            findings.append('content-hunk-missing '+path)
+    if set(row.get('blob_census',{}))!=set(census):
+        findings.append('content-hunk-missing blob population')
+    return findings
+
+
+def validate_dependencies(facts, expected):
+    row = facts.get('dependencies',{})
+    findings = []
+    wanted = expected['required_dependencies']
+    actual = row.get('requirements',[])
+    findings += ['dependency-missing '+f for f in _inventory('dependencies',actual,wanted)]
+    if any('release/' in r for r in actual):
+        findings.append('dependency-old-release')
+    if F in actual or any('BET-2469' in r or 'bet-2469' in r for r in actual):
+        findings.append('dependency-pr26-history')
+    if row.get('subject')!='legion/BET-2522':
+        findings.append('dependency subject')
+    return findings
+
+
+def validate_provenance(facts, expected):
+    row = facts.get('provenance',{})
+    findings = []
+    if row.get('subject')!='legion/BET-2522':
+        findings.append('provenance-wrong-subject')
+    if row.get('kind')!='note' or row.get('anchor')!=expected['H'] or row.get('original')!=expected['F']:
+        findings.append('provenance note identity')
+    findings += ['provenance-hunk-missing '+f for f in _inventory('source paths',row.get('source_paths',[]),expected['source_paths'])]
+    hunks = row.get('hunk_map',{})
+    findings += ['provenance-hunk-missing '+f for f in _inventory('hunk map',list(hunks),expected['source_paths'])]
+    for path,hunk in hunks.items():
+        if hunk.get('original')!=expected['F'] or hunk.get('comparison_base')!=O or hunk.get('target')!=path or not hunk.get('evidence') or hunk.get('disposition') not in ('ported','adapted','already-present'):
+            findings.append('provenance-hunk-missing '+path)
+    if row.get('sole_active_member')!=expected['H'] or row.get('exclusions')!=[expected['F']]:
+        findings.append('provenance sole active member/exclusions')
+    return findings
+
+
+def validate_flat_parents(facts, expected):
+    row = facts.get('flat_parents',{})
+    actual = row.get('candidate',[])
+    findings = []
+    if row.get('baseline')!=expected['B_parents']:
+        findings.append('baseline parent binding')
+    if actual!=expected['C_parents']:
+        findings += ['parent-missing '+f for f in _inventory('parents',actual,expected['C_parents'])]
+        findings.append('parent-reordered')
+    if expected['F'] in actual:
+        findings.append('original-fix-direct-parent')
+    if expected['B'] in actual:
+        findings.append('old-release-direct-parent')
+    if row.get('new_ports')!=[p for p in expected['C_parents'] if p not in expected['B_parents']]:
+        findings.append('new-port-missing')
+    return findings
+
+
+def validate_switch_exclusion(facts, expected):
+    row = facts.get('switch_exclusion',{})
+    findings = []
+    for path in ('kernel/indmerge.ml','kernel/indmerge.mli'):
+        if path not in row.get('files',{}) or row['files'][path] is not None:
+            findings.append(('indmerge-interface-present ' if path.endswith('.mli') else 'indmerge-present ')+path)
+    if row.get('restored_calls'):
+        findings.append('indmerge-call-restored')
+    return findings
+
+
+def validate_parent_carriage(facts, expected):
+    data = facts.get('carriage',{})
+    findings = validate_switch_exclusion(facts,expected)
+    baseline = data.get('baseline',{})
+    frozen = _source_json('baseline-carriage/baseline-carriage-roster.json')
+    if baseline.get('target')!=B:
+        findings.append('rehearsal-target-substituted')
+    if data.get('tool')!=frozen['tool']:
+        findings.append('parent-report-misbound tool')
+    findings += validate_baseline_carriage(baseline.get('roster',{}),baseline.get('reports',{}),baseline.get('audit',{}))
+    for parent in set(expected['B_parents'])-set(baseline.get('reports',{})):
+        findings.append('parent-report-missing-baseline '+parent)
+    candidate = data.get('candidate',{})
+    rows = candidate.get('reports',[])
+    ids = [r.get('member') for r in rows]
+    for f in _inventory('candidate reports',ids,expected['B_parents']):
+        code = 'parent-report-missing-candidate' if 'missing' in f else 'parent-report-duplicate' if 'duplicate' in f else 'parent-report-extra parent-substituted'
+        findings.append(code+' '+f)
+    audits = candidate.get('verify_audits',[])
+    findings += validate_inventory('verify-candidate',[r.get('id') for r in audits])
+    if candidate.get('target')!=expected['C'] or any(r.get('target')!=expected['C'] for r in audits):
+        findings.append('parent-report-misbound candidate')
+    base_rows = {r['parent']:r for r in frozen['parents']}
+    members = {r['commit']:r for r in baseline.get('audit',{}).get('audit',{}).get('members',[])}
+    for row in rows:
+        parent = row.get('member')
+        if parent not in base_rows:
+            continue
+        original = base_rows[parent]
+        member = members.get(parent,{})
+        if row.get('target')!=expected['C'] or row.get('target_tree')!=expected['C_tree'] or row.get('ordered_parents')!=expected['C_parents'] or row.get('fork_point')!=member.get('fork_point'):
+            findings.append('parent-report-misbound '+str(parent))
+        if row.get('verdict') not in ('carried-exact','rewritten','rebased','merged-then-edited','conflicted'):
+            findings.append('unknown-carriage-shape '+str(parent))
+        elif original['class']=='positive' and (row.get('exit')!=0 or row.get('verdict') not in ('carried-exact','rewritten','rebased')):
+            findings.append('positive-without-baseline-positive-candidate '+str(parent))
+        witnesses = {k:member.get(k) for k in ('lost','held_by_words')}
+        if row.get('witnesses')!=witnesses:
+            findings.append('hidden-new-lost-hunk-same-exit3 '+str(parent))
+        disposition = row.get('disposition')
+        if not isinstance(disposition,dict) or not disposition:
+            findings.append('inherited-disposition-missing adapted-disposition-missing '+str(parent))
+            continue
+        for field,value in (('parent',parent),('baseline',B),('head',expected['H']),('candidate',expected['C']),
+                            ('tree',expected['C_tree']),('parents',expected['C_parents']),('verdict','pass')):
+            if disposition.get(field)!=value:
+                findings.append(('disposition-review-other-head' if field=='head' else
+                                 'inherited-disposition-wrong-baseline' if field=='baseline' else
+                                 'accepted-resolution-changed-unreviewed')+' '+str(parent)+' '+field)
+        if disposition.get('witnesses')!=member:
+            findings.append('disposition-review-other-diagnostic adapted-disposition-wrong-hunks '+str(parent))
+    new = data.get('new_ports',[])
+    wanted = [p for p in expected['C_parents'] if p not in expected['B_parents']]
+    findings += _inventory('new ports',[r.get('member') for r in new],wanted)
+    for row in new:
+        if row.get('exit')!=0 or row.get('verdict') not in ('carried-exact','rewritten','rebased') or row.get('target')!=expected['C']:
+            findings.append('port-not-carried optional-port-not-carried '+str(row.get('member')))
+    probe = data.get('original_probe',{})
+    if probe.get('member')!=F or probe.get('target')!=expected['C']:
+        findings.append('original probe binding')
+    guard = facts.get('no_restored_defect',{})
+    if guard.get('forge_candidate')!=guard.get('forge_baseline'):
+        findings.append('d2-comment-restored')
+    for path,value in guard.get('indmerge_files',{}).items():
+        if value is not None:
+            findings.append('indmerge-present indmerge-interface-present '+path)
+    return findings
+
+
+def validate_audit_and_resolution(facts, expected):
+    data = facts.get('audit',{})
+    _,findings,_ = audit_item_verdict(data,expected['audit'])
+    if data.get('resolution_guard',{}).get('unconflicted_edits')!=[]:
+        findings.append('resolution-unconflicted-edit')
+    if data.get('false_parent_lines')!=[]:
+        findings.append('false-parent-lines')
+    if data.get('unexplained')!=[]:
+        findings.append('audit unexplained')
+    return findings
+
+
+def validate_cross_family_review(facts, expected):
+    row = facts.get('cross_family_review')
+    if not isinstance(row,dict):
+        return ['review missing']
+    findings = []
+    if row.get('author_family')==expected['implementer_family'] or not row.get('author_family'):
+        findings.append('review-same-family')
+    if not row.get('served_model') or row.get('served_model','').startswith('anthropic/'):
+        findings.append('review-model-missing')
+    for field,want,code in (('head',expected['H'],'review-wrong-head'),
+                            ('candidate',expected['C'],'review-wrong-candidate-tree'),
+                            ('tree',expected['C_tree'],'review-wrong-candidate-tree'),
+                            ('parents',expected['C_parents'],'review-wrong-parents')):
+        if row.get(field)!=want:
+            findings.append(code)
+    if row.get('verdict')!='pass' or row.get('open_blockers')!=0:
+        findings.append('review-blocking')
+    return findings
+
+
+def validate_ledger_comparison(facts, expected):
+    row = facts.get('comparison')
+    if not isinstance(row,dict) or not row:
+        return ['comparison-missing']
+    findings = []
+    for field,value,code in (('owner_session',expected['ledger_owner_session'],'comparison-wrong-owner'),
+        ('head',expected['H'],'comparison-wrong-head'),('candidate',expected['C'],'comparison-wrong-head'),
+        ('tree',expected['C_tree'],'comparison-wrong-head'),('parents',expected['C_parents'],'comparison-wrong-head'),
+        ('consumer_head',expected['consumer_head'],'comparison-wrong-head'),
+        ('consumer_binary_sha256',expected['consumer_binary_sha256'],'comparison-wrong-consumer-binary')):
+        if row.get(field)!=value:
+            findings.append(code)
+    if row.get('verdict')!='pass' or row.get('open_blockers')!=0 or not row.get('decisions'):
+        findings.append('comparison-blocking')
+    return findings
+
+
+def reader_labels():
+    return list(PARENT_LABELS[:20])+['R1 carried']
+
+
+def parent_record_labels(text):
+    labels = []
+    inside = False
+    fence = None
+    for line in text.splitlines():
+        if line=='## BET-790 records':
+            inside = True
+            continue
+        if not inside:
+            continue
+        if line.startswith('```') or line.startswith('~~~'):
+            marker = line[:3]
+            fence = None if fence==marker else marker if fence is None else fence
+            continue
+        if fence:
+            continue
+        if line.startswith('## '):
+            break
+        match = re.match(r'^(R\d+(?: [^:]+)?):',line)
+        if match:
+            labels.append(match[1])
+    return labels
+
+
+def parent_reader_verdict(name, facts, expected_head, carry=None):
+    findings = []
+    if not isinstance(facts,dict) or not facts:
+        return 'fail',['missing reader '+name]
+    if facts.get('head')!=expected_head:
+        findings.append('reader head '+str(facts.get('head')))
+    if facts.get('reader_sha256')!=V60_SHA256:
+        findings.append('reader digest')
+    stdout = facts.get('stdout')
+    if not isinstance(stdout,str) or not stdout.strip():
+        return 'fail',findings+['empty reader output']
+    last = stdout.splitlines()[-1]
+    if facts.get('exit')==0 and last=='PASS':
+        return ('fail' if findings else 'pass'),findings
+    if name=='k1' and facts.get('exit')==3 and last.startswith('CARRIED '):
+        if (isinstance(carry,dict) and carry.get('to')==expected_head and carry.get('from')!=expected_head
+            and carry.get('verdict')=='carried' and carry.get('reader_sha256')==V60_SHA256
+            and carry.get('paths') and carry.get('change_kinds')==['comments-only']
+            and (carry['from']+' -> '+expected_head) in stdout):
+            return ('fail' if findings else 'carried'),findings
+        findings.append('carry missing or invalid '+last)
+    else:
+        findings.append(last if last.startswith(('FAIL','READ ERROR')) else 'PASS missing: '+last)
+    return 'fail',findings
+
+
+def validate_parent_reader_runs(facts, expected):
+    rows = facts.get('parent_readers',[])
+    findings = ['parent-reader-missing '+f for f in _inventory('parent readers',[r['name'] for r in rows],['k%d'%n for n in range(1,6)])]
+    for row in rows:
+        if row.get('head')!=expected['H']:
+            findings.append('parent-reader-wrong-head '+row['name'])
+        if row.get('owner_session')!=expected['ledger_owner_session']:
+            findings.append('parent-reader-wrong-owner-session '+row['name'])
+        if row.get('reader_sha256')!=expected['reader_sha256'] or row.get('exit')!=0 or row.get('verdict')!='PASS':
+            findings.append('parent-reader failed '+row['name'])
+    return findings
+
+
+def _observations_match(observed, expected):
+    """Consumer-owned v1 observations are objects with recursively exact types."""
+    return type(observed) is dict and type(expected) is dict and _same(observed,expected)
+
+
+def scanner_observation_findings(record, expected):
+    keys = ('schema_version','case_id','producer_sha','consumer_sha','harness_sha256','binary_sha256','observations')
+    if not isinstance(record,dict):
+        return ['scanner_observed malformed object']
+    findings = _inventory('scanner_observed keys',list(record),keys)
+    if type(record.get('schema_version')) is not int or record['schema_version']!=1:
+        findings.append('schema_version')
+    for key,width in (('producer_sha',40),('consumer_sha',40),('harness_sha256',64)):
+        value = record.get(key)
+        if type(value) is not str or not re.fullmatch('[0-9a-f]{%d}'%width,value) or value!=expected[key]:
+            findings.append(key)
+    if type(record.get('case_id')) is not str or record['case_id']!=expected['case_id']:
+        findings.append('case_id')
+    binaries = record.get('binary_sha256')
+    if (not isinstance(binaries,dict) or not _same(binaries,expected['binary_sha256']) or
+        any(type(k) is not str or type(v) is not str or not re.fullmatch('[0-9a-f]{64}',v) for k,v in (binaries.items() if isinstance(binaries,dict) else []))):
+        findings.append('binary_sha256')
+    if not _observations_match(record.get('observations'),expected['observations']):
+        findings.append('observations')
+    return findings
+
+
+def validate_consumer_observations(facts, expected, stage):
+    findings = []
+    if facts.get('stage')!=stage or expected.get('stage')!=stage or stage not in ('baseline','repair'):
+        findings.append('consumer stage')
+    keys = consumer_keys(expected['proposed_roster'],expected['existing_roster'])
+    rows = facts.get('rows',[])
+    findings += _inventory('consumer execution',[r['case_id'] for r in rows],keys['proposed']+keys['existing'])
+    findings += _inventory('consumer groups',facts.get('groups',[]),list(expected['groups']))
+    source = {r['node']+'['+r['case']+']':r for r in expected['proposed_roster']['cases']}
+    for row in rows:
+        key = row['case_id']
+        if key in expected['cases']:
+            want = expected['cases'][key]
+            if row.get('group')!=want['group']:
+                findings.append(key+' group')
+            if 'scanner_observed' not in row:
+                findings.append('consumer-observation-missing '+key)
+            else:
+                findings += [key+' '+f for f in scanner_observation_findings(row['scanner_observed'],want)]
+            changed = not _same(source[key]['observations']['before'],source[key]['observations']['after'])
+            status = 'failed' if stage=='baseline' and changed else 'passed'
+            if row.get('status')!=status:
+                findings.append(('consumer-baseline-all-pass-no-change' if stage=='baseline' else 'consumer-repair-behavior-failure')+' '+key)
+        elif row.get('status')!='passed':
+            findings.append('consumer-required-skip '+key)
+        if row.get('status') in ('skipped','not run'):
+            findings.append('consumer-required-skip '+key)
+    return findings
+
+
+def published_identity_findings(commit, tag, tag_refs, branch_ref, expected):
+    findings = []
+    if commit.get('sha')!=expected['A'] or commit.get('verification',{}).get('verified') is not True:
+        findings.append('commit-unverified')
+    if commit.get('tree',{}).get('sha')!=expected['tree']:
+        findings.append('tree-mismatch')
+    if [r.get('sha') for r in commit.get('parents',[])]!=expected['parents']:
+        findings.append('parent-reordered')
+    refs = [r for r in tag_refs if r.get('ref')=='refs/tags/'+expected['tag']]
+    if len(refs)!=1 or refs[0].get('object',{}).get('type')!='tag':
+        findings.append('lightweight-tag')
+    elif refs[0]['object'].get('sha')!=tag.get('sha'):
+        findings.append('tag-object')
+    if tag.get('object',{}).get('sha')!=expected['A'] or tag.get('object',{}).get('type')!='commit':
+        findings.append('tag-wrong-target')
+    if tag.get('verification',{}).get('verified') is not False or tag.get('verification',{}).get('reason')!='unsigned':
+        findings.append('signed-tag')
+    if branch_ref.get('ref')!='refs/heads/'+expected['branch'] or branch_ref.get('object',{}).get('sha')!=expected['A']:
+        findings.append('branch-wrong-target')
+    return findings
+
+
+def validate_published_identity(facts, expected):
+    row = facts.get('published_identity',{})
+    findings = []
+    if row.get('commit')!=expected['A'] or row.get('verification',{}).get('verified') is not True:
+        findings.append('commit-unverified')
+    if row.get('tree')!=expected['C_tree'] or row.get('parents')!=expected['C_parents']:
+        findings.append('publication tree/parents')
+    if row.get('branch_target')!=expected['A']:
+        findings.append('branch-wrong-target')
+    if row.get('tag_target')!=expected['A'] or row.get('tag_type')!='tag' or row.get('tag_signature')!='unsigned':
+        findings.append('tag-wrong-target')
+    return findings
+
+
+def validate_pointer_boundary(facts, expected):
+    row = facts.get('pointer',{})
+    findings = []
+    if row.get('child_writes')!=[]:
+        findings.append('pointer-written-by-child')
+    for write in row.get('later_writes',[]):
+        if write.get('owner')!='BET-2240' or write.get('target')!=expected['A']:
+            findings.append('pointer-writer-missing')
+    return findings
+
+
+def validate_adoption_handoff(facts, expected):
+    row = facts.get('handoff')
+    if not isinstance(row,dict):
+        return ['handoff-missing']
+    findings = []
+    if row.get('issue')!='BET-2240' or not all(row.get(k) for k in ('A','H','C','tag','diff','carriage','provenance')):
+        findings.append('handoff-missing')
+    if row.get('mentions')!=['BET-2240:architect','BET-790:architect']:
+        findings.append('handoff-mention-missing')
+    if any(row.get(k)!=expected[k] for k in ('A','H','C')):
+        findings.append('handoff-release-misbound')
+    return findings
+
+
+def validate_original_issue_reconciliation(facts, expected):
+    row = facts.get('reconciliation')
+    if not isinstance(row,dict):
+        return ['reconciliation-missing']
+    comment = row.get('comment',{}).get('comment',{})
+    body = comment.get('body','')
+    findings = []
+    if comment.get('issue_key')!='BET-2469' or comment.get('mentions')!=['BET-2469:architect','BET-790:architect']:
+        findings.append('reconciliation-missing mentions/issue')
+    if row.get('body_sha256')!=sha256(body.encode()) or row.get('comment_sha256')!=sha256(json.dumps(row.get('comment'),sort_keys=True).encode()):
+        findings.append('reconciliation body authentication')
+    blocks = re.findall(r'```rocq-release-provenance\n(.*?)\n```',body,re.S)
+    if len(blocks)!=1:
+        return findings+['reconciliation-missing provenance block']
+    try:
+        block = _json(blocks[0])
+    except RecordError as exc:
+        return findings+[exc.reason]
+    if type(block.get('schema_version')) is not int or block['schema_version']!=1:
+        findings.append('reconciliation unknown version')
+    for key in ('F','H','A','I'):
+        if block.get(key)!=expected[key]:
+            findings.append('reconciliation '+key)
+    original,port = row.get('original_pr',{}),row.get('port_pr',{})
+    number = expected['port_pr']['number']
+    if original.get('number')!=26 or original.get('headRefOid')!=expected['F']:
+        findings.append('reconciliation original PR binding')
+    if port.get('number')!=number or port.get('headRefOid')!=expected['H'] or port.get('headRefName')!=expected['port_pr']['branch']:
+        findings.append('reconciliation port PR binding')
+    claims = block.get('claims',[])
+    wanted = [
+      {'subject':expected['F'],'relation':'is_commit_of','object':'sjawhar/rocq#26'},
+      {'subject':expected['H'],'relation':'is_commit_of','object':'sjawhar/rocq#'+str(number)},
+      {'subject':expected['H'],'relation':'ports','object':expected['F']}]
+    forbidden = {'subject':expected['H'],'relation':'is_commit_of','object':'sjawhar/rocq#26'}
+    if forbidden in claims:
+        findings.append('port-labelled-original-pr')
+    findings += _inventory('reconciliation claims',[json.dumps(c,sort_keys=True) for c in claims],
+                           [json.dumps(c,sort_keys=True) for c in wanted])
+    if expected['H']==expected['F'] or block.get('links')!=[[expected['F'],expected['H']],[expected['H'],expected['A']],[expected['A'],expected['I']]]:
+        findings.append('reconciliation chain')
+    if block.get('separate_original_acceptance_required') is not True:
+        findings.append('original-reconciliation-waived')
+    semantic = row.get('semantic_check',{})
+    if semantic.get('comment_id')!=comment.get('id') or semantic.get('body_sha256')!=sha256(body.encode()) or semantic.get('verdict')!='pass':
+        findings.append('reconciliation current-body semantic check')
+    return findings
+
+
+def current_image_findings(entry_path, A, H):
+    text = _text(_bytes(entry_path),entry_path)
+    source = re.search(r'rocq:\s*([0-9a-f]{40})',text)
+    status = re.search(r'^status:\s*(\S+)',text,re.M)
+    digest = re.search(r'^digest:\s*(sha256:[0-9a-f]{64})',text,re.M)
+    findings = []
+    if not status or status[1]!='current' or not digest:
+        findings.append('image-not-current')
+    if not source or source[1] not in (A,H) or A!=H:
+        findings.append('ancestry '+(source[1] if source else 'missing'))
+    return findings
+
+
+def validate_current_image(facts, expected):
+    row = facts.get('image',{})
+    findings = []
+    if row.get('status')!='current' or row.get('digest')!=expected['I'] or row.get('authoritative_branch')!='main':
+        findings.append('image-not-current')
+    built = row.get('built_from',{}).get('rocq')
+    ancestry = row.get('ancestry',[])
+    if [expected['A'],built] not in ancestry or [expected['H'],built] not in ancestry:
+        findings.append('image-wrong-ancestry '+str(built))
+    return findings
+
+
+def validate_regrade(facts, expected):
+    row = facts.get('regrade',{})
+    findings = []
+    if not row.get('assessment'):
+        findings.append('assessment-missing')
+    if not row.get('source') or not row.get('limits'):
+        findings.append('assessment-limits-missing')
+    if type(row.get('affected')) is not bool:
+        findings.append('assessment-missing affected')
+    elif row['affected'] and (not row.get('lane') or not row.get('answer') or row.get('answer')=='in progress'):
+        findings.append('affected-lane-answer-missing')
+    return findings
+
+
+def proposed_k11_findings(reader_facts, expected):
+    argv = reader_facts.get('argv',[])
+    findings = []
+    if '--pending' in argv or reader_facts.get('pending'):
+        findings.append('pending not accepted')
+    if '--closed' not in argv or '--results-file' not in argv:
+        findings.append('plain --closed/--results-file required')
+    if reader_facts.get('reader_sha256')!=expected['reader_sha256']:
+        findings.append('reader digest')
+    text = reader_facts.get('stdout','')
+    if reader_facts.get('exit')!=0 or not text or text.splitlines()[-1]!='PASS':
+        findings.append('proposed k11 PASS/0 required')
+    return findings
+
+
+def validate_proposed_k11(facts, expected):
+    row = facts.get('proposed_k11',{})
+    findings = proposed_k11_findings(row,expected)
+    if row.get('member_tip')!=expected['H']:
+        findings.append('member-tip-deleted')
+    if row.get('digest')!=expected['I']:
+        findings.append('digest-deleted')
+    if row.get('children')!=['BET-2522'] or row.get('closed')!=['BET-2522']:
+        findings.append('proposed k11 children')
+    return findings
+
+
+def validate_publication_transition(before, after, expected):
+    findings = []
+    identity = ('C','H','tree','parents')
+    for field in identity:
+        if after.get(field)!=before.get(field):
+            findings.append('publication-identity-changed '+field)
+    original = {k:before.get(k) for k in ('H','tree','parents','member_inclusion','resolution')}
+    if after.get('candidate_readback')!=original:
+        if after.get('writes') or after.get('revalidation_required') is not True:
+            findings.append('candidate-identity-changed')
+    preparation = after.get('preparation',{})
+    if preparation.get('exit')!=0 and preparation.get('ref_confirmed'):
+        findings.append('preparation-unconfirmed')
+    api = after.get('api')
+    if api:
+        if api.get('attempts',1)>1 and api.get('readback_before_retry')!={'object_absent':True,'refs_unchanged':True}:
+            findings.append('api-retry-uninspected')
+        if api.get('response_status')!='created':
+            if after.get('A') is not None:
+                findings.append('api-response-unconfirmed')
+        else:
+            request = api.get('request',{})
+            if (request.get('tree')!=before['tree'] or request.get('parents')!=before['parents'] or
+                'Review: '+expected['review_link'] not in request.get('message','') or
+                'author' in request or 'committer' in request or preparation.get('remote')!='release' or
+                preparation.get('ref_confirmed') is not True):
+                findings.append('api-creation-inputs')
+            if after.get('A')!=api.get('object',{}).get('sha'):
+                findings.append('api-identity-changed')
+            if api.get('verified') is not True and (after.get('branch') or after.get('tag') or
+                any(w.get('kind') in ('branch','tag') for w in after.get('writes',[]))):
+                findings.append('api-unverified')
+    if before.get('api') and after.get('adopt',{}):
+        if any(w.get('kind')=='api-create' for w in after.get('writes',[])):
+            findings.append('adopt-recreated-api')
+    if before.get('branch') and not before.get('publication_complete'):
+        if any(w.get('kind')=='api-create' or (w.get('kind')=='branch' and w.get('target')!=before['branch'])
+               for w in after.get('writes',[])):
+            findings.append('partial-publication-rewrite')
+    if before.get('tag') and before['tag'].get('target')!=expected['A'] and after.get('tag')!=before['tag']:
+        findings.append('tag-collision')
+    if after.get('publication_complete'):
+        rb = after.get('readbacks') or {}
+        tag = after.get('tag') or {}
+        for field,value in (('branch',expected['A']),('peeled_tag',expected['A']),('tag_object',tag.get('object')),
+                            ('signature','unsigned'),('pushed',True)):
+            if not value or rb.get(field)!=value:
+                findings.append('publication-readback '+field)
+    for key,value in before.get('handoffs',{}).items():
+        if after.get('handoffs',{}).get(key)!=value:
+            findings.append('publication-state-lost '+key)
+    closing = after.get('closing_result')
+    if closing:
+        promotion = after.get('promotion') or {}
+        if promotion.get('status')!='current' or promotion.get('digest')!=expected['I'] or promotion.get('built_from',{}).get('rocq')!=expected['A']:
+            findings.append('promotion-pending')
+        assessment = after.get('assessment') or {}
+        if assessment.get('status') in ('absent','unreadable') or type(assessment.get('affected')) is not bool:
+            findings.append('assessment-unavailable')
+        elif assessment['affected']:
+            regrade = after.get('regrade') or {}
+            if not regrade.get('lane') or not regrade.get('answer') or regrade['answer']=='in progress':
+                findings.append('regrade-incomplete')
+        else:
+            if not assessment.get('source') or not assessment.get('limits'):
+                findings.append('regrade-assessment-incomplete')
+            if after.get('regrade'):
+                findings.append('fictitious-regrade')
+        if closing.get('commit')!=expected['M'] or closing.get('verdict')!='pass':
+            findings.append('closing-result-commit')
+        preflight = after.get('preflight') or {}
+        if (preflight.get('exit')!=0 or preflight.get('verdict')!='PASS' or preflight.get('pending') is not False or
+            preflight.get('member_tip')!=expected['H'] or preflight.get('digest')!=expected['I'] or
+            preflight.get('reader_sha256')!=V60_SHA256):
+            findings.append('preflight-required')
+    if after.get('live_k11') and not after.get('closed'):
+        findings.append('live-k11-before-close')
+    if after.get('post_close_complete'):
+        live = after.get('live_k11') or {}
+        receipt = after.get('r11_record') or {}
+        if (not after.get('closed') or live.get('exit')!=0 or live.get('verdict')!='PASS' or
+            live.get('pending') is not False or live.get('reader_sha256')!=V60_SHA256 or
+            live.get('children')!=['BET-2522'] or receipt.get('root')!='BET-790' or
+            receipt.get('child')!='BET-2522' or receipt.get('live_sha256')!=sha256(json.dumps(live,sort_keys=True).encode())):
+            findings.append('post-close-incomplete')
+    if after.get('original_reconciliation_required') is not True:
+        findings.append('original-reconciliation-waived')
+    return findings
+
+
+def delivery_snapshot(text, row_bindings):
+    lines = [l for l in text.splitlines() if l.startswith('| ')]
+    if len(lines)!=len(row_bindings):
+        raise RecordError('register selected row population')
+    columns = ('Defect','Impact','Owner','Fix','Kind','Found','Fixed')
+    result = []
+    for line,binding in zip(lines,row_bindings):
+        # Canonical Dispatch markdown escapes literal pipes within cell text.
+        cells = re.split(r'(?<!\\)\|',line)[1:-1]
+        if len(cells)!=7:
+            raise RecordError('register malformed seven-column row '+binding[0])
+        result.append(dict(zip(('row_id','defect_cell_id','fix_cell_id','primary'),binding),
+                           cells=dict(zip(columns,cells))))
+    return result
+
+
+def delivery_row_findings(rows, protected_rows, include_optional):
+    wanted = DELIVERY_ROWS if include_optional else DELIVERY_ROWS[:2]
+    ids = [r['row_id'] for r in rows]
+    findings = _inventory('delivery rows',ids,[r[0] for r in wanted])
+    protected = {r['row_id']:r for r in protected_rows}
+    for row in rows:
+        key = row['row_id']
+        if key not in protected:
+            continue
+        before = protected[key]
+        for field in ('defect_cell_id','fix_cell_id','primary'):
+            if row.get(field)!=before[field]:
+                findings.append(key+' '+field)
+        cells = row.get('cells',{})
+        for column in ('Kind','Owner','Fixed'):
+            if cells.get(column)!=before['cells'][column]:
+                findings.append(key+' '+column)
+        if not re.search(re.escape(DELIVERY_MARKER)+r'(?![A-Za-z0-9])',cells.get('Fix','')):
+            findings.append(key+' delivery marker missing in Fix')
+        primaries = re.findall(r'Legion child dispatch://(BET-\d+)(?![A-Za-z0-9])',cells.get('Fix',''))
+        if not primaries or primaries[0]!=before['primary']:
+            findings.append(key+' primary missing')
+    return findings
+
+
+def delivery_control_ids(include_optional):
+    return list(K4_GLOBAL)+[case+'-'+row[0] for row in (DELIVERY_ROWS if include_optional else DELIVERY_ROWS[:2]) for case in K4_ROW]
+
+
+def delivery_children_findings(data, include_optional):
+    wanted = ['BET-2469']+(['BET-2483'] if include_optional else [])+['BET-2522']
+    if type(data) is not bytes:
+        return ['children unreadable bytes']
+    try:
+        text = data.decode('ascii')
+    except UnicodeError:
+        return ['children unreadable ASCII']
+    findings = _inventory('children',text.splitlines(),wanted)
+    if text!=''.join(k+'\n' for k in wanted):
+        findings.append('children exact ordered LF file required')
+    return findings
+
+
+def delivery_body_read_findings(stdout, children, pr_lists):
+    findings = []
+    for child in children:
+        lines = [l.lstrip() for l in stdout.splitlines() if l.lstrip().startswith(child+':')]
+        if any('no PR yet' in l for l in lines):
+            findings.append(child+' body-read-no-pr-yet')
+        if any('no PR on legion/' in l or 'closed unmerged' in l for l in lines):
+            findings.append(child+' body-read-via-r7-comment')
+        reads = [re.fullmatch(re.escape(child)+r': reads the body of rocq#(\d+): .+',l) for l in lines]
+        reads = [m for m in reads if m]
+        allowed = {r['number'] for r in pr_lists.get(child,[]) if r.get('headRefName')=='legion/'+child}
+        if len(reads)!=1 or int(reads[0][1]) not in allowed:
+            findings.append(child+' body-read-line-missing or duplicated/misbound')
+    return findings
+
+
+def delivery_reader_verdict(stdout, exit):
+    last = stdout.splitlines()[-1] if stdout else 'empty output'
+    return (True,'PASS') if exit==0 and last=='PASS' else (False,last)
+
+
+def delivery_identity_findings(reader_sha256, delivery_sha256, document):
+    findings = []
+    if reader_sha256!=K7_SHA256:
+        findings.append('reader-digest')
+    if delivery_sha256!=DELIVERY_SHA256:
+        findings.append('input-digest')
+    if (document.get('issue')!='BET-783' or document.get('artifact')!='spec' or
+        type(document.get('version')) is not int or document['version']<1240 or
+        document.get('snapshot_sha256')!=REGISTER_SHA256):
+        findings.append('document-identity')
+    return findings
+
+
+def normal_child_primary_findings(rows, child):
+    return [] if any('Legion child dispatch://'+child in r.get('cells',{}).get('Fix','') for r in rows) else [child+' normal-child-delivery-only']
+
+
+def validate_delivery_rows(facts, expected):
+    data = facts.get('delivery',{})
+    optional = expected['include_optional']
+    rows = data.get('rows',[])
+    findings = delivery_row_findings(rows,data.get('protected_rows',[]),optional)
+    # Stable codes annotate the semantic failure, not a mutation marker.
+    ids = [r['row_id'] for r in rows]
+    wanted = [r[0] for r in (DELIVERY_ROWS if optional else DELIVERY_ROWS[:2])]
+    if set(wanted)-set(ids):
+        findings += ['incomplete-roster short-count']
+    if len(ids)!=len(set(ids)):
+        findings.append('duplicate-row')
+    if set(ids)-set(wanted):
+        findings.append('unexpected-row')
+    for row in rows:
+        key = row['row_id']
+        protected = next((r for r in data.get('protected_rows',[]) if r['row_id']==key),None)
+        if not protected:
+            continue
+        cells = row['cells']
+        if not re.search(re.escape(DELIVERY_MARKER)+r'(?![A-Za-z0-9])',cells.get('Fix','')):
+            findings += [case+'-'+key for case in ('remove-marker','plain-link','wrong-column','primary-substituted')]
+        primaries = re.findall(r'Legion child dispatch://(BET-\d+)(?![A-Za-z0-9])',cells.get('Fix',''))
+        if not primaries or primaries[0]!=protected['primary']:
+            findings += ['primary-removed-'+key,'primary-substituted-'+key]
+        for field in ('Kind','Owner','Fixed'):
+            if cells.get(field)!=protected['cells'][field]:
+                findings.append('changed-'+field.lower()+'-'+key)
+    findings += delivery_identity_findings(data.get('reader_sha256'),data.get('delivery_input_sha256'),data.get('document',{}))
+    if data.get('table_id')!=TABLE_ID:
+        findings.append('document-identity table')
+    raw = data.get('children_bytes','').encode()
+    child_findings = delivery_children_findings(raw,optional)
+    findings += child_findings
+    if child_findings:
+        findings += ['children-omits-delivery-child','children-extra-key','children-duplicate-key','children-empty']
+    wanted_children = ['BET-2469']+(['BET-2483'] if optional else [])+['BET-2522']
+    if data.get('children')!=wanted_children:
+        findings.append('children population')
+    if data.get('sessions_source')!='BET-790 record.architect.session' or data.get('session')!=expected['tree_session']:
+        findings.append('sessions source')
+    result = data.get('reader_result',{})
+    if result.get('exit')!=0 or result.get('verdict')!='PASS':
+        findings.append('reader-read-error' if result.get('exit')==2 else 'reader-fail-complete-roster')
+    reads = data.get('body_reads',[])
+    for child in wanted_children:
+        matches = [r for r in reads if r.get('child')==child]
+        if len(matches)!=1:
+            findings.append(child+' body-read-line-missing')
+        elif matches[0].get('repo')!='sjawhar/rocq' or matches[0].get('headRefName')!='legion/'+child or not matches[0].get('number'):
+            findings.append(child+' body-read-no-pr-yet body-read-via-r7-comment')
+    findings += normal_child_primary_findings(rows,'BET-2469')
+    return findings
+
+
+def validate_evidence_facts(check_name, facts, expected):
+    if check_name=='k1':
+        findings = ['%s binding %s' % (BINDING_CONTROLS.get(f.split('/')[0],'binding'),f)
+                    for f in identity_findings('candidate',facts.get('bindings',{}),role_expectation(expected,'candidate'),exact=False)]
+        for name,keys in expected['rosters'].items():
+            observed = facts.get('inventories',{}).get(name,[])
+            counts = collections.Counter(observed)
+            findings += ['short-count %s missing %s' % (name,k) for k in keys if k not in counts]
+            findings += ['duplicate-case %s duplicate %s' % (name,k) for k,n in counts.items() if n>1]
+            findings += ['substituted-case %s unexpected %s' % (name,k) for k in counts if k not in set(keys)]
+        profiles = facts.get('profiles',{})
+        for role in ('baseline','candidate'):
+            verdict = profile_verdict(profiles.get(role,{}))
+            if verdict['status']=='setup':
+                findings.append('setup-failure %s %s' % (role,verdict['reason']))
+        findings += validate_baseline_pair(profiles.get('baseline',{}),profiles.get('candidate',{}),expected)
+        unit = facts.get('unit',{})
+        findings += validate_inventory('unit-marshalScan',[r['id'] for r in unit.get('cases',[])])
+        findings += ['failed-unit-with-zero-make-exit '+r['id'] for r in unit.get('cases',[]) if r.get('status')!='succeeded']
+        if unit.get('make_exit')!=0 or unit.get('summary') is not True:
+            findings.append('missing-unit-summary')
+        findings += validate_support_runs(facts,expected)
+        sm = facts.get('source_map',{})
+        for owner in (validate_path_map,validate_hunk_map,validate_inherited_resolution,validate_port_hunks):
+            findings += owner(sm,expected['source_map'])
+        if any('unmapped' in f for f in findings):
+            findings.append('unmapped-path')
+        return findings
+    if check_name=='k2':
+        owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
+                  validate_switch_exclusion,validate_parent_carriage,validate_audit_and_resolution,
+                  validate_cross_family_review,validate_ledger_comparison,validate_parent_reader_runs)
+    elif check_name=='k3':
+        owners = (validate_published_identity,validate_pointer_boundary,validate_adoption_handoff,
+                  validate_original_issue_reconciliation,validate_current_image,validate_regrade,validate_proposed_k11)
+    elif check_name=='k4':
+        owners = (validate_delivery_rows,)
+    else:
+        raise ValueError('unknown check '+check_name)
+    findings = []
+    if check_name in ('k2','k3'):
+        findings += ['short-count '+f for f in validate_inventory(check_name+'-items',[r['id'] for r in facts.get('items',[])])]
+    for owner in owners:
+        findings += owner(facts,expected)
+    if check_name=='k2' and ('consumer' in facts or 'consumer' in expected):
+        for stage in ('baseline','repair'):
+            problems = validate_consumer_observations(facts.get('consumer',{}).get(stage,{}),expected['consumer'][stage],stage)
+            findings += problems
+            for problem in problems:
+                for token,code in (('producer_sha','consumer-wrong-source'),('consumer_sha','consumer-wrong-source'),
+                    ('binary_sha256','consumer-wrong-binary'),('harness_sha256','consumer-wrong-harness'),
+                    ('observations','consumer-null-key-omitted consumer-observation-wrong-stage consumer-control-rejection-unobserved')):
+                    if token in problem:
+                        findings.append(code+' '+problem)
+    if check_name=='k3':
+        publication = facts.get('publication',{})
+        findings += validate_publication_transition(publication.get('before',{}),publication.get('after',{}),expected)
+    return findings
+
+
+def plant_fault(check_name, case, facts):
+    """Return an isolated semantic mutation; raw-file faults are planted by CLI."""
+    data = copy.deepcopy(facts)
+    def first_nonpositive():
+        return next(r for r in data['carriage']['candidate']['reports'] if r['exit']==3)
+    if check_name=='r1':
+        if case.startswith('without='):
+            path = case[len('without='):]
+            if not any(r['path']==path for r in data['rows']):
+                raise ValueError('unknown without path '+path)
+            for row in data['rows']:
+                if row['path']==path:
+                    row.update(status='fail',reason='without '+path)
+        elif case in ('missing-file','empty','silence','partial','skipped'):
+            data['rows'][0].update(status='fail',reason=case)
+        else:
+            raise ValueError('unknown r1 case '+case)
+        return data
+    if check_name=='parent-reader':
+        if case=='FAIL/1':
+            data.update(exit=1,stdout='FAIL planted reader refusal\n')
+        elif case=='READ ERROR/2':
+            data.update(exit=2,stdout='READ ERROR planted reader read\n')
+        elif case=='missing-record':
+            data.clear()
+        elif case=='empty-output':
+            data['stdout']=''
+        elif case=='zero-without-PASS':
+            data.update(exit=0,stdout='no final verdict\n')
+        elif case=='another-head':
+            data['head']=B
+        else:
+            raise ValueError('unknown parent-reader case '+case)
+        return data
+    if check_name=='k1':
+        if case=='short-count':
+            data['inventories']['behavior'].pop()
+        elif case=='unmapped-path':
+            data['source_map']['candidate_paths'].append('checker/unmapped.ml')
+        elif case=='duplicate-case':
+            data['inventories']['cyclic-strict'].append(data['inventories']['cyclic-strict'][0])
+        elif case=='substituted-case':
+            data['inventories']['cyclic-strict'][-1]='unexpected-row-key'
+        elif case=='failed-unit-with-zero-make-exit':
+            data['unit']['cases'][3]['status']='failed'
+        elif case=='missing-unit-summary':
+            data['unit']['summary']=False
+        elif case in ('wrong-source','wrong-tests','wrong-runtime'):
+            field = {'wrong-source':'source_sha256','wrong-tests':'tests_sha256','wrong-runtime':'ocaml'}[case]
+            data['bindings'][field]='5.3.0' if field=='ocaml' else '0'*64
+        elif case=='setup-failure':
+            next(s for s in data['profiles']['candidate']['stages'] if s['name']=='forge').update(status='setup',reason='inert failed forge')
+        elif case in SUPPORT_CONTROLS:
+            support = data['support']['candidate']
+            script = support['scripts'][0]
+            checker = next(r for r in support['assertions'] if r['checker_runs']==1)
+            fixed = next(r for r in support['assertions'] if r['checker_runs']==0)
+            if case in ('support-log-missing','support-log-empty'):
+                script['log_state']='missing' if case.endswith('missing') else 'empty'
+            elif case=='support-fail-under-make-zero':
+                checker['status']='failed'
+            elif case=='support-success-row-missing':
+                script['success']=False
+            elif case=='support-report-failed':
+                support['report_exit']=1
+            elif case=='support-count-short':
+                support['assertions'].pop()
+            elif case=='support-duplicate-case':
+                support['assertions'].append(copy.deepcopy(support['assertions'][0]))
+            elif case=='support-substituted-case':
+                support['assertions'][-1]['id']='unexpected-case'
+            elif case=='support-fixed-log-as-run':
+                fixed['checker_runs']=1
+            elif case=='support-bug-pair-missing':
+                support['bugs'][0]['compile']='missing'
+            elif case=='support-consumer-short':
+                support['units'][0]['cases'].pop()
+            elif case=='support-consumer-extra':
+                support['units'][0]['cases'].append(copy.deepcopy(support['units'][0]['cases'][0]))
+            elif case=='support-consumer-log-missing':
+                support['units'][0]['log_state']='missing'
+            elif case=='support-votour-refusal':
+                support['votour']['status']='loader-refusal'
+            elif case=='support-ext-count':
+                support['external']['files'].pop()
+            elif case=='support-ext-refuse':
+                support['external']['files'][0]['refused']=1
+            elif case=='support-ext-error':
+                support['external']['errors'].append('INERT ERROR protocol state')
+            elif case=='support-ext-setup':
+                support['external']['compile']='failed'
+        else:
+            raise ValueError('unknown k1 case '+case)
+        return data
+    if check_name=='k2':
+        if case=='short-count':
+            data['items'].pop()
+        elif case=='content-path-missing':
+            data['baseline_content']['source_paths'].pop()
+        elif case=='content-hunk-missing':
+            data['baseline_content']['blob_census'].pop(next(iter(data['baseline_content']['blob_census'])))
+        elif case=='dependency-missing':
+            data['dependencies']['requirements'].pop()
+        elif case=='dependency-old-release':
+            data['dependencies']['requirements'].append('release/old')
+        elif case=='dependency-pr26-history':
+            data['dependencies']['requirements'].append(F)
+        elif case=='provenance-hunk-missing':
+            data['provenance']['hunk_map'].pop(next(iter(data['provenance']['hunk_map'])))
+        elif case=='provenance-wrong-subject':
+            data['provenance']['subject']='another-member'
+        elif case in ('original-fix-direct-parent','old-release-direct-parent','parent-missing','parent-reordered','new-port-missing'):
+            parents = data['flat_parents']['candidate']
+            if case=='original-fix-direct-parent':
+                parents.append(F)
+            elif case=='old-release-direct-parent':
+                parents.append(B)
+            elif case=='parent-missing':
+                parents.pop(0)
+            elif case=='parent-reordered':
+                parents.reverse()
+            else:
+                data['flat_parents']['new_ports']=[]
+        elif case in ('indmerge-present','indmerge-interface-present'):
+            path = 'kernel/indmerge.'+('mli' if case=='indmerge-interface-present' else 'ml')
+            data['switch_exclusion']['files'][path]='restored'
+        elif case=='indmerge-call-restored':
+            data['switch_exclusion']['restored_calls'].append('restored switch')
+        elif case in ('port-not-carried','optional-port-not-carried'):
+            data['carriage']['new_ports'][0].update(verdict='conflicted',exit=1)
+        elif case in ('adapted-disposition-missing','inherited-disposition-missing'):
+            first_nonpositive()['disposition']=None
+        elif case=='adapted-disposition-wrong-hunks':
+            first_nonpositive()['disposition']['witnesses']={}
+        elif case=='inherited-disposition-wrong-baseline':
+            first_nonpositive()['disposition']['baseline']=O
+        elif case=='unknown-carriage-shape':
+            first_nonpositive()['verdict']='unknown'
+        elif case=='parent-report-unreadable':
+            parent = next(iter(data['carriage']['baseline']['reports']))
+            data['carriage']['baseline']['reports'][parent]['text']='{'
+        elif case=='parent-report-misbound':
+            data['carriage']['candidate']['reports'][0]['target']=F
+        elif case=='parent-report-missing-baseline':
+            data['carriage']['baseline']['reports'].pop(next(iter(data['carriage']['baseline']['reports'])))
+        elif case=='parent-report-missing-candidate':
+            data['carriage']['candidate']['reports'].pop()
+        elif case in ('parent-report-extra','parent-report-duplicate'):
+            row = copy.deepcopy(data['carriage']['candidate']['reports'][0])
+            if case.endswith('extra'):
+                row['member']='0'*40
+            data['carriage']['candidate']['reports'].append(row)
+        elif case=='parent-substituted':
+            data['carriage']['candidate']['reports'][0]['member']='0'*40
+        elif case=='rehearsal-target-substituted':
+            data['carriage']['baseline']['target']=O
+        elif case=='positive-without-baseline-positive-candidate':
+            next(r for r in data['carriage']['candidate']['reports'] if r['exit']==0).update(exit=3,verdict='merged-then-edited')
+        elif case=='disposition-review-other-head':
+            first_nonpositive()['disposition']['head']=F
+        elif case=='disposition-review-other-diagnostic':
+            first_nonpositive()['disposition']['witnesses']={}
+        elif case=='hidden-new-lost-hunk-same-exit3':
+            row = first_nonpositive()
+            row['witnesses']=copy.deepcopy(row['witnesses'])
+            row['witnesses']['lost'].append({'path':'checker/new-loss.ml'})
+        elif case=='accepted-resolution-changed-unreviewed':
+            first_nonpositive()['disposition']['verdict']='unreviewed'
+        elif case=='d2-comment-restored':
+            data['no_restored_defect']['forge_candidate']+='(* restored false D2 comment *)\n'
+        elif case=='audit-unreadable':
+            data['audit']['read_state']='unreadable'
+        elif case=='audit-no-github':
+            data['audit']['argv'].append('--no-github')
+        elif case=='audit-new-problem':
+            data['audit']['report']['problems'].append('unexpected audit problem')
+        elif case=='audit-bet2522-finding':
+            data['audit']['report']['findings'].append({'kind':'zombie-branch','subject':{'branch':'legion/BET-2522'},'detail':'protected member'})
+        elif case=='resolution-unconflicted-edit':
+            data['audit']['resolution_guard']['unconflicted_edits'].append('checker/unexplained.ml')
+        elif case=='false-parent-lines':
+            data['audit']['false_parent_lines'].append('false parent')
+        elif case.startswith('review-'):
+            review = data['cross_family_review']
+            changes = {'review-same-family':('author_family',review['implementer_family']),
+                'review-model-missing':('served_model',None),'review-wrong-head':('head',F),
+                'review-wrong-candidate-tree':('tree',BT),'review-wrong-parents':('parents',[]),
+                'review-blocking':('open_blockers',1)}
+            if case not in changes:
+                raise ValueError('unknown k2 case '+case)
+            key,value = changes[case]
+            review[key]=value
+        elif case.startswith('comparison-'):
+            changes = {'comparison-blocking':('open_blockers',1),'comparison-wrong-owner':('owner_session','other-owner'),
+                'comparison-wrong-head':('head',F),'comparison-wrong-consumer-binary':('consumer_binary_sha256','0'*64)}
+            if case=='comparison-missing':
+                data['comparison']=None
+            elif case in changes:
+                key,value=changes[case]
+                data['comparison'][key]=value
+            else:
+                raise ValueError('unknown k2 case '+case)
+        elif case.startswith('parent-reader-'):
+            if case=='parent-reader-missing':
+                data['parent_readers'].pop()
+            elif case=='parent-reader-wrong-head':
+                data['parent_readers'][0]['head']=F
+            elif case=='parent-reader-wrong-owner-session':
+                data['parent_readers'][0]['owner_session']='other-owner'
+            else:
+                raise ValueError('unknown k2 case '+case)
+        elif case.startswith('consumer-'):
+            repair = data['consumer']['repair']['rows']
+            proposed = [r for r in repair if 'scanner_observed' in r]
+            if case=='consumer-baseline-all-pass-no-change':
+                for row in data['consumer']['baseline']['rows']:
+                    row['status']='passed'
+            elif case=='consumer-repair-behavior-failure':
+                repair[0]['status']='failed'
+            elif case=='consumer-required-skip':
+                repair[-1]['status']='skipped'
+            elif case=='consumer-observation-missing':
+                del proposed[0]['scanner_observed']
+            elif case in ('consumer-wrong-source','consumer-wrong-binary','consumer-wrong-harness'):
+                key = {'consumer-wrong-source':'producer_sha','consumer-wrong-binary':'binary_sha256','consumer-wrong-harness':'harness_sha256'}[case]
+                row = next(r for r in proposed if r['scanner_observed']['binary_sha256']) if key=='binary_sha256' else proposed[0]
+                row['scanner_observed'][key] = {} if key=='binary_sha256' else '0'*(40 if key=='producer_sha' else 64)
+            elif case=='consumer-null-key-omitted':
+                row = next(r for r in proposed if any(v is None for v in r['scanner_observed']['observations'].values()))
+                observations = row['scanner_observed']['observations']
+                del observations[next(k for k,v in observations.items() if v is None)]
+            elif case=='consumer-observation-wrong-stage':
+                before = {r['case_id']:r for r in data['consumer']['baseline']['rows'] if 'scanner_observed' in r}
+                row = next(r for r in proposed if r['scanner_observed']['observations']!=before[r['case_id']]['scanner_observed']['observations'])
+                row['scanner_observed']['observations']=copy.deepcopy(before[row['case_id']]['scanner_observed']['observations'])
+            elif case=='consumer-control-rejection-unobserved':
+                row = next(r for r in proposed if '::test_scanner_table_rejects_what_it_cannot_prove[' in r['case_id'])
+                row['scanner_observed']['observations']['node_result']='pass'
+            else:
+                raise ValueError('unknown k2 case '+case)
+        else:
+            raise ValueError('unknown k2 case '+case)
+        return data
+    if check_name=='k3':
+        if case=='short-count':
+            data['items'].pop()
+        elif case=='commit-unverified':
+            data['published_identity']['verification']['verified']=False
+        elif case=='tag-wrong-target':
+            data['published_identity']['tag_target']=F
+        elif case=='pointer-written-by-child':
+            data['pointer']['child_writes'].append({'target':data['A']})
+        elif case=='pointer-writer-missing':
+            data['pointer']['later_writes'][0].pop('owner')
+        elif case=='handoff-missing':
+            data['handoff']=None
+        elif case=='handoff-mention-missing':
+            data['handoff']['mentions'].pop()
+        elif case=='handoff-release-misbound':
+            data['handoff']['A']=F
+        elif case=='reconciliation-missing':
+            data['reconciliation']=None
+        elif case=='reconciliation-port-labelled-pr26':
+            notice = data['reconciliation']
+            comment = notice['comment']['comment']
+            match = re.search(r'```rocq-release-provenance\n(.*?)\n```',comment['body'],re.S)
+            block = _json(match[1])
+            block['claims'].append({'subject':data['H'],'relation':'is_commit_of','object':'sjawhar/rocq#26'})
+            comment['body']=comment['body'][:match.start(1)]+json.dumps(block,sort_keys=True)+comment['body'][match.end(1):]
+            digest = sha256(comment['body'].encode())
+            notice['body_sha256']=digest
+            notice['comment_sha256']=sha256(json.dumps(notice['comment'],sort_keys=True).encode())
+            notice['semantic_check']['body_sha256']=digest
+        elif case=='image-not-current':
+            data['image']['status']='trial'
+        elif case=='image-wrong-ancestry':
+            data['image']['built_from']['rocq']=O
+        elif case=='assessment-missing':
+            data['regrade']['assessment']=None
+        elif case=='assessment-limits-missing':
+            data['regrade']['limits']=None
+        elif case=='affected-lane-answer-missing':
+            data['regrade']['affected']=True
+        elif case=='member-tip-deleted':
+            del data['proposed_k11']['member_tip']
+        elif case=='digest-deleted':
+            del data['proposed_k11']['digest']
+        else:
+            raise ValueError('unknown k3 case '+case)
+        return data
+    if check_name=='k4':
+        delivery = data['delivery']
+        delivery['rows']=copy.deepcopy(delivery['rows'])
+        rows = delivery['rows']
+        if case in ('short-count','incomplete-roster'):
+            rows.pop()
+        elif case=='normal-child-delivery-only':
+            for row in rows:
+                row['cells']['Fix']=row['cells']['Fix'].replace('Legion child dispatch://BET-2469','Release delivery dispatch://BET-2469')
+        elif case in ('reader-digest','input-digest'):
+            delivery['reader_sha256' if case=='reader-digest' else 'delivery_input_sha256']='0'*64
+        elif case=='document-identity':
+            delivery['document']['issue']='BET-790'
+        elif case in ('duplicate-row','unexpected-row'):
+            row = copy.deepcopy(rows[0])
+            if case=='unexpected-row':
+                row['row_id']='unknown-row'
+            rows.append(row)
+        elif case.startswith('children-'):
+            if case=='children-omits-delivery-child':
+                delivery['children_bytes']=delivery['children_bytes'].replace('BET-2522\n','')
+            elif case=='children-extra-key':
+                delivery['children_bytes']+='BET-9999\n'
+            elif case=='children-duplicate-key':
+                delivery['children_bytes']+='BET-2469\n'
+            elif case=='children-empty':
+                delivery['children_bytes']=''
+            else:
+                raise ValueError('unknown k4 case '+case)
+        elif case in ('reader-fail-complete-roster','reader-read-error'):
+            delivery['reader_result']={'exit':2 if case=='reader-read-error' else 1,'verdict':'READ ERROR' if case=='reader-read-error' else 'FAIL'}
+        elif case=='body-read-line-missing':
+            delivery['body_reads'].pop()
+        elif case in ('body-read-no-pr-yet','body-read-via-r7-comment'):
+            delivery['body_reads'][0]['number']=None
+        else:
+            row_case = next((p for p in K4_ROW if case.startswith(p+'-')),None)
+            row_id = case[len(row_case)+1:] if row_case else None
+            row = next((r for r in rows if r['row_id']==row_id),None)
+            if not row:
+                raise ValueError('unknown k4 case '+case)
+            cells = row['cells']
+            if row_case=='remove-marker':
+                cells['Fix']=cells['Fix'].replace(DELIVERY_MARKER,'')
+            elif row_case=='plain-link':
+                cells['Fix']=cells['Fix'].replace(DELIVERY_MARKER,'dispatch://BET-2522')
+            elif row_case=='wrong-column':
+                cells['Fix']=cells['Fix'].replace(DELIVERY_MARKER,'')
+                cells['Defect']+=DELIVERY_MARKER
+            elif row_case=='primary-removed':
+                cells['Fix']=cells['Fix'].replace('Legion child dispatch://'+row['primary'],'')
+            elif row_case=='primary-substituted':
+                cells['Fix']=cells['Fix'].replace(DELIVERY_MARKER,'Legion child dispatch://BET-2522')
+            else:
+                cells[row_case[len('changed-'):].capitalize()]+=' '
+        return data
+    raise ValueError('unknown check/case '+check_name+'/'+case)
+
+
+RUN_STAGES = ('tool','job','module','compile','forge','readback','reference')
+KNIVES_SHA256 = '343e583d4af642f9af819b0311fb40824b51cf03205b114fab3e245c46765a93'
+CAPTURE_FIELDS['baseline-build'] = tuple(k for k in CAPTURE_FIELDS['baseline'] if k!='binary_sha256')
+CAPTURE_FIELDS['candidate-build'] = tuple(k for k in CAPTURE_FIELDS['candidate'] if k!='binary_sha256')
+
+
+def bundle_identities(header):
+    """Validate the independent phase-specific request, not captured observations."""
+    for key,value in (('B',B),('B_tree',BT)):
+        if key not in header:
+            raise RecordError('missing '+key)
+        if header[key]!=value:
+            raise RecordError('binding '+key)
+    scope = header.get('scope')
+    populations = {'baseline':{'baseline'},'candidate':{'candidate'},'pair':{'baseline','candidate','mutants'},
+                   'release':{'release'}}
+    if scope not in populations:
+        raise RecordError('unknown collection scope '+str(scope))
+    identities = header.get('identities')
+    if not isinstance(identities,dict) or set(identities)!=populations[scope]:
+        raise RecordError('contradictory phase identity population for '+scope)
+    for role in ('baseline','candidate'):
+        if role not in identities:
+            continue
+        errors = identity_findings(role,identities[role],identities[role])
+        if errors:
+            raise RecordError('malformed '+role+' identity '+errors[0])
+        if identities[role]['B']!=B or identities[role]['B_tree']!=BT:
+            raise RecordError('binding '+role+' baseline')
+        if identities[role]['ocaml']!='4.14.2':
+            raise RecordError('no reviewed inventory for ocaml '+identities[role]['ocaml'])
+    if scope=='pair':
+        for field in COMMON_RUN_FIELDS:
+            if identities['baseline'][field]!=identities['candidate'][field]:
+                raise RecordError('binding common '+field)
+        mutants = identities['mutants']
+        if not isinstance(mutants,dict):
+            raise RecordError('missing mutant identities')
+        errors = _inventory('mutant identities',list(mutants),MUTANT_BINDINGS)
+        if errors:
+            raise RecordError(errors[0])
+        for name,observed in mutants.items():
+            if not isinstance(observed,dict):
+                raise RecordError('malformed mutant identity '+name)
+            independent = {k:v for k,v in identities['candidate'].items() if k in CAPTURE_FIELDS['mutant-assertion']}
+            independent.update({k:observed.get(k) for k in ('mutant','patch_sha256','binary_sha256')})
+            if independent['mutant']!=name:
+                raise RecordError('binding mutant name '+name)
+            errors = identity_findings('mutant-assertion',observed,independent)
+            if errors:
+                raise RecordError('binding '+name+' '+errors[0])
+    if scope=='release':
+        purpose = 'publication-read' if header.get('check')=='k3' else 'release-read'
+        errors = identity_findings(purpose,identities['release'],identities['release'])
+        if errors:
+            raise RecordError('malformed release identity '+errors[0])
+        if identities['release']['B']!=B or identities['release']['B_tree']!=BT:
+            raise RecordError('binding release baseline')
+    return identities
+
+
+def capture_purposes(header):
+    """Derive purpose from the actual execution/stage maps, not a descriptor exemption."""
+    identities = bundle_identities(header)
+    roles = ('baseline','candidate') if header['scope']=='pair' else (header['scope'],) if header['scope']!='release' else ()
+    assigned = {}
+    def add(identifier,purpose,expected):
+        if not isinstance(identifier,str) or identifier not in header['records']:
+            raise RecordError('missing capture '+str(identifier))
+        expected = {k:expected[k] for k in CAPTURE_FIELDS[purpose]}
+        if identifier in assigned:
+            old_purpose,old_expected = assigned[identifier]
+            if old_purpose==purpose and old_expected==expected:
+                return
+            if old_purpose==purpose+'-build' and all(expected.get(k)==v for k,v in old_expected.items()):
+                assigned[identifier]=(purpose,expected)
+                return
+            if purpose==old_purpose+'-build' and all(old_expected.get(k)==v for k,v in expected.items()):
+                return
+            raise RecordError('contradictory capture purposes '+identifier)
+        assigned[identifier]=(purpose,expected)
+    for role in roles:
+        executions = header.get('executions',{}).get(role)
+        stages = header.get('stages',{}).get(role)
+        if not isinstance(executions,dict) or not isinstance(stages,dict):
+            raise RecordError('missing '+role+' executions/stages')
+        for key,ids in executions.items():
+            if not isinstance(ids,list) or not ids or len(ids)!=len(set(ids)):
+                raise RecordError('partial execution '+key)
+            for identifier in ids:
+                add(identifier,role,identities[role])
+        if set(stages)!=set(RUN_STAGES):
+            raise RecordError('missing '+role+' stage population')
+        for identifier in stages.values():
+            add(identifier,role+'-build',identities[role])
+        for identifier in header.get('support_captures',{}).get(role,[]):
+            add(identifier,role,identities[role])
+    if set(header.get('executions',{}))!=set(roles):
+        raise RecordError('contradictory execution role population')
+    if header['scope']=='pair':
+        runs = header.get('mutant_runs',{})
+        errors = _inventory('mutant runs',list(runs),MUTANT_BINDINGS)
+        if errors:
+            raise RecordError(errors[0])
+        for name,run in runs.items():
+            if set(run.get('stages',{}))!={'setup','apply','build'}:
+                raise RecordError('mutant setup/apply/build '+name)
+            for identifier in run['stages'].values():
+                add(identifier,'mutant-build',identities['mutants'][name])
+            for identifier in run.get('results',{}).values():
+                add(identifier,'mutant-assertion',identities['mutants'][name])
+    elif header.get('mutant_runs'):
+        raise RecordError('mutants are not part of '+header['scope']+' collection')
+    if header.get('check')=='k3' and header['scope']=='release':
+        add(header.get('raw',{}).get('api_create'),'publication-create',identities['release'])
+    if header['scope'] in ('pair','release'):
+        identity = identities['candidate'] if header['scope']=='pair' else identities['release']
+        purpose = 'publication-read' if header.get('check')=='k3' else 'release-read'
+        for identifier in header['records']:
+            if identifier not in assigned:
+                add(identifier,purpose,identity)
+    if set(assigned)!=set(header['records']):
+        raise RecordError('unassigned capture purpose '+','.join(sorted(set(header['records'])-set(assigned))))
+    return assigned
+
+
+def _relative(root, name):
+    if not isinstance(name,str) or not name or Path(name).is_absolute() or '..' in Path(name).parts:
+        raise RecordError('malformed relative path '+repr(name))
+    path = (root/name).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise RecordError('path escapes bundle '+name)
+    return path
+
+
+def _digest_file(path, spec):
+    if (not isinstance(spec,dict) or set(spec)!={'bytes','sha256'} or type(spec['bytes']) is not int or spec['bytes']<0 or
+        type(spec['sha256']) is not str or not re.fullmatch('[0-9a-f]{64}',spec['sha256'])):
+        raise RecordError('malformed file identity '+str(path))
+    digest=hashlib.sha256()
+    size=0
+    try:
+        with Path(path).open('rb') as stream:
+            for block in iter(lambda:stream.read(1024*1024),b''):
+                digest.update(block)
+                size+=len(block)
+    except OSError as exc:
+        raise RecordError(('missing ' if isinstance(exc,FileNotFoundError) else 'unreadable ')+str(path)) from exc
+    if size!=spec['bytes'] or digest.hexdigest()!=spec['sha256']:
+        raise RecordError('contradictory file identity '+str(path))
+    return Path(path)
+
+
+class CaptureBytes(dict):
+    """A retained-file index: hash large artifacts in streams, read only parsed values."""
+    def __init__(self, paths, digests):
+        super().__init__(paths)
+        self.digests=digests
+
+    def __getitem__(self, key):
+        value=super().__getitem__(key)
+        raw=value if isinstance(value,bytes) else _bytes(value)
+        if sha256(raw)!=self.digests[key]:
+            raise RecordError('contradictory retained bytes '+str(key))
+        return raw
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+
+def load_bundle(path, check_name):
+    """Authenticate the one phase-correct v1 wire format, never a facts-only input.
+
+    Each descriptor is {path,kind,bindings,output}; bindings is an observed
+    identity retained as an input BEFORE the command. Builds omit not-yet-known
+    binary hashes there and retain build-identity.json as an authenticated
+    post-build output. Later assertions consume that measured identity.
+    output selects a genuine retained sidecar, such as a native .ml.log.
+    """
+    path = Path(path).resolve()
+    header = _json(_bytes(path),path)
+    if not isinstance(header,dict):
+        raise RecordError('malformed bundle object')
+    if 'B' not in header:
+        raise RecordError('missing B')
+    if type(header.get('schema_version')) is not int or header['schema_version']!=1:
+        raise RecordError('unknown version bundle')
+    if header.get('check')!=check_name:
+        raise RecordError('contradictory check '+str(header.get('check')))
+    identities = bundle_identities(header)
+    for key in ('files','records','input_paths','expected','evidence'):
+        if not isinstance(header.get(key),dict) or (key in ('files','records','input_paths') and not header[key]):
+            raise RecordError('missing '+key)
+    if 'facts' in header or any(k in header for k in ('H','C','C_tree','source_sha256','binary_sha256')):
+        raise RecordError('unknown draft wire format: identities must be phase-specific')
+    purposes = capture_purposes(header)
+    root = path.parent
+    blobs = CaptureBytes({name:_digest_file(_relative(root,name),spec) for name,spec in header['files'].items()},
+                         {name:spec['sha256'] for name,spec in header['files'].items()})
+    captures,used_dirs = {},set()
+    for name,descriptor in header['records'].items():
+        if not isinstance(descriptor,dict) or set(descriptor)!={'path','kind','bindings','output'}:
+            raise RecordError('malformed capture descriptor '+name)
+        directory = _relative(root,descriptor['path'])
+        if directory in used_dirs:
+            raise RecordError('contradictory duplicate capture directory '+name)
+        used_dirs.add(directory)
+        for sidecar in ('record.json','argv.json','stdout.txt','stderr.txt','status.txt'):
+            if str((directory/sidecar).relative_to(root)) not in blobs:
+                raise RecordError('partial capture '+name+' missing '+sidecar)
+        record = read_record(directory,descriptor['kind'])
+        for sidecar in record['files']:
+            if str((directory/sidecar).relative_to(root)) not in blobs:
+                raise RecordError('partial output '+name+' '+sidecar)
+        for original,digest in record['inputs'].items():
+            relative = header['input_paths'].get(original)
+            if relative not in blobs or header['files'][relative]['sha256']!=digest:
+                raise RecordError('contradictory or missing input '+name+' '+original)
+        binding_path = descriptor['bindings']
+        if binding_path not in blobs or binding_path not in [header['input_paths'].get(p) for p in record['inputs']]:
+            raise RecordError('missing pre-command identity input '+name)
+        observed = _json(blobs[binding_path],binding_path)
+        purpose,independent = purposes[name]
+        errors = identity_findings(purpose,observed,independent,argv=record['argv'])
+        if errors:
+            raise RecordError('binding '+name+' '+errors[0])
+        output = descriptor['output']
+        if output not in record['files']:
+            raise RecordError('missing selected output '+name+' '+str(output))
+        outputs = CaptureBytes({n:directory/n for n in record['files']},
+                               {n:spec['sha256'] for n,spec in record['files'].items()})
+        captures[name]=dict(record=record,stdout=outputs[output],stderr=outputs['stderr.txt'],
+            directory=directory,bindings=observed,outputs=outputs,output=output,purpose=purpose,
+            inputs=CaptureBytes({p:_relative(root,header['input_paths'][p]) for p in record['inputs']},record['inputs']))
+    for role in ('baseline','candidate'):
+        if role in identities:
+            _build_measurement(captures[header['stages'][role]['compile']],role,identities[role])
+    if header['scope']=='pair':
+        for name,run in header['mutant_runs'].items():
+            _build_measurement(captures[run['stages']['build']],'mutant-assertion',identities['mutants'][name])
+    return header,captures,blobs
+
+
+def _build_measurement(capture, purpose, expected):
+    """A completed build's output, never its pre-build input, binds test binaries."""
+    if capture['record']['exit']!=0:
+        return
+    raw = capture['outputs'].get('build-identity.json')
+    if raw is None:
+        raise RecordError('missing post-build measurement build-identity.json')
+    errors = identity_findings(purpose,_json(raw,'build-identity.json'),expected)
+    if errors:
+        raise RecordError('binding post-build measurement '+errors[0])
+
+
+def _pointer(value, pointer):
+    if pointer=='':
+        return value
+    if not isinstance(pointer,str) or not pointer.startswith('/'):
+        raise RecordError('malformed JSON pointer '+str(pointer))
+    for part in pointer[1:].split('/'):
+        key = part.replace('~1','/').replace('~0','~')
+        try:
+            value = value[int(key)] if isinstance(value,list) else value[key]
+        except (KeyError,IndexError,ValueError,TypeError) as exc:
+            raise RecordError('partial JSON pointer '+pointer) from exc
+    return value
+
+
+def capture_from_record(path, output='stdout.txt', input_paths=None):
+    """Authenticate one raw transport for a native leaf predicate, not a release pass."""
+    directory = Path(path)
+    record = read_record(directory,'execution')
+    if output not in record['files']:
+        raise RecordError('missing selected output '+output)
+    outputs = {name:_bytes(directory/name) for name in record['files']}
+    inputs={}
+    for original,actual in (input_paths or {}).items():
+        raw=_bytes(actual)
+        if sha256(raw)!=record['inputs'].get(original):
+            raise RecordError('contradictory captured input '+original)
+        inputs[original]=raw
+    return dict(record=record,stdout=outputs[output],stderr=outputs['stderr.txt'],directory=directory,
+                outputs=outputs,output=output,bindings={},inputs=inputs,
+                input_files={name:Path(actual) for name,actual in (input_paths or {}).items()})
+
+
+def capture_leaf(capture, parser, pointer=''):
+    return copy.deepcopy(_pointer(_capture_value(capture,parser),pointer))
+
+
+def _write_capture(capture):
+    directory,record = capture['directory'],capture['record']
+    _save_json(directory/'argv.json',record['argv'])
+    (directory/'status.txt').write_text(str(record['exit'])+'\n')
+    for name in record['files']:
+        raw = _bytes(directory/name)
+        record['files'][name]=dict(path=str(directory/name),bytes=len(raw),sha256=sha256(raw))
+    _save_json(directory/'record.json',record)
+    capture['outputs']={n:_bytes(directory/n) for n in record['files']}
+    capture['stdout']=capture['outputs'][capture['output']]
+    capture['stderr']=capture['outputs']['stderr.txt']
+
+
+def plant_capture_leaf(capture, parser, pointer, replacement):
+    """Plant one parsed deciding value in a PRIVATE capture, then rebind its transport.
+
+    This is the inverse of capture_leaf, used by mutate and native-leaf
+    regressions. It never writes a replacement captured-positive execution.
+    """
+    value = capture_leaf(capture,parser)
+    wanted = _replace_pointer(value,_pointer_parts(pointer),replacement)
+    directory,record = capture['directory'],capture['record']
+    output = directory/capture['output']
+    original = _text(capture['stdout'],'selected output')
+    if parser.endswith('-ids') or parser.startswith('unit-ids:'):
+        if parser.startswith('unit-ids:'):
+            base = 'unit:'+parser.partition(':')[2]
+        else:
+            base = {'cyclic-ids':'cyclic','forge-ids':'forge','compare-ids':'compare',
+                    'lazy-ids':'lazy-ids','judge-ids':'judge-ids'}[parser]
+        if base in ('cyclic',) or base.startswith('unit:'):
+            old = _capture_value(capture,base)
+            lookup = {row['id']:row for row in old}
+            first = old[0] if old else None
+            if first is None and wanted:
+                raise RecordError('cannot extend an empty native assertion list')
+            rows = [dict(copy.deepcopy(lookup.get(key,first)),id=key) for key in wanted]
+            plant_capture_leaf(capture,base,'',rows)
+            return
+        if base=='compare':
+            state = _capture_value(capture,'compare')
+            state['keys']=wanted
+            plant_capture_leaf(capture,'compare','',state)
+            return
+        if base=='forge':
+            old = parse_forge_rows(original)
+            if not old and wanted:
+                raise RecordError('cannot extend an empty native forge list')
+            template = next(iter(old.values()),{})
+            lines = ['forge %s: %s exit=%d%s' % (name,assertion,code,' error='+error if error is not None else '')
+                     for name in wanted for assertion,(code,error) in old.get(name,template).items()]
+            keep = [l for l in original.splitlines() if not re.search(r'forge [\w-]+: .* exit=',l)]
+        elif base=='lazy-ids':
+            existing = {m[1]:m[0] for m in re.finditer(r'^LAZY (\S+) .+$',original,re.M)}
+            lines = [existing.get(key,'LAZY '+key+' ok') for key in wanted]
+            keep = [l for l in original.splitlines() if not l.startswith('LAZY ')]
+        else:
+            existing = {key:line for line in original.splitlines() for key in parse_judges_methods(line)}
+            lines = [existing.get(key,key+' (__main__.C6LinearRule.'+key+') ... ok') for key in wanted]
+            keep = [l for l in original.splitlines() if not parse_judges_methods(l)]
+        output.write_text('\n'.join(lines+keep)+'\n')
+        _write_capture(capture)
+        return
+    if parser.startswith('input-json:') or parser in ('case-id','case','bindings'):
+        if parser=='bindings':
+            basename = capture.get('binding_file')
+            paths = [p for p in record['inputs'] if p==basename]
+        else:
+            basename = parser.partition(':')[2] if ':' in parser else 'release-case.json'
+            paths = [p for p in record['inputs'] if Path(p).name==basename]
+        if len(paths)!=1 or paths[0] not in capture.get('input_files',{}):
+            raise RecordError('missing writable captured input '+str(basename))
+        target = capture['input_files'][paths[0]]
+        native = _json(_bytes(target))
+        if parser=='case-id':
+            native['key']=wanted
+        elif parser=='case':
+            native['key']=native['key'].split('/',1)[0]+'/'+wanted
+        else:
+            native=wanted
+        _save_json(target,native)
+        record['inputs'][paths[0]]=sha256(_bytes(target))
+        record['inputs_after'][paths[0]]=record['inputs'][paths[0]]
+        capture.setdefault('inputs',{})[paths[0]]=_bytes(target)
+        if parser=='bindings':
+            capture['bindings']=native
+        _write_capture(capture)
+        return
+    if parser=='request-json':
+        argv=record['argv']
+        inputs=[argv[i+1] if arg=='--input' else arg.partition('=')[2]
+                for i,arg in enumerate(argv) if arg=='--input' or arg.startswith('--input=')]
+        if inputs:
+            argument=inputs[0]
+            original_path=os.path.normpath(str(Path(argument) if Path(argument).is_absolute() else Path(record['cwd'])/argument))
+            if original_path not in capture.get('input_files',{}):
+                raise RecordError('missing writable publisher input '+original_path)
+            target=capture['input_files'][original_path]
+        else:
+            target=directory/'publisher-request.mutation.json'
+            original_path=str(target)
+            kept=argv[:2]
+            index=2
+            while index<len(argv):
+                if argv[index] in ('-f','--raw-field','-F','--field'):
+                    index+=2
+                elif argv[index].startswith(('--raw-field=','--field=')):
+                    index+=1
+                else:
+                    kept.append(argv[index])
+                    index+=1
+            record['argv']=kept+['--input',original_path]
+            capture.setdefault('input_files',{})[original_path]=target
+            if 'bundle_context' in capture:
+                root,header=capture['bundle_context']
+                relative=str(target.relative_to(root))
+                header['input_paths'][original_path]=relative
+                header['files'][relative]={}
+        _save_json(target,wanted)
+        raw=_bytes(target)
+        record['inputs'][original_path]=sha256(raw)
+        record['inputs_after'][original_path]=sha256(raw)
+        capture.setdefault('inputs',{})[original_path]=raw
+        _write_capture(capture)
+        return
+    if parser=='record':
+        capture['record']=wanted
+    elif parser in ('status','exit-status','exit-zero'):
+        if parser in ('status','exit-status') and wanted=='missing':
+            (directory/'record.json').unlink()
+            return
+        allowed=('ok','setup') if parser=='status' else ('ok','failed')
+        if parser in ('status','exit-status') and wanted not in allowed:
+            raise RecordError('invalid native status inverse '+str(wanted))
+        if parser=='exit-zero' and type(wanted) is not bool:
+            raise RecordError('invalid exit-zero inverse')
+        record['exit']=0 if wanted in ('ok',True) else 1
+    elif parser=='reason':
+        (directory/'stderr.txt').write_text(wanted+('\n' if wanted else ''))
+    elif parser=='text':
+        output.write_text(wanted)
+    elif parser=='unit-summary':
+        if wanted is not False:
+            raise RecordError('unit-summary inverse only removes an existing summary')
+        output.write_text(UNIT_SUMMARY.sub('',original))
+    elif parser=='unit' or parser.startswith('unit:'):
+        suite = parser.partition(':')[2] if ':' in parser else 'marshalScan_test'
+        labels = {_unit_identity(suite,label):label for label,_ in parse_native_unit_log(original,
+                    manifest('consumer:'+suite) if suite!='marshalScan_test' else ())}
+        rows = []
+        for row in wanted:
+            key,status = row['id'],row['status']
+            label = labels.get(key,key)
+            if status not in ('succeeded','failed','did-not-succeed'):
+                raise RecordError('invalid unit status inverse '+str(status))
+            word = {'succeeded':'SUCCEEDED','failed':'FAILED','did-not-succeed':'DID NOT SUCCEED'}[status]
+            rows.append('TEST '+word+': '+label+(' (planted assertion failure)' if status!='succeeded' else ''))
+        keep = [l for l in original.splitlines() if not re.match(r'^TEST (SUCCEEDED|FAILED|DID NOT SUCCEED): ',l)]
+        output.write_text('\n'.join(rows+keep)+'\n')
+    elif parser=='json' or parser.startswith('dispatch-block:'):
+        native = _json(original)
+        if parser=='json':
+            native = wanted
+        else:
+            comment = native.get('comment',native)
+            match = re.search(r'```'+re.escape(parser.partition(':')[2])+r'\n(.*?)\n```',comment['body'],re.S)
+            if not match:
+                raise RecordError('missing native block inverse')
+            comment['body']=comment['body'][:match.start(1)]+json.dumps(wanted,sort_keys=True)+comment['body'][match.end(1):]
+        _save_json(output,native)
+    elif parser.startswith('argv:') or parser=='reader-name':
+        if parser=='reader-name':
+            at = next(i for i,arg in enumerate(record['argv']) if Path(arg).name in
+                      ('bet790_reads.py','bet790_reads_delivery_candidate.py'))+1
+        else:
+            at = record['argv'].index(parser.partition(':')[2])+1
+        record['argv'][at]=wanted
+    elif parser in ('reader','reader-verdict'):
+        if parser=='reader':
+            record['argv']=wanted['argv']
+            record['exit']=wanted['exit']
+            output.write_text(wanted['stdout'])
+            (directory/'stderr.txt').write_text(wanted['stderr'])
+            if wanted.get('head')!=value.get('head'):
+                if '--head' not in record['argv']:
+                    raise RecordError('head inverse requires the captured --head command')
+                record['argv'][record['argv'].index('--head')+1]=wanted['head']
+            if wanted.get('reader_sha256')!=value.get('reader_sha256'):
+                raise RecordError('reader digest is a captured input; mutate that file leaf')
+        else:
+            record['exit']=wanted['exit']
+            lines = original.splitlines()
+            if lines:
+                lines[-1]=wanted['verdict']
+            else:
+                lines=[wanted['verdict']]
+            output.write_text('\n'.join(lines)+'\n')
+    elif parser=='cyclic':
+        rows = [('ok '+r['id'] if r['status']=='ok' else 'FAIL %s (path %s): %s' % (r['id'],r['paths'],r['reason']))
+                for r in wanted]
+        keep = [l for l in original.splitlines() if not re.match(r'^(ok |FAIL \S+ \(path )',l)]
+        output.write_text('\n'.join(rows+keep)+'\n')
+    elif parser=='forge':
+        rows = ['forge %s: %s exit=%d%s' % (name,assertion,code,' error='+error if error is not None else '')
+                for name,assertions in wanted.items() for assertion,(code,error) in assertions.items()]
+        keep = [l for l in original.splitlines() if not re.search(r'forge [\w-]+: .* exit=',l)]
+        output.write_text('\n'.join(rows+keep)+'\n')
+    elif parser=='compare':
+        old_rows = _compare_rows(original)
+        if wanted['keys']!=value['keys']:
+            details = {k:l for l in original.splitlines() for k,_ in _compare_rows(l)}
+            rows = [details.get(k,'ok '+k) for k in wanted['keys']]
+            keep = [l for l in original.splitlines() if not _compare_rows(l)]
+            output.write_text('\n'.join(rows+keep)+'\n')
+        elif wanted['summary']!=value['summary']:
+            counts = wanted['summary']
+            output.write_text(re.sub(r'compare.sh: \d+ ok, \d+ skipped, \d+ held',
+                'compare.sh: {ok} ok, {skipped} skipped, {held} held'.format(**counts),original))
+        elif wanted['kinds']!=value['kinds']:
+            lines = []
+            for line in original.splitlines():
+                rows = _compare_rows(line)
+                if rows and wanted['kinds'].get(rows[0][0])!=dict(old_rows)[rows[0][0]]:
+                    line = 'ok '+rows[0][0]+(': the challenge does not compile' if wanted['kinds'][rows[0][0]]=='challenge-compile-guard' else '')
+                lines.append(line)
+            output.write_text('\n'.join(lines)+'\n')
+    elif parser=='outcome':
+        record['exit']=wanted['exit']
+        if wanted['timed_out']:
+            record['exit']=124
+        elif wanted['signal']:
+            try:
+                record['exit']=-abs(int(wanted['signal']))
+            except (TypeError,ValueError) as exc:
+                raise RecordError('outcome signal inverse requires its numeric signal') from exc
+        if wanted['output']!=value['output']:
+            output.write_text(wanted['output'])
+            (directory/'stderr.txt').write_text('')
+        if wanted['compare_out']!=value['compare_out']:
+            if '-compare-out' not in record['argv']:
+                raise RecordError('missing compare-out capture to mutate')
+            filename = Path(record['argv'][record['argv'].index('-compare-out')+1]).name
+            target = directory/filename
+            if wanted['compare_out'] is None:
+                target.unlink(missing_ok=True)
+                record['files'].pop(filename,None)
+            else:
+                target.write_text(wanted['compare_out'])
+                record['files'][filename]={}
+    elif parser=='junit' or parser.startswith('junit:'):
+        filename = parser.partition(':')[2] if ':' in parser else capture['output']
+        target = directory/filename
+        tree = ET.fromstring(_text(capture['outputs'][filename],filename))
+        nodes = list(tree.iter('testcase'))
+        existing = {n.get('classname','')+'::'+n.get('name',''):n for n in nodes}
+        for parent in tree.iter():
+            for node in list(parent):
+                if node.tag=='testcase':
+                    parent.remove(node)
+        parent = next(tree.iter('testsuite'),tree)
+        for row in wanted:
+            if row['collected_id'] not in existing:
+                raise RecordError('new JUnit identity inverse requires an actual collected case')
+            node = copy.deepcopy(existing[row['collected_id']])
+            for element in list(node):
+                if element.tag in ('failure','error','skipped'):
+                    node.remove(element)
+            if row['status']!='passed':
+                ET.SubElement(node,{'failed':'failure','error':'error','skipped':'skipped'}[row['status']])
+            props = [p for p in node.findall('./properties/property') if p.get('name')=='scanner_observed']
+            if row['scanner_observed'] is not None:
+                if not props:
+                    properties = node.find('properties')
+                    if properties is None:
+                        properties = ET.SubElement(node,'properties')
+                    props=[ET.SubElement(properties,'property',{'name':'scanner_observed'})]
+                props[0].set('value',json.dumps(row['scanner_observed'],sort_keys=True))
+            elif props:
+                node.find('properties').remove(props[0])
+            parent.append(node)
+        target.write_bytes(ET.tostring(tree,encoding='utf-8'))
+    else:
+        raise RecordError('unknown native inverse '+parser)
+    _write_capture(capture)
+
+
+def _captured_input(capture, argument):
+    path=Path(argument)
+    if not path.is_absolute():
+        path=Path(capture['record']['cwd'])/path
+    original=os.path.normpath(str(path))
+    if original not in capture.get('inputs',{}):
+        raise RecordError('missing authenticated request input '+original)
+    raw=capture['inputs'][original]
+    if sha256(raw)!=capture['record']['inputs'].get(original):
+        raise RecordError('contradictory request input '+original)
+    return raw
+
+
+def publisher_request(capture):
+    """Read the actual gh api commit request from captured --input or native field flags."""
+    argv=capture['record']['argv']
+    if Path(argv[0]).name!='gh' or len(argv)<3 or argv[1]!='api':
+        raise RecordError('publisher request is not a native gh api command')
+    options,endpoint=[],None
+    index=2
+    value_flags={'--method','-X','--input','--field','-F','--raw-field','-f','--header','-H','--hostname'}
+    while index<len(argv):
+        token=argv[index]
+        if token in value_flags:
+            if index+1==len(argv):
+                raise RecordError('partial gh api request '+token)
+            options.append((token,argv[index+1]))
+            index+=2
+        elif any(token.startswith(flag+'=') for flag in value_flags if flag.startswith('--')):
+            flag,value=token.split('=',1)
+            options.append((flag,value))
+            index+=1
+        elif token in ('--silent','--verbose'):
+            index+=1
+        elif token.startswith('-'):
+            raise RecordError('unreadable publisher request option '+token)
+        elif endpoint is None:
+            endpoint=token
+            index+=1
+        else:
+            raise RecordError('duplicate publisher endpoint')
+    if endpoint is None or not re.fullmatch(r'/?repos/[^/]+/[^/]+/git/commits',endpoint):
+        raise RecordError('publisher request is not the commit-creation endpoint')
+    if '{' in endpoint or '}' in endpoint:
+        raise RecordError('unresolved gh publisher endpoint')
+    inputs=[value for flag,value in options if flag=='--input']
+    fields=[(flag,value) for flag,value in options if flag in ('--field','-F','--raw-field','-f')]
+    methods=[value for flag,value in options if flag in ('--method','-X')]
+    if len(methods)>1 or (methods[0] if methods else 'POST' if fields or inputs else 'GET')!='POST':
+        raise RecordError('publisher request must be one POST')
+    if inputs:
+        if len(inputs)!=1 or fields:
+            raise RecordError('ambiguous publisher body/query input')
+        if inputs[0]=='-':
+            raise RecordError('publisher stdin was not retained as an authenticated --input file')
+        request=_json(_captured_input(capture,inputs[0]),'publisher request')
+        if not isinstance(request,dict):
+            raise RecordError('publisher request must be a JSON object')
+        return request
+    request={}
+    for flag,entry in fields:
+        key,equals,value=entry.partition('=')
+        if flag in ('--field','-F') and any(token in value for token in ('{owner}','{repo}','{branch}')):
+            raise RecordError('unresolved gh request placeholder')
+        if flag in ('--field','-F'):
+            if value.startswith('@'):
+                if value=='@-':
+                    raise RecordError('unretained gh field stdin')
+                value=_text(_captured_input(capture,value[1:]),'gh field')
+            elif value in ('true','false','null'):
+                value={'true':True,'false':False,'null':None}[value]
+            elif re.fullmatch(r'-?(0|[1-9][0-9]*)',value):
+                number=int(value)
+                value=number if -(2**63)<=number<2**63 else value
+        match=re.fullmatch(r'([A-Za-z_][A-Za-z_0-9]*)(\[[A-Za-z_][A-Za-z_0-9]*\]|\[\])?',key)
+        if not match:
+            raise RecordError('unreadable gh publisher field '+key)
+        name,suffix=match.groups()
+        if suffix=='[]':
+            if name in request and not isinstance(request[name],list):
+                raise RecordError('contradictory gh field '+key)
+            request.setdefault(name,[])
+            if equals:
+                request[name].append(value)
+        elif suffix:
+            child=suffix[1:-1]
+            if name in request and not isinstance(request[name],dict):
+                raise RecordError('contradictory gh field '+key)
+            if child in request.setdefault(name,{}):
+                raise RecordError('duplicate gh field '+key)
+            request[name][child]=value
+        else:
+            if not equals or name in request:
+                raise RecordError('missing/duplicate gh field '+key)
+            request[name]=value
+    return request
+
+
+def _capture_value(capture, parser):
+    record = capture['record']
+    stdout = _text(capture['stdout'],'stdout')
+    stderr = _text(capture['stderr'],'stderr')
+    argv = record['argv']
+    tool = Path(argv[0]).name
+    if parser=='record':
+        return record
+    if parser=='request-json':
+        return publisher_request(capture)
+    if parser=='bindings':
+        return capture['bindings']
+    if parser.startswith('input-json:'):
+        basename = parser.partition(':')[2]
+        if basename!='release-case.json':
+            raise RecordError('arbitrary retained JSON is not a native observation; use request-json for an actual API request')
+        matching = [path for path in capture.get('inputs',{}) if Path(path).name==basename]
+        if len(matching)!=1:
+            raise RecordError('missing/duplicate captured input '+basename)
+        value=_json(capture['inputs'][matching[0]],basename)
+        if type(value) is not dict or set(value)!={'key'} or type(value['key']) is not str:
+            raise RecordError('malformed captured release case')
+        return value
+    if parser=='case-id':
+        value = _capture_value(capture,'input-json:release-case.json')
+        if not isinstance(value,dict) or set(value)!={'key'} or type(value['key']) is not str:
+            raise RecordError('malformed captured release case')
+        return value['key']
+    if parser=='case':
+        return _capture_value(capture,'case-id').split('/',1)[1]
+    if parser=='cyclic-ids':
+        return [r[0] for r in parse_cyclic_log(stdout)]
+    if parser=='lazy-ids':
+        return parse_lazy_rows(stdout)
+    if parser=='judge-ids':
+        return parse_judges_methods(stdout)
+    if parser=='forge-ids':
+        return list(parse_forge_rows(stdout))
+    if parser=='compare-ids':
+        return compare_run_keys(stdout)
+    if parser.startswith('unit-ids:'):
+        return [key for key,_ in unit_suite_records(parser.partition(':')[2],stdout)]
+    if parser=='status':
+        return 'ok' if record['exit']==0 else 'setup'
+    if parser=='exit-status':
+        return 'ok' if record['exit']==0 else 'failed'
+    if parser=='reason':
+        return stderr.rstrip('\n')
+    if parser=='unit-summary':
+        return len(UNIT_SUMMARY.findall(stdout))==1
+    if parser=='exit-zero':
+        return record['exit']==0
+    if parser.startswith('argv:'):
+        flag = parser.partition(':')[2]
+        if argv.count(flag)!=1 or argv.index(flag)+1==len(argv):
+            raise RecordError('missing/duplicate argv flag '+flag)
+        return argv[argv.index(flag)+1]
+    if parser=='reader-name':
+        matches = [i for i,arg in enumerate(argv) if Path(arg).name in ('bet790_reads.py','bet790_reads_delivery_candidate.py')]
+        if len(matches)!=1 or matches[0]+1==len(argv):
+            raise RecordError('missing reader command')
+        return argv[matches[0]+1]
+    if parser=='reader-verdict':
+        return dict(exit=record['exit'],verdict=stdout.splitlines()[-1] if stdout.splitlines() else '')
+    if parser.startswith('dispatch-block:'):
+        native = _capture_value(capture,'json')
+        comment = native.get('comment',native)
+        block_name = parser.partition(':')[2]
+        matches = re.findall(r'```'+re.escape(block_name)+r'\n(.*?)\n```',comment.get('body',''),re.S)
+        if len(matches)!=1:
+            raise RecordError('missing/duplicate Dispatch machine block '+block_name)
+        return _json(matches[0],block_name)
+    if parser=='text':
+        return stdout
+    if parser=='json':
+        # JSON evidence is read from native read-only API/tool commands. Echo,
+        # cat, arbitrary scripts and normalized facts emitters are not readers.
+        allowed = ((tool=='gh' and len(argv)>1 and (argv[1]=='api' or
+                    (argv[1]=='pr' and any(a in argv[2:] for a in ('view','list'))))) or
+                   (tool=='knives' and any(a in argv[1:] for a in ('audit','notch','members'))) or
+                   (tool=='dispatch' and len(argv)>1 and (argv[1] in ('read','results','doc-read','handoff-read') or
+                    (argv[1]=='api' and sum(arg=='--path' or arg.startswith('--path=') for arg in argv)==1 and
+                     not any(arg.startswith(flag) for arg in argv[2:]
+                             for flag in ('--method','--body','--path-file','--dry-run'))))))
+        if any(arg in ('--jq','-q','--template','-t') or arg.startswith(('--jq=','--template=')) for arg in argv):
+            raise RecordError('transformed API output is not a native JSON capture')
+        if not allowed:
+            raise RecordError('unsupported native JSON reader '+tool)
+        return _json(stdout,'native '+tool)
+    if parser=='reader':
+        readers = [d for p,d in record['inputs'].items() if Path(p).name in ('bet790_reads.py','bet790_reads_delivery_candidate.py')]
+        if len(readers)!=1:
+            raise RecordError('reader identity absent/duplicate')
+        head = argv[argv.index('--head')+1] if '--head' in argv else None
+        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,reader_sha256=readers[0])
+    if parser=='cyclic':
+        return [dict(id=k,status=s,paths=p,reason=r) for k,s,p,r in parse_cyclic_log(stdout)]
+    if parser=='unit' or parser.startswith('unit:'):
+        suite = parser.partition(':')[2] if ':' in parser else 'marshalScan_test'
+        return [dict(id=k,status=s) for k,s in unit_suite_records(suite,stdout)]
+    if parser=='forge':
+        return parse_forge_rows(stdout)
+    if parser=='compare':
+        return dict(summary=parse_compare_log(stdout),keys=compare_run_keys(stdout),kinds=compare_run_kinds(stdout))
+    if parser=='outcome':
+        compare_out = None
+        if '-compare-out' in argv:
+            index = argv.index('-compare-out')
+            if index+1==len(argv):
+                raise RecordError('partial -compare-out argv')
+            name = Path(argv[index+1]).name
+            if name in capture['outputs']:
+                compare_out = _text(capture['outputs'][name],name)
+        return dict(exit=record['exit'],signal=str(-record['exit']) if record['exit']<0 else None,
+                    timed_out=record['exit']==124,output=stdout+stderr,compare_out=compare_out)
+    if parser=='junit' or parser.startswith('junit:'):
+        if parser.startswith('junit:'):
+            name = parser.partition(':')[2]
+            if name not in capture['outputs']:
+                raise RecordError('missing authenticated JUnit '+name)
+            stdout = _text(capture['outputs'][name],name)
+        try:
+            tree = ET.fromstring(stdout)
+        except ET.ParseError as exc:
+            raise RecordError('malformed JUnit') from exc
+        rows = []
+        for node in tree.iter('testcase'):
+            properties = [p.attrib.get('value') for p in node.findall('./properties/property') if p.attrib.get('name')=='scanner_observed']
+            if len(properties)>1:
+                raise RecordError('contradictory duplicate scanner_observed')
+            observation = _json(properties[0]) if properties else None
+            status = ('skipped' if node.find('skipped') is not None else
+                      'failed' if node.find('failure') is not None else
+                      'error' if node.find('error') is not None else 'passed')
+            rows.append(dict(collected_id=node.get('classname','')+'::'+node.get('name',''),status=status,
+                             scanner_observed=observation))
+        if not rows:
+            raise RecordError('empty JUnit execution')
+        return rows
+    raise RecordError('unknown capture parser '+parser)
+
+
+def collect_bundle(header, captures, blobs):
+    """Resolve a capture graph without accepting literal observed facts.
+
+    evidence is a tree of objects/lists. Every scalar/whole native object comes
+    from a leaf {capture: ID, parser: NAME, pointer: JSON_POINTER} or
+    {file: PATH, parser: text|json}. File leaves must be retained input/output of
+    a capture, not standalone asserted facts. Native json, text, record, outcome,
+    cyclic, unit, forge, compare, reader and junit parsers are available.
+    Keys/grouping are the runner's recipe, not observations. Pointer is RFC6901.
+    The resulting root is the public facts shape, then all semantic owners run.
+
+    For example audit.report = {capture: audit, parser: json, pointer: \"\"}
+    reads the actual knives report; audit.native_exit = {capture: audit,
+    parser: record, pointer: /exit} reads its retained exit, not an invented 0.
+    Runtime per-case facts must additionally satisfy authenticate_executions.
+    """
+    retained = {rel for capture in captures.values() for original in capture['record']['inputs']
+                if (rel := header['input_paths'].get(original)) is not None}
+    for descriptor in header['records'].values():
+        for name in ('stdout.txt','stderr.txt','argv.json','status.txt','record.json'):
+            retained.add(str(Path(descriptor['path'])/name))
+    used = set()
+    def resolve(node):
+        if isinstance(node,list):
+            return [resolve(v) for v in node]
+        if not isinstance(node,dict):
+            raise RecordError('malformed evidence: literal facts are not captured observations')
+        if 'capture' in node:
+            if set(node)!={'capture','parser','pointer'} or node['capture'] not in captures:
+                raise RecordError('malformed capture reference '+repr(node))
+            used.add(node['capture'])
+            return copy.deepcopy(_pointer(_capture_value(captures[node['capture']],node['parser']),node['pointer']))
+        if set(node)=={'concat'}:
+            parts = [resolve(part) for part in node['concat']]
+            if any(type(part) is not list for part in parts):
+                raise RecordError('concat requires native lists')
+            return [value for part in parts for value in part]
+        if 'file' in node:
+            if set(node)!={'file','parser'} or node['file'] not in blobs or node['file'] not in retained:
+                raise RecordError('unbound file evidence '+repr(node))
+            raw = blobs[node['file']]
+            if node['parser']=='text':
+                return _text(raw,node['file'])
+            if node['parser']=='json':
+                raise RecordError('normalized JSON file cannot replace a native captured response')
+            raise RecordError('unknown file parser '+str(node['parser']))
+        if set(node) in ({'manifest'},{'manifest','indices'}):
+            # Frozen source identities are not observed execution inventories.
+            if node['manifest'] not in ('source-paths','k2-items','k3-items'):
+                raise RecordError('manifest cannot stand in for executions')
+            keys = manifest(node['manifest'])
+            if 'indices' in node:
+                indices = node['indices']
+                if type(indices) is not list or any(type(i) is not int or i<0 or i>=len(keys) for i in indices):
+                    raise RecordError('malformed source-manifest indices')
+                keys = [keys[i] for i in indices]
+            return [{'id':key} for key in keys] if node['manifest'].endswith('-items') else keys
+        return {key:resolve(value) for key,value in node.items()}
+    facts = resolve(header['evidence'])
+    def referenced(node):
+        if isinstance(node,dict):
+            return set().union(*(referenced(v) for v in node.values())) if node else set()
+        if isinstance(node,list):
+            return set().union(*(referenced(v) for v in node)) if node else set()
+        return {node} if isinstance(node,str) and node in captures else set()
+    for field in ('raw','executions','stages','support_captures','mutant_runs','consumer_runs'):
+        used.update(referenced(header.get(field,{})))
+    if used!=set(captures):
+        raise RecordError('unexpected/unconsumed capture IDs '+repr(sorted(set(captures)-used)))
+    if header['check']=='k1':
+        if any(key in facts for key in ('profiles','bindings','mutants')):
+            raise RecordError('profiles/bindings/mutants are collected from executions, not a second recipe')
+        authenticate_executions(header,captures,facts)
+    return facts
+
+
+def target_run_findings(key, captures):
+    """Compiler/checker proof for a bound source target, not a Make exit-code mirror."""
+    suite,case=key.split('/',1)
+    if suite not in ('FIXTURE','GUARD','BUG'):
+        raise RecordError('unknown target family '+suite)
+    source=('bugs/'+case+'.v') if suite in ('BUG','GUARD') else 'misc/rocqchk_cyclic/'+case
+    filename=Path(source).name
+    library=filename.removesuffix('.v')
+    compiled,checked=0,0
+    findings=[]
+    for capture in captures:
+        record=capture['record']
+        argv=record['argv']
+        executable=Path(argv[0]).name
+        if executable in ('make','gmake'):
+            target=source+'.log'
+            if target not in argv:
+                findings.append(key+' Make did not name '+target)
+                continue
+            compile_name=filename+'.log'
+            raw=capture['outputs'].get(compile_name)
+            if raw is None:
+                findings.append(key+' missing bound compiler log '+compile_name)
+            else:
+                text=_text(raw,compile_name)
+                lines=text.splitlines()
+                valid=(lines.count('==========> TESTING '+source+' <==========')==1 and
+                       lines.count('==========> SUCCESS <==========')==1 and
+                       bool(lines) and lines[-1]=='    '+source+' ... Ok' and
+                       '==========> FAILURE <==========' not in lines)
+                compiled+=int(valid)
+                if not valid:
+                    findings.append(key+' compiler log lacks complete native SUCCESS/trailer')
+            if suite in ('BUG','GUARD'):
+                checker_name=filename.removesuffix('.v')+'.chk.log'
+                raw=capture['outputs'].get(checker_name)
+                if raw is None:
+                    findings.append(key+' missing bound checker log '+checker_name)
+                else:
+                    text=_text(raw,checker_name)
+                    lines=text.rstrip().splitlines()
+                    valid=(lines.count('Checking library: '+library)==1 and bool(lines) and
+                           lines[-1]=='Modules were successfully checked' and
+                           not re.search(r'Fatal Error:|Anomaly:|Error!|==========> FAILURE',text))
+                    checked+=int(valid)
+                    if not valid:
+                        findings.append(key+' checker log lacks bound target/completion')
+            if record['exit']!=0:
+                findings.append(key+' Make invocation failed '+str(record['exit']))
+        elif executable=='coqc' or (executable=='rocq' and len(argv)>1 and argv[1] in ('c','compile')):
+            inputs=[arg for arg in argv[1:] if not arg.startswith('-') and Path(arg).name==filename]
+            if len(inputs)!=1 or record['exit']!=0:
+                findings.append(key+' compiler command/target/exit mismatch')
+            else:
+                compiled+=1
+                if suite=='FIXTURE' and _capture_value(capture,'case-id')!=key:
+                    findings.append(key+' compiler source coordinate mismatch')
+        elif executable=='rocqchk':
+            if library not in argv[1:] or record['exit']!=0:
+                findings.append(key+' checker command/target/exit mismatch')
+            else:
+                checked+=1
+        else:
+            findings.append(key+' unknown compiler/checker producer '+executable)
+    if compiled!=1:
+        findings.append(key+' compiler member count %d, required 1' % compiled)
+    if suite in ('BUG','GUARD') and checked!=1:
+        findings.append(key+' checker member count %d, required 1' % checked)
+    return findings
+
+
+def _raw_row(key, records):
+    text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
+    suite,case = key.split('/',1)
+    if suite=='CY' or suite=='DIFF':
+        matches = [r for r in parse_cyclic_log(text) if r[0]==case]
+        return len(matches)==1 and matches[0][1]=='ok', 'cyclic assertion '+case
+    if suite=='UNIT':
+        if case.startswith('UT'):
+            matches = [r for r in parse_unit_log(text) if r[0]==case]
+            return (len(matches)==1 and matches[0][1]=='succeeded' and
+                    not native_unit_findings('marshalScan_test',text)), 'unit assertion '+case
+        unit,name = case.split('/',1)
+        successes = [l for l in text.splitlines() if l=='TEST SUCCEEDED: '+name]
+        return len(successes)==1 and not consumer_log_findings(unit,text), 'unit assertion '+case
+    if suite=='CMP':
+        return compare_run_keys(text).count(case)==1 and compare_verdict(text)[0], 'compare held assertion '+case
+    if suite=='GRADE':
+        parsed = parse_forge_rows(text)
+        return case in parsed and not forge_row_findings(case,parsed[case]), 'forge four assertions '+case
+    if suite=='PY':
+        return parse_judges_methods(text).count(case)==1 and bool(re.search(r'^OK$',text,re.M)), 'Python method '+case
+    if suite=='LAZY':
+        matches = re.findall(r'^LAZY '+re.escape(case)+r' (ok|FAIL)(?:\s|$)',text,re.M)
+        return matches==['ok'], 'lazy target row '+case
+    if suite=='EXT':
+        lines = [l.split('\t') for l in text.splitlines() if l.startswith('FILE\t')]
+        found = [r for r in lines if len(r)==5 and r[1].endswith('/'+case)]
+        return len(found)==1 and found[0][-2:]==['0','ok'], 'vo_relevance FILE '+case
+    if suite=='MISC':
+        return ('==========> SUCCESS <==========' in text and
+                '==========> FAILURE <==========' not in text and
+                case.removesuffix('.log')+'.sh' in text), 'misc framework '+case
+    if suite=='VOTOUR':
+        return ('Corrupted file' not in text and 'Fatal Error' not in text and
+                bool(re.search(r'object|block|field',text,re.I)) and all(r['record']['exit']==0 for r in records)), 'guided display'
+    if suite=='SUPPORT':
+        script,case_id = case.split('/',1)
+        row = next(r for r in _source_json('audited-reaching-map/misc-support-roster.json')['rows']
+                   if r['script']==script and r['id']==case_id)
+        expected = row['expected']
+        if script=='rocqchk_name_parts':
+            return len(re.findall(r'^RESULT '+re.escape(case_id)+r' ok$',text,re.M))==1, 'native support RESULT '+case
+        process = records[0]['record']
+        want = expected.get('outcome')
+        if want is not None:
+            accepted = process['exit']==0 if want=='accept' else process['exit'] not in (0,124,126,127) and process['exit']>0
+            pattern = expected.get('diagnostic_regex')
+            return accepted and (pattern is None or re.search(pattern,text) is not None), 'checker support '+case
+        if script=='rocqchk_admitted_summary':
+            assertions = expected.get('assertions',{})
+            return process['exit']==expected['exit'] and all(
+                str(value) in text for values in assertions.values() for value in (values if isinstance(values,list) else [values])
+            ), 'context summary '+case
+        raise RecordError('unknown native support assertion '+case)
+    if suite in ('FIXTURE','GUARD','BUG'):
+        findings=target_run_findings(key,records)
+        return not findings, '; '.join(findings) if findings else 'compile/check '+case
+    raise RecordError('unknown R1 suite '+suite)
+
+
+def collect_execution_profile(header, captures, role):
+    """Collect one actual role, without borrowing another role's identities or rows."""
+    required = r1_required(role)
+    mapping = header['executions'][role]
+    errors = _inventory(role+' raw rows',list(mapping),[r['key'] for r in required])
+    if errors:
+        raise RecordError(errors[0])
+    stages = [dict(name=name,status='ok' if captures[identifier]['record']['exit']==0 else 'setup',
+                   reason=_text(captures[identifier]['stderr'],name).strip())
+              for name,identifier in header['stages'][role].items()]
+    rows,behavior_captures = [],set()
+    for row in required:
+        ids = mapping[row['key']]
+        records = [captures[identifier] for identifier in ids]
+        if row['kind']=='behavior':
+            if len(ids)!=1 or ids[0] in behavior_captures:
+                raise RecordError('duplicate/multiple behavior execution '+row['key'])
+            behavior_captures.add(ids[0])
+            if _capture_value(records[0],'case-id')!=row['key']:
+                raise RecordError('binding actual behavior case '+row['key'])
+            key = row['key'].removeprefix('BEHAVIOR/')
+            if key in manifest('behavior-cyclic'):
+                population = 'S1-S15'
+            else:
+                coordinate = next(r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==key)
+                group,selection = coordinate['group'],coordinate['selection']
+                population = group
+                if group=='o':
+                    population = ('o-object' if selection in ('corrupt-checked','corrupt-dep','corrupt-admitted','truncated','digest-checked')
+                                  else 'o-schema' if selection in ('illtyped','wrongtype-checked') else 'o-honest')
+            status,reason = behavior_verdict(population,_capture_value(records[0],'outcome'))
+            passed = status=='pass'
+        else:
+            if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
+                stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
+            passed,reason = _raw_row(row['key'],records)
+        rows.append(dict(row,status='ok' if passed else 'fail',reason='' if passed else reason))
+    first = captures[next(iter(mapping.values()))[0]]
+    return dict(role=role,bindings=copy.deepcopy(first['bindings']),stages=stages,rows=rows)
+
+
+def authenticate_executions(header, captures, facts):
+    """Collect phase-correct roles and authenticate every required mutant assertion."""
+    roles = ('baseline','candidate') if header['scope']=='pair' else (header['scope'],)
+    facts['profiles']={role:collect_execution_profile(header,captures,role) for role in roles}
+    selected = 'candidate' if 'candidate' in roles else 'baseline'
+    facts['bindings']=copy.deepcopy(facts['profiles'][selected]['bindings'])
+    if header['scope']!='pair':
+        return
+    facts['mutants']=[]
+    runs = header['mutant_runs']
+    for name,binding in MUTANT_BINDINGS.items():
+        run = runs[name]
+        stages = run.get('stages',{})
+        if set(stages)!={'setup','apply','build'}:
+            raise RecordError('mutant setup/apply/build '+name)
+        for stage,identifier in stages.items():
+            if identifier not in captures or captures[identifier]['record']['exit']!=0:
+                raise RecordError('mutant setup '+name+'/'+stage)
+        identity = header['identities']['mutants'][name]
+        expected_patch = identity['patch_sha256']
+        apply = captures[stages['apply']]
+        if expected_patch not in apply['record']['inputs'].values():
+            raise RecordError('mutant patch binding '+name)
+        result_map = run.get('results',{})
+        problems = _inventory(name+' required raw red',list(result_map),binding['red'])
+        if problems:
+            raise RecordError(problems[0])
+        results = []
+        for key,identifier in result_map.items():
+            if identifier not in captures:
+                raise RecordError('missing mutant red execution '+name+'/'+key)
+            result = captures[identifier]
+            if binding['kind']=='runtime' and result['record']['exit'] not in (0,1):
+                raise RecordError('mutant setup/partial assertion process '+name+'/'+key)
+            text = _text(result['stdout']+result['stderr'],key)
+            if binding['kind']=='compile':
+                red = (result['record']['exit'] not in (0,124,126,127) and
+                       bool(re.search(r'This expression has type|Values do not match|Signature mismatch',text,re.I)) and
+                       not re.search(r'command not found|No such file|Unbound module',text,re.I))
+            elif key.startswith('UT'):
+                red = (parse_unit_log(text).count((key,'failed'))==1 and
+                       not native_unit_findings('marshalScan_test',text,require_success=False))
+            elif key=='VOTOUR/cyclic-summary':
+                red = 'FAIL VOTOUR/cyclic-summary' in text and 'not run' not in text
+            else:
+                matches = [r for r in parse_cyclic_log(text) if r[0]==key]
+                red = len(matches)==1 and matches[0][1]=='FAIL' and matches[0][3]!='not run'
+            compile_only = binding['kind']=='compile'
+            results.append(dict(id=key,status=('compile-failed' if compile_only else 'assertion-failed') if red else 'not-red',
+                failure_kind='type-compatibility' if compile_only else 'behavior-assertion',
+                assertion='consumer-compile' if compile_only else 'guided-display' if key=='VOTOUR/cyclic-summary' else 'behavior',
+                reason=text))
+        facts['mutants'].append(dict(bindings=dict(name=name,head=identity['C'],patch_sha256=expected_patch),
+            stages=[dict(name=stage,status='ok') for stage in stages],results=results))
+
+
+def _bundle_expected(header):
+    expected = copy.deepcopy(header['expected'])
+    identities = bundle_identities(header)
+    selected = identities.get('release',identities.get('candidate',identities.get('baseline')))
+    for key,value in selected.items():
+        if key in expected and not _same(expected[key],value):
+            raise RecordError('contradictory independent expectation '+key)
+        expected[key]=copy.deepcopy(value)
+    expected['roles']={role:copy.deepcopy(identities[role]) for role in ('baseline','candidate') if role in identities}
+    if 'H' in selected:
+        optional=expected.get('include_optional')
+        if type(optional) is not bool:
+            raise RecordError('missing independently expected optional-member boundary')
+        parents=_frozen('baseline-carriage/parents.txt').splitlines()+[selected['H']]
+        if optional:
+            port=expected.get('optional_port')
+            if not _identity_type_ok('H',port) or port in parents:
+                raise RecordError('missing independently expected optional port')
+            parents.append(port)
+        if selected['C_parents']!=parents:
+            raise RecordError('binding fixed ordered release composition')
+    if header['check']=='k3' and not _identity_type_ok('I',expected.get('I')):
+        raise RecordError('missing independently expected promoted image I')
+    if 'mutants' in identities:
+        expected['mutants']={name:dict(name=name,head=values['C'],patch_sha256=values['patch_sha256'])
+                             for name,values in identities['mutants'].items()}
+    if header['check']=='k1':
+        names = ('behavior','cyclic-strict','unit-marshalScan','diff','python-judges','honest-fixtures','lazy-full',
+                 'compare','forge','support-records','support-scripts','support-fixed-log','support-checker',
+                 'kernel-bug-pairs','consumer-misc-logs','vo_relevance-files')
+        expected['rosters']={n:manifest(n) for n in names}
+        for script in manifest('support-scripts'):
+            expected['rosters']['support:'+script]=manifest('support:'+script)
+        for unit in CONSUMER_UNITS:
+            expected['rosters']['consumer:'+unit]=manifest('consumer:'+unit)
+    elif header['check'] in ('k2','k3','k4'):
+        for key in ('F','include_optional'):
+            if key not in expected:
+                raise RecordError('missing expected '+key)
+        if expected['F']!=F:
+            raise RecordError('binding original F')
+    if header['check']=='k2':
+        if 'audit' in header['expected']:
+            raise RecordError('audit expectation is derived from the pinned source, not a caller allowance')
+        expected['B_parents']=_frozen('baseline-carriage/parents.txt').splitlines()
+        expected['source_paths']=manifest('source-paths')
+        expected['audit']=audit_expectation(expected)
+        proposed = _source_json('consumer/proposed-cases-roster.json.gz')
+        existing = _source_json('consumer/existing-controls-roster.json')
+        groups = _source_json('consumer/execution-plan.json')['groups']
+        runtime = expected.get('consumer_runtime',{})
+        expected['consumer']={}
+        for stage in ('baseline','repair'):
+            if stage not in runtime:
+                raise RecordError('missing independently expected consumer runtime '+stage)
+            bindings = runtime[stage]
+            consumer_sha = existing['source_commit'] if stage=='baseline' else expected['consumer_head']
+            if bindings.get('consumer_sha')!=consumer_sha:
+                raise RecordError('binding consumer source '+stage)
+            binary_names = {'C':('lean-reader','rocq-twin'),'real-beta':('bet-grade',),
+                            'rocq-check':('rocq-check',),'isolated':()}
+            if set(bindings.get('binary_sha256_by_group',{}))!=set(groups):
+                raise RecordError('consumer binary group population '+stage)
+            for group,names in binary_names.items():
+                if set(bindings['binary_sha256_by_group'][group])!=set(names):
+                    raise RecordError('consumer required binary map '+stage+'/'+group)
+            cases = {}
+            for row in proposed['cases']:
+                group = next(g for g,nodes in groups.items() if row['node'] in nodes)
+                key = row['node']+'['+row['case']+']'
+                cases[key] = dict(case_id=key,group=group,producer_sha=F,consumer_sha=consumer_sha,
+                    harness_sha256=bindings['harness_sha256'],binary_sha256=bindings['binary_sha256_by_group'][group],
+                    observations=row['observations']['before' if stage=='baseline' else 'after'])
+            expected['consumer'][stage]=dict(stage=stage,cases=cases,proposed_roster=proposed,
+                existing_roster=existing,groups=groups,binary_sha256_by_group=bindings['binary_sha256_by_group'])
+        if runtime['baseline']['harness_sha256']!=runtime['repair']['harness_sha256']:
+            raise RecordError('binding consumer sealed harness differs')
+    return expected
+
+
+def authenticate_native_roots(header, captures, blobs, facts, expected):
+    """Bind the compound semantic items back to their deciding native reads.
+
+    raw is check-specific: k2 audit, baseline_verify, candidate_verify,
+    baseline_reports/candidate_reports maps, parent_readers map; k3 commit,
+    tag, tag_refs, branch, proposed_k11; k4 reader, pr_lists, children and
+    protected_snapshot. Values are capture IDs except the two k4 file paths.
+    """
+    check_name = header['check']
+    if check_name=='k1':
+        return
+    raw = header.get('raw')
+    if not isinstance(raw,dict):
+        raise RecordError('missing native raw roots '+check_name)
+    def capture(key):
+        name = raw.get(key)
+        if name not in captures:
+            raise RecordError('missing native capture '+key)
+        return captures[name]
+    if check_name=='k2':
+        audit = capture('audit')
+        native = _capture_value(audit,'json')
+        if (facts['audit']['report']!=native or facts['audit']['native_exit']!=audit['record']['exit'] or
+            facts['audit']['argv']!=audit['record']['argv']):
+            raise RecordError('contradictory native audit')
+        for role in ('baseline','candidate'):
+            verify = _capture_value(capture(role+'_verify'),'json')
+            target = B if role=='baseline' else expected['C']
+            if verify.get('commit')!=target:
+                raise RecordError('binding native '+role+' verify target')
+            report_map = raw.get(role+'_reports',{})
+            problems = _inventory(role+' raw carriage',list(report_map),expected['B_parents'])
+            if problems:
+                raise RecordError(problems[0])
+            for parent,identifier in report_map.items():
+                if identifier not in captures:
+                    raise RecordError('missing native parent '+parent)
+                observed = captures[identifier]
+                text = _text(observed['stdout'],'carriage')
+                cls,problems = native_carriage_verdict(text,observed['record']['exit'],parent,target)
+                if cls=='operational':
+                    raise RecordError('parent-report-unreadable '+parent+' '+'; '.join(problems))
+                if role=='baseline':
+                    normalized = facts['carriage'][role]['reports'][parent]
+                    if normalized!={'text':text,'exit':observed['record']['exit']}:
+                        raise RecordError('contradictory baseline parent '+parent)
+                else:
+                    normalized = next((r for r in facts['carriage'][role]['reports'] if r['member']==parent),None)
+                    member = next((m for m in verify['audit']['members'] if m['commit']==parent),None)
+                    if normalized is None or member is None:
+                        raise RecordError('parent-report-missing-candidate '+parent)
+                    if (normalized['witnesses']!={k:member[k] for k in ('lost','held_by_words')} or
+                        normalized['verdict']!=_json(text)['checks'][0]['verdict'] or normalized['exit']!=observed['record']['exit']):
+                        raise RecordError('contradictory candidate parent '+parent)
+        readers = raw.get('parent_readers',{})
+        if set(readers)!={'k%d'%n for n in range(1,6)}:
+            raise RecordError('missing native parent-reader roster')
+        port_pr = _capture_value(capture('port_pr'),'json')
+        if port_pr.get('headRefOid')!=expected['H'] or port_pr.get('number')!=expected['port_pr']['number']:
+            raise RecordError('binding actual port PR/head')
+        for name,identifier in readers.items():
+            observed = _capture_value(captures[identifier],'reader')
+            # --pr records get their head from the independent captured PR read.
+            if observed['head'] is None and '--pr' in observed['argv']:
+                observed['head']=port_pr['headRefOid']
+            status,problems = parent_reader_verdict(name,observed,expected['H'])
+            if status!='pass':
+                raise RecordError('parent-reader '+name+' '+'; '.join(problems))
+        authenticate_consumer(header,captures,facts,expected)
+    elif check_name=='k3':
+        creation=capture('api_create')
+        request=publisher_request(creation)
+        if request!=facts.get('publication',{}).get('after',{}).get('api',{}).get('request'):
+            raise RecordError('contradictory actual publisher API request')
+        if creation['record']['exit']!=0 or _capture_value(creation,'json').get('sha')!=expected['A']:
+            raise RecordError('unconfirmed native publisher API result')
+        problems = published_identity_findings(_capture_value(capture('commit'),'json'),
+            _capture_value(capture('tag'),'json'),_capture_value(capture('tag_refs'),'json'),
+            _capture_value(capture('branch'),'json'),
+            dict(A=expected['A'],tree=expected['C_tree'],parents=expected['C_parents'],
+                 branch=expected['release_branch'],tag=expected['release_tag']))
+        proposed = _capture_value(capture('proposed_k11'),'reader')
+        problems += proposed_k11_findings(proposed,expected)
+        if problems:
+            raise RecordError('native publication/preflight '+'; '.join(problems))
+    else:
+        reader = capture('reader')
+        reader_digests = [digest for path,digest in reader['record']['inputs'].items()
+                          if Path(path).name=='bet790_reads_delivery_candidate.py']
+        if reader_digests!=[K7_SHA256]:
+            raise RecordError('reader-digest actual k7 executable')
+        stdout = _text(reader['stdout'],'k7 stdout')
+        accepted,reason = delivery_reader_verdict(stdout,reader['record']['exit'])
+        if not accepted:
+            raise RecordError('native k7 '+reason)
+        children_path = raw.get('children')
+        if children_path not in blobs:
+            raise RecordError('missing native children file')
+        problems = delivery_children_findings(blobs[children_path],expected['include_optional'])
+        children = blobs[children_path].decode().splitlines()
+        lists = {child:_capture_value(captures[name],'json') for child,name in raw.get('pr_lists',{}).items()}
+        problems += delivery_body_read_findings(stdout,children,lists)
+        protected_path = raw.get('protected_snapshot')
+        if protected_path not in blobs or sha256(blobs[protected_path])!=REGISTER_SHA256:
+            problems.append('protected snapshot authentication')
+        if problems:
+            raise RecordError('native delivery '+'; '.join(problems))
+
+
+def authenticate_consumer(header, captures, facts, expected):
+    runs = header.get('consumer_runs')
+    collected = expected.get('consumer_collected')
+    if not isinstance(runs,dict) or not isinstance(collected,dict):
+        raise RecordError('missing consumer JUnit/collection bindings')
+    for stage in ('baseline','repair'):
+        all_rows = {}
+        wanted = expected['consumer'][stage]
+        source_keys = consumer_keys(wanted['proposed_roster'],wanted['existing_roster'])
+        keys = source_keys['proposed']+source_keys['existing']
+        problems = _inventory('consumer collected descriptors',list(collected[stage]),keys)
+        if problems:
+            raise RecordError(problems[0])
+        for group in wanted['groups']:
+            run = runs[stage][group]
+            execution = captures[run['execution']]
+            collection = captures[run['collection']]
+            if execution['record']['exit'] not in (0,1) or collection['record']['exit']!=0:
+                raise RecordError('consumer setup '+stage+'/'+group)
+            native = _capture_value(execution,'junit:'+run['junit'])
+            runtime = expected['consumer_runtime'][stage]
+            required_digests = [runtime['harness_sha256']]+list(runtime['binary_sha256_by_group'][group].values())
+            if any(d not in execution['record']['inputs'].values() for d in required_digests):
+                raise RecordError('consumer actual harness/binary inputs '+stage+'/'+group)
+            ids = [r['collected_id'] for r in native]
+            if len(ids)!=len(set(ids)):
+                raise RecordError('duplicate JUnit identity '+group)
+            collection_text = _text(collection['stdout'],'consumer collection')
+            for key,binding in collected[stage].items():
+                if binding['group']!=group:
+                    continue
+                if '?' in key and binding['nodeid']==key:
+                    raise RecordError('unresolved non-printable parameter descriptor '+key)
+                if collection_text.splitlines().count(binding['nodeid'])!=1:
+                    raise RecordError('missing collected pytest ID '+key)
+                matches = [r for r in native if r['collected_id']==binding['junit_id']]
+                if len(matches)!=1:
+                    raise RecordError('missing JUnit execution '+key)
+                row = matches[0]
+                normalized = next(r for r in facts['consumer'][stage]['rows'] if r['case_id']==key)
+                if row['status']!=normalized['status']:
+                    raise RecordError('contradictory JUnit status '+key)
+                if key in wanted['cases'] and not _same(row['scanner_observed'],normalized.get('scanner_observed')):
+                    raise RecordError('contradictory scanner_observed '+key)
+                all_rows[key]=True
+            if len(native)!=sum(1 for b in collected[stage].values() if b['group']==group):
+                raise RecordError('unexpected JUnit executions '+group)
+        if set(all_rows)!=set(keys):
+            raise RecordError('partial consumer execution '+stage)
+
+
+def validate_bundle(path, check_name):
+    header,captures,blobs = load_bundle(path,check_name)
+    if header['scope']!=('pair' if check_name=='k1' else 'release'):
+        raise RecordError(check_name+' requires a complete '+('paired k1' if check_name=='k1' else 'release')+' collection')
+    facts = collect_bundle(header,captures,blobs)
+    if check_name=='k1':
+        for role,profile in facts['profiles'].items():
+            verdict=profile_verdict(profile)
+            if verdict['status']=='setup':
+                raise RecordError('setup '+role+' '+verdict['reason'])
+    expected = _bundle_expected(header)
+    authenticate_native_roots(header,captures,blobs,facts,expected)
+    if check_name=='k2':
+        if 'consumer' not in facts or 'consumer' not in expected:
+            raise RecordError('missing consumer baseline/repair execution bundle')
+    findings = validate_evidence_facts(check_name,facts,expected)
+    if check_name=='k1':
+        mutants_expected = expected.get('mutants',{})
+        for mutant in facts['mutants']:
+            name = mutant['bindings']['name']
+            if name not in mutants_expected:
+                raise RecordError('missing independently expected mutant patch '+name)
+            want = dict(mutants_expected[name],name=name,kind=MUTANT_BINDINGS[name]['kind'],
+                        required_red=MUTANT_BINDINGS[name]['red'])
+            findings += validate_mutant_red(mutant,want)
+    if check_name=='k2':
+        _,_,lines = audit_item_verdict(facts['audit'],expected['audit'])
+        for line in lines:
+            print(line)
+    return findings
+
+
+def _known_cases(check_name):
+    common = set(COMMON_FAILURES)
+    if check_name=='k1':
+        return common | set(SUPPORT_CONTROLS) | {'unmapped-path','duplicate-case','substituted-case',
+            'failed-unit-with-zero-make-exit','missing-unit-summary','wrong-source','wrong-tests','wrong-runtime','setup-failure'}
+    if check_name=='k4':
+        return set(delivery_control_ids(True))
+    if check_name=='k3':
+        return common | {'commit-unverified','tag-wrong-target','pointer-written-by-child','pointer-writer-missing',
+            'handoff-missing','handoff-mention-missing','handoff-release-misbound','reconciliation-missing',
+            'reconciliation-port-labelled-pr26','image-not-current','image-wrong-ancestry','assessment-missing',
+            'assessment-limits-missing','affected-lane-answer-missing','member-tip-deleted','digest-deleted'}
+    if check_name=='k2':
+        return common | set(('content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
+            'provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent old-release-direct-parent parent-missing '
+            'parent-reordered new-port-missing indmerge-present indmerge-interface-present indmerge-call-restored port-not-carried '
+            'optional-port-not-carried adapted-disposition-missing inherited-disposition-missing adapted-disposition-wrong-hunks '
+            'inherited-disposition-wrong-baseline unknown-carriage-shape parent-report-unreadable parent-report-misbound '
+            'parent-report-missing-baseline parent-report-missing-candidate parent-report-extra parent-report-duplicate parent-substituted '
+            'rehearsal-target-substituted positive-without-baseline-positive-candidate disposition-review-other-head '
+            'disposition-review-other-diagnostic hidden-new-lost-hunk-same-exit3 accepted-resolution-changed-unreviewed d2-comment-restored '
+            'audit-unreadable audit-no-github audit-new-problem audit-bet2522-finding resolution-unconflicted-edit false-parent-lines '
+            'review-same-family review-model-missing review-wrong-head review-wrong-candidate-tree review-wrong-parents review-blocking '
+            'comparison-missing comparison-blocking comparison-wrong-owner comparison-wrong-head comparison-wrong-consumer-binary '
+            'parent-reader-missing parent-reader-wrong-head parent-reader-wrong-owner-session consumer-baseline-all-pass-no-change '
+            'consumer-repair-behavior-failure consumer-required-skip consumer-observation-missing consumer-wrong-source consumer-wrong-binary '
+            'consumer-wrong-harness consumer-null-key-omitted consumer-observation-wrong-stage consumer-control-rejection-unobserved').split())
+    return set()
+
+
+def _emit_validation(path, check_name):
+    try:
+        findings = validate_bundle(path,check_name)
+        for finding in findings:
+            print(finding)
+        print('FAIL '+findings[0] if findings else 'PASS')
+        return 1 if findings else 0
+    except (RecordError,KeyError,TypeError,ValueError,OSError,IndexError,AttributeError,StopIteration) as exc:
+        reason = exc.reason if isinstance(exc,RecordError) else 'malformed '+str(exc)
+        print('READ ERROR '+reason)
+        return 2
+
+
+def _save_json(path,value):
+    Path(path).write_text(json.dumps(value,indent=2,sort_keys=True)+'\n')
+
+
+def _differences(before, after, path=()):
+    if type(before) is dict and type(after) is dict and before.keys()==after.keys():
+        return [d for key in before for d in _differences(before[key],after[key],path+(key,))]
+    if type(before) is list and type(after) is list and len(before)==len(after):
+        return [d for i,(a,b) in enumerate(zip(before,after)) for d in _differences(a,b,path+(i,))]
+    return [] if _same(before,after) else [(path,after)]
+
+
+def _replace_path(value, path, replacement):
+    if not path:
+        return copy.deepcopy(replacement)
+    parent = value
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = copy.deepcopy(replacement)
+    return value
+
+
+def _pointer_parts(pointer):
+    return [] if pointer=='' else [p.replace('~1','/').replace('~0','~') for p in pointer[1:].split('/')]
+
+
+def _replace_pointer(value, parts, replacement):
+    if not parts:
+        return copy.deepcopy(replacement)
+    key = int(parts[0]) if isinstance(value,list) else parts[0]
+    value[key] = _replace_pointer(value[key],parts[1:],replacement)
+    return value
+
+
+def _mutable_capture(root, header, identifier):
+    descriptor = header['records'][identifier]
+    capture = capture_from_record(_relative(root,descriptor['path']),descriptor['output'])
+    capture['input_files']={p:_relative(root,header['input_paths'][p]) for p in capture['record']['inputs']}
+    capture['inputs']=CaptureBytes(capture['input_files'],capture['record']['inputs'])
+    matching = [p for p in capture['record']['inputs'] if header['input_paths'][p]==descriptor['bindings']]
+    if len(matching)!=1:
+        raise RecordError('missing writable identity input '+identifier)
+    capture['binding_file']=matching[0]
+    capture['bindings']=_json(capture['inputs'][matching[0]])
+    capture['bundle_context']=(root,header)
+    return capture
+
+
+def _clone_recipe(root, header, node):
+    """Copy native projections before adding a deliberately unexpected assertion."""
+    cloned = {}
+    def visit(value):
+        if isinstance(value,list):
+            return [visit(v) for v in value]
+        if not isinstance(value,dict):
+            return copy.deepcopy(value)
+        result = {k:visit(v) for k,v in value.items()}
+        if 'capture' in value:
+            old = value['capture']
+            if old not in cloned:
+                new = old+'.mutation'
+                while new in header['records']:
+                    new += '-copy'
+                descriptor = copy.deepcopy(header['records'][old])
+                original = _relative(root,descriptor['path'])
+                descriptor['path']='mutated-captures/'+new
+                destination = _relative(root,descriptor['path'])
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copytree(original,destination)
+                binding = descriptor['bindings']
+                fresh_binding=str(Path(descriptor['path'])/'identity-input.json')
+                shutil.copyfile(_relative(root,binding),_relative(root,fresh_binding))
+                record = _json(_bytes(destination/'record.json'))
+                previous = [p for p in record['inputs'] if header['input_paths'][p]==binding]
+                if len(previous)!=1:
+                    raise RecordError('clone lacks its captured identity')
+                digest = record['inputs'].pop(previous[0])
+                record['inputs_after'].pop(previous[0])
+                fresh_absolute = str(_relative(root,fresh_binding))
+                record['inputs'][fresh_absolute]=digest
+                record['inputs_after'][fresh_absolute]=digest
+                header['input_paths'][fresh_absolute]=fresh_binding
+                descriptor['bindings']=fresh_binding
+                _save_json(destination/'record.json',record)
+                header['records'][new]=descriptor
+                for path in destination.iterdir():
+                    if path.is_file():
+                        raw=_bytes(path)
+                        header['files'][str(path.relative_to(root))]=dict(bytes=len(raw),sha256=sha256(raw))
+                cloned[old]=new
+            result['capture']=cloned[old]
+        return result
+    return visit(node)
+
+
+def _resolve_recipe_leaf(root, header, node):
+    if isinstance(node,list):
+        return [_resolve_recipe_leaf(root,header,v) for v in node]
+    if 'capture' in node:
+        return capture_leaf(_mutable_capture(root,header,node['capture']),node['parser'],node['pointer'])
+    if set(node)=={'concat'}:
+        return [v for part in node['concat'] for v in _resolve_recipe_leaf(root,header,part)]
+    raise RecordError('native concat constituent has no capture projection')
+
+
+def _invert_recipe(root, header, node, before, after):
+    if _same(before,after):
+        return
+    if isinstance(node,dict) and 'capture' in node:
+        plant_capture_leaf(_mutable_capture(root,header,node['capture']),node['parser'],node['pointer'],after)
+        return
+    if isinstance(node,dict) and 'file' in node:
+        if type(after) is not str or node['parser']!='text':
+            raise RecordError('file inverse requires the native text projection')
+        _relative(root,node['file']).write_text(after)
+        return
+    if isinstance(node,dict) and 'manifest' in node:
+        keys=manifest(node['manifest'])
+        values=[{'id':key} for key in keys] if node['manifest'].endswith('-items') else keys
+        node['indices']=[values.index(value) for value in after]
+        return
+    if isinstance(node,dict) and set(node)=={'concat'}:
+        offset=0
+        for part in node['concat']:
+            old = _resolve_recipe_leaf(root,header,part)
+            suffix = before[offset+len(old):]
+            if after[:offset]==before[:offset] and (not suffix or after[-len(suffix):]==suffix):
+                end = len(after)-len(suffix) if suffix else len(after)
+                if end>=offset:
+                    _invert_recipe(root,header,part,old,after[offset:end])
+                    return
+            offset+=len(old)
+        raise RecordError('one fault spans multiple unrelated native list projections')
+    if isinstance(node,list) and isinstance(before,list) and isinstance(after,list):
+        result=[]
+        for i,value in enumerate(after):
+            same = next((j for j,old in enumerate(before) if _same(old,value)),None)
+            if same is not None:
+                result.append(copy.deepcopy(node[same]))
+            elif i<len(before):
+                template=copy.deepcopy(node[i])
+                _invert_recipe(root,header,template,before[i],value)
+                result.append(template)
+            elif before:
+                template=_clone_recipe(root,header,node[0])
+                _invert_recipe(root,header,template,before[0],value)
+                result.append(template)
+            else:
+                raise RecordError('cannot invent a native assertion in an empty recipe')
+        node[:]=result
+        return
+    if isinstance(node,dict) and isinstance(before,dict):
+        if after is None:
+            node.clear()
+            return
+        if isinstance(after,dict):
+            templates=copy.deepcopy(node)
+            for key in list(node):
+                if key not in after:
+                    del node[key]
+            for key,value in after.items():
+                if key in before:
+                    _invert_recipe(root,header,node[key],before[key],value)
+                elif before:
+                    first=next(iter(before))
+                    node[key]=_clone_recipe(root,header,templates[first])
+                    _invert_recipe(root,header,node[key],before[first],value)
+                else:
+                    raise RecordError('cannot invent a captured field '+key)
+            return
+    raise RecordError('contradictory native recipe/value shape in inverse')
+
+
+def _plant_captured_facts(root, header, before, after):
+    """Invert the exact pure plant, including composed lists and derived stage views."""
+    for path,replacement in _differences(before,after):
+        if path[0]=='bindings':
+            identifier=next(iter(header['executions']['candidate'].values()))[0]
+            capture=_mutable_capture(root,header,identifier)
+            changed=_replace_path(copy.deepcopy(capture['bindings']),path[1:],replacement)
+            plant_capture_leaf(capture,'bindings','',changed)
+            continue
+        if path[0]=='profiles':
+            _,role,part,index,field=path
+            if part!='stages' or field not in ('status','reason'):
+                raise RecordError('profile control has no native stage field')
+            name=before['profiles'][role]['stages'][index]['name']
+            capture=_mutable_capture(root,header,header['stages'][role][name])
+            plant_capture_leaf(capture,'status' if field=='status' else 'reason','',replacement)
+            continue
+        node,previous=header['evidence'],before
+        for index,key in enumerate(path):
+            if isinstance(node,dict) and any(k in node for k in ('capture','file','concat','manifest')):
+                changed=_replace_path(copy.deepcopy(previous),path[index:],replacement)
+                _invert_recipe(root,header,node,previous,changed)
+                break
+            previous=previous[key]
+            node=node[key]
+        else:
+            _invert_recipe(root,header,node,previous,replacement)
+
+
+def _refresh_copy(root, header, bundle):
+    for descriptor in header['records'].values():
+        directory = _relative(root,descriptor['path'])
+        path = directory/'record.json'
+        if not path.is_file():
+            continue
+        record = _json(_bytes(path))
+        for original in record['inputs']:
+            relative = header['input_paths'][original]
+            record['inputs'][original]=sha256(_bytes(_relative(root,relative)))
+        record['inputs_after']=dict(record['inputs'])
+        for name in record['files']:
+            output = directory/name
+            record['files'][name]=dict(path=str(output),bytes=output.stat().st_size,sha256=sha256(_bytes(output)))
+        _save_json(path,record)
+    for name in header['files']:
+        path = _relative(root,name)
+        if path.is_file():
+            header['files'][name]=dict(bytes=path.stat().st_size,sha256=sha256(_bytes(path)))
+    _save_json(bundle,header)
+
+
+def run_validator(argv, destination, inputs=()):
+    """Invoke an actual validator and retain its real argv/streams/status/record."""
+    destination=Path(destination)
+    destination.mkdir(parents=True,exist_ok=True)
+    for name in ('argv.json','stdout.txt','stderr.txt','status.txt','record.json'):
+        if (destination/name).exists():
+            raise RecordError('refusing stale validator output '+str(destination/name))
+    started=datetime.now(timezone.utc).isoformat()
+    before={str(Path(p).resolve()):sha256(_bytes(p)) for p in inputs}
+    _save_json(destination/'argv.json',list(argv))
+    failure=None
+    result=None
+    with (destination/'stdout.txt').open('wb') as stdout,(destination/'stderr.txt').open('wb') as stderr:
+        try:
+            result=subprocess.run(argv,stdout=stdout,stderr=stderr,timeout=1800)
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            failure=type(exc).__name__+': '+str(exc)
+    code=result.returncode if result is not None else None
+    (destination/'status.txt').write_text(str(code)+'\n' if code is not None else 'unavailable\n')
+    files={name:dict(path=str(destination/name),bytes=(destination/name).stat().st_size,sha256=sha256(_bytes(destination/name)))
+           for name in ('argv.json','stdout.txt','stderr.txt','status.txt')}
+    record=dict(schema_version=1,argv=list(argv),cwd=str(Path.cwd()),exit=code,
+        started=started,finished=datetime.now(timezone.utc).isoformat(),files=files,inputs=before,
+        inputs_after={p:sha256(_bytes(p)) for p in before})
+    if failure is not None:
+        record.update(status='partial',execution_failure=failure)
+    _save_json(destination/'record.json',record)
+    if failure is not None:
+        raise RecordError('validator invocation did not complete; see '+str(destination/'record.json'))
+    return code
+
+
+def _prepare_control_copy(check_name, case, source, destination):
+    header,captures,blobs=load_bundle(source,check_name)
+    copyroot = destination/'bundle'
+    copyroot.mkdir()
+    target = copyroot/source.name
+    shutil.copyfile(source,target)
+    for name in header['files']:
+        path = _relative(copyroot,name)
+        path.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(_relative(source.parent,name),path)
+    before = collect_bundle(header,captures,blobs)
+    if case in set(COMMON_FAILURES)-{'short-count'}:
+        if check_name=='k1':
+            identifier=header['executions']['candidate']['UNIT/UT1'][0] if case=='empty-output' else \
+                       header['executions']['candidate'][next(k for k in header['executions']['candidate'] if k.startswith('BEHAVIOR/'))][0]
+        else:
+            identifier=next(name for name,capture in captures.items() if capture['stdout'].strip())
+        first=header['records'][identifier]
+        directory = _relative(copyroot,first['path'])
+        if case=='missing-file':
+            (directory/'record.json').unlink()
+        elif case=='empty-output':
+            (directory/first['output']).write_bytes(b'')
+        elif case=='silent-zero':
+            (directory/first['output']).write_bytes(b'')
+            (directory/'stderr.txt').write_bytes(b'')
+            (directory/'status.txt').write_bytes(b'0\n')
+            record_path = directory/'record.json'
+            record = _json(_bytes(record_path))
+            record['exit']=0
+            _save_json(record_path,record)
+        elif case in ('skipped-one','skipped-all'):
+            directories = [first] if case=='skipped-one' else header['records'].values()
+            for descriptor in directories:
+                path = _relative(copyroot,descriptor['path'])/'record.json'
+                record = _json(_bytes(path))
+                record['status']='skipped'
+                _save_json(path,record)
+    else:
+        _plant_captured_facts(copyroot,header,before,plant_fault(check_name,case,before))
+    _refresh_copy(copyroot,header,target)
+    return target
+
+
+def mutate_bundle(check_name, case, bundle_path, out):
+    if case not in _known_cases(check_name):
+        print('READ ERROR unknown case '+case)
+        return 2
+    if case.startswith('consumer-'):
+        raise RecordError('external reviewed typed/prose/symbol binding required for '+case)
+    source=Path(bundle_path).resolve()
+    destination=Path(out).resolve()
+    destination.mkdir(parents=True,exist_ok=False)
+    executable=[sys.executable,str(Path(__file__).resolve()),check_name,'--bundle']
+    try:
+        # A pre-existing failure must not be credited to an unapplied fault.
+        source_status=run_validator(executable+[str(source)],destination/'source-validator',inputs=[source])
+        read_record(destination/'source-validator','execution')
+        if source_status!=0:
+            raise RecordError('source bundle is not PASS; see source-validator/stdout.txt')
+        target=_prepare_control_copy(check_name,case,source,destination)
+    except (RecordError,OSError,ValueError,TypeError,KeyError,IndexError,StopIteration) as exc:
+        reason=exc.reason if isinstance(exc,RecordError) else str(exc)
+        _save_json(destination/'preparation.json',dict(case=case,planted_validator_invoked=False,state='setup',reason=reason))
+        print('MUTATION PREPARATION ERROR '+reason)
+        return 2
+    status=run_validator(executable+[str(target)],destination,inputs=[target])
+    print(case+': '+_text(_bytes(destination/'stdout.txt'),'stdout'),end='')
+    return status
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command',required=True)
+    for name in ('k1','k2','k3','k4'):
+        command = sub.add_parser(name)
+        command.add_argument('--bundle',required=True)
+    mutate = sub.add_parser('mutate')
+    mutate.add_argument('--check',choices=('k1','k2','k3','k4'),required=True)
+    mutate.add_argument('--case',required=True)
+    mutate.add_argument('--bundle',required=True)
+    mutate.add_argument('--out',required=True)
+    r1 = sub.add_parser('r1')
+    r1.add_argument('--records',required=True)
+    r1.add_argument('--role',choices=('baseline','candidate'),required=True)
+    r1.add_argument('--head',required=True)
+    r1.add_argument('--plant',choices=('missing-file','empty','silence','partial','skipped'))
+    r1.add_argument('--without')
+    args = parser.parse_args(argv)
+    try:
+        if args.command in ('k1','k2','k3','k4'):
+            return _emit_validation(args.bundle,args.command)
+        if args.command=='mutate':
+            return mutate_bundle(args.check,args.case,args.bundle,args.out)
+        path = Path(args.records)/'k1.json'
+        if not path.is_file():
+            profile = collect_profile(args.records)
+            print('READ ERROR setup '+(profile['reason'] or 'missing authenticated k1.json'))
+            return 2
+        header,captures,blobs = load_bundle(path,'k1')
+        expected = _bundle_expected(header)
+        if header['scope'] not in (args.role,'pair'):
+            raise RecordError('binding R1 role '+args.role)
+        if args.head!=(B if args.role=='baseline' else header['identities']['candidate']['H']):
+            raise RecordError('binding head')
+        facts = collect_bundle(header,captures,blobs)
+        profile = facts['profiles'][args.role]
+        if args.plant:
+            profile = plant_fault('r1',args.plant,profile)
+        if args.without:
+            profile = plant_fault('r1','without='+args.without,profile)
+        status,text = r1_report(profile,expected)
+        print(text,end='')
+        return status
+    except (RecordError,OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+        print('READ ERROR '+(exc.reason if isinstance(exc,RecordError) else str(exc)))
+        return 2
+
+
+if __name__=='__main__':
+    sys.exit(main())
