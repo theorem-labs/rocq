@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-after-empty.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 279,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-empty/argv.json",
+      "sha256": "74cc9d462dbb57838c7c42082b555cdbcf484b0a0f65fdf3c68c343749e732ec"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-empty/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-empty/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 990,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-empty/stdout.txt",
+      "sha256": "d06fb38f8ee09b5f3bff57f773fc6cd6df5fa3ce95b75bb905f6b7904fb1178d"
+    }
+  },
+  "finished": "2026-12-08T11:54:52.676534+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-after-empty.md": "4353e4e2068b863ae27b9ea5df733c73d093d0eb9507398e933d4cfbab6c8ef0"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-after-empty.md": "4353e4e2068b863ae27b9ea5df733c73d093d0eb9507398e933d4cfbab6c8ef0"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:52.502860+00:00"
+}

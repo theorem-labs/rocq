@@ -1,0 +1,17 @@
+diff --git a/checker/marshalScan.ml b/checker/marshalScan.ml
+index 5453460..e7d683c 100644
+--- a/checker/marshalScan.ml
++++ b/checker/marshalScan.ml
+@@ -718,7 +718,11 @@ struct
+     st.lookups <- st.lookups + 1;
+     st.edges <- st.edges + 1;
+     let c = Bytes.get st.state t in
+-    if st.ctx.cycles && (Char.equal c grey || Char.equal c grey_forward) then
++    if st.ctx.cycles && (Char.equal c grey || Char.equal c grey_forward)
++       (* mu-w1-opaques: no cycle check for a validated table decoded at the Decode site (the Parsed
++          table at -j 1) *)
++       && not (String.equal st.ctx.segment "opaques" && grammar_of_route st.ctx.route = Analyze
++               && st.ctx.site = Decode) then
+       refuse st.ctx (Printf.sprintf
+                        "its value holds a cycle: the item at byte %d refers back to object %d, which contains it"
+                        at t);

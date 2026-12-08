@@ -176,7 +176,7 @@ blockchain() {
 # Compiles $1 under a CPU cap, leaving its output in $1.log, and prints its
 # CPU seconds (user + system).
 cpu() {
-  local TIMEFORMAT='%U %S' t
+  local TIMEFORMAT='%6U %6S' t
   t=$( { time (ulimit -t 300; rocq c -q -R . P "$1" > "$1.log" 2>&1); } 2>&1 ) || true
   awk -v t="$t" 'BEGIN { split(t, a, " "); printf "%.2f", a[1] + a[2] }'
 }

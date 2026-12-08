@@ -1,0 +1,47 @@
+{
+  "groups": {
+    "C": [
+      "formal/tests/test_scanner_refusal_readers.py::test_scanner_table_uses_all_three_readers",
+      "formal/tests/test_scanner_refusal_readers.py::test_scanner_table_rejects_what_it_cannot_prove"
+    ],
+    "real-beta": [
+      "bet-grader/tests/test_lean_vt_real_binary.py::test_bet2522_a_deferred_scanner_gate_raises_only_where_bet_grade_keeps_it",
+      "bet-grader/tests/test_be_vt_scaffold_env_differential.py::test_scanner_scaffold_recheck_obeys_selected_caller_policy",
+      "bet-grader/tests/test_lean_vt_real_binary.py::test_scanner_outside_after_refused_gate_obeys_selected_caller_policy",
+      "bet-grader/tests/test_lean_vt_real_binary.py::test_bet2522_scanner_refusals_keep_real_bet_grade_records",
+      "bet-grader/tests/test_lean_vendor_carried_reuse.py::test_bet2522_scanner_refusal_is_not_a_stale_object_recovery",
+      "bet-grader/tests/test_lean_driver_universe_witness.py::test_bet2522_scanner_refusal_keeps_the_witness_error_grammar",
+      "bet-grader/tests/test_lean_vendor_comparator_differential.py::test_a_scanner_scaffold_flag_result_keeps_the_original_checker_refusal",
+      "bet-grader/tests/test_lean_vendor_comparator_differential.py::test_a_scanner_scaffold_flag_result_keeps_the_comparator_refusal"
+    ],
+    "rocq-check": [
+      "bet-grader/tests/test_rocq_check_cli.py::test_scanner_rocq_check_refusal_obeys_selected_caller_policy"
+    ],
+    "isolated": [
+      "bet-grader/tests/test_lean_driver_binding_beside_reread.py::test_bet2522_scanner_object_reread_obeys_gate_settlement",
+      "bet-grader/tests/test_bet977_object_reread.py::test_bet2522_scanner_wide_memory_run_preserves_reread_suppression",
+      "bet-grader/tests/test_lean_driver_binding_beside_reread.py::test_bet2522_scanner_vm_off_reread_keeps_its_records",
+      "bet-grader/tests/test_be_binding_beside_gate.py::test_bet2522_scanner_reread_ends_the_python_gate_only_where_settlement_keeps_it",
+      "grading-tools/tests/test_compare.py::test_bet2522_scanner_refusal_preserves_comparator_ending",
+      "bet-grader/tests/test_be_cut_floor_faults.py::test_scanner_packaging_refusal_obeys_selected_caller_policy",
+      "bet-grader/tests/test_be_comparator_challenge.py::test_scanner_challenge_refusal_obeys_selected_caller_policy",
+      "bet-grader/tests/test_be_comparator_shipped.py::test_scanner_shipped_refusal_obeys_selected_caller_policy",
+      "bet-grader/tests/test_bet977_object_reread.py::test_scanner_outside_after_refused_gate_obeys_selected_caller_policy",
+      "grading-tools/tests/test_coqchk_object_reread.py::test_bet2522_scanner_refusal_extracts_the_checked_tree_path",
+      "grading-tools/tests/test_coqchk_object_reread.py::test_bet2522_scanner_reread_keeps_the_existing_outcome_rule",
+      "grading-tools/tests/test_coqchk_object_reread.py::test_bet2522_scanner_partition_counts_refusing_processes",
+      "grading-tools/tests/test_coqchk_vm_off_shape.py::test_bet2522_scanner_partition_keeps_the_vm_off_refusal_target",
+      "bet-grader/tests/test_bet977_object_reread.py::test_bet2522_scanner_rereads_reach_python_gate_and_outside_records",
+      "rlt-grader/tests/test_rlt_vo_reverification.py::test_bet2522_scanner_object_rereads_keep_the_rlt_gate_decision",
+      "rlt-grader/tests/test_pipeline_direct.py::test_bet2522_scanner_reread_capacity_zero_stays_in_its_variant",
+      "grading-tools/tests/test_coqchk_object_reread.py::test_bet2522_captured_scan_diagnostics_keep_object_attribution"
+    ]
+  },
+  "required_cases": {
+    "C": 36,
+    "real-beta": 492,
+    "rocq-check": 90,
+    "isolated": 1455
+  },
+  "total": 2073
+}

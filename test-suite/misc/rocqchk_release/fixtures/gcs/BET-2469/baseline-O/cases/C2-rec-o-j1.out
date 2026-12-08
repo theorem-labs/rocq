@@ -1,0 +1,70 @@
+path: Corelib.Lists -> /w/inst/lib/coq/theories/Lists
+path: Corelib.extraction -> /w/inst/lib/coq/theories/extraction
+path: Corelib.Compat -> /w/inst/lib/coq/theories/Compat
+path: Corelib.Init -> /w/inst/lib/coq/theories/Init
+path: Corelib.Relations -> /w/inst/lib/coq/theories/Relations
+path: Corelib.derive -> /w/inst/lib/coq/theories/derive
+path: Corelib.ssr -> /w/inst/lib/coq/theories/ssr
+path: Corelib.Numbers -> /w/inst/lib/coq/theories/Numbers
+path: Corelib.Numbers.Cyclic -> /w/inst/lib/coq/theories/Numbers/Cyclic
+path: Corelib.Numbers.Cyclic.Int63 ->
+/w/inst/lib/coq/theories/Numbers/Cyclic/Int63
+path: Corelib.Floats -> /w/inst/lib/coq/theories/Floats
+path: Corelib.ssrmatching -> /w/inst/lib/coq/theories/ssrmatching
+path: Corelib.Strings -> /w/inst/lib/coq/theories/Strings
+path: Corelib.Program -> /w/inst/lib/coq/theories/Program
+path: Corelib.Classes -> /w/inst/lib/coq/theories/Classes
+path: Corelib.Setoids -> /w/inst/lib/coq/theories/Setoids
+path: Corelib.BinNums -> /w/inst/lib/coq/theories/BinNums
+path: Corelib.Array -> /w/inst/lib/coq/theories/Array
+path: Corelib -> /w/inst/lib/coq/theories
+path: Corelib.funind -> /w/inst/lib/coq/../rocq-runtime/plugins/funind
+path: Corelib.extraction ->
+/w/inst/lib/coq/../rocq-runtime/plugins/extraction
+path: Corelib.tutorial -> /w/inst/lib/coq/../rocq-runtime/plugins/tutorial
+path: Corelib.tutorial.p4 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/tutorial/p4
+path: Corelib.tutorial.p2 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/tutorial/p2
+path: Corelib.tutorial.p1 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/tutorial/p1
+path: Corelib.tutorial.p3 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/tutorial/p3
+path: Corelib.tutorial.p0 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/tutorial/p0
+path: Corelib.firstorder ->
+/w/inst/lib/coq/../rocq-runtime/plugins/firstorder
+path: Corelib.btauto -> /w/inst/lib/coq/../rocq-runtime/plugins/btauto
+path: Corelib.ltac2 -> /w/inst/lib/coq/../rocq-runtime/plugins/ltac2
+path: Corelib.micromega_core ->
+/w/inst/lib/coq/../rocq-runtime/plugins/micromega_core
+path: Corelib.ring -> /w/inst/lib/coq/../rocq-runtime/plugins/ring
+path: Corelib.derive -> /w/inst/lib/coq/../rocq-runtime/plugins/derive
+path: Corelib.firstorder_core ->
+/w/inst/lib/coq/../rocq-runtime/plugins/firstorder_core
+path: Corelib.ssreflect -> /w/inst/lib/coq/../rocq-runtime/plugins/ssreflect
+path: Corelib.nsatz -> /w/inst/lib/coq/../rocq-runtime/plugins/nsatz
+path: Corelib.ssrmatching ->
+/w/inst/lib/coq/../rocq-runtime/plugins/ssrmatching
+path: Corelib.ltac -> /w/inst/lib/coq/../rocq-runtime/plugins/ltac
+path: Corelib.ltac2_ltac1 ->
+/w/inst/lib/coq/../rocq-runtime/plugins/ltac2_ltac1
+path: Corelib.micromega -> /w/inst/lib/coq/../rocq-runtime/plugins/micromega
+path: Corelib.tauto -> /w/inst/lib/coq/../rocq-runtime/plugins/tauto
+path: Corelib.rtauto -> /w/inst/lib/coq/../rocq-runtime/plugins/rtauto
+path: Corelib.cc_core -> /w/inst/lib/coq/../rocq-runtime/plugins/cc_core
+path: Corelib.number_string_notation ->
+/w/inst/lib/coq/../rocq-runtime/plugins/number_string_notation
+path: Corelib.zify -> /w/inst/lib/coq/../rocq-runtime/plugins/zify
+path: Corelib.nsatz_core ->
+/w/inst/lib/coq/../rocq-runtime/plugins/nsatz_core
+path: Corelib.cc -> /w/inst/lib/coq/../rocq-runtime/plugins/cc
+path: Corelib -> /w/inst/lib/coq/../rocq-runtime/plugins
+path: Ltac2 -> /w/inst/lib/coq/user-contrib/Ltac2
+path: Ltac2.Compat -> /w/inst/lib/coq/user-contrib/Ltac2/Compat
+path: <> -> /w/inst/lib/coq/user-contrib
+path: <> -> .
+path: T -> /w/trees/c2f
+Raised at Exninfo.iraise in file "clib/exninfo.ml", line 79, characters 4-11
+Called from Coq_checklib__Coqchk_main.compile_files in file "checker/coqchk_main.ml", line 292, characters 2-182
+Fatal Error: Stack overflow

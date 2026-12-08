@@ -223,7 +223,7 @@ val prepare :
 
 val run :
   t -> Environ.env ->
-  (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
+  (Names.Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ->
   Safe_typing.safe_environment ->
   answer_deps:(Names.DirPath.t * (Names.DirPath.t * Safe_typing.vodigest) array) list ->
   admitted:Names.DirPath.t list ->

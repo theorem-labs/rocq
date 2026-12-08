@@ -242,11 +242,27 @@ let get_output_path filename =
 let error_corrupted file s =
   CErrors.user_err (str file ++ str ": " ++ str s ++ str ". Try to rebuild it.")
 
+(* What a cut text ends with: [len] is the length of the whole text. *)
+let cut_marker len = Printf.sprintf " [... %d bytes]" len
+
+let bounded_text ~escape n s =
+  let len = String.length s in
+  if len <= n then (if escape then String.escaped s else s)
+  else String.escaped (String.sub s 0 n) ^ cut_marker len
+
+let bounded_quote n s =
+  let len = String.length s in
+  if len <= n then "\"" ^ String.escaped s ^ "\""
+  else "\"" ^ String.escaped (String.sub s 0 n) ^ "\"" ^ cut_marker len
+
+(* The version [s] is read from the file: escaped, and cut after 64 bytes,
+   more than any OCaml version has. *)
 let check_caml_version ~caml:s ~file:f =
   if not (String.equal Coq_config.caml_version s) then
     CErrors.user_err (str ("The file " ^ f ^ " was compiled with OCaml") ++
-    spc () ++ str s ++ spc () ++ str "while this instance of Rocq was compiled \
-    with OCaml" ++ spc() ++ str Coq_config.caml_version ++ str "." ++ spc () ++
+    spc () ++ str (bounded_text ~escape:true 64 s) ++ spc () ++
+    str "while this instance of Rocq was compiled with OCaml" ++
+    spc() ++ str Coq_config.caml_version ++ str "." ++ spc () ++
     str "Rocq object files need to be compiled with the same OCaml toolchain to \
     be compatible.")
   else ()

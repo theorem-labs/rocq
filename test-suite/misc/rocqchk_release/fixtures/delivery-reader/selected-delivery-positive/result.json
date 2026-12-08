@@ -1,0 +1,32 @@
+{
+  "case": "selected-delivery-positive",
+  "argv": [
+    "k7",
+    "--children",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/children.txt",
+    "--sessions",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/sessions.txt",
+    "--table-file",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/table.md",
+    "--body-file",
+    "BET-2469=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/BET-2469.md",
+    "--body-file",
+    "BET-2483=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/BET-2483.md",
+    "--body-file",
+    "BET-2522=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/BET-2522.md",
+    "--delivery-children",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/delivery.txt"
+  ],
+  "returncode": 0,
+  "expected_returncode": 0,
+  "last_line": "PASS",
+  "expected_verdict": "PASS",
+  "metadata_reads": [
+    "/api/v1/issues/BET-783/artifacts/spec"
+  ],
+  "table_source": "invented fixture",
+  "table_sha256": "d1c58c16be5da234e82be58772fbf0d3a29820e280199da4bcc832167598c02b",
+  "body_source": "invented body-file records",
+  "version_source": "invented BET-783 spec metadata",
+  "problems": []
+}

@@ -1,0 +1,147 @@
+==========> TESTING misc/rocqchk_cyclic.sh <==========
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.001s
+
+OK
+FAIL S1-sum-rec (path W1): not refused with the loader's diagnostic for T.X, segment summary
+FAIL S2-sum-depval (path W1): not refused with the loader's diagnostic for T.X, segment summary
+FAIL S3-sum-dep (path W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL S3b-sum-admit (path W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL S4-sum-chal (path W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL S5-lib-rec-c4 (path W1): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S5-lib-rec-c2 (path W1): not refused with the loader's diagnostic for T.C2, segment library
+FAIL S6-lib-depval-c4 (path W1): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S6-lib-depval-c2 (path W1): not refused with the loader's diagnostic for T.C2, segment library
+FAIL S7-lib-dep-c4 (path W2): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S7-lib-dep-c2 (path W2): not refused with the loader's diagnostic for T.C2, segment library
+FAIL S7b-lib-admit-c4 (path W2): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S7b-lib-admit-c2 (path W2): not refused with the loader's diagnostic for T.C2, segment library
+FAIL S8b-lib-chaldep-c4 (path W2): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S8-lib-chal-c4 (path W2): not refused with the loader's diagnostic for T.C4, segment library
+FAIL S8-lib-chal-c2 (path W2): not refused with the loader's diagnostic for T.C2, segment library
+FAIL S9-opaq-rec-j1-o (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S9-opaq-rec-j1-sr (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S9-opaq-rec-j1-cmp (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S10-opaq-rec-j2 (path W3): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S11-opaq-depval-j1 (path W1): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S11-opaq-depval-j2 (path W3): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S12-opaq-dep-j1-sr (path W2, W5): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S12-opaq-dep-j1-cmp (path W2, W5): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S12-opaq-dep-j1-o (path W2, W5): not refused with the loader's diagnostic for T.C5s, segment opaques
+FAIL S13-opaq-dep-j2-sr (path W3, W5): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S13-opaq-dep-j2-cmp (path W3, W5): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S13-opaq-dep-j2-o (path W3, W5): not refused with the loader's diagnostic for T.C5s, segment opaques
+FAIL S14-opaq-chal-j1 (path W2): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S15-opaq-chal-j2 (path W3): not refused with the loader's diagnostic for T.C5, segment opaques
+FAIL S15-opaq-chal-j4 (path W3): not refused with the loader's diagnostic for T.C5, segment opaques
+ok S16-vm
+FAIL B1-parsed (path W7): no 'parsed at intern' line for T.X's table
+FAIL B2-hashed-rec (path W3, W4): no 'scanned at intern' line for T.X's table
+FAIL B3-hashed-dep (path W3, W4): no 'scanned at intern' line for T.X's table
+FAIL B4-chal-unused (path W3): no readable -compare verdict file
+ok M1-len-past-rec
+ok M1-len-zero-rec
+ok M1-len-neg-rec
+ok M1-len-past-dep
+ok M1-len-zero-dep
+ok M1-len-neg-dep
+ok M1b-digest-dep
+ok M1b-nodigest-dep
+FAIL M2-empty-rec (path W7): not refused with stock's text 'Corrupted file' for T.X
+FAIL M2-empty-dep (path W7): not refused with stock's text 'input_value: bad object' for T.X
+FAIL M2-short1-dep (path W7): not refused with stock's text 'input_value: truncated object' for T.X
+FAIL M2-short7-dep (path W7): not refused with stock's text 'input_value: truncated object' for T.X
+FAIL M2-short19-dep (path W7): not refused with stock's text 'input_value: truncated object' for T.X
+FAIL M2-short-rec (path W7): not refused with stock's text 'Corrupted file' for T.X
+FAIL M2-magic-rec (path W7): not refused with stock's text 'Corrupted file' for T.X
+FAIL M2-magic-dep (path W7): not refused with stock's text 'input_value: bad object' for T.X
+FAIL M2-datalen-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-past-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-nobj-rec (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-nobj-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-nobj1-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-arity32-rec (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-arity32-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-arity64-rec (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-arity64-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-str-rec (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-str-dep (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-code-rec (path W1): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2-code-dep (path W7): not refused with stock's text 'input_value: ill-formed message' for T.X
+FAIL M2-chal-frame-j2 (path W3): not refused with stock's text 'input_value: bad object' for T.X
+FAIL M2-chal-schema-j2 (path W3): no readable -compare verdict file
+FAIL M2b-whsize1-dep-j1 (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2b-whsize1-dep-j2 (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2b-whsize-huge-dep-j1 (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M2b-whsize-huge-dep-j2 (path W6): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M3-ref0-rec (path W1, W2): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M3-ref0-dep (path W1, W2): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M3-refbig-rec (path W1, W2): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M3-refbig-dep (path W1, W2): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M3-noobj-dep (path W1, W2): not refused with the loader's diagnostic for T.X, segment opaques
+FAIL M4-schema-rec (path W9): not refused with stock's Validation failed text
+ok M4-schema-dep
+FAIL M5-deep-rec (path W8): no scan line for T.X's summary
+FAIL M5-deep-dep (path W8): no scan line for T.X's summary
+FAIL M6-self-rec (path W1, W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL M6-self-dep (path W1, W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL M7-two-rec (path W1, W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL M7-two-dep (path W1, W2): not refused with the loader's diagnostic for T.X, segment summary
+FAIL M8-schema-cycle-rec (path W1): not refused with the loader's diagnostic for T.X, segment summary
+FAIL U1-tag-246 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-247 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-248s1 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-248s2 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-249 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-250s2 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-251 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-252 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-253 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-254 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-tag-255 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-fwd-int (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-fwd-block (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U1-fwd-double (path W10, W3): not accepted on every placement
+FAIL U1-fwd-fwd-double (path W10, W3): not accepted on every placement
+ok U1-tag-limit
+FAIL U1-fwd0 (path W10): not refused with the loader's diagnostic on every placement
+FAIL U2-codeptr (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U2-infix (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_i (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_j (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_n (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_j-old (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_bigarr02 (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U3-custom-_zz (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-wsize-below (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-wsize-major (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-wsize-max (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-nobj-below (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-wsize-zero (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U4-datalen-above (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr8-big (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr8-little (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr32-big (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr32-little (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr64-big (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL U5-dblarr64-little (path W10, W3): not refused with the loader's diagnostic on every placement
+FAIL T1a-swap (path W4): no process stopped at 'before' to read T.Swap's table
+FAIL T1b-captured (path W4): no process stopped at 'before' to read T.Swap's table
+FAIL T2a-worker (path W5): no worker stopped at 'before' to read T.Swap's table
+FAIL T2b-sr (path W5): the main process did not stop at 'before' in its late read of T.Swap's table
+FAIL T2b-cmp (path W5): the main process did not stop at 'before' in its late read of T.Swap's table
+FAIL T2a-io-dir (path W4, W5): no worker stopped at 'before' to read T.Swap's table
+FAIL T2b-io-dir-sr (path W4, W5): the main process did not stop at 'before' in its late read of T.Swap's table
+FAIL T2b-io-dir-cmp (path W4, W5): the main process did not stop at 'before' in its late read of T.Swap's table
+FAIL T2b-io-open-sr (path W4, W5): the main process did not stop at 'before' in its late read of T.Swap's table
+FAIL T2b-io-short-cmp (path W4, W5): the main process did not stop at 'before' in its late read of T.Swap's table
+ok C6-N
+ok C6-2N
+ok C6-4N
+FAIL C6-linear (path W8, W9): not one scan line for T.C6_2000's library segment
+ok DIFF-corpus
+0m0.000000s 0m0.000000s
+0m22.060000s 0m16.530000s
+==========> FAILURE <==========
+    misc/rocqchk_cyclic.sh ... Error!

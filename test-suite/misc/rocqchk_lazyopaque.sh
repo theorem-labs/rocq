@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The main process never reads the opaque proofs of a library when a
-# worker will. When it interns one it reads the bytes of the "opaques"
-# segment and the digest stored after it once, without parsing them, and
-# keeps their MD5. The table is read on first use, in the process that
-# needs it: a worker, or the main process when it could not fork. That
-# process reads the same range again and compares its MD5 with the one
-# the main process recorded, then reads the table with stock's own code.
+# The main process never decodes the opaque proofs of a library when a
+# worker will. When it interns one it scans the "opaques" segment once,
+# without building anything, with the grammar of the decoder that will
+# read it (and reads the digest stored after it where the library is
+# validated), and keeps the length of the range it read and a digest of
+# those bytes. The table is read on first use, in the process that needs
+# it: a worker, or the main process when it could not fork. That process
+# reads the same range once, compares its length and digest with the ones
+# the main process recorded, and decodes the bytes it read.
 # At -j 1 no other process can read it, so the table is parsed where
 # stock parses it, when the library is interned.
 #
@@ -31,7 +33,7 @@
 #      the output of -j 1;
 #  (i) two workers that read one segment at the same time;
 #  (j) the bytes of a table changed, after the main process read them, to
-#      another table that is just as long and just as correct: the MD5
+#      another table that is just as long and just as correct: the digest
 #      comparison fails and coqchk fails;
 #  (l) only the opaques length in the table of segments is wrong (past the
 #      end of the file, zero, negative), the payload and its digests
@@ -42,9 +44,9 @@
 #      the digest stored after it differs: stock refuses both where it
 #      validates and accepts both where it does not;
 #  (o) every file above against stock, at every -j: the exit code and the
-#      output, but for the line that names the batch of a failing worker;
-#  (p) a value that runs past its segment on the path that does not
-#      validate, which (f) covers only where it validates;
+#      output, but for the line that names the batch of a failing worker
+#      and for (m)'s validated table, which this build refuses;
+#  (p) a value that runs past its segment, in two validated selections;
 #  (q) a segment that starts in the last bytes of the file: an absent
 #      marshal header and one cut short are reported as stock reports
 #      them;
@@ -63,16 +65,225 @@
 # (i) and (j) open their window with ROCQCHK_OPAQUE_AT=before:lib:dir,
 # which stops a process before it reads the table of [lib] until the test
 # lets it go, so that they need no timing.
-set -eu
+# Unset ROCQCHK_LAZYOPAQUE_PROFILE runs the complete strict suite.
+# behavior-optu runs only o,p,t,u, including on an unfixed checker: native
+# assertion failures accumulate, but setup errors stop the run with exit 2.
+# profile_decision owns selection and the setup/assertion/completion table.
+# Native strict failures are retained separately from the later B common
+# oracle; a profile exit 1 alone is not a baseline defect proof.
+# ROCQCHK_RECORD_WRAP optionally names an absolute executable recorder.
+# ROCQCHK_RECORD_DIR names its fresh absolute output directory. The recorder
+# receives --name NAME and, for o,p,t,u targets, --key BEHAVIOR/COORDINATE.
+# Target/reference comparisons use the same stdout-then-stderr replay on both
+# sides; the replay does not preserve the streams' original interleaving.
+profile_decision() {
+  local event=$1; shift
+  case $event in
+    select)
+      PROFILE=full
+      if [ "${ROCQCHK_LAZYOPAQUE_PROFILE+set}" = set ]; then
+        case $ROCQCHK_LAZYOPAQUE_PROFILE in
+          behavior-optu) PROFILE=behavior-optu ;;
+          *) printf 'rocqchk_lazyopaque: invalid ROCQCHK_LAZYOPAQUE_PROFILE=%q\n' \
+               "$ROCQCHK_LAZYOPAQUE_PROFILE" >&2; exit 2 ;;
+        esac
+      fi ;;
+    setup)
+      printf 'SETUP FAILURE: %s\n' "$*" >&2
+      exit 2 ;;
+    assertion)
+      printf 'FAILURE: %s\n' "$*" >&2
+      [ -z "$current_target" ] || printf '%s\n' "$*" >> "$d/$current_target.failures"
+      [ "$PROFILE" = behavior-optu ] || exit 1
+      failed=1 ;;
+    complete) exit "$failed" ;;
+    *) printf 'SETUP FAILURE: unknown profile decision %q\n' "$event" >&2; exit 2 ;;
+  esac
+}
+profile_decision select
+set -Eeu
+setup_failure() { profile_decision setup "$@"; }
+trap 'setup_failure "line $LINENO: $BASH_COMMAND"' ERR
+if [ "${ROCQCHK_RECORD_WRAP+set}" = set ]; then
+  case $ROCQCHK_RECORD_WRAP in
+    /*) [ -x "$ROCQCHK_RECORD_WRAP" ] || setup_failure 'ROCQCHK_RECORD_WRAP is not executable' ;;
+    *) setup_failure 'ROCQCHK_RECORD_WRAP must be an absolute executable path' ;;
+  esac
+  case ${ROCQCHK_RECORD_DIR:-} in
+    /*) ;;
+    *) setup_failure 'ROCQCHK_RECORD_DIR must be absolute when recording' ;;
+  esac
+fi
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 export PATH="$BIN:$PATH"
 unset ROCQCHK_OPAQUE_AT
+STOCK=${ROCQCHK_STOCK:-}
+REF=${STOCK:-coqchk}
+for tool in rocq coqchk python3; do
+  command -v "$tool" >/dev/null || setup_failure "missing executable $tool"
+done
+if [ "${ROCQCHK_STOCK+set}" = set ]; then
+  [ -n "$STOCK" ] || setup_failure 'ROCQCHK_STOCK is empty'
+  command -v "$STOCK" >/dev/null || setup_failure "missing ROCQCHK_STOCK executable $STOCK"
+fi
+CHECKER_PATH=$(command -v coqchk)
+REF_PATH=$(command -v "$REF")
+base_address_limit=$(ulimit -v)
 
-d=$(mktemp -d)
+# The work directory is never removed, as in the original test. Set
+# ROCQCHK_LAZYOPAQUE_KEEP=1 to print its path on stderr (automatic for the
+# behavior profile). ROCQCHK_LAZYOPAQUE_OUT, when set, uses that directory
+# instead of mktemp: it must be nonexistent or empty, never a file or symlink.
+# An empty value or an unusable/nonempty directory is a setup failure.
+# When unset, mktemp and the stderr path line keep their existing behavior.
+# selected.tsv records executed targets in source order, with columns
+# ordinal,group,selection,mutation,j,debug,name. The five coordinates match
+# misc/rocqchk_release/fixtures/derived/f-lazyopaque-targets.tsv; name is the
+# separate physical capture name. References and setup have their own
+# commands.tsv rows, never selected rows. Each command retains
+# NUL-separated .argv, .cwd, .status and merged streams (recorder replay
+# when enabled) in .raw;
+# .out/.flat are only the native comparison views. references.tsv binds
+# reference names to actual executions, including a reused matching run.
+if [ "${ROCQCHK_LAZYOPAQUE_OUT+set}" = set ]; then
+  [ -n "$ROCQCHK_LAZYOPAQUE_OUT" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is empty'
+  d=$ROCQCHK_LAZYOPAQUE_OUT
+  [ ! -L "$d" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT must not be a symlink'
+  if [ -e "$d" ]; then
+    [ -d "$d" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is not a directory'
+    retained_entry=$(find "$d" -mindepth 1 -maxdepth 1 -print -quit) \
+      || setup_failure 'cannot read ROCQCHK_LAZYOPAQUE_OUT'
+    [ -z "$retained_entry" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is not empty'
+  else
+    mkdir -p -- "$d" || setup_failure 'cannot create ROCQCHK_LAZYOPAQUE_OUT'
+  fi
+  d=$(CDPATH= cd -- "$d" && pwd -P) || setup_failure 'cannot use ROCQCHK_LAZYOPAQUE_OUT'
+else
+  d=$(mktemp -d)
+fi
 mkdir "$d/src" "$d/good"
-
-fail() { >&2 echo "FAILURE: $*"; exit 1; }
+printf 'ordinal\tgroup\tselection\tmutation\tj\tdebug\tname\n' > "$d/selected.tsv"
+printf 'role\tname\n' > "$d/commands.tsv"
+printf 'reference\texecution\n' > "$d/references.tsv"
+printf '%s\n' "$PROFILE" > "$d/profile"
+sha256sum "${BASH_SOURCE[0]}" "$(command -v rocq)" "$CHECKER_PATH" "$REF_PATH" > "$d/binaries-and-source.sha256"
+failed=0
+ordinal=0
+setup_index=0
+current_target=
+coordinate() { coord=("$@"); }
+finish_target() {
+  if [ -n "$current_target" ]; then
+    if [ -s "$d/$current_target.failures" ]; then
+      printf '1\n' > "$d/$current_target.assertion-status"
+    elif [ "${1:-0}" -eq 0 ]; then
+      printf '0\n' > "$d/$current_target.assertion-status"
+    else
+      printf 'incomplete\n' > "$d/$current_target.assertion-status"
+    fi
+    current_target=
+  fi
+}
+finish() {
+  local status=$?
+  trap - EXIT
+  finish_target "$status"
+  printf '%s\n' "$status" > "$d/result.status"
+  if [ "$PROFILE" = behavior-optu ] || [ -n "${ROCQCHK_LAZYOPAQUE_KEEP:-}" ]; then
+    printf 'rocqchk_lazyopaque: work directory %s\n' "$d" >&2
+  fi
+  exit "$status"
+}
+trap finish EXIT
+fail() { profile_decision assertion "$@"; }
 expect() { [ "$2" "$3" "$4" ] || fail "$1 is $2, expected $3 $4"; }
+setup_expect() {
+  [ "$2" "$3" "$4" ] || setup_failure "$1 is $2, expected $3 $4"
+}
+begin_command() {
+  local role=$1 name=$2; shift 2
+  if [ "$role" = target ]; then
+    finish_target
+    current_target=$name
+    ordinal=$((ordinal + 1))
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ordinal" "${coord[@]}" "$name" >> "$d/selected.tsv"
+  fi
+  printf '%s\t%s\n' "$role" "$name" >> "$d/commands.tsv"
+  printf '%s\0' "$@" > "$d/$name.argv"
+  pwd -P > "$d/$name.cwd"
+  printf '%s\n' "${address_limit:-$base_address_limit}" > "$d/$name.as-kib"
+}
+record_prefix() {
+  local role=$1 name=$2 key
+  record_argv=()
+  if [ "${ROCQCHK_RECORD_WRAP+set}" = set ]; then
+    record_argv=("$ROCQCHK_RECORD_WRAP" --name "lazyopaque-$name")
+    if [ "$role" = target ]; then
+      case ${coord[0]:-} in
+        o|p|t|u)
+          printf -v key 'BEHAVIOR/%s/%s/%s/j%s/%s' "${coord[@]}"
+          record_argv+=(--key "$key") ;;
+      esac
+    fi
+    record_argv+=(--)
+  fi
+}
+
+capture() {
+  local role=$1 name=$2; shift 2
+  begin_command "$role" "$name" "$@"
+  if [ "$role" = target ] || [ "$role" = reference ]; then
+    record_prefix "$role" "$name"
+    set -- "${record_argv[@]}" "$@"
+  fi
+  R=0
+  if [ -n "${address_limit:-}" ]; then
+    ( ulimit -v "$address_limit"; exec "$@" ) > "$d/$name.raw" 2>&1 || R=$?
+  else
+    "$@" > "$d/$name.raw" 2>&1 || R=$?
+  fi
+  printf '%s\n' "$R" > "$d/$name.status"
+  [ "$R" -ne 126 ] && [ "$R" -ne 127 ] \
+    || setup_failure "$name: executable failed with status $R"
+  if [ "$role" = reference ]; then
+    printf '%s\t%s\n' "$name" "$name" >> "$d/references.tsv"
+  fi
+}
+setup() {
+  setup_index=$((setup_index + 1))
+  capture setup "setup-$setup_index" "$@"
+  cat "$d/setup-$setup_index.raw"
+  setup_expect "$*" "$R" -eq 0
+}
+reference() {
+  local name=$1 source=$2 ext match; shift 2
+  reference_reused=0
+  for ext in argv raw status cwd as-kib; do
+    [ -r "$d/$source.$ext" ] || setup_failure "$name: unreadable source $source.$ext"
+  done
+  if [ "$PROFILE" = behavior-optu ] && [ "$REF_PATH" -ef "$CHECKER_PATH" ]; then
+    # Compare the actual argv and limit before reusing a matching run.
+    printf '%s\0' coqchk -silent -o "$@" > "$d/$name.match-argv"
+    match=0
+    cmp -s "$d/$source.argv" "$d/$name.match-argv" || match=$?
+    [ "$match" -le 1 ] || setup_failure "$name: cannot compare reference argv"
+    if [ "$match" -eq 0 ] \
+       && [ "$(cat "$d/$source.as-kib")" = "${address_limit:-$base_address_limit}" ]; then
+      reference_reused=1
+    fi
+  fi
+  if [ "$reference_reused" -eq 1 ]; then
+    for ext in argv raw status cwd as-kib; do
+      cp "$d/$source.$ext" "$d/$name.$ext"
+    done
+    R=$(cat "$d/$source.status")
+    printf 'reference-reused\t%s\n' "$name" >> "$d/commands.tsv"
+    printf '%s\t%s\n' "$name" "$source" >> "$d/references.tsv"
+  else
+    capture reference "$name" "$REF" -silent -o "$@"
+  fi
+  sed -e 's/Worker process [0-9]*/Worker process PID/' "$d/$name.raw" > "$d/$name.out"
+}
 
 # The libraries. Op has a handful of opaque proofs, Big enough of them for
 # its jobs to fill several batches, NoOp none at all, and Use reads one of
@@ -145,14 +356,24 @@ swap J I > "$d/src/swapj/Swap.v"
 # Op, for (w).
 echo 'Require Import NoOp. Definition z := NoOp.x.' > "$d/src/UseNoOp.v"
 echo 'Require Import Op. Definition z := Op.d2.' > "$d/src/UseOp.v"
-for v in Op Big NoOp UseNoOp UseOp Dep Use Swap Wide $(seq -f 'M%.0f' 1 12); do
-  rocq c -native-compiler no -R "$d/src" "" "$d/src/$v.v"
+libraries=(Op NoOp UseNoOp Dep Use Wide)
+if [ "$PROFILE" = full ]; then
+  libraries=(Op Big NoOp UseNoOp UseOp Dep Use Swap Wide $(seq -f 'M%.0f' 1 12))
+fi
+for v in "${libraries[@]}"; do
+  setup rocq c -native-compiler no -R "$d/src" "" "$d/src/$v.v"
+  [ -s "$d/src/$v.vo" ] || setup_failure "compile did not produce $v.vo"
 done
-rocq c -native-compiler no -R "$d/src/swapj" "" "$d/src/swapj/Swap.v"
+if [ "$PROFILE" = full ]; then
+  setup rocq c -native-compiler no -R "$d/src/swapj" "" "$d/src/swapj/Swap.v"
+  [ -s "$d/src/swapj/Swap.vo" ] || setup_failure 'compile did not produce swapj/Swap.vo'
+fi
 mkdir "$d/src/bad"
 sed 's/^Definition d1 := l1\.$/Definition d1 := l1 I./' "$d/src/OpBad.v" > "$d/src/bad/Op.v"
-rocq c -native-compiler no -R "$d/src/bad" "" "$d/src/bad/Op.v"
+setup rocq c -native-compiler no -R "$d/src/bad" "" "$d/src/bad/Op.v"
+[ -s "$d/src/bad/Op.vo" ] || setup_failure 'compile did not produce bad/Op.vo'
 cp "$d/src"/*.vo "$d/good/"
+sha256sum "$d/good/"*.vo "$d/src/bad/Op.vo" > "$d/compiled-fixtures.sha256"
 
 # Reading and rewriting the segments of a .vo, as lib/objFile.ml lays them
 # out. "corrupt" and "truncate" write a whole file whose stored hashes
@@ -198,7 +419,9 @@ def write(p, ver, by):
         out += struct.pack(">I", len(nb)); out += nb
         out += struct.pack(">QQ", pos, ln); out += h
     struct.pack_into(">Q", out, 8, sp)
-    open(p, "wb").write(out)
+    with open(p, "wb") as f:
+        f.write(out)
+    assert open(p, "rb").read() == out, "forge write/readback mismatch"
 
 def summary_entry(data, name):
     # The offset of the (position, length) pair of one segment's summary.
@@ -251,6 +474,9 @@ elif cmd == "replace":
     assert len(so[name]) == ln, name + ": not the same length"
     with open(p, "r+b") as f:
         f.seek(pos); f.write(so[name]); f.flush(); os.fsync(f.fileno())
+    with open(p, "rb") as f:
+        f.seek(pos)
+        assert f.read(ln) == so[name], "replace readback mismatch"
 elif cmd == "size":
     _, _, where = parse(sys.argv[2])
     print(where[sys.argv[3]][1])
@@ -264,6 +490,7 @@ elif cmd in ("length", "position"):
     off = summary_entry(data, name)
     struct.pack_into(">q", data, off + (8 if cmd == "length" else 0), v)
     open(p, "wb").write(data)
+    assert open(p, "rb").read() == data, "summary write/readback mismatch"
 elif cmd == "hugehdr":
     # The segment replaced by a marshal header of the long format, and
     # nothing else, whose data length no OCaml int holds. The stored
@@ -289,7 +516,10 @@ elif cmd == "pad":
     # without writing them (a sparse tail).
     p, n = sys.argv[2], int(sys.argv[3])
     with open(p, "r+b") as f:
-        f.seek(0, 2); f.truncate(f.tell() + n)
+        f.seek(0, 2)
+        size = f.tell() + n
+        f.truncate(size)
+    assert os.stat(p).st_size == size, "sparse tail readback mismatch"
 elif cmd == "wrongtype":
     # The opaques segment replaced by the data of another segment: a valid
     # marshalled value, of the wrong type. The stored hashes are rewritten
@@ -307,6 +537,9 @@ elif cmd == "digest":
     pos, ln = where[name]
     with open(p, "r+b") as f:
         f.seek(pos + ln); f.write(b"\x00" * 16)
+    with open(p, "rb") as f:
+        f.seek(pos + ln)
+        assert f.read(16) == b"\x00" * 16, "digest write/readback mismatch"
 elif cmd == "ocaml":
     # The OCaml version that the summary names, replaced by zeros of the
     # same length, the stored hashes rewritten to match.
@@ -320,15 +553,25 @@ elif cmd == "ocaml":
     write(p, ver, segs)
 PY
 
-vo() { python3 "$d/vo.py" "$@"; }
+vo() {
+  local output=$2
+  [ "$1" != splice ] || output=$4
+  setup python3 "$d/vo.py" "$@"
+  printf '%s\n' "$output" > "$d/setup-$setup_index.fixture"
+  if [ "$1" = pad ]; then
+    # Do not read the sparse 2 GiB tail merely to retain its identity.
+    stat -c 'size=%s blocks=%b' "$output" > "$d/setup-$setup_index.readback"
+  else
+    sha256sum "$output" > "$d/setup-$setup_index.readback"
+  fi
+}
 
 # run NAME ARGS...: coqchk as a user runs it, with -o, standard output and
 # error together and pids replaced. Exit code in $R.
 R=0
 run() {
   local name=$1; shift
-  R=0
-  coqchk -o "$@" > "$d/$name.raw" 2>&1 || R=$?
+  capture target "$name" coqchk -o "$@"
   sed -e 's/Worker process [0-9]*/Worker process PID/' "$d/$name.raw" > "$d/$name.out"
 }
 
@@ -336,8 +579,8 @@ run() {
 # messages can be wrapped, so whitespace is collapsed into $d/NAME.flat.
 dbg() {
   local name=$1; shift
-  R=0
-  coqchk -silent -d checker-workers "$@" > "$d/$name.log" 2>&1 || R=$?
+  capture target "$name-debug" coqchk -silent -d checker-workers "$@"
+  cp "$d/$name-debug.raw" "$d/$name.log"
   tr -s '[:space:]' ' ' < "$d/$name.log" > "$d/$name.flat"
 }
 
@@ -350,15 +593,24 @@ same() {
 field() { sed -n "s/.*$2.*/\1/p" "$1" | tail -1; }
 
 LIB=(-R "$d/good" "")
+if [ "$PROFILE" = behavior-optu ]; then
+  # This is fixture calibration, not an assertion from an omitted group.
+  capture calibration honest coqchk -silent -o -j 1 "${LIB[@]}" \
+    -norec Op -norec NoOp -norec Use -norec Wide -norec UseNoOp
+  setup_expect 'honest fixture calibration' "$R" -eq 0
+fi
 
+if [ "$PROFILE" = full ]; then
 # (a) Every -j gives the output of -j 1, and the main process parses no
 # table once there are workers to do it.
 for j in 1 2 4 16; do
+  coordinate a - - "$j" o
   run "a$j" -j $j "${LIB[@]}" -norec Op -norec Big -norec NoOp -norec Use
   expect "(a) -j $j exit code" "$R" -eq 0
   [ "$j" = 1 ] || same a1 "a$j" "(a) -j $j"
 done
 for j in 2 4 16; do
+  coordinate a - - "$j" d
   dbg "a$j" -j $j "${LIB[@]}" -norec Op -norec Big -norec NoOp -norec Use
   expect "(a) -j $j exit code with -d" "$R" -eq 0
   read=$(field "$d/a$j.flat" 'tables: \([0-9]*\) read of')
@@ -379,6 +631,7 @@ done
 # tail of the queue, where a batch is shorter than a library's jobs.
 MODS=()
 for i in $(seq 1 12); do MODS+=(-norec "M$i"); done
+coordinate b - - 4 d
 dbg b -j 4 -worker-budget 60 "${LIB[@]}" "${MODS[@]}"
 expect "(b) exit code" "$R" -eq 0
 deferred=$(field "$d/b.flat" 'tables: [0-9]* read of \([0-9]*\) deferred')
@@ -391,15 +644,18 @@ expect "(b) tables parsed by workers" "$total" -ge "$deferred"
 expect "(b) tables parsed by workers" "$total" -le "$(( 2 * deferred ))"
 expect "(b) tables parsed in the main process" \
   "$(field "$d/b.flat" 'deferred, \([0-9]*\) parsed in the main process')" -eq 0
+fi
 
 # (c) A corrupted table in a checked library that has no opaque constant.
-# Stock fails on it when it interns it; here the worker that reads every
-# table before the walk fails (validate_tables).
+# Stock fails on it when it interns it, and so does this build at every
+# -j: its parse at -j 1, and with workers its scan of the table.
 for case in NoOp:c Dep:d; do
   lib=${case%%:*}; tag=${case##*:}
   rm -rf "$d/$tag"; cp -a "$d/good" "$d/$tag"
   vo corrupt "$d/$tag/$lib.vo" opaques
+  if [ "$PROFILE" = full ]; then
   for j in 1 2 16; do
+    coordinate "$tag" - - "$j" o
     case $tag in
       c) run "$tag$j" -j $j -R "$d/$tag" "" -norec NoOp -norec Op ;;
       d) run "$tag$j" -j $j -R "$d/$tag" "" -norec Use ;;
@@ -408,52 +664,65 @@ for case in NoOp:c Dep:d; do
     grep -qi "corrupted\|Try to rebuild" "$d/$tag$j.out" \
       || { cat "$d/$tag$j.out" >&2; fail "($tag) -j $j did not report a corrupted file"; }
   done
+  fi
 done
 
 # (e) The same in an admitted dependency. Stock reads its table with
-# Marshal.from_channel and fails; so does the deferred task.
+# Marshal.from_channel and fails; this build refuses its header first.
 rm -rf "$d/e"; cp -a "$d/good" "$d/e"
 vo corrupt "$d/e/Dep.vo" opaques
+if [ "$PROFILE" = full ]; then
 for j in 1 2 16; do
+  coordinate e - - "$j" o
   run "e$j" -j $j -R "$d/e" "" -admit Dep -norec Use
   expect "(e) -j $j exit code" "$R" -eq 1
   grep -qi "corrupted\|Try to rebuild" "$d/e$j.out" \
     || { cat "$d/e$j.out" >&2; fail "(e) -j $j did not report a corrupted file"; }
 done
+fi
 
 # (f) A table whose marshalled data claims more than its segment holds.
 # The read goes on into the file, as stock's read from the channel does,
 # and the verdict is the same whichever process reads it.
 rm -rf "$d/f"; cp -a "$d/good" "$d/f"
 vo truncate "$d/f/Op.vo" opaques 8
+if [ "$PROFILE" = full ]; then
 for j in 1 2 16; do
+  coordinate f - - "$j" o
   run "f$j" -j $j -R "$d/f" "" -norec Op
   expect "(f) -j $j exit code" "$R" -eq 1
   grep -qi "corrupted\|Try to rebuild" "$d/f$j.out" \
     || { cat "$d/f$j.out" >&2; fail "(f) -j $j did not report a corrupted file"; }
 done
+fi
 
 # (g) An ill-typed opaque proof, rejected at every -j.
 rm -rf "$d/g"; cp -a "$d/good" "$d/g"
 vo splice "$d/good/Op.vo" "$d/src/bad/Op.vo" "$d/g/Op.vo"
+if [ "$PROFILE" = full ]; then
 for j in 1 2 16; do
+  coordinate g - - "$j" o
   run "g$j" -j $j -R "$d/g" "" -norec Op
   expect "(g) -j $j exit code" "$R" -eq 129
   grep -q "Type error" "$d/g$j.out" \
     || { cat "$d/g$j.out" >&2; fail "(g) -j $j did not report a type error"; }
 done
+fi
 
 # (h) -admit and -norec mixes, and a library read only as a dependency.
+if [ "$PROFILE" = full ]; then
 for mix in "-norec Use" "-admit Dep -norec Use" "-norec Use -norec Dep" \
            "-admit Dep -norec Use -norec Big -norec NoOp"; do
   tag=$(echo "$mix" | tr -cd 'A-Za-z')
   for j in 1 4; do
+    coordinate h "$tag" - "$j" o
     # shellcheck disable=SC2086
     run "h$tag$j" -j $j "${LIB[@]}" $mix
     expect "(h) $mix -j $j exit code" "$R" -eq 0
   done
   same "h${tag}1" "h${tag}4" "(h) $mix"
 done
+fi
 
 # (l) Only the length in the table of segments is wrong: the payload, its
 # position and both stored digests are intact. Stock's reader never reads
@@ -462,11 +731,15 @@ done
 # library is read. ROCQCHK_STOCK names a stock coqchk to compare exit codes
 # and -o output with; without one, the comparison is with this build's
 # output on the intact file, which stock accepts.
-STOCK=${ROCQCHK_STOCK:-}
+# The same command owner is used for length controls and their references.
 lrun() {
   local bin=$1 name=$2; shift 2
-  R=0
-  "$bin" -silent -o "$@" > "$d/$name.out" 2>&1 || R=$?
+  local role=target
+  case $name in
+    *-stock) role=reference ;;
+  esac
+  capture "$role" "$name" "$bin" -silent -o "$@"
+  cp "$d/$name.raw" "$d/$name.out"
 }
 for sel in checked dep admitted; do
   case $sel in
@@ -477,8 +750,11 @@ for sel in checked dep admitted; do
   for mut in pasteof zero negative; do
     t=$d/l-$sel-$mut
     rm -rf "$t"; cp -a "$d/good" "$t"
-    lrun coqchk "l-$sel-$mut-intact" -j 1 -R "$t" "" "${args[@]}"
-    expect "(l) $sel $mut: the intact file's exit code" "$R" -eq 0
+    if [ "$PROFILE" = full ]; then
+      coordinate l "$sel" "$mut:intact" 1 o
+      lrun coqchk "l-$sel-$mut-intact" -j 1 -R "$t" "" "${args[@]}"
+      expect "(l) $sel $mut: the intact file's exit code" "$R" -eq 0
+    fi
     size=$(stat -c %s "$t/$lib.vo")
     case $mut in
       pasteof) n=$(( size + 128 )) ;;
@@ -486,8 +762,10 @@ for sel in checked dep admitted; do
       negative) n=-17 ;;
     esac
     vo length "$t/$lib.vo" opaques "$n"
+    if [ "$PROFILE" = full ]; then
     for j in 1 2 4 16; do
       name=l-$sel-$mut-j$j
+      coordinate l "$sel" "$mut" "$j" o
       lrun coqchk "$name" -j $j -R "$t" "" "${args[@]}"
       if [ -n "$STOCK" ]; then
         rc=$R
@@ -499,8 +777,58 @@ for sel in checked dep admitted; do
         same "l-$sel-$mut-intact" "$name" "(l) $sel, length $n, -j $j"
       fi
     done
+    fi
   done
 done
+
+# Scanner refusals add library/segment/reason to stock's corrupted-file
+# line. Keep F's exact contextual line and its stock-cut comparison.
+loader_refused() {
+  grep -q "^Fatal Error: User error: Corrupted file \"[^\"]*/$2\\.vo\": library $2, segment opaques: ${4:-.*}\\. Try to rebuild it\\.\$" "$d/$1" \
+    || { cat "$d/$1" >&2; fail "$3: not the loader's refusal of $2's opaques"; }
+}
+stock_cut() {
+  sed -E 's/^(Fatal Error: User error: Corrupted file "[^"]*"): library [^ ]+, segment [a-z]+: .*\. Try to rebuild it\.$/\1/' \
+    "$d/$1" > "$d/$2"
+}
+# G's Validate reason comes from the actual stock run, not fixture bytes.
+validation_text() {
+  sed -n 's/^Fatal Error: Failure: \(Validation failed: .*)\)\.\( .*\)\{0,1\}$/\1/p' "$1" | head -n 1
+}
+stock_validation() {
+  setup_expect "$1: stock's exit code" "$R" -eq 129
+  v=$(validation_text "$d/$2.out")
+  [ -n "$v" ] || { cat "$d/$2.out" >&2; setup_failure "$1: stock did not fail on a Validate failure"; }
+}
+refused() {
+  local line
+  line="Fatal Error: User error: Corrupted file \"$(cd "$4" && pwd -P)/$5.vo\": library $5, segment opaques: $6. Try to rebuild it."
+  expect "$1: exit code" "$2" -eq 1
+  grep -qxF -- "$line" "$d/$3.out" \
+    || { cat "$d/$3.out" >&2; fail "$1: no line '$line'"; }
+}
+validation_refused() {
+  expect "$1: exit code" "$2" -eq 1
+  loader_refused "$3.out" "$4" "$1" 'Validation failed: .*'
+  # Validate owns the context/object dump. Require it before the refusal,
+  # without inventing its contents or deleting it from the retained stream.
+  awk '/^Context: / { context = 1; next }
+       context && /^Fatal Error: / { if (dump) found = 1; exit }
+       context && NF { dump = 1 }
+       END { exit !found }' "$d/$3.out" \
+    || { cat "$d/$3.out" >&2; fail "$1: missing preceding Validate context/object dump"; }
+}
+drop_fatal() {
+  awk -v re="$3" '$0 ~ re { skip = 1; next }
+       skip && /^ / { next }
+       { skip = 0; print }' "$d/$1.out" > "$d/$1.$2"
+}
+nofatal() { drop_fatal "$1" nf '^Fatal Error: '; }
+same_but_fatal() {
+  nofatal "$1"; nofatal "$2"
+  diff -u "$d/$1.nf" "$d/$2.nf" > "$d/$2.diff" \
+    || { cat "$d/$2.diff" >&2; fail "$3: the output, but for the fatal errors, differs from $1"; }
+}
 
 # (m) and (n) tell the two ways stock reads a table apart: NoOp checked
 # (-norec NoOp) is validated; NoOp read only as UseNoOp's dependency
@@ -510,13 +838,15 @@ done
 # rejects it validated, and accepts it as a dependency. (n) The digest
 # stored after the segment differs from the table's hash: stock rejects it
 # validated, where it compares them, and accepts it as a dependency. With
-# ROCQCHK_STOCK, every exit code and -o output is compared with stock's.
+# ROCQCHK_STOCK, every exit code and -o output is compared with stock's,
+# but for (m) validated, which this build refuses.
 for mut in m n; do
   t=$d/$mut; rm -rf "$t"; cp -a "$d/good" "$t"
   case $mut in
     m) vo wrongtype "$t/NoOp.vo" opaques library ;;
     n) vo digest "$t/NoOp.vo" opaques ;;
   esac
+  if [ "$PROFILE" = full ]; then
   for sel in checked dep; do
     case $sel in
       checked) args=(-norec NoOp) ;;
@@ -524,22 +854,33 @@ for mut in m n; do
     esac
     for j in 1 2 4 16; do
       name=$mut-$sel-j$j
+      coordinate "$mut" "$sel" - "$j" o
       lrun coqchk "$name" -j $j -R "$t" "" "${args[@]}"
       rc=$R
       case $sel in
         checked) expect "($mut) $sel -j $j: exit code" "$rc" -ne 0 ;;
         dep) expect "($mut) $sel -j $j: exit code" "$rc" -eq 0 ;;
       esac
+      if [ "$mut-$sel" = m-checked ]; then
+        validation_refused "($mut) $sel -j $j" "$rc" "$name" NoOp
+      fi
       if [ -n "$STOCK" ]; then
         lrun "$STOCK" "$name-stock" -j $j -R "$t" "" "${args[@]}"
-        expect "($mut) $sel -j $j: exit code (stock's is $R)" "$rc" -eq "$R"
-        [ "$sel" = checked ] || same "$name-stock" "$name" "($mut) $sel -j $j, against stock"
+        if [ "$mut-$sel" = m-checked ]; then
+          stock_validation "($mut) $sel -j $j" "$name-stock"
+          refused "($mut) $sel -j $j" "$rc" "$name" "$t" NoOp "$v"
+        else
+          expect "($mut) $sel -j $j: exit code (stock's is $R)" "$rc" -eq "$R"
+          [ "$sel" = checked ] || same "$name-stock" "$name" "($mut) $sel -j $j, against stock"
+        fi
       fi
     done
   done
+  fi
 done
 
-# The window of (i), (j) and (k): a process stops at [point] of the read of
+if [ "$PROFILE" = full ]; then
+# The window of (i) and (j): a process stops at [point] of the read of
 # [lib]'s table until $d/w/go is there. "start" runs coqchk behind it,
 # "open" waits for [n] processes to be stopped, and "go" lets them all go;
 # the exit code lands in $w/rc.
@@ -547,8 +888,13 @@ w=$d/w
 window_start() {
   local name=$1 at=$2; shift 2
   rm -rf "$w"; mkdir -p "$w"
+  begin_command target "$name" coqchk -o "$@"
+  printf '%s\n' "$at" > "$d/$name.opaque-at"
+  window_name=$name
+  record_prefix target "$name"
   ( rc=0
-    ROCQCHK_OPAQUE_AT=$at coqchk -o "$@" > "$d/$name.raw" 2>&1 || rc=$?
+    ROCQCHK_OPAQUE_AT=$at "${record_argv[@]}" coqchk -o "$@" > "$d/$name.raw" 2>&1 || rc=$?
+    printf '%s\n' "$rc" > "$d/$name.status"
     echo "$rc" > "$w/rc" ) &
   window_pid=$!
 }
@@ -557,21 +903,29 @@ window_open() {
   deadline=$(( $(date +%s) + 60 ))
   while [ "$(find "$w" -name '*-*' | wc -l)" -lt "$n" ]; do
     [ "$(date +%s)" -lt "$deadline" ] \
-      || { cat "$d/$name.raw" >&2; fail "($name) no process stopped at the window"; }
+      || { cat "$d/$name.raw" >&2; setup_failure "($name) no process stopped at the window"; }
     sleep 0.05
   done
 }
-window_go() { touch "$w/go"; wait "$window_pid" || true; }
+window_go() {
+  touch "$w/go"
+  wait "$window_pid" || setup_failure "$window_name: window runner failed"
+  R=$(cat "$d/$window_name.status")
+  [ "$R" -ne 126 ] && [ "$R" -ne 127 ] \
+    || setup_failure "$window_name: executable failed with status $R"
+}
 
 # out_of NAME: the output of a window run, pids replaced.
 out_of() { sed -e 's/Worker process [0-9]*/Worker process PID/' "$d/$1.raw" > "$d/$1.out"; }
 
 # (i) Two workers read one segment at the same time. Big has enough proofs
 # for its jobs to fill several batches, so several workers read its table.
+coordinate i - window 4 o
 window_start i "before:Big:$w" -j 4 -worker-budget 60 "${LIB[@]}" -norec Big
 window_open 2 i
 window_go
 expect "(i) exit code" "$(cat "$w/rc")" -eq 0
+coordinate i - - 1 o
 run i1 -j 1 "${LIB[@]}" -norec Big
 expect "(i) -j 1 exit code" "$R" -eq 0
 out_of i
@@ -579,11 +933,13 @@ same i1 i "(i) two workers on one segment"
 
 # (j) The bytes of a table changed after the main process read them. They
 # are the table of the other Swap: as long, well formed, and correct, so
-# only the MD5 the worker computes, which differs from the one the main
-# process recorded, tells them apart, and coqchk fails.
+# only the digest of the bytes the worker reads, which differs from the
+# main process's scan, tells them apart, and coqchk fails.
 rm -rf "$d/j"; cp -a "$d/good" "$d/j"
+coordinate j - intact 2 o
 run j0 -j 2 -worker-budget 60 -R "$d/j" "" -norec Swap
 expect "(j) exit code before the change" "$R" -eq 0
+coordinate j - replace-window 2 o
 window_start j "before:Swap:$w" -j 2 -worker-budget 60 -R "$d/j" "" -norec Swap
 window_open 1 j
 vo replace "$d/j/Swap.vo" "$d/src/swapj/Swap.vo" opaques
@@ -592,20 +948,25 @@ expect "(j) exit code" "$(cat "$w/rc")" -eq 1
 grep -q "changed while it was being checked" "$d/j.raw" \
   || { cat "$d/j.raw" >&2; fail "(j) the changed table was not reported"; }
 # The changed file on its own: stock reads it once, and accepts it.
+coordinate j - replaced 2 o
 run j2 -j 2 -worker-budget 60 -R "$d/j" "" -norec Swap
 expect "(j) exit code of the changed file" "$R" -eq 0
+fi
 
 # (o) Every file above, against stock (ROCQCHK_STOCK), at every -j: the
 # exit code must be stock's, and the output too wherever nothing failed,
 # and always at -j 1, where this build parses the table where stock
-# parses it. Without ROCQCHK_STOCK the reference is this build.
-REF=${STOCK:-coqchk}
+# parses it, but for the named scanner and R7 differences below.
+# Without ROCQCHK_STOCK the reference is this build.
 
 # srun NAME BIN ARGS...: a -silent -o run, pids replaced, exit code in $R.
 srun() {
   local name=$1 bin=$2; shift 2
-  R=0
-  "$bin" -silent -o "$@" > "$d/$name.raw" 2>&1 || R=$?
+  case $name in
+    *-ref) reference "$name" "${name%-ref}" "$@"; return ;;
+    *-stock) capture reference "$name" "$bin" -silent -o "$@" ;;
+    *) capture target "$name" "$bin" -silent -o "$@" ;;
+  esac
   sed -e 's/Worker process [0-9]*/Worker process PID/' "$d/$name.raw" > "$d/$name.out"
 }
 
@@ -613,24 +974,61 @@ srun() {
 # process" error and the lines that continue it. It names the batch that
 # the failing worker held, which depends on the schedule, as it does in
 # stock.
-noworker() {
-  awk '/^Fatal Error: Worker process/ { skip = 1; next }
-       skip && /^ / { next }
-       { skip = 0; print }' "$d/$1.out" > "$d/$1.nw"
-}
+noworker() { drop_fatal "$1" nw '^Fatal Error: Worker process'; }
 
-# ocmp TAG ARGS...: this build against the reference, at every -j: the
-# exit code, and the output but for the batch line.
+# ocmp TAG [refused LIB] ARGS...: F's stock comparison. Only truncated
+# uses its named stock-cut exception. w's rows retain their own group.
 ocmp() {
-  local tag=$1 j rc; shift
+  local tag=$1 lib= j rc ours ref what= group=o selection; shift
+  if [ "$1" = refused ]; then lib=$2; what=" but for the loader's refusal"; shift 2; fi
+  selection=$tag
+  case $tag in
+    w-*) group=w; selection=${tag#w-} ;;
+  esac
   for j in 1 2 4 16; do
+    coordinate "$group" "$selection" - "$j" o
     srun "o-$tag-j$j" coqchk -j "$j" "$@"
     rc=$R
-    srun "o-$tag-j$j-ref" "$REF" -j "$j" "$@"
+    reference "o-$tag-j$j-ref" "o-$tag-j$j" -j "$j" "$@"
+    case $tag in
+      intact|admitted|wide|wrongtype-dep|digest-dep|length-*)
+        if [ "$reference_reused" -eq 0 ]; then
+          setup_expect "(o) $tag -j $j: honest reference exit code" "$R" -eq 0
+        fi
+        expect "(o) $tag -j $j: honest target exit code" "$rc" -eq 0 ;;
+    esac
     expect "(o) $tag -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+    [ -z "$lib" ] || loader_refused "o-$tag-j$j.out" "$lib" "(o) $tag -j $j"
     noworker "o-$tag-j$j"; noworker "o-$tag-j$j-ref"
-    diff -u "$d/o-$tag-j$j-ref.nw" "$d/o-$tag-j$j.nw" > "$d/o-$tag-j$j.diff" \
-      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's"; }
+    ours=o-$tag-j$j.nw; ref=o-$tag-j$j-ref.nw
+    if [ -n "$lib" ]; then
+      stock_cut "$ours" "o-$tag-j$j-cut.nw"; stock_cut "$ref" "o-$tag-j$j-ref-cut.nw"
+      ours=o-$tag-j$j-cut.nw; ref=o-$tag-j$j-ref-cut.nw
+    fi
+    diff -u "$d/$ref" "$d/$ours" > "$d/o-$tag-j$j.diff" \
+      || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's$what"; }
+  done
+}
+# R7's only changed o oracle: contextual Validate refusal, preserving the
+# real dump and G's comparison of all nonfatal output against stock.
+ocmp_refused() {
+  local tag=$1 dir=$2 lib=$3 j rc; shift 3
+  for j in 1 2 4 16; do
+    coordinate o "$tag" - "$j" o
+    srun "o-$tag-j$j" coqchk -j "$j" "$@"
+    rc=$R
+    reference "o-$tag-j$j-ref" "o-$tag-j$j" -j "$j" "$@"
+    validation_refused "(o) $tag -j $j" "$rc" "o-$tag-j$j" "$lib"
+    if [ -n "$STOCK" ]; then
+      stock_validation "(o) $tag -j $j" "o-$tag-j$j-ref"
+      refused "(o) $tag -j $j" "$rc" "o-$tag-j$j" "$dir" "$lib" "$v"
+      same_but_fatal "o-$tag-j$j-ref" "o-$tag-j$j" "(o) $tag -j $j"
+    else
+      expect "(o) $tag -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+      noworker "o-$tag-j$j"; noworker "o-$tag-j$j-ref"
+      diff -u "$d/o-$tag-j$j-ref.nw" "$d/o-$tag-j$j.nw" > "$d/o-$tag-j$j.diff" \
+        || { cat "$d/o-$tag-j$j.diff" >&2; fail "(o) $tag -j $j: the output differs from the reference's"; }
+    fi
   done
 }
 ocmp intact -R "$d/good" "" -norec Op -norec NoOp -norec Use
@@ -639,9 +1037,9 @@ ocmp wide -R "$d/good" "" -norec Wide
 ocmp corrupt-checked -R "$d/c" "" -norec NoOp -norec Op
 ocmp corrupt-dep -R "$d/d" "" -norec Use
 ocmp corrupt-admitted -R "$d/e" "" -admit Dep -norec Use
-ocmp truncated -R "$d/f" "" -norec Op
+ocmp truncated refused Op -R "$d/f" "" -norec Op
 ocmp illtyped -R "$d/g" "" -norec Op
-ocmp wrongtype-checked -R "$d/m" "" -norec NoOp
+ocmp_refused wrongtype-checked "$d/m" NoOp -R "$d/m" "" -norec NoOp
 ocmp wrongtype-dep -R "$d/m" "" -norec UseNoOp
 ocmp digest-checked -R "$d/n" "" -norec NoOp
 ocmp digest-dep -R "$d/n" "" -norec UseNoOp
@@ -656,48 +1054,34 @@ for sel in checked dep admitted; do
   done
 done
 
-# (p) A marshalled value that runs past its segment on the path that does
-# not validate: Dep's table, read with Marshal, whose header claims 8
-# bytes more than its segment holds. (f) covers the path that validates,
-# and (l) and (o) the reads that run past the segment and succeed.
-#
-# What the runtime does with the value it builds from those bytes is not
-# defined, when nothing validates it. Stock never accepts the file: on the
-# release base it died by SIGSEGV or stopped on a demarshalling error
-# ("input_value: ill-formed message") in every one of 95 runs, over five
-# heap sizes and two builds of the fixture; this build reads the table with stock's own
-# call (System.marshal_in; at -j 1 where stock reads it, with workers in
-# Dep's table task), and whether the process then dies depends on the heap
-# the binary happens to have: on the release base it ended 0 there, five
-# times of five, at -j 1 and -j 2 (dispatch://INFRA-211, the port's
-# compatibility review). No verdict depends on those bytes in either
-# checker: Dep is an unchecked dependency here, so neither checks its
-# opaque bodies, and the kernel never unfolds an opaque body in
-# conversion. Stock never completes the run, so this is a call decided
-# where stock crashes, which Sami's ruling allows
-# (dispatch://INFRA-213/ask/0dfa81b0), ledger L8. Nothing is asserted
-# about -norec Use. What is asserted is the bound: where the damaged table
-# belongs to a library that is checked, Dep itself, it is validated, and
-# both refuse it, with the same exit code and output at every -j.
+# (p) A marshalled value that runs past its segment: Dep's table, whose
+# header claims 8 bytes more than its segment holds. Both selections below
+# validate Dep; nothing is asserted about the unchecked -norec Use route.
+# Stock refuses the file, and this build's scan refuses it first. F's
+# stock-cut rule compares the complete output except for that named line.
 rm -rf "$d/p"; cp -a "$d/good" "$d/p"
 vo truncate "$d/p/Dep.vo" opaques 8
 for j in 1 2 4 16; do
   for sel in "-norec Dep" "-norec Use -norec Dep"; do
     tag=$(echo "$sel" | tr -cd 'A-Za-z')
+    coordinate p "$tag" - "$j" o
     srun "p-$tag-j$j" coqchk -j "$j" -R "$d/p" "" $sel
     rc=$R
-    srun "p-$tag-j$j-ref" "$REF" -j "$j" -R "$d/p" "" $sel
+    reference "p-$tag-j$j-ref" "p-$tag-j$j" -j "$j" -R "$d/p" "" $sel
     expect "(p) $sel -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
     expect "(p) $sel -j $j: the file is refused" "$rc" -ne 0
-    same "p-$tag-j$j-ref" "p-$tag-j$j" "(p) $sel -j $j"
+    loader_refused "p-$tag-j$j.out" Dep "(p) $sel -j $j"
+    stock_cut "p-$tag-j$j.out" "p-$tag-j$j-cut.out"; stock_cut "p-$tag-j$j-ref.out" "p-$tag-j$j-ref-cut.out"
+    same "p-$tag-j$j-ref-cut" "p-$tag-j$j-cut" "(p) $sel -j $j"
   done
 done
 
 # (q) The segment starts in the last bytes of the file, so a reader finds
 # fewer there than one marshal header. Stock's demarshalling tells an
 # absent header ("premature end of file") from one cut short
-# ("input_value: truncated object"), and so must this build, which runs
-# the same demarshalling on the same bytes.
+# ("input_value: truncated object"), and so must this build, whose scan
+# of the header reports each in stock's words.
+if [ "$PROFILE" = full ]; then
 for k in 0 1 7 19; do
   for sel in checked dep; do
     case $sel in
@@ -709,6 +1093,7 @@ for k in 0 1 7 19; do
     t=$d/q-$sel-$k; rm -rf "$t"; cp -a "$d/good" "$t"
     vo position "$t/$qlib.vo" opaques "$(( $(stat -c %s "$t/$qlib.vo") - k ))"
     for j in 1 2 4 16; do
+      coordinate q "$sel" "$k" "$j" o
       srun "q-$sel-$k-j$j" coqchk -j "$j" -R "$t" "" "${qargs[@]}"
       rc=$R
       srun "q-$sel-$k-j$j-ref" "$REF" -j "$j" -R "$t" "" "${qargs[@]}"
@@ -724,7 +1109,7 @@ done
 
 # (r) The segment does not start in the file at all. A read cannot seek
 # there, so stock reads whatever its channel holds and refuses the file.
-# This build hashes nothing of such a segment and parses it where stock
+# This build records no range of such a segment and parses it where stock
 # parses it, when the library is interned, at every -j; in particular it
 # does not report a file that never changed as one that changed.
 for sel in checked dep; do
@@ -735,12 +1120,21 @@ for sel in checked dep; do
   t=$d/r-$sel; rm -rf "$t"; cp -a "$d/good" "$t"
   vo position "$t/$rlib.vo" opaques -1
   for j in 1 2 4 16; do
+    coordinate r "$sel" - "$j" o
     srun "r-$sel-j$j" coqchk -j "$j" -R "$t" "" "${rargs[@]}"
     rc=$R
     srun "r-$sel-j$j-ref" "$REF" -j "$j" -R "$t" "" "${rargs[@]}"
-    expect "(r) $sel, -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
-    expect "(r) $sel, -j $j: the file is refused" "$rc" -ne 0
-    same "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    refused "(r) $sel, -j $j" "$rc" "r-$sel-j$j" "$t" "$rlib" \
+      "its position -1 is before the start of the file"
+    if [ -n "$STOCK" ]; then
+      [ "$R" = 1 ] || [ "$R" = 129 ] \
+        || { cat "$d/r-$sel-j$j-ref.out" >&2; setup_failure "(r) $sel, -j $j: stock's exit code is $R, expected 1 or 129"; }
+      same_but_fatal "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    else
+      expect "(r) $sel, -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
+      expect "(r) $sel, -j $j: the file is refused" "$rc" -ne 0
+      same "r-$sel-j$j-ref" "r-$sel-j$j" "(r) $sel, -j $j"
+    fi
     if grep -q "changed while it was being checked" "$d/r-$sel-j$j.out"; then
       cat "$d/r-$sel-j$j.out" >&2
       fail "(r) $sel, -j $j: a file that never changed was reported as changed"
@@ -754,15 +1148,13 @@ done
 # checked in the order the interning left them, which is the reverse of
 # the command line here). Stock interns both before it checks anything,
 # so it refuses the file it cannot read, exit code 1, and never reaches
-# the proof. At -j 1 this build does the same, because it too parses
-# every table when it interns the library. With workers the proof can be
-# checked, and fail, before the worker that reads the tables reaches that
-# table; the main
-# process then reads the tables in stock's order, and reports the table,
-# with stock's words and exit code, and not the worker's error.
+# the proof. This build refuses NoOp's table when it interns NoOp, at
+# every -j: at -j 1 its parse, and with workers its scan. The refusal of
+# the table remains the error, with stock's words and exit code.
 rm -rf "$d/s"; cp -a "$d/g" "$d/s"
 vo corrupt "$d/s/NoOp.vo" opaques
 for j in 1 2 4 16; do
+  coordinate s - - "$j" o
   srun "s-j$j" coqchk -j "$j" -R "$d/s" "" -norec NoOp -norec Op
   rc=$R
   srun "s-j$j-ref" "$REF" -j "$j" -R "$d/s" "" -norec NoOp -norec Op
@@ -773,35 +1165,44 @@ for j in 1 2 4 16; do
     || { cat "$d/s-j$j.out" >&2
          fail "(s) -j $j: the unreadable table was not what refused the run"; }
 done
+fi
 
-# (t) A marshal header that claims more data than an [int] holds. Stock
-# hands the number to its runtime, which fails to allocate; this build
-# hands the same bytes to the same read instead of allocating from the
-# number itself, and reports what it raises where stock does.
+# (t) F's fixed header refusals: the checked route's object count, and the
+# dependency route's data length. An independent stock binary retains its
+# original corrupted-file / Out-of-memory controls.
 for sel in checked dep; do
   case $sel in
-    checked) tlib=NoOp; targs=(-norec NoOp) ;;
-    dep) tlib=Dep; targs=(-norec Use) ;;
+    checked) tlib=NoOp; targs=(-norec NoOp)
+      treason='its marshal header declares 256 objects and its data holds 0' ;;
+    dep) tlib=Dep; targs=(-norec Use)
+      treason='its marshal header declares 9223372036854775552 data bytes, more than the [0-9]* bytes left in the file' ;;
   esac
   t=$d/t-$sel; rm -rf "$t"; cp -a "$d/good" "$t"
   vo hugehdr "$t/$tlib.vo" opaques
   for j in 1 2 16; do
+    coordinate t "$sel" - "$j" o
     srun "t-$sel-j$j" coqchk -j "$j" -R "$t" "" "${targs[@]}"
-    rc=$R
-    srun "t-$sel-j$j-ref" "$REF" -j "$j" -R "$t" "" "${targs[@]}"
-    expect "(t) $sel -j $j: exit code (the reference's is $R)" "$rc" -eq "$R"
-    expect "(t) $sel -j $j: the file is refused" "$rc" -ne 0
-    same "t-$sel-j$j-ref" "t-$sel-j$j" "(t) $sel -j $j"
+    expect "(t) $sel -j $j: exit code" "$R" -eq 1
+    loader_refused "t-$sel-j$j.out" "$tlib" "(t) $sel -j $j" "$treason"
+    if [ -n "$STOCK" ]; then
+      srun "t-$sel-j$j-stock" "$STOCK" -j "$j" -R "$t" "" "${targs[@]}"
+      case $sel in
+        checked) setup_expect "(t) $sel -j $j: stock's exit code" "$R" -eq 1
+          tstock="^Fatal Error: User error: Corrupted file \"[^\"]*/$tlib\\.vo\"\$" ;;
+        dep) setup_expect "(t) $sel -j $j: stock's exit code" "$R" -eq 129
+          tstock='^Fatal Error: Out of memory$' ;;
+      esac
+      grep -q "$tstock" "$d/t-$sel-j$j-stock.out" \
+        || { cat "$d/t-$sel-j$j-stock.out" >&2; setup_failure "(t) $sel -j $j: not stock's refusal"; }
+    fi
   done
 done
 
 # (u) Eight damaged bytes in the marshalled table of a dependency that is
-# not validated (the second review's D1). The file is well framed and
-# every stored hash matches. Stock demarshals the table from the channel
-# and never accepts it: it reports "input_value: ill-formed message" or
-# another marshal error, or dies, from one run to the next. So must this
-# build, which demarshals it the same way: a reader that rebuilt the value
-# from a string instead accepted this file every time.
+# not validated. The file is well framed and every stored hash matches.
+# Stock never accepts it. This build's scan refuses the value before
+# anything decodes it. Keep the original native nonzero rule; the common
+# fatal-refusal oracle consumes the retained raw outcome separately.
 for sel in dep admitted; do
   case $sel in
     dep) uargs=(-norec Use) ;;
@@ -810,19 +1211,24 @@ for sel in dep admitted; do
   t=$d/u-$sel; rm -rf "$t"; cp -a "$d/good" "$t"
   vo poke "$t/Dep.vo" opaques 24 deadbeefdeadbeef
   for j in 1 2 4 16; do
+    coordinate u "$sel" - "$j" o
     srun "u-$sel-j$j" coqchk -j "$j" -R "$t" "" "${uargs[@]}"
     expect "(u) $sel -j $j: the file is refused" "$R" -ne 0
   done
-  srun "u-$sel-ref" "$REF" -j 1 -R "$t" "" "${uargs[@]}"
-  expect "(u) $sel: the reference refuses it too" "$R" -ne 0
+  reference "u-$sel-ref" "u-$sel-j1" -j 1 -R "$t" "" "${uargs[@]}"
+  if [ "$reference_reused" -eq 1 ]; then
+    expect "(u) $sel: the reference refuses it too" "$R" -ne 0
+  else
+    setup_expect "(u) $sel: the reference refuses it too" "$R" -ne 0
+  fi
 done
 
+if [ "$PROFILE" = full ]; then
 # (v) A table whose declared length covers a 2 GiB tail of zeros (sparse),
-# its payload and digests intact, read under an address-space limit (the
-# second review's D5). Stock never reads the tail and accepts the file; a
-# reader that held the declared range in memory ran out of it. The main
-# process and the worker only hash that range, in a fixed buffer, so the
-# output and the exit code must be stock's at every -j.
+# its payload and digests intact, read under an address-space limit.
+# Stock never reads the tail and
+# accepts the file. The main process scans the table in a fixed buffer;
+# the worker holds only the range the scan read, not the declared range.
 # The limit is what this build needs for the intact files at that -j, in
 # whole GiB, plus 1 GiB: a reader that held the 2 GiB range would need
 # more than that. It is measured, not fixed, because the runtime decides
@@ -835,8 +1241,9 @@ done
 # and writes it out dense (2.1 GiB on disk).
 GiB=1048576  # in KiB, the unit of ulimit -v
 fits() {  # fits KIB J: this build checks the intact files at -j J under KIB
-  ( ulimit -v "$1"; exec coqchk -silent -o -j "$2" -R "$d/good" "" -norec Use ) \
-    > /dev/null 2>&1
+  local address_limit=$1
+  capture calibration "fits-j$2-kib$1" coqchk -silent -o -j "$2" -R "$d/good" "" -norec Use
+  return "$R"
 }
 t=$d/v; rm -rf "$t"; cp -a "$d/good" "$t"
 vo length "$t/Dep.vo" opaques 2147483648
@@ -845,32 +1252,27 @@ for j in 1 2 4 16; do
   k=1
   while ! fits $((k * GiB)) "$j"; do
     k=$((k + 1))
-    [ "$k" -le 64 ] || fail "(v) -j $j: the intact files need more than 64 GiB of address space"
+    [ "$k" -le 64 ] || setup_failure "(v) -j $j: the intact files need more than 64 GiB of address space"
   done
   lim=$(((k + 1) * GiB))
-  R=0
-  ( ulimit -v "$lim"; exec coqchk -silent -o -j "$j" -R "$t" "" -norec Use ) \
-    > "$d/v-j$j.out" 2>&1 || R=$?
+  coordinate v - - "$j" o
+  address_limit=$lim
+  capture target "v-j$j" coqchk -silent -o -j "$j" -R "$t" "" -norec Use
+  cp "$d/v-j$j.raw" "$d/v-j$j.out"
   rc=$R
-  R=0
-  ( ulimit -v "$lim"; exec "$REF" -silent -o -j "$j" -R "$t" "" -norec Use ) \
-    > "$d/v-j$j-ref.out" 2>&1 || R=$?
+  reference "v-j$j-ref" "v-j$j" -j "$j" -R "$t" "" -norec Use
+  cp "$d/v-j$j-ref.raw" "$d/v-j$j-ref.out"
+  unset address_limit
   expect "(v) -j $j, limit $((k + 1)) GiB: exit code (the reference's is $R)" "$rc" -eq "$R"
   expect "(v) -j $j, limit $((k + 1)) GiB: exit code" "$rc" -eq 0
   same "v-j$j-ref" "v-j$j" "(v) -j $j"
 done
 rm -rf "$t"
 
-# (w) A damaged table together with something else that is wrong (the
-# third review's D2 to D4, and two cases it added). Stock parses every
-# table when it interns the library, after the library's other segments
-# and before the checks of its OCaml version and its name, and it interns
-# every library before it checks any. So the first table it cannot read,
-# in the order it interns them, is its error, unless what else is wrong
-# comes earlier in that order. This build reads the tables later when it
-# has workers, and must still report stock's error: ocmp compares the
-# exit code and the output at every -j. Each case must also be the one
-# meant: the reference reports the damaged table.
+# (w) A damaged table together with something else that is wrong in the
+# same file, later in the walk, or in another library. This build scans
+# each table when it interns it and decodes it later with workers. Keep
+# stock's first refusal, its exit code and the complete output comparison.
 #   name: NoOp.vo, its table damaged, found as Z.vo, so that it is also
 #     not the library it is named for;
 #   missing: Use.vo, its table damaged, without its dependency Dep;
@@ -910,5 +1312,7 @@ ocmp w-roots1 -R "$d/s" "" -norec Op -norec NoOp
 wref w-roots1 "Corrupted file"
 ocmp w-roots2 -R "$d/s" "" -norec NoOp -norec Op
 wref w-roots2 "Corrupted file"
+fi
 
-exit 0
+finish_target
+profile_decision complete

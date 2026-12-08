@@ -1,0 +1,6 @@
+k4 (R4): every edited decision path maps to the tests or rows that reach it, and the check fails without one path's tests
+required: R4 map: <path> -> <test>, <test>; ... (at least one path, each with at least one test); R4 without `<command>`
+found:
+  R4 map: (absent)
+  R4 without: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py no-path`
+FAIL R4 map: absent

@@ -1,0 +1,13 @@
+2026-12-08T12:13:26Z +3s start job=bet2522-preedit-x1-xmbnj node=gk3-theorem-us-centr-nap-e2-standard--9f24536e-996t identity=builds-bet-jobs@theorem-agent-infra.iam.gserviceaccount.com
+X1 input a640dae49501767fa046c21c8366e7c12a9fb1228b97e0f9d123495c89280932 generation 1796731921967169; 7835 B blobs verified
+[WARNING] Running as root is not recommended
+2026-12-08T12:13:33Z +10s tree build env: dune 3.23.1, ocaml 4.14.2, zstd no, nproc 32, cpu.max 1700000 100000; recipe 271bb8449a02
+2026-12-08T12:13:45Z +22s opam's dry run for ounit2.2.2.7 failed or plans more than installs (the switch is left as it is):  - install seq base [required by ounit2]; - remove coq-hammer-tactics 1.3.2+9.2*; - remove linux-process-semantics dev*; - install ounit2 2.2.7;
+2026-12-08T12:13:46Z +23s the switch had no findlib package seq: wrote /opt/opam-root/harness/lib/seq/META, as opam's seq.base does
+2026-12-08T12:13:51Z +28s ounit2 2.2.7 built from ounit-2.2.7.tbz (sha256 90f6e63bd1240a51) and installed into /opt/opam-root/harness/lib
+2026-12-08T12:13:51Z +28s ocamlfind list | grep ounit: ounit2              (version: 2.2.7);ounit2.advanced     (version: 2.2.7);ounit2.threads      (version: 2.2.7);
+2026-12-08T12:14:47Z +84s make world ok in 55s (make world 'DUNEOPT=-j 32' 'MAIN_TARGETS=rocq-runtime.install coq-core.install rocq-core.install coqide-server.install'); dune started 3131 processes in its last call; The Rocq Prover, version 9.2+rc2
+2026-12-08T12:14:48Z +85s tree build of B in 55s (make world 'DUNEOPT=-j 32' 'MAIN_TARGETS=rocq-runtime.install coq-core.install rocq-core.install coqide-server.install'); The Rocq Prover, version 9.2+rc2
+{"x1_exit": 0, "verdict": "expected shape"}
+2026-12-08T12:14:51Z +88s X1 runner exit 0
+2026-12-08T12:14:51Z +88s END rc=0
