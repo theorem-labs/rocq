@@ -1,0 +1,758 @@
+[
+  {
+    "exit": 1,
+    "expected_cause": "R4 without exits 0",
+    "fixture_count": 1,
+    "id": "without-run-exit-zero",
+    "last_line": "FAIL R4 without exits 0: the check passes with a listed path's tests removed",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/without-run-exit-zero/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "names no unreached path",
+    "fixture_count": 1,
+    "id": "without-run-no-path",
+    "last_line": "FAIL R4 without output names no unreached path of the map",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/without-run-no-path/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 cases",
+    "fixture_count": 1,
+    "id": "cases-absent",
+    "last_line": "FAIL R5 cases: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 cases",
+    "fixture_count": 1,
+    "id": "cases-zero",
+    "last_line": "FAIL R5 cases: 0",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-zero/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 cases",
+    "fixture_count": 1,
+    "id": "cases-not-number",
+    "last_line": "FAIL R5 cases: 'many' is not a number",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-not-number/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-absent",
+    "last_line": "FAIL R5 missing file: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-not-command",
+    "last_line": "FAIL R5 missing file: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-not-command/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-wrong-prefix",
+    "last_line": "FAIL R5 missing file: `other-command` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-wrong-prefix/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-bad-argument",
+    "last_line": "FAIL R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py bad!` the arguments after the R1 command, 'bad!', hold 'bad!', not of the form [A-Za-z0-9_./=:,+-]+",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-bad-argument/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-cases-token",
+    "last_line": "FAIL R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py cases` the arguments after the R1 command, 'cases', hold 'cases': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-cases-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-required-token",
+    "last_line": "FAIL R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required` the arguments after the R1 command, 'required', hold 'required': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-required-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 missing file",
+    "fixture_count": 1,
+    "id": "r5-missing-file-required-colon-token",
+    "last_line": "FAIL R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required:` the arguments after the R1 command, 'required:', hold 'required:': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-required-colon-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-absent",
+    "last_line": "FAIL R5 empty: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-not-command",
+    "last_line": "FAIL R5 empty: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-not-command/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-wrong-prefix",
+    "last_line": "FAIL R5 empty: `other-command` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-wrong-prefix/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-bad-argument",
+    "last_line": "FAIL R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py bad!` the arguments after the R1 command, 'bad!', hold 'bad!', not of the form [A-Za-z0-9_./=:,+-]+",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-bad-argument/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-cases-token",
+    "last_line": "FAIL R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py cases` the arguments after the R1 command, 'cases', hold 'cases': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-cases-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-required-token",
+    "last_line": "FAIL R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required` the arguments after the R1 command, 'required', hold 'required': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-required-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 empty",
+    "fixture_count": 1,
+    "id": "r5-empty-required-colon-token",
+    "last_line": "FAIL R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required:` the arguments after the R1 command, 'required:', hold 'required:': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-required-colon-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-absent",
+    "last_line": "FAIL R5 silence: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-not-command",
+    "last_line": "FAIL R5 silence: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-not-command/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-wrong-prefix",
+    "last_line": "FAIL R5 silence: `other-command` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-wrong-prefix/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-bad-argument",
+    "last_line": "FAIL R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py bad!` the arguments after the R1 command, 'bad!', hold 'bad!', not of the form [A-Za-z0-9_./=:,+-]+",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-bad-argument/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-cases-token",
+    "last_line": "FAIL R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py cases` the arguments after the R1 command, 'cases', hold 'cases': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-cases-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-required-token",
+    "last_line": "FAIL R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required` the arguments after the R1 command, 'required', hold 'required': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-required-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 silence",
+    "fixture_count": 1,
+    "id": "r5-silence-required-colon-token",
+    "last_line": "FAIL R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required:` the arguments after the R1 command, 'required:', hold 'required:': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-required-colon-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-absent",
+    "last_line": "FAIL R5 partial: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-not-command",
+    "last_line": "FAIL R5 partial: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-not-command/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-wrong-prefix",
+    "last_line": "FAIL R5 partial: `other-command` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-wrong-prefix/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-bad-argument",
+    "last_line": "FAIL R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py bad!` the arguments after the R1 command, 'bad!', hold 'bad!', not of the form [A-Za-z0-9_./=:,+-]+",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-bad-argument/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-cases-token",
+    "last_line": "FAIL R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py cases` the arguments after the R1 command, 'cases', hold 'cases': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-cases-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-required-token",
+    "last_line": "FAIL R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required` the arguments after the R1 command, 'required', hold 'required': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-required-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 partial",
+    "fixture_count": 1,
+    "id": "r5-partial-required-colon-token",
+    "last_line": "FAIL R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required:` the arguments after the R1 command, 'required:', hold 'required:': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-required-colon-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-absent",
+    "last_line": "FAIL R5 skipped: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-absent/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-not-command",
+    "last_line": "FAIL R5 skipped: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-not-command/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-wrong-prefix",
+    "last_line": "FAIL R5 skipped: `other-command` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-wrong-prefix/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-bad-argument",
+    "last_line": "FAIL R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py bad!` the arguments after the R1 command, 'bad!', hold 'bad!', not of the form [A-Za-z0-9_./=:,+-]+",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-bad-argument/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-cases-token",
+    "last_line": "FAIL R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py cases` the arguments after the R1 command, 'cases', hold 'cases': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-cases-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-required-token",
+    "last_line": "FAIL R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required` the arguments after the R1 command, 'required', hold 'required': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-required-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R5 skipped",
+    "fixture_count": 1,
+    "id": "r5-skipped-required-colon-token",
+    "last_line": "FAIL R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py required:` the arguments after the R1 command, 'required:', hold 'required:': a mutation argument may not be the token `cases`, `required`, `required:` (any case), which could forge the count line",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-required-colon-token/record.json",
+    "repo_added": false
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 0",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-exit-0",
+    "last_line": "FAIL R5 missing file exits 0: the check passes on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-exit-0/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 2",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-exit-2",
+    "last_line": "FAIL R5 missing file exits 2, not 1: no evidence the check failed on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-exit-2/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-exit-126",
+    "last_line": "FAIL R5 missing file did not run: exit 126 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-exit-126/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-exit-127",
+    "last_line": "FAIL R5 missing file did not run: exit 127 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-exit-127/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-no-count",
+    "last_line": "FAIL R5 missing file: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-no-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-wrong-count",
+    "last_line": "FAIL R5 missing file: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-wrong-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not exactly one",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-second-count",
+    "last_line": "FAIL R5 missing file prints 2 count lines (stdout 'cases required: 1485'; stdout 'cases required: 1485'), not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-second-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "fixture_count": 1,
+    "id": "r5-missing-file-run-no-fail",
+    "last_line": "FAIL R5 missing file: its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-missing-file-run-no-fail/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 0",
+    "fixture_count": 1,
+    "id": "r5-empty-run-exit-0",
+    "last_line": "FAIL R5 empty exits 0: the check passes on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-exit-0/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 2",
+    "fixture_count": 1,
+    "id": "r5-empty-run-exit-2",
+    "last_line": "FAIL R5 empty exits 2, not 1: no evidence the check failed on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-exit-2/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-empty-run-exit-126",
+    "last_line": "FAIL R5 empty did not run: exit 126 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-exit-126/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-empty-run-exit-127",
+    "last_line": "FAIL R5 empty did not run: exit 127 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-exit-127/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-empty-run-no-count",
+    "last_line": "FAIL R5 empty: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-no-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-empty-run-wrong-count",
+    "last_line": "FAIL R5 empty: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-wrong-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not exactly one",
+    "fixture_count": 1,
+    "id": "r5-empty-run-second-count",
+    "last_line": "FAIL R5 empty prints 2 count lines (stdout 'cases required: 1485'; stdout 'cases required: 1485'), not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-second-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "fixture_count": 1,
+    "id": "r5-empty-run-no-fail",
+    "last_line": "FAIL R5 empty: its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-empty-run-no-fail/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 0",
+    "fixture_count": 1,
+    "id": "r5-silence-run-exit-0",
+    "last_line": "FAIL R5 silence exits 0: the check passes on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-exit-0/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 2",
+    "fixture_count": 1,
+    "id": "r5-silence-run-exit-2",
+    "last_line": "FAIL R5 silence exits 2, not 1: no evidence the check failed on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-exit-2/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-silence-run-exit-126",
+    "last_line": "FAIL R5 silence did not run: exit 126 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-exit-126/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-silence-run-exit-127",
+    "last_line": "FAIL R5 silence did not run: exit 127 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-exit-127/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-silence-run-no-count",
+    "last_line": "FAIL R5 silence: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-no-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-silence-run-wrong-count",
+    "last_line": "FAIL R5 silence: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-wrong-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not exactly one",
+    "fixture_count": 1,
+    "id": "r5-silence-run-second-count",
+    "last_line": "FAIL R5 silence prints 2 count lines (stdout 'cases required: 1485'; stdout 'cases required: 1485'), not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-second-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "fixture_count": 1,
+    "id": "r5-silence-run-no-fail",
+    "last_line": "FAIL R5 silence: its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-run-no-fail/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 0",
+    "fixture_count": 1,
+    "id": "r5-partial-run-exit-0",
+    "last_line": "FAIL R5 partial exits 0: the check passes on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-exit-0/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 2",
+    "fixture_count": 1,
+    "id": "r5-partial-run-exit-2",
+    "last_line": "FAIL R5 partial exits 2, not 1: no evidence the check failed on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-exit-2/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-partial-run-exit-126",
+    "last_line": "FAIL R5 partial did not run: exit 126 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-exit-126/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-partial-run-exit-127",
+    "last_line": "FAIL R5 partial did not run: exit 127 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-exit-127/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-partial-run-no-count",
+    "last_line": "FAIL R5 partial: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-no-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-partial-run-wrong-count",
+    "last_line": "FAIL R5 partial: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-wrong-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not exactly one",
+    "fixture_count": 1,
+    "id": "r5-partial-run-second-count",
+    "last_line": "FAIL R5 partial prints 2 count lines (stdout 'cases required: 1485'; stdout 'cases required: 1485'), not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-second-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "fixture_count": 1,
+    "id": "r5-partial-run-no-fail",
+    "last_line": "FAIL R5 partial: its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-partial-run-no-fail/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 0",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-exit-0",
+    "last_line": "FAIL R5 skipped exits 0: the check passes on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-exit-0/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "exits 2",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-exit-2",
+    "last_line": "FAIL R5 skipped exits 2, not 1: no evidence the check failed on that mutation",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-exit-2/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-exit-126",
+    "last_line": "FAIL R5 skipped did not run: exit 126 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-exit-126/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "did not run",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-exit-127",
+    "last_line": "FAIL R5 skipped did not run: exit 127 (no stderr)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-exit-127/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-no-count",
+    "last_line": "FAIL R5 skipped: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-no-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no count line",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-wrong-count",
+    "last_line": "FAIL R5 skipped: its stdout holds no count line `cases required: 1485` or `required cases: 1485` (raw, at the line start, the number ending at whitespace or the line's end; N = R5 cases)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-wrong-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not exactly one",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-second-count",
+    "last_line": "FAIL R5 skipped prints 2 count lines (stdout 'cases required: 1485'; stdout 'cases required: 1485'), not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-second-count/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "fixture_count": 1,
+    "id": "r5-skipped-run-no-fail",
+    "last_line": "FAIL R5 skipped: its stdout holds no line that, Markdown stripped, begins `FAIL`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-skipped-run-no-fail/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "was not run",
+    "fixture_count": 1,
+    "id": "setup-malformed-k4",
+    "last_line": "FAIL R1 setup: not one `command` in backticks, so R4 without was not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-malformed-k4/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "was not run",
+    "fixture_count": 1,
+    "id": "setup-nonzero-k4",
+    "last_line": "FAIL R1 setup exits 1, so R4 without was not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k4/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "was not run",
+    "fixture_count": 1,
+    "id": "setup-malformed-k5",
+    "last_line": "FAIL R1 setup: not one `command` in backticks, so the mutation commands was not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-malformed-k5/record.json",
+    "repo_added": true
+  },
+  {
+    "exit": 1,
+    "expected_cause": "was not run",
+    "fixture_count": 1,
+    "id": "setup-nonzero-k5",
+    "last_line": "FAIL R1 setup exits 1, so the mutation commands was not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k5/record.json",
+    "repo_added": true
+  }
+]

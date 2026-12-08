@@ -35,6 +35,14 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     names the module path of those constants; checkDischarged.ml says why
     that suffices.
 
+    A native cast in the body or the statement under the named variables
+    makes [check] fall back too, before the rewritten check runs. In the
+    body, where [leq_constr_univs] does not accept the cast's two types,
+    the stock check compares them closed over the whole rel context, the
+    block included, where the rewritten check has the named variables in
+    the environment instead. checkDischarged.ml says why one in the
+    statement falls back too.
+
     The rewritten check is accepted only when it accepted and wrote
     nothing: anything it writes abandons it and is dropped, and [stock]
     then runs on the cooked body and writes its own. So what rocqchk prints
@@ -73,4 +81,24 @@ val check : Environ.env -> Names.Constant.t -> Mod_subst.substitution list
     ROCQCHK_DISCHARGED_TRACE set (test only), prints to stderr "rocqchk:
     the rewritten check accepted <kn>" or "rocqchk: the stock check ran
     for <kn>", followed by " (the leaf gate)" when a leaf clash
-    ([Leaf_clash]) made it fall back; unset, it prints nothing. *)
+    ([Leaf_clash]) made it fall back, or by " (a native cast)" when a
+    native cast ([Native_cast]) did; unset, it prints nothing. With
+    ROCQCHK_CAPTURE_RAISE set (test only), the rewritten check's capture of
+    its output raises [Sys.Break], [Out_of_memory] or a [Failure], or writes
+    text, at the points of the capture that the variable names
+    (checkDischarged.ml says how); so the run ends with that exception, or
+    falls back to [stock] where the text was written, and never accepts a
+    body that [stock] refuses. *)
+
+val accepted_silently : (unit -> bool) -> bool
+(** [accepted_silently f] runs [f] with the output functions of
+    [Format.err_formatter] swapped for ones that only note whether a
+    character was written, flushes what [f] left pending while they are
+    swapped, and restores the functions it found on every exit, an
+    exception included, outside a window that checkDischarged.ml names. It
+    is true when [f] returned true and wrote nothing, false when [f]
+    returned false or wrote; an exception of [f] is raised again in
+    preference to one of that flush, which is raised where [f] returned.
+    Exported for the unit test of that restore
+    (test-suite/unit-tests/checker/checkDischarged_capture_test.ml); [check]
+    is its one caller in rocqchk. *)

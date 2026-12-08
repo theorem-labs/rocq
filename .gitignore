@@ -71,6 +71,7 @@ test-suite/.nia.cache
 test-suite/trace
 test-suite/misc/universes/all_stdlib.v
 test-suite/misc/universes/universes.txt
+test-suite/misc/rocqchk_crafted.out
 test-suite/coq-makefile/*/actual
 test-suite/coq-makefile/*/desired
 test-suite/coq-makefile/**/*.processed

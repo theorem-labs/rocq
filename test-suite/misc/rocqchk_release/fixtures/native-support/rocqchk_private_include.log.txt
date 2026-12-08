@@ -1,0 +1,3 @@
+==========> TESTING misc/rocqchk_private_include.sh <==========
+==========> SUCCESS <==========
+    misc/rocqchk_private_include.sh ... Ok

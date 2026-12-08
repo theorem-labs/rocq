@@ -1,0 +1,47 @@
+{
+  "argv": [
+    "ocamlfind",
+    "ocamlopt",
+    "-thread",
+    "-O3",
+    "-package",
+    "rocq-runtime.kernel,rocq-runtime.checklib,unix",
+    "-linkpkg",
+    "vo_relevance.ml",
+    "-o",
+    "/w/out/vo_relevance"
+  ],
+  "cwd": "/w/x1/build",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 188,
+      "path": "/w/x1/compile/argv.json",
+      "sha256": "c9bfc1fd0fb19b61a24c9710a6f66478124f018b7451c0e5f2571f07b2e209e6"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/w/x1/compile/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 166,
+      "path": "/w/x1/compile/stderr.txt",
+      "sha256": "329486f98d6d03201eacb211049cec09c2c1f8fc311eca8a7245a54bdb03200a"
+    },
+    "stdout.txt": {
+      "bytes": 0,
+      "path": "/w/x1/compile/stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "finished": "2026-12-08T12:30:46.900959+00:00",
+  "inputs": {
+    "/w/x1/build/vo_relevance.ml": "ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0"
+  },
+  "inputs_after": {
+    "/w/x1/build/vo_relevance.ml": "ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:30:45.388598+00:00"
+}

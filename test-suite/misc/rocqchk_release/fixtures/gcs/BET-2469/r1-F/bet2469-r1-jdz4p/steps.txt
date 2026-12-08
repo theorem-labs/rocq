@@ -1,0 +1,62 @@
+2026-12-08T01:11:25Z +0s start job=bet2469-r1-jdz4p node=gke-theorem-us-centr-nap-n4-highmem-8-635787b1-wgqw identity=builds-bet-jobs@theorem-agent-infra.iam.gserviceaccount.com
+2026-12-08T01:11:26Z +1s R1 at f89a66dc2071a95fcac37358103271d32f099b9d, argument 'without=W2'
+2026-12-08T01:11:26Z +1s stage test_kit: start
+2026-12-08T01:11:30Z +5s stage test_kit: 4s, status 0
+2026-12-08T01:11:30Z +5s tree build env: dune 3.23.1, ocaml 4.14.2, zstd no, nproc 80, cpu.max 1600000 100000; recipe 271bb8449a02
+2026-12-08T01:11:31Z +6s stage release-build: start
+2026-12-08T01:11:34Z +9s commit f89a66dc2071a95fcac37358103271d32f099b9d tree ef3b161d25f487b3f7a9dc8179681c72a3c442d1 in /w/rel/src
+2026-12-08T01:15:33Z +248s build ok in 238s (dune -j 80, cpu.max 1600000 100000) in image 2106f3c76138
+2026-12-08T01:16:25Z +300s build cached at gs://theorem-build-io/out/bet/BET-2469/build/f89a66dc2071a95fcac37358103271d32f099b9d.2106f3c76138.tar.gz (9cf35f8c14492237, 352352 KiB)
+2026-12-08T01:16:25Z +300s build: The Rocq Prover, version 9.2+rc2; coqlib /w/rel/inst/lib/coq; rocqchk c3707ba4dce54e2b
+2026-12-08T01:16:26Z +301s stage release-build: 295s, status 0
+2026-12-08T01:16:27Z +302s stage tree-build: start
+2026-12-08T01:16:29Z +304s commit f89a66dc2071a95fcac37358103271d32f099b9d tree ef3b161d25f487b3f7a9dc8179681c72a3c442d1 checked out in /w/src
+2026-12-08T01:16:41Z +316s tree build restored from gs://theorem-build-io/out/bet/BET-2469/treebuild/f89a66dc2071a95fcac37358103271d32f099b9d.2106f3c76138.271bb8449a02.tar.gz (336165336 bytes, sha256 d293be2131dea6c0) in 11s; built by: job=bet2469-r1-7psnt seconds=14 end=2026-12-08T00:33:57Z 
+2026-12-08T01:16:41Z +316s stage tree-build: 14s, status 0
+2026-12-08T01:16:41Z +316s plant: applied: removed the case-table runs of S3-sum-dep, S3b-sum-admit, S4-sum-chal, S7-lib-dep-c4, S7-lib-dep-c2, S7b-lib-admit-c4, S7b-lib-admit-c2, S8b-lib-chaldep-c4, S8-lib-chal-c4, S8-lib-chal-c2, S12-opaq-dep-j1-sr, S12-opaq-dep-j1-cmp, S12-opaq-dep-j1-o, S14-opaq-chal-j1, M3-ref0-rec, M3-ref0-dep, M3-refbig-rec, M3-refbig-dep, M3-noobj-dep, M6-self-rec, M6-self-dep, M7-two-rec, M7-two-dep, DIFF-corpus from test-suite/misc/rocqchk_cyclic/cases.py
+2026-12-08T01:16:42Z +317s stage std-h2: start
+2026-12-08T01:17:02Z +337s image 2106f3c76138bce327972a9941cf35aae1c7ab138bc1e86790bcdf66904f75c5: coqlib '/opt/opam-root/harness/lib/coq', Stdlib '/opt/opam-root/harness/lib/coq/user-contrib/Stdlib'; memprof-limits: not installed coqperf: not installed 
+2026-12-08T01:17:02Z +337s case limits: stack soft 8192 hard 8192 KiB; address space unlimited KiB; memory.peak mode monotonic (now 4300340 KiB)
+2026-12-08T01:17:03Z +338s Stdlib libraries: 582 (first Stdlib.Arith.Arith, last Stdlib.ssrmatching.ssrmatching)
+2026-12-08T01:17:03Z +338s row STD-rss-p-j1-r1: start
+2026-12-08T01:17:49Z +384s row STD-rss-p-j1-r1: 0 - 44.563 525100 peak<=4300340 current=3627664->4135708
+2026-12-08T01:17:50Z +385s row STD-rss-p-j1-r2: start
+2026-12-08T01:18:42Z +437s row STD-rss-p-j1-r2: 0 - 50.589 515356 peak<=4300340 current=3628912->4139812
+2026-12-08T01:18:42Z +437s row STD-rss-p-j1-r3: start
+2026-12-08T01:19:38Z +493s row STD-rss-p-j1-r3: 0 - 54.192 513792 peak<=4300340 current=3627108->4137528
+2026-12-08T01:19:38Z +493s row STD-rss-p-j16-r1: start
+2026-12-08T01:19:56Z +511s row STD-rss-p-j16-r1: 0 - 15.638 800796 peak=6502816 current=3627020->6378344
+2026-12-08T01:19:56Z +511s row STD-rss-p-j16-r2: start
+2026-12-08T01:20:15Z +530s row STD-rss-p-j16-r2: 0 - 16.833 756768 peak<=6502816 current=3629184->5567248
+2026-12-08T01:20:15Z +530s row STD-rss-p-j16-r3: start
+2026-12-08T01:20:33Z +548s row STD-rss-p-j16-r3: 0 - 16.150 763552 peak<=6502816 current=3630576->5570580
+2026-12-08T01:20:33Z +548s row STD-rss-h2-j1-r1: start
+2026-12-08T01:20:40Z +555s row STD-rss-h2-j1-r1: 0 - 4.689 849476 peak<=6502816 current=3633576->4474728
+2026-12-08T01:20:40Z +555s row STD-rss-h2-j1-r2: start
+2026-12-08T01:20:47Z +562s row STD-rss-h2-j1-r2: 0 - 4.628 854976 peak<=6502816 current=3633164->4474008
+2026-12-08T01:20:47Z +562s row STD-rss-h2-j1-r3: start
+2026-12-08T01:20:53Z +568s row STD-rss-h2-j1-r3: 0 - 4.548 854464 peak<=6502816 current=3633456->4475900
+2026-12-08T01:20:53Z +568s row STD-rss-h2-j16-r1: start
+2026-12-08T01:20:58Z +573s row STD-rss-h2-j16-r1: 0 - 3.652 541448 peak<=6502816 current=3632480->4500324
+2026-12-08T01:20:58Z +573s row STD-rss-h2-j16-r2: start
+2026-12-08T01:21:04Z +579s row STD-rss-h2-j16-r2: 0 - 3.664 541404 peak<=6502816 current=3633988->4472124
+2026-12-08T01:21:04Z +579s row STD-rss-h2-j16-r3: start
+2026-12-08T01:21:09Z +584s row STD-rss-h2-j16-r3: 0 - 3.800 540764 peak<=6502816 current=3634404->4481816
+2026-12-08T01:21:09Z +584s row H2-corpus-j1: start
+2026-12-08T01:21:16Z +591s row H2-corpus-j1: 0 - 4.465 855292 peak<=6502816 current=3634108->4474472
+2026-12-08T01:21:16Z +591s row H2-corpus-j16: start
+2026-12-08T01:21:22Z +597s row H2-corpus-j16: 0 - 3.634 541660 peak<=6502816 current=3634492->4498284
+2026-12-08T01:21:23Z +598s stage std-h2: 281s, status 0
+2026-12-08T01:21:23Z +598s stage ounit: start
+2026-12-08T01:21:29Z +604s opam's dry run for ounit2.2.2.7 failed or plans more than installs (the switch is left as it is):  - install seq base [required by ounit2]; - remove coq-hammer-tactics 1.3.2+9.2*; - remove linux-process-semantics dev*; - install ounit2 2.2.7;
+2026-12-08T01:21:29Z +604s the switch had no findlib package seq: wrote /opt/opam-root/harness/lib/seq/META, as opam's seq.base does
+2026-12-08T01:21:30Z +605s ounit2 2.2.7 built from ounit (sha256 90f6e63bd1240a51) and installed into /opt/opam-root/harness/lib
+2026-12-08T01:21:31Z +606s ocamlfind list | grep ounit: ounit2              (version: 2.2.7);ounit2.advanced     (version: 2.2.7);ounit2.threads      (version: 2.2.7);
+2026-12-08T01:21:31Z +606s stage ounit: 8s, status 0
+2026-12-08T01:21:32Z +607s stage tests: start
+2026-12-08T01:21:55Z +630s stage tests: 23s, status 0
+2026-12-08T01:21:56Z +631s stage h1: start
+2026-12-08T01:24:58Z +813s stage h1: 182s, status 0
+2026-12-08T01:25:06Z +821s plant after the runs: intact
+2026-12-08T01:25:07Z +822s R1 judge exit 1: 126 ids ok, 25 FAIL
+2026-12-08T01:25:07Z +822s END rc=0

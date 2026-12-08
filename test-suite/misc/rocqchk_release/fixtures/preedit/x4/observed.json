@@ -1,0 +1,530 @@
+[
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k1",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k1.md",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k2",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k2.md",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k2/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k3",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k3.md",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k3/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k4",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k4.md",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k4/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k5",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k5.md",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-absent-k5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k1",
+    "last_line": "FAIL record section line 11 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-non-ascii-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k2",
+    "last_line": "FAIL record section line 5 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-non-ascii-k2/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k3",
+    "last_line": "FAIL record section line 4 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-non-ascii-k3/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k4",
+    "last_line": "FAIL record section line 3 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-non-ascii-k4/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k5",
+    "last_line": "FAIL record section line 8 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/section-non-ascii-k5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-absent-k1",
+    "last_line": "FAIL R1 check: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-absent-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-empty-k1",
+    "last_line": "FAIL R1 check: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-empty-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-not-command-k1",
+    "last_line": "FAIL R1 check: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-absent-k5",
+    "last_line": "FAIL R1 check: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-absent-k5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-empty-k5",
+    "last_line": "FAIL R1 check: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-empty-k5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 check",
+    "fixture_count": 1,
+    "id": "r1-check-not-command-k5",
+    "last_line": "FAIL R1 check: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-0",
+    "last_line": "FAIL R1 check: `python3 inert(` holds '(': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-0/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-1",
+    "last_line": "FAIL R1 check: `python3 inert)` holds ')': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-2",
+    "last_line": "FAIL R1 check: `python3 inert;` holds ';': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-2/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-3",
+    "last_line": "FAIL R1 check: `python3 inert&` holds '&': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-3/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-4",
+    "last_line": "FAIL R1 check: `python3 inert|` holds '|': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-4/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-5",
+    "last_line": "FAIL R1 check: `python3 inert<` holds '<': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-5/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-6",
+    "last_line": "FAIL R1 check: `python3 inert>` holds '>': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-6/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-7",
+    "last_line": "FAIL R1 check: `python3 inert`` holds '`': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-7/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "not a plain command",
+    "fixture_count": 1,
+    "id": "r1-banned-8",
+    "last_line": "FAIL R1 check: `python3 inert$(` holds '(', '$(': not a plain command; R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file` does not begin with the R1 command; R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty` does not begin with the R1 command; R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence` does not begin with the R1 command; R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=partial` does not begin with the R1 command; R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped` does not begin with the R1 command",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-8/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 setup",
+    "fixture_count": 1,
+    "id": "setup-malformed-k1",
+    "last_line": "FAIL R1 setup: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/setup-malformed-k1/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "r1-before-absent",
+    "last_line": "FAIL R1 before: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "r1-before-empty",
+    "last_line": "FAIL R1 before: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "r1-before-malformed",
+    "last_line": "FAIL R1 before: not `<commit> exit <n>`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-malformed/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 after",
+    "fixture_count": 1,
+    "id": "r1-after-absent",
+    "last_line": "FAIL R1 after: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 after",
+    "fixture_count": 1,
+    "id": "r1-after-empty",
+    "last_line": "FAIL R1 after: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 after",
+    "fixture_count": 1,
+    "id": "r1-after-malformed",
+    "last_line": "FAIL R1 after: not `<commit> exit <n>`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-after-malformed/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "before-exit-0",
+    "last_line": "FAIL R1 before: exit 0 (the check did not fail before the fix)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-0/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "before-exit-126",
+    "last_line": "FAIL R1 before: exit 126 means the command did not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-126/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before",
+    "fixture_count": 1,
+    "id": "before-exit-127",
+    "last_line": "FAIL R1 before: exit 127 means the command did not run",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-exit-127/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 before: no output block",
+    "fixture_count": 1,
+    "id": "before-no-output",
+    "last_line": "FAIL R1 before: no output block",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/before-no-output/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 after: exit 1",
+    "fixture_count": 1,
+    "id": "after-nonzero",
+    "last_line": "FAIL R1 after: exit 1, not 0",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-nonzero/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "is not the head",
+    "fixture_count": 1,
+    "id": "after-other-head",
+    "last_line": "FAIL R1 after: commit 07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72 is not the head f89a66dc2071; R1 before and R1 after must be distinct commits (before 07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72, after 07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72): an empty comparison is not a pass",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-other-head/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "must be distinct commits",
+    "fixture_count": 1,
+    "id": "after-same-before",
+    "last_line": "FAIL R1 before and R1 after must be distinct commits (before f89a66dc2071a95fcac37358103271d32f099b9d, after f89a66dc2071a95fcac37358103271d32f099b9d): an empty comparison is not a pass",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-same-before/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 grade",
+    "fixture_count": 1,
+    "id": "grade-absent",
+    "last_line": "FAIL R1 grade: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 grade",
+    "fixture_count": 1,
+    "id": "grade-malformed",
+    "last_line": "FAIL R1 grade: not a root comment link, `owed`, or `not needed: <reason>`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-malformed/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 grade",
+    "fixture_count": 1,
+    "id": "grade-comment-wrong-issue",
+    "last_line": "FAIL R1 grade: comment 00000000-0000-0000-0000-000000000001 is on BET-59, not BET-790",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-comment-wrong-issue/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 grade",
+    "fixture_count": 1,
+    "id": "grade-comment-bad-form",
+    "last_line": "FAIL R1 grade: comment 00000000-0000-0000-0000-000000000001 does not begin `R1 grade BET-2522`; R1 grade: comment 00000000-0000-0000-0000-000000000001 names no `head: <commit>` line, so it cannot show that it graded the head under review f89a66dc2071",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-comment-bad-form/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R1 grade",
+    "fixture_count": 1,
+    "id": "grade-comment-other-head",
+    "last_line": "FAIL R1 grade: comment 00000000-0000-0000-0000-000000000001 graded 07e45e36f6e9, not the head under review f89a66dc2071, and no `R1 grade carried: <grade head> -> <head>: <reason>` line carries it",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-comment-other-head/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 statements",
+    "fixture_count": 1,
+    "id": "r2-statements-absent",
+    "last_line": "FAIL R2 statements: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-statements-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 statements",
+    "fixture_count": 1,
+    "id": "r2-statements-empty",
+    "last_line": "FAIL R2 statements: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-statements-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 approval",
+    "fixture_count": 1,
+    "id": "r2-approval-absent",
+    "last_line": "FAIL R2 approval: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-approval-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 approval",
+    "fixture_count": 1,
+    "id": "r2-approval-empty",
+    "last_line": "FAIL R2 approval: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-approval-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 specification",
+    "fixture_count": 1,
+    "id": "r2-specification-malformed",
+    "last_line": "FAIL R2 specification: group 'not-a-definition-record' is not `<definition> (<file>): text <16 hex>, <N> statements, sha256 <16 hex>`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-specification-malformed/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R2 implementation",
+    "fixture_count": 1,
+    "id": "r2-implementation-malformed",
+    "last_line": "FAIL R2 implementation: 'not-a-definition-record' is not `<K> definitions, sha256 <16 hex>; Lean build: <text>; axiom audit: <text>` or `none`",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r2-implementation-malformed/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 review",
+    "fixture_count": 1,
+    "id": "r3-review-absent",
+    "last_line": "FAIL R3 review: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-review-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 review",
+    "fixture_count": 1,
+    "id": "r3-review-empty",
+    "last_line": "FAIL R3 review: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-review-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 grading decision",
+    "fixture_count": 1,
+    "id": "r3-grading-decision-absent",
+    "last_line": "FAIL R3 grading decision: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 grading decision",
+    "fixture_count": 1,
+    "id": "r3-grading-decision-empty",
+    "last_line": "FAIL R3 grading decision: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 open blocking findings",
+    "fixture_count": 1,
+    "id": "r3-open-blocking-findings-absent",
+    "last_line": "FAIL R3 open blocking findings: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-open-blocking-findings-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 open blocking findings",
+    "fixture_count": 1,
+    "id": "r3-open-blocking-findings-empty",
+    "last_line": "FAIL R3 open blocking findings: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-open-blocking-findings-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "served model",
+    "fixture_count": 1,
+    "id": "review-no-model",
+    "last_line": "FAIL review holds 0 lines `served model: <id>`, not exactly one",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/review-no-model/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "Anthropic family",
+    "fixture_count": 1,
+    "id": "review-anthropic",
+    "last_line": "FAIL review line 3: served model 'anthropic/claude-inert' (folded line) is not a listed vendor prefix and a non-empty id (^(openai|google|xai|deepseek|mistral|meta)/[A-Za-z0-9][A-Za-z0-9._:-]*$); review line 3 'served model: anthropic/claude-inert' holds 'anthropic' (Anthropic family)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/review-anthropic/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "review head",
+    "fixture_count": 1,
+    "id": "review-other-head",
+    "last_line": "FAIL review head '07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72' (folded line 2) is not the head under review f89a66dc2071a95fcac37358103271d32f099b9d",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/review-other-head/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "must be 0",
+    "fixture_count": 1,
+    "id": "blocking-positive",
+    "last_line": "FAIL R3 open blocking findings: 1 (must be 0)",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/blocking-positive/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R4 map",
+    "fixture_count": 1,
+    "id": "map-absent",
+    "last_line": "FAIL R4 map: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/map-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R4 map",
+    "fixture_count": 1,
+    "id": "map-empty",
+    "last_line": "FAIL R4 map: empty",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/map-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R4 map",
+    "fixture_count": 1,
+    "id": "map-no-case",
+    "last_line": "FAIL R4 map: path checker/marshalScan.ml has no test or row",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/map-no-case/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R4 without",
+    "fixture_count": 1,
+    "id": "without-absent",
+    "last_line": "FAIL R4 without: absent",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R4 without",
+    "fixture_count": 1,
+    "id": "without-not-command",
+    "last_line": "FAIL R4 without: not one `command` in backticks",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-not-command/record.json"
+  },
+  {
+    "exit": 2,
+    "expected_cause": "R4 without exits 0",
+    "fixture_count": 0,
+    "id": "without-run-exit-zero",
+    "last_line": "READ ERROR commit f89a66dc2071a95fcac37358103271d32f099b9d is not in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/grading-tools and cannot be fetched",
+    "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-run-exit-zero/record.json"
+  }
+]

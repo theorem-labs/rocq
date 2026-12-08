@@ -1,0 +1,2 @@
+applied: removed the case-table runs of S3-sum-dep, S3b-sum-admit, S4-sum-chal, S7-lib-dep-c4, S7-lib-dep-c2, S7b-lib-admit-c4, S7b-lib-admit-c2, S8b-lib-chaldep-c4, S8-lib-chal-c4, S8-lib-chal-c2, S12-opaq-dep-j1-sr, S12-opaq-dep-j1-cmp, S12-opaq-dep-j1-o, S14-opaq-chal-j1, M3-ref0-rec, M3-ref0-dep, M3-refbig-rec, M3-refbig-dep, M3-noobj-dep, M6-self-rec, M6-self-dep, M7-two-rec, M7-two-dep, DIFF-corpus from test-suite/misc/rocqchk_cyclic/cases.py
+intact

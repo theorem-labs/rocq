@@ -1,0 +1,49 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "bet790_reads.py",
+    "k11",
+    "--children",
+    "x3-children.txt",
+    "--closed",
+    "BET-2522",
+    "--pending"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 160,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3/argv.json",
+      "sha256": "6f69457193f98d585ffed22cdbfa6be88cb8644d16006a6e815d9dd44dc4b89b"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1168,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3/stdout.txt",
+      "sha256": "d417e41413206775eebdec8bc523215b8c1d97b6c408f0681fb61c4efc779c72"
+    }
+  },
+  "finished": "2026-12-08T11:52:37.192466+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3-children.txt": "1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3-children.txt": "1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:52:33.906023+00:00"
+}

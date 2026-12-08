@@ -1,0 +1,4 @@
+TEST SUCCEEDED: val_block admits exactly the non-constant constructor tags
+*** Ran 1 tests, with 1 successes and 0 failures ***
+==========> SUCCESS <==========
+    unit-tests/checker/validate_tags_test.ml ... Ok

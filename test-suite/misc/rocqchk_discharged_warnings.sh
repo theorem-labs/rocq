@@ -9,13 +9,19 @@
 # Typing a native cast (<<:) whose two types are not syntactically equal
 # prints the warning "Native compiler is disabled, falling back to VM
 # conversion test." (kernel/nativeconv.ml: native_conv_gen), once each time
-# it is typed. The try types the named block of the body
-# (CheckDischarged.prepare: Typeops.infer_type of the block) before the
-# chain gate decides, and types the rewritten body; when it then falls back,
-# the stock check types the same casts again. Without the capture of the
-# try's output (CheckDischarged.accepted_silently), the warning would be
-# printed once more than rocqchk without the try prints it; the cases below
-# hold that it is not.
+# it is typed. The try types no native cast of the body under the named
+# block: CheckDischargedKeys.find_keys falls back on one before any key is
+# bound, as on one of the statement, which the try does not type. It still
+# types those of the named block, which CheckDischarged.prepare types before
+# the chain gate decides (Typeops.infer_type of the block), and that is the
+# one place where the try types a native cast, so the one place where it can
+# print the warning. The honest file and the forged pair below hold such a
+# cast there, in the type of a section hypothesis. When the try then falls
+# back, or is abandoned for printing, the stock check types the same casts
+# again. Without the capture of the try's output
+# (CheckDischarged.accepted_silently), the warning would be printed once
+# more than rocqchk without the try prints it; the cases below hold that it
+# is not.
 #
 # - Honest file: Hypothesis H holds such a cast in its type, k0 := n, and
 #   L1 : True, using n and H, proved with let _ : k0 = k0 := eq_refl in I.
@@ -23,13 +29,19 @@
 #   falls back. L0 is the same lemma proved with I alone: no key, no try.
 #   rocqchk must print the warning as often while checking L1 as while
 #   checking L0.
-# - Forged file: Good has a chain (k2 := k0 + k0) and L : True proved with
+# - Forged pair: Good and Bad both declare that Hypothesis H, and L : True
+#   uses n and H. Good has a chain (k2 := k0 + k0) and proves L with
 #   let _ : k2 = k2 := eq_refl in I; Bad has b := n instead of b := S n, and
-#   its L holds a native cast that reaches no key, then let _ : a = b :=
-#   eq_refl. R is Good with Bad's table of opaque proofs
-#   (misc/rocqchk-section-lets/forge.ml splice). rocqchk refuses R
-#   (ActualType); it must print the warning as often while checking R's L
-#   as while checking Bad's L, which it accepts.
+#   proves L with let _ : k2 = k2 := eq_refl in let _ : a = b := eq_refl in
+#   I. R is Good with Bad's table of opaque proofs
+#   (misc/rocqchk-section-lets/forge.ml splice). R's try prints where it
+#   types H's type and then refuses, which the honest file does not show: a
+#   try that refuses after printing. rocqchk refuses R (ActualType); it must
+#   print the warning as often while checking R's L as while checking Bad's
+#   L, which it accepts. The cast is in H, which both files declare, and not
+#   in L's body: the splice puts Bad's body in Good's file, and with the cast
+#   in that body R's try would fall back on it (a native cast in a root)
+#   before it printed anything.
 #
 # A check of L is the lines between "checking cst:<L>" and the next
 # "checking cst:" line, or the end, in rocqchk -j 1's output.
@@ -63,17 +75,19 @@ End S.
 EOF
 }
 
+# The forged pair: the header's "Forged pair" bullet says what it holds and why.
 gen_pair() {
   local B='S n' X='I'
-  if [ "$1" = bad ]; then B='n' X='let _ := (I <<: (fun _ : nat => True) (1 + 1)) in let _ : a = b := eq_refl in I'; fi
+  if [ "$1" = bad ]; then B='n' X='let _ : a = b := eq_refl in I'; fi
   cat <<EOF
 Section S.
 Variable n : nat.
+Hypothesis H : (fun _ : 2 = 2 => True) (@eq_refl nat 2 <<: 1 + 1 = 2).
 Definition k0 : nat := n.
 Definition k2 : nat := k0 + k0.
 Definition a : nat := n.
 Definition b : nat := $B.
-Lemma L : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in $X). Qed.
+Lemma L : True. Proof using n H. exact (let _ : k2 = k2 := eq_refl in $X). Qed.
 End S.
 EOF
 }
@@ -162,15 +176,23 @@ else
   echo "  honest file (grader-novm): 2 warnings for L1 and 2 for L0, the statement's and the body's"
 fi
 
-# A body with a cast that the try accepts. M1 has a key and a chain, so the
-# try decides it, and its cast (I <<: True) is one whose two types are
-# syntactically equal, which conversion answers before the native compiler is
-# reached: nothing is printed, and the try keeps the body. M0 is the same
-# lemma with the same cast and no key, so no try runs for it. Two things must
-# hold: the counts are equal (and nil, as in the base, where the stock check
-# types that cast as silently), and the try still accepted M1. Without the
-# second, a fix that abandoned every try would pass this case while losing
-# the fast path.
+# A body with a cast that the try accepts, and one with a native cast, which
+# the try leaves to the stock check. M1 has a key and a chain, so the try
+# decides it, and its cast (I <: True) is a VM cast that reaches no key, so
+# the cast gate passes (mode grader: the VM on); a VM cast never reaches the
+# native compiler's warning, so nothing is printed, and the try keeps the
+# body. M2 is M1 with the native cast (I <<: True) in place of the VM cast.
+# Its two types are syntactically equal, which conversion answers before the
+# native compiler is reached, so typing it prints nothing either; but
+# find_keys falls back on it before any key is bound, and the trace says so
+# with "(a native cast)". M0 is M2 without its let _ : k2 = k2 := eq_refl, so
+# it has no key and no try runs for it. Three things must hold: the counts
+# are nil for all three, as rocqchk without the try prints them (the stock
+# check types these casts as silently); the try still accepted M1; and M2
+# took the stock check for its native cast. Without the second, a fix that
+# abandoned every try would pass this case while losing the fast path;
+# without the third, a try that typed a native cast of the body again would
+# pass it too.
 gen_accept() {
   cat <<'EOF'
 Section S.
@@ -178,7 +200,8 @@ Variable n : nat.
 Definition k0 : nat := n.
 Definition k2 : nat := k0 + k0.
 Lemma M0 : True. Proof using n. exact (let _ := (I <<: True) in I). Qed.
-Lemma M1 : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in let _ := (I <<: True) in I). Qed.
+Lemma M1 : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in let _ := (I <: True) in I). Qed.
+Lemma M2 : True. Proof using n. exact (let _ : k2 = k2 := eq_refl in let _ := (I <<: True) in I). Qed.
 End S.
 EOF
 }
@@ -189,21 +212,29 @@ mode_args grader "$d/A" A
 must_accept "$d/a.log" "FAILURE: rocqchk refused the file whose try accepts: rocqchk ${mode_argv[*]}" -j 1 "${mode_argv[@]}"
 m0=$(warnings "$d/a.log" A.Lib.M0)
 m1=$(warnings "$d/a.log" A.Lib.M1)
-if [ "$m0" != "$m1" ] || [ "$m1" != 0 ]; then
-  echo "FAILURE: rocqchk printed the native-compiler warning $m1 times checking A.Lib.M1, and $m0 times checking A.Lib.M0, where both must be 0:"
+m2=$(warnings "$d/a.log" A.Lib.M2)
+if [ "$m0" != 0 ] || [ "$m1" != 0 ] || [ "$m2" != 0 ]; then
+  echo "FAILURE: rocqchk printed the native-compiler warning $m1 times checking A.Lib.M1, $m2 times checking A.Lib.M2 and $m0 times checking A.Lib.M0, where each must be 0:"
   cat "$d/a.log"
   status=1
 else
-  echo "  accepted try: no warning for M1, as for M0"
+  echo "  accepted try: no warning for M1 or M2, as for M0"
 fi
 ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -j 1 "${mode_argv[@]}" > "$d/a-trace.log" 2>&1 \
   || { echo "FAILURE: rocqchk refused the file whose try accepts, with the trace on:"; cat "$d/a-trace.log"; exit 1; }
-if ! grep -q 'the rewritten check accepted A.Lib.M1' "$d/a-trace.log"; then
+if ! grep -Fxq "$(trace_line rewritten A.Lib.M1)" "$d/a-trace.log"; then
   echo "FAILURE: the try did not accept A.Lib.M1, so the fast path no longer decides a body that holds a silent cast:"
   cat "$d/a-trace.log"
   status=1
 else
   echo "  accepted try: the trace names A.Lib.M1 as accepted by the rewritten check"
+fi
+if ! grep -Fxq "$(trace_line native A.Lib.M2)" "$d/a-trace.log"; then
+  echo "FAILURE: the trace does not say that A.Lib.M2 took the stock check for its native cast:"
+  cat "$d/a-trace.log"
+  status=1
+else
+  echo "  native cast: the trace names A.Lib.M2 as taking the stock check for its native cast"
 fi
 
 # Each name of the rule, not one of them. With vmbytecode, vmlambda or
@@ -221,7 +252,7 @@ fi
 for c in vmbytecode vmlambda vmznative; do
   ROCQCHK_DISCHARGED_TRACE=1 "$BIN"rocqchk -d "$c" -j 1 "${mode_argv[@]}" > "$d/a-debug.log" 2>&1 \
     || { echo "FAILURE: rocqchk refused the file whose try accepts, with -d $c:"; cat "$d/a-debug.log"; exit 1; }
-  if ! grep -q 'the stock check ran for A.Lib.M1' "$d/a-debug.log"; then
+  if ! grep -Fxq "$(trace_line stock A.Lib.M1)" "$d/a-debug.log"; then
     echo "FAILURE: with -d $c the try still decided A.Lib.M1, so a line the VM's compilation printed inside the try can be the only one the run made:"
     grep 'rocqchk: the' "$d/a-debug.log" || true
     status=1
@@ -252,9 +283,12 @@ if [ "$a1" != 4 ] || [ "$aj" != 4 ]; then
 else
   echo "  a worker (-j 2): the run prints the warning 4 times, as at -j 1"
 fi
-# The forged pair at -j 2, counted the same way, by the run. Each of those
-# files holds one lemma whose body carries a cast, so its run prints the
-# warning once.
+# The forged pair at -j 2, counted the same way, by the run. L's statement
+# holds H's cast in each of those files, and rocqchk types the statement in
+# the main process (Mod_checking.check_constant_declaration, outside the
+# discharged check); L's body holds it in its named block, which the stock
+# check types in a worker. So each run prints the warning twice, the
+# statement's and the body's, and none of the try's.
 mode_args grader "$d/B" G
 must_accept "$d/bj.log" "FAILURE: rocqchk (-j 2) refused Bad: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
 wb=$(all_warnings "$d/bj.log")
@@ -263,12 +297,12 @@ must_refuse "$d/rj.log" 'Type error: ActualType' \
   "FAILURE: rocqchk (-j 2) accepted the forgery: rocqchk ${mode_argv[*]}" \
   "FAILURE: rocqchk (-j 2) refused the forgery without ActualType: rocqchk ${mode_argv[*]}" -j 2 "${mode_argv[@]}"
 wr=$(all_warnings "$d/rj.log")
-if [ "$wb" != 1 ] || [ "$wr" != 1 ]; then
-  echo "FAILURE: at -j 2 the forged file's run printed the native-compiler warning $wr times and Bad's $wb times, where each run must print it once:"
+if [ "$wb" != 2 ] || [ "$wr" != 2 ]; then
+  echo "FAILURE: at -j 2 the forged file's run printed the native-compiler warning $wr times and Bad's $wb times, where each run must print it twice (the statement and the body):"
   cat "$d/rj.log"
   status=1
 else
-  echo "  a worker (-j 2): the forged file's run prints the warning once, as Bad's does"
+  echo "  a worker (-j 2): the forged file's run prints the warning twice, as Bad's does"
 fi
 
 # The cache path itself: a
