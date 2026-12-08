@@ -34,6 +34,12 @@ val check_constant_alias : env -> Constant.t -> Declarations.constant_body -> un
 val check_inductive_alias :
   env -> MutInd.t -> Declarations.mutual_inductive_body -> MutInd.t option -> unit
 
+(** The part of [check_inductive_alias] that reads no declaration: the labels
+    of the two names, and the presence of the target in the environment. It
+    runs no conversion, so it can run before the block is typed. It returns
+    the target that [check_inductive_alias] then compares the block with, or
+    [None] when the names agree. A refusal is [AliasMismatch]. *)
+val check_inductive_alias_name : env -> MutInd.t -> MutInd.t option
 
 (** [AliasMismatch (user, canonical, e)]: the alias of [canonical] under the
     name [user] is refused with the module typing error [e]. *)
