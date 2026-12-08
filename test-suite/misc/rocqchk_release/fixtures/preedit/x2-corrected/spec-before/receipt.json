@@ -1,0 +1,35 @@
+{
+  "approval_metadata": {
+    "approval": {
+      "latest_version": 1262,
+      "state": "draft"
+    }
+  },
+  "content_bytes": 1019649,
+  "content_path": "/api/v1/issues/BET-783/artifacts/spec/versions/1262?download=true",
+  "content_record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/spec-before/content/record.json",
+  "content_sha256": "c7f3d148f896a00fd827ccfd161f6f9ac1c9b42fe4ded0d2a0b3299c453e7f53",
+  "label": "before",
+  "latest_version": 1262,
+  "latest_version_entry": {
+    "authors": [
+      {
+        "id": "01a230d9-2652-713d-8a27-8ea7af50f317",
+        "kind": "session",
+        "origin": {
+          "cwd": "/legion/workspaces/theorem-labs/grading-tools/bet-59",
+          "host": "omp",
+          "machine": "legion-bet-bet-59",
+          "session_title": "Legion architect \u00b7 BET-59"
+        }
+      }
+    ],
+    "created_at": "2026-12-08T12:07:54.318565Z",
+    "named": true,
+    "number": 1262,
+    "size": 1019649,
+    "summary": "BET-1346 row: acceptance again at c4c38af9, in retro, not merged; k3 and production checks still outstanding"
+  },
+  "metadata_record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/spec-before/artifact/record.json",
+  "metadata_sha256": "82b148434e16250f5cc47130c7eaeadd2739d0cab81530fcbb0611b953f891dd"
+}

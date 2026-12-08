@@ -405,6 +405,8 @@ let release_written = ref false
 let release_failed = ref false
 let release_fd = ref Unix.stdout
 
+let is_worker () = !in_worker
+
 (* Set in the worker of [validate_tables], which never releases: other
    workers would run the tables it gives back and write to its progress
    file, which then would no longer say how far it got. *)

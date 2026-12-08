@@ -1,0 +1,4184 @@
+{
+  "B": "a21277fb70e55ae59fa6df524377bce8befcedb1",
+  "evidence_status": "Static inventory, not execution. Alias-label IDs are source coordinates, not stdout rows.",
+  "script_results_per_revision": 5,
+  "assertion_records_per_revision": 268,
+  "fixed_log_assertions": 27,
+  "known_checker_invocations_excluding_name_parts_honest_twins": 241,
+  "name_parts_honest_twins": "Separate retained TWIN records: each required real CASE has an accepted honest twin (cached by the existing source script); zero unaccepted twins/setup failures. Do not count fixed-log rows as checker invocations.",
+  "by_script": {
+    "rocqchk_name_parts": 235,
+    "rocqchk_private_include": 24,
+    "rocqchk_alias_label": 4,
+    "rocqchk_name_library": 2,
+    "rocqchk_admitted_summary": 3
+  },
+  "name_parts_cases": [
+    {
+      "id": "G1",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "fixed:j1",
+      "source_line": 195
+    },
+    {
+      "id": "G1-verdict",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "fixed:j1",
+      "source_line": 196
+    },
+    {
+      "id": "G2",
+      "expected_reading": "not-refused",
+      "j2_rule": "G2",
+      "modes": "fixed:j1",
+      "source_line": 197
+    },
+    {
+      "id": "G2-empty",
+      "expected_reading": "not-refused",
+      "j2_rule": "G2",
+      "modes": "fixed:j2",
+      "source_line": 198
+    },
+    {
+      "id": "G3",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "fixed:j1",
+      "source_line": 199
+    },
+    {
+      "id": "G3-error",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "fixed:j1",
+      "source_line": 200
+    },
+    {
+      "id": "G3-j2",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "fixed:j2",
+      "source_line": 201
+    },
+    {
+      "id": "G4",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "fixed:j2",
+      "source_line": 202
+    },
+    {
+      "id": "G4-anomaly-first",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "fixed:j2",
+      "source_line": 203
+    },
+    {
+      "id": "G4b",
+      "expected_reading": "refused",
+      "j2_rule": "G4b",
+      "modes": "fixed:j2",
+      "source_line": 204
+    },
+    {
+      "id": "G4b-stray",
+      "expected_reading": "refused",
+      "j2_rule": "G4b",
+      "modes": "fixed:j2",
+      "source_line": 205
+    },
+    {
+      "id": "G5-anomaly",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 206
+    },
+    {
+      "id": "G5-user",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 207
+    },
+    {
+      "id": "G5-corrupted",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 208
+    },
+    {
+      "id": "G5-failure",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 209
+    },
+    {
+      "id": "G5-related",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 210
+    },
+    {
+      "id": "G5-error-nospace",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 211
+    },
+    {
+      "id": "G5-type-nospace",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 212
+    },
+    {
+      "id": "G5-name",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 213
+    },
+    {
+      "id": "G5-last",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j1",
+      "source_line": 214
+    },
+    {
+      "id": "G5-worker",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j2",
+      "source_line": 215
+    },
+    {
+      "id": "G5-worker-killed",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5",
+      "modes": "fixed:j2",
+      "source_line": 216
+    },
+    {
+      "id": "G5b-absent",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5b",
+      "modes": "fixed:j1",
+      "source_line": 217
+    },
+    {
+      "id": "G5b-binary",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5b",
+      "modes": "fixed:j1",
+      "source_line": 218
+    },
+    {
+      "id": "G5b-exit0",
+      "expected_reading": "not-refused",
+      "j2_rule": "G5b",
+      "modes": "fixed:j1",
+      "source_line": 219
+    },
+    {
+      "id": "G6",
+      "expected_reading": "not-refused",
+      "j2_rule": "G6",
+      "modes": "fixed:j1",
+      "source_line": 220
+    },
+    {
+      "id": "G6-progress",
+      "expected_reading": "not-refused",
+      "j2_rule": "G6",
+      "modes": "fixed:j2",
+      "source_line": 221
+    },
+    {
+      "id": "A1-const",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 222
+    },
+    {
+      "id": "A1-ind",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 223
+    },
+    {
+      "id": "A1-construct",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 224
+    },
+    {
+      "id": "A1-proj",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 225
+    },
+    {
+      "id": "A2-type",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 226
+    },
+    {
+      "id": "A2-body",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 227
+    },
+    {
+      "id": "A2-opaque",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 228
+    },
+    {
+      "id": "A2-ind",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 229
+    },
+    {
+      "id": "A2-modtype",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 230
+    },
+    {
+      "id": "A2-fbody",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 231
+    },
+    {
+      "id": "A2-fparam",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 232
+    },
+    {
+      "id": "A2-sealed",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 233
+    },
+    {
+      "id": "A2-opaque-ind",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 234
+    },
+    {
+      "id": "A2-opaque-construct",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 235
+    },
+    {
+      "id": "A3-type",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 236
+    },
+    {
+      "id": "A3-body",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 237
+    },
+    {
+      "id": "A3-opaque",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 238
+    },
+    {
+      "id": "A3-ind",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 239
+    },
+    {
+      "id": "A3-modtype",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 240
+    },
+    {
+      "id": "A3-fbody",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 241
+    },
+    {
+      "id": "A3-fparam",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 242
+    },
+    {
+      "id": "A3-sealed",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader+default",
+      "source_line": 243
+    },
+    {
+      "id": "A3-opaque-ind",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 244
+    },
+    {
+      "id": "A3-opaque-construct",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 245
+    },
+    {
+      "id": "A3i-opaque",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 246
+    },
+    {
+      "id": "A3s-include",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 247
+    },
+    {
+      "id": "A3s-functor",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 248
+    },
+    {
+      "id": "A3s-touched-include",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 249
+    },
+    {
+      "id": "A3s-touched-functor",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 250
+    },
+    {
+      "id": "A3s-touched-include-src",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 251
+    },
+    {
+      "id": "A3s-touched-functor-src",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 252
+    },
+    {
+      "id": "A3f-good",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader+default",
+      "source_line": 253
+    },
+    {
+      "id": "A3f-before",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 254
+    },
+    {
+      "id": "A3f-after",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 255
+    },
+    {
+      "id": "A4-otherdecl",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 256
+    },
+    {
+      "id": "A5-case-before",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 257
+    },
+    {
+      "id": "A5-case-after",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 258
+    },
+    {
+      "id": "A5-proj-before",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 259
+    },
+    {
+      "id": "A5-proj-after",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 260
+    },
+    {
+      "id": "A5-proj-other-record-before",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 261
+    },
+    {
+      "id": "A5-proj-other-record-after",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 262
+    },
+    {
+      "id": "A6-recarg-other",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 263
+    },
+    {
+      "id": "A6-recarg-own",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 264
+    },
+    {
+      "id": "A6-recarg-client",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 265
+    },
+    {
+      "id": "A6-recarg-include",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 266
+    },
+    {
+      "id": "A6-recarg-include-fix",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 267
+    },
+    {
+      "id": "A6-recprim",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 268
+    },
+    {
+      "id": "A6-proj-name",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 269
+    },
+    {
+      "id": "A6-proj-label",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 270
+    },
+    {
+      "id": "A6-register-own",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 271
+    },
+    {
+      "id": "A6-register-other",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 272
+    },
+    {
+      "id": "A6-rules-symbol",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 273
+    },
+    {
+      "id": "A6-rules-head",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 274
+    },
+    {
+      "id": "A6-rules-rhs",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 275
+    },
+    {
+      "id": "A6-block-nf-lc",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 276
+    },
+    {
+      "id": "A6-block-user-lc",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 277
+    },
+    {
+      "id": "A6-block-arity-ctxt",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 278
+    },
+    {
+      "id": "A6-block-user-arity",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 279
+    },
+    {
+      "id": "A6-block-params",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 280
+    },
+    {
+      "id": "A6-block-record-tys",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 281
+    },
+    {
+      "id": "A6-block-boom",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 282
+    },
+    {
+      "id": "A7-const",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 283
+    },
+    {
+      "id": "A7-ind",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 284
+    },
+    {
+      "id": "A7-construct",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 285
+    },
+    {
+      "id": "A7-case",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 286
+    },
+    {
+      "id": "A7-transparent",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 287
+    },
+    {
+      "id": "A7-alias-canonical",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 288
+    },
+    {
+      "id": "A7-proj-norecord",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 289
+    },
+    {
+      "id": "A7-proj-npars",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 290
+    },
+    {
+      "id": "A7-ind-last",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 291
+    },
+    {
+      "id": "A7-ind-n",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 292
+    },
+    {
+      "id": "A7-ind-n1",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 293
+    },
+    {
+      "id": "A7-ind-neg",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 294
+    },
+    {
+      "id": "A7-cons-k",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 295
+    },
+    {
+      "id": "A7-cons-k1",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 296
+    },
+    {
+      "id": "A7-cons-0",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 297
+    },
+    {
+      "id": "A7-proj-m1",
+      "expected_reading": "accepted",
+      "j2_rule": "G1",
+      "modes": "grader",
+      "source_line": 298
+    },
+    {
+      "id": "A7-proj-m",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 299
+    },
+    {
+      "id": "A7-proj-neg",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 300
+    },
+    {
+      "id": "A7-proj-array",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 301
+    },
+    {
+      "id": "A7-proj-array-record",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 302
+    },
+    {
+      "id": "A7-proj-relabel",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 303
+    },
+    {
+      "id": "A7-hash-user",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 304
+    },
+    {
+      "id": "A7-hash-can",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader",
+      "source_line": 305
+    },
+    {
+      "id": "A8-compare",
+      "expected_reading": "refused",
+      "j2_rule": "G3",
+      "modes": "grader",
+      "source_line": 306
+    },
+    {
+      "id": "A9-gate",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 307
+    },
+    {
+      "id": "A9-chain",
+      "expected_reading": "refused",
+      "j2_rule": "G4",
+      "modes": "grader+default",
+      "source_line": 308
+    }
+  ],
+  "source_inputs": {
+    "test-suite/misc/rocqchk_name_parts.sh": {
+      "bytes": 49476,
+      "sha256": "9994c7d0f8f25616a3c80589c87eb3ded74560b77b2bf8b1056b45fb32781ce6",
+      "git_blob": "b9915c62cffc65350fb2f19397767f0fa2878bbd"
+    },
+    "test-suite/misc/rocqchk_private_include.sh": {
+      "bytes": 6823,
+      "sha256": "fc9e85a9a3e7a6eeba97e4bb55b719fcee63f6ff2aa7dfbf981611c9f746bbe8",
+      "git_blob": "ca792bf3dad461db7087fac97e803f60b191660d"
+    },
+    "test-suite/misc/rocqchk_alias_label.sh": {
+      "bytes": 1703,
+      "sha256": "d93bd026bb2d2b73095b4079ea9fae1d6c266254f723f95656da22f3081597d2",
+      "git_blob": "7857eb228438ea6e9df689a3e96b22f83acb508e"
+    },
+    "test-suite/misc/rocqchk_name_library.sh": {
+      "bytes": 850,
+      "sha256": "97004c674cef8b40da89a40fe4996663ba59d67d1cc6e4ee40d8e6baf186c6d0",
+      "git_blob": "6fd4f7ac69320f4ab9b462ba228f6664e38d2e4a"
+    },
+    "test-suite/misc/rocqchk_admitted_summary.sh": {
+      "bytes": 1947,
+      "sha256": "613e27524f9321cc67621893cee0a9761b84992a50836c8b50c5addf2ef9719a",
+      "git_blob": "91e6e43d1e21c43ec360414177fd3da415f9dd7a"
+    },
+    "test-suite/Makefile": {
+      "bytes": 30228,
+      "sha256": "d728778990299cd2d50201de1b2f27a55e5486a029c68c3c153f32cb4ba89a02",
+      "git_blob": "33277f446437cd44c6ab2a14b7c8f90ca5515b79"
+    },
+    "test-suite/README.md": {
+      "bytes": 3418,
+      "sha256": "9d7fba8194724638f669226601dedb88090f6ee90495c51427e0df20eac4320a",
+      "git_blob": "0138615ac405a5c5b3dbebeb30138a95d7262671"
+    },
+    "test-suite/misc/rocqchk_names/lib.sh": {
+      "bytes": 4380,
+      "sha256": "e1269919fbca6f8361585d644cce171be9c09c23911e95b7c7fd01fb75550516",
+      "git_blob": "4d48212c0bb127879bebd04096c39ce579299346"
+    },
+    "test-suite/misc/rocqchk_forge_common.bash": {
+      "bytes": 15469,
+      "sha256": "dab7ec16f28d421c30400b79db98df41285ed09745eb8b50de3d7a5899c22f72",
+      "git_blob": "b5061756c48b70233c367f9ae05820cac679aaa7"
+    },
+    "test-suite/misc/rocqchk_summary_common.bash": {
+      "bytes": 3828,
+      "sha256": "acd94495420db395f22e54e536012bcf42f76473fb742e596ddacb0c0be563d4",
+      "git_blob": "a3dc73cc0f5a42a73ecae1cd44a1bce16d8afda4"
+    }
+  },
+  "rows": [
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G1 fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:195; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G1-verdict fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:196; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G2 fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G2",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:197; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G2-empty fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G2",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:198; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G3 fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:199; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G3-error fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:200; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G3-j2 fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:201; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G4 fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:202; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G4-anomaly-first fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:203; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G4b fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4b",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:204; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G4b-stray fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4b",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:205; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-anomaly fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:206; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-user fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:207; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-corrupted fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:208; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-failure fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:209; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-related fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:210; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-error-nospace fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:211; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-type-nospace fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:212; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-name fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:213; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-last fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:214; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-worker fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:215; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5-worker-killed fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:216; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5b-absent fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5b",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:217; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5b-binary fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5b",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:218; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G5b-exit0 fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G5b",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:219; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G6 fixed j1",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G6",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:220; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "G6-progress fixed j2",
+      "kind": "fixed-log policy assertion",
+      "expected": {
+        "reading": "not-refused",
+        "rule": "G6",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:221; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-const grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:222; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-const grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:222; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:223; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:223; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-construct grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:224; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-construct grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:224; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-proj grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:225; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A1-proj grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:225; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-type grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:226; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-type grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:226; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-body grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:227; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-body grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:227; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:228; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:228; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:229; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:229; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-modtype grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:230; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-modtype grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:230; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-fbody grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:231; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-fbody grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:231; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-fparam grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:232; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-fparam grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:232; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-sealed grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:233; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-sealed grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:233; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:234; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:234; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque-construct grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:235; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A2-opaque-construct grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:235; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-type grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:236; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-type grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:236; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-type default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:236; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-type default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:236; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-body grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:237; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-body grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:237; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-body default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:237; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-body default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:237; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:238; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:238; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:238; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:238; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:239; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:239; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-ind default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:239; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-ind default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:239; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-modtype grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:240; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-modtype grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:240; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-modtype default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:240; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-modtype default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:240; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fbody grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:241; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fbody grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:241; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fbody default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:241; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fbody default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:241; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fparam grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:242; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fparam grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:242; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fparam default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:242; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-fparam default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:242; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-sealed grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:243; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-sealed grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:243; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-sealed default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:243; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-sealed default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:243; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:244; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:244; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-ind default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:244; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-ind default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:244; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-construct grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:245; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-construct grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:245; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-construct default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:245; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3-opaque-construct default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:245; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3i-opaque grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:246; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3i-opaque grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:246; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-include grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:247; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-include grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:247; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-functor grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:248; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-functor grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:248; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:249; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:249; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:250; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:250; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include-src grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:251; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include-src grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:251; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include-src default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:251; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-include-src default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:251; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor-src grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:252; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor-src grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:252; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor-src default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:252; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3s-touched-functor-src default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:252; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-good grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:253; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-good grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:253; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-good default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:253; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-good default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:253; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-before grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:254; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-before grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:254; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-before default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:254; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-before default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:254; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-after grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:255; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-after grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:255; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-after default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:255; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A3f-after default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:255; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A4-otherdecl grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:256; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A4-otherdecl grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:256; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-case-before grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:257; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-case-before grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:257; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-case-after grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:258; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-case-after grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:258; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-before grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:259; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-before grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:259; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-after grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:260; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-after grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:260; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-other-record-before grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:261; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-other-record-before grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:261; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-other-record-after grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:262; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A5-proj-other-record-after grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:262; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-other grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:263; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-other grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:263; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-own grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:264; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-own grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:264; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-client grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:265; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-client grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:265; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-include grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:266; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-include grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:266; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-include-fix grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:267; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recarg-include-fix grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:267; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recprim grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:268; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-recprim grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:268; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-proj-name grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:269; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-proj-name grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:269; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-proj-label grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:270; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-proj-label grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:270; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-register-own grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:271; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-register-own grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:271; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-register-other grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:272; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-register-other grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:272; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-symbol grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:273; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-symbol grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:273; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-head grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:274; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-head grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:274; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-rhs grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:275; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-rules-rhs grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:275; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-nf-lc grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:276; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-nf-lc grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:276; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-user-lc grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:277; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-user-lc grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:277; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-arity-ctxt grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:278; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-arity-ctxt grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:278; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-user-arity grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:279; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-user-arity grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:279; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-params grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:280; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-params grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:280; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-record-tys grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:281; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-record-tys grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:281; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-boom grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:282; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A6-block-boom grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:282; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-const grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:283; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-const grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:283; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:284; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:284; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-construct grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:285; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-construct grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:285; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-case grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:286; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-case grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:286; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-transparent grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:287; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-transparent grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:287; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-alias-canonical grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:288; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-alias-canonical grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:288; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-norecord grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:289; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-norecord grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:289; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-npars grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:290; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-npars grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:290; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-last grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:291; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-last grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:291; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-n grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:292; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-n grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:292; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-n1 grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:293; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-n1 grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:293; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-neg grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:294; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-ind-neg grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:294; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-k grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:295; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-k grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:295; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-k1 grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:296; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-k1 grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:296; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-0 grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:297; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-cons-0 grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:297; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-m1 grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:298; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-m1 grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "accepted",
+        "rule": "G1",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:298; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-m grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:299; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-m grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:299; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-neg grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:300; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-neg grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:300; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-array grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:301; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-array grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:301; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-array-record grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:302; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-array-record grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:302; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-relabel grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:303; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-proj-relabel grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:303; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-hash-user grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:304; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-hash-user grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:304; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-hash-can grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:305; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A7-hash-can grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:305; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A8-compare grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:306; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A8-compare grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:306; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-gate grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:307; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-gate grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:307; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-gate default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:307; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-gate default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:307; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-chain grader j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:308; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-chain grader j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:308; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-chain default j1",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G3",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:308; check:905-955"
+    },
+    {
+      "script": "rocqchk_name_parts",
+      "id": "A9-chain default j2",
+      "kind": "checker target assertion",
+      "expected": {
+        "reading": "refused",
+        "rule": "G4",
+        "result": "ok",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_name_parts.sh:308; check:905-955"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/ctl",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [],
+      "expected": {
+        "outcome": "accept",
+        "diagnostic_regex": null,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:174; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/native",
+      "kind": "checker target assertion",
+      "fixture": "Lib",
+      "forger_arguments_after_I": [],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:175; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/stay",
+      "kind": "checker target assertion",
+      "fixture": "Stay",
+      "forger_arguments_after_I": [],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:176; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/body",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "swap",
+        "N",
+        "f"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:177; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/type",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "type",
+        "N",
+        "f",
+        "M",
+        "h"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:178; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/gone",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "rename",
+        "M",
+        "f",
+        "f0"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:179; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/guard",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "noguard",
+        "N",
+        "f"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:180; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/relev",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "irrelevant",
+        "N",
+        "f"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "const_relevance",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:181; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/univs",
+      "kind": "checker target assertion",
+      "fixture": "Univ",
+      "forger_arguments_after_I": [
+        "univs",
+        "N",
+        "f",
+        "M",
+        "p"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:182; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/univs2",
+      "kind": "checker target assertion",
+      "fixture": "Univ",
+      "forger_arguments_after_I": [
+        "univs",
+        "N",
+        "fp",
+        "M",
+        "p"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:183; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/opaque",
+      "kind": "checker target assertion",
+      "fixture": "Opq",
+      "forger_arguments_after_I": [
+        "body",
+        "N",
+        "p1",
+        "M",
+        "p2"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "ActualType",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:184; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/opqcopy",
+      "kind": "checker target assertion",
+      "fixture": "OpqC",
+      "forger_arguments_after_I": [
+        "body",
+        "N",
+        "l",
+        "M",
+        "l"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:185; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/annot",
+      "kind": "checker target assertion",
+      "fixture": "Ctl",
+      "forger_arguments_after_I": [
+        "annot",
+        "N",
+        "f"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "BadBinderRelevance",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:186; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/kerpair",
+      "kind": "checker target assertion",
+      "fixture": "KP",
+      "forger_arguments_after_I": [
+        "kerpair",
+        "N",
+        "f",
+        "N",
+        "useg"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "IllFormedConstant",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:187; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/bound",
+      "kind": "checker target assertion",
+      "fixture": "Bound",
+      "forger_arguments_after_I": [],
+      "expected": {
+        "outcome": "accept",
+        "diagnostic_regex": null,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:188; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "target/boundbody",
+      "kind": "checker target assertion",
+      "fixture": "Bound",
+      "forger_arguments_after_I": [
+        "swap",
+        "F",
+        "f"
+      ],
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "CaseOnPrivateInd",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:189; check:150-170"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Ctl",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Lib",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Stay",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Univ",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Opq",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/OpqC",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/KP",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_private_include",
+      "id": "honest/Bound",
+      "kind": "honest checker setup/control",
+      "expected": {
+        "exit": 0,
+        "fixture_compiles": true,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_private_include.sh:140-147"
+    },
+    {
+      "script": "rocqchk_alias_label",
+      "id": "honest/grader",
+      "kind": "checker target assertion",
+      "expected": {
+        "outcome": "accept",
+        "diagnostic_regex": null,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_alias_label.sh:14,29-45; misc/rocqchk_forge_common.bash:31-90"
+    },
+    {
+      "script": "rocqchk_alias_label",
+      "id": "honest/default",
+      "kind": "checker target assertion",
+      "expected": {
+        "outcome": "accept",
+        "diagnostic_regex": null,
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_alias_label.sh:14,29-45; misc/rocqchk_forge_common.bash:31-90"
+    },
+    {
+      "script": "rocqchk_alias_label",
+      "id": "forged/grader",
+      "kind": "checker target assertion",
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "Module typing error",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_alias_label.sh:14,29-45; misc/rocqchk_forge_common.bash:31-90"
+    },
+    {
+      "script": "rocqchk_alias_label",
+      "id": "forged/default",
+      "kind": "checker target assertion",
+      "expected": {
+        "outcome": "refuse",
+        "diagnostic_regex": "Module typing error",
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_alias_label.sh:14,29-45; misc/rocqchk_forge_common.bash:31-90"
+    },
+    {
+      "script": "rocqchk_name_library",
+      "id": "c-admit-vmoff",
+      "kind": "checker target assertion",
+      "expected": {
+        "result": "PASS-REFUSED",
+        "exit": "nonzero",
+        "forged_raw_ib_line": false,
+        "occurrences": 1,
+        "message": "contains compiled library \"BadNames.zqx\\nib\" and not library BadNames.zqxlib."
+      },
+      "source": "test-suite/misc/rocqchk_name_library.sh:13-17; misc/rocqchk_names/lib.sh:84-120"
+    },
+    {
+      "script": "rocqchk_name_library",
+      "id": "c-admit-vmon",
+      "kind": "checker target assertion",
+      "expected": {
+        "result": "PASS-REFUSED",
+        "exit": "nonzero",
+        "forged_raw_ib_line": false,
+        "occurrences": 1,
+        "message": "contains compiled library \"BadNames.zqx\\nib\" and not library BadNames.zqxlib."
+      },
+      "source": "test-suite/misc/rocqchk_name_library.sh:13-17; misc/rocqchk_names/lib.sh:84-120"
+    },
+    {
+      "script": "rocqchk_admitted_summary",
+      "id": "admitted",
+      "kind": "checker target assertion",
+      "expected": {
+        "exit": 0,
+        "assertions": {
+          "unsafe_fixpoints": "<none>",
+          "admitted_libraries": [
+            "Lib"
+          ]
+        },
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_admitted_summary.sh:27-30"
+    },
+    {
+      "script": "rocqchk_admitted_summary",
+      "id": "checked",
+      "kind": "checker target assertion",
+      "expected": {
+        "exit": 0,
+        "assertions": {
+          "unsafe_fixpoints": [
+            "Lib.Seal.loop"
+          ],
+          "admitted_libraries_section": false
+        },
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_admitted_summary.sh:32-37"
+    },
+    {
+      "script": "rocqchk_admitted_summary",
+      "id": "indices",
+      "kind": "checker target assertion",
+      "expected": {
+        "exit": 0,
+        "assertions": {
+          "indices_not_mattering": [
+            "Corelib.Init.Logic.eq"
+          ]
+        },
+        "occurrences": 1
+      },
+      "source": "test-suite/misc/rocqchk_admitted_summary.sh:42-44"
+    }
+  ],
+  "bug_regressions": [
+    {
+      "name": "bug_22383",
+      "compile_log": "bugs/bug_22383.v.log",
+      "checker_log": "bugs/bug_22383.chk.log",
+      "expected": "coqc succeeds including its Fail assertions; subsequent rocqchk succeeds"
+    },
+    {
+      "name": "bug_22947",
+      "compile_log": "bugs/bug_22947.v.log",
+      "checker_log": "bugs/bug_22947.chk.log",
+      "expected": "coqc succeeds including its Fail assertions; subsequent rocqchk succeeds"
+    },
+    {
+      "name": "bug_22947_quality",
+      "compile_log": "bugs/bug_22947_quality.v.log",
+      "checker_log": "bugs/bug_22947_quality.chk.log",
+      "expected": "coqc succeeds including its Fail assertions; subsequent rocqchk succeeds"
+    }
+  ]
+}

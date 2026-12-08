@@ -24,7 +24,7 @@
 # kills the command. It times a group that this shell runs, around the
 # subshell that sets the limits: timed directly, that subshell printed no
 # times when the limit killed the command.
-TIMEFORMAT='%3U %3S'
+TIMEFORMAT='%6U %6S'
 
 # timed_under <limit> <program> <log> <times> [<ulimit argument>...] --
 # <argument>...: runs <program> <argument>... with its output in <log>,

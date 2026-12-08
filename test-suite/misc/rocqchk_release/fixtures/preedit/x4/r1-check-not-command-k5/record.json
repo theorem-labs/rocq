@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-check-not-command-k5.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 288,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k5/argv.json",
+      "sha256": "26659f397beaf5249b102990de7b99b90f9794018138d6812cf5f0b0113561a2"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k5/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k5/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1388,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-check-not-command-k5/stdout.txt",
+      "sha256": "4e626e19f7076f89c9572173710a976817b5e87208d0630413c83c9fd974ebf7"
+    }
+  },
+  "finished": "2026-12-08T11:54:49.817626+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-check-not-command-k5.md": "0076a6bffb44fee3e6bcd5c34096ef0682bdb641195b4ee7c729197044dc9ddb"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-check-not-command-k5.md": "0076a6bffb44fee3e6bcd5c34096ef0682bdb641195b4ee7c729197044dc9ddb"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:49.630082+00:00"
+}

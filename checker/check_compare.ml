@@ -2888,7 +2888,9 @@ let load_challenge t senv0 ~answer_deps =
             | Prechecked | Own -> None)
           answer_deps
       in
+      CheckLibrary.trace_checker_scan "challenge load begin";
       let needed, all = CheckLibrary.intern_challenge t.files shared in
+      CheckLibrary.trace_checker_scan "challenge load end";
       let files = CheckLibrary.challenge_files all in
       check_challenge_dir t files;
       ignore (check_provenance t ~side:"challenge" files);

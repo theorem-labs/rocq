@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/grade-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 277,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-absent/argv.json",
+      "sha256": "74a5a5930a4bf84a5f080ee958e5e9f1ecfbbc4cd34226be02c4ddd2f271a8d5"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1029,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/grade-absent/stdout.txt",
+      "sha256": "b3c05e66b075222689f862294b0f29f20085d2d71d67afce35a5c74c863db227"
+    }
+  },
+  "finished": "2026-12-08T11:54:54.322381+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/grade-absent.md": "e9f2fbb2e86c0cc82499ede4e190882adf7341f20dd8bf6de35f14bdd8eb350c"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/grade-absent.md": "e9f2fbb2e86c0cc82499ede4e190882adf7341f20dd8bf6de35f14bdd8eb350c"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:54.149621+00:00"
+}

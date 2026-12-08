@@ -1,0 +1,540 @@
+==========> TESTING misc/compare.sh <==========
+compare suite revision: a21277fb70e55ae59fa6df524377bce8befcedb1
+The Rocq Proof Checker, version 9.2+rc2
+ok sha256
+ok admitted-data-spec
+ok admitted-defined
+  ok admitted-field/bad-field-defined
+ok admitted-field
+  ok admitted-named-poly/bad-defined
+ok admitted-named-poly
+  ok admitted-named-theorem/bad-defined
+ok admitted-named-theorem
+  ok admitted-named/bad-defined
+ok admitted-named
+ok alias-exported-target
+  ok answer-universe-constraints/bad-admitted
+  ok answer-universe-constraints/bad-changed-statement
+  ok answer-universe-constraints/bad-drops-challenge-constraint
+  ok answer-universe-constraints/refuse-object-on-answer-universe-constraints
+  ok answer-universe-constraints/fail-config
+ok answer-universe-constraints
+  ok axioms/bad-admitted
+  ok axioms/bad-guard
+  ok axioms/bad-own-axiom
+  ok axioms/bad-rewrite-rule
+  ok axioms/bad-sealed-axiom
+  ok axioms/bad-uip
+  ok axioms/fail-config
+ok axioms
+  ok challenge-rewrite-rule/bad-own-symbol
+  ok challenge-rewrite-rule/fail-config
+ok challenge-rewrite-rule
+  ok challenge-symbol/bad-rule-on-challenge-symbol
+ok challenge-symbol
+  ok cut/bad-other-axiom
+ok cut
+  ok declared-functors/bad-alias-copy-declared-functor
+  ok declared-functors/bad-alias-copy-sealed-functor
+  ok declared-functors/bad-declared-implemented-application
+  ok declared-functors/bad-declared-type-functor
+ok declared-functors
+  ok declared-types/bad-declared-type-implements
+  ok declared-types/bad-declared-type-other-body
+ok declared-types
+  ok definitions/bad-body
+  ok definitions/bad-constructor
+  ok definitions/bad-deleted
+  ok definitions/bad-mono
+  ok definitions/bad-opaque
+  ok definitions/bad-proof-transparent
+ok definitions
+  ok elim-added-flag/bad-adds-elimination
+ok elim-added-flag
+  ok elim-added/bad-adds-elimination
+ok elim-added
+  ok elim-dropped/bad-drops-elimination
+ok elim-dropped
+ok elim-own-sort
+  ok elim-prechecked/bad-adds-elimination
+ok elim-prechecked
+  ok elim-shared/bad-adds-elimination
+ok elim-shared
+  ok elim-through-own/bad-path-through-own-sort
+ok elim-through-own
+  ok elim-to-own/bad-to-own-sort
+ok elim-to-own
+  ok equivalence/bad-field-type
+ok equivalence
+  ok flags-kind-only/refuse-exact-assumed-positive
+  ok flags-kind-only/refuse-exact-type-in-type
+  ok flags-kind-only/refuse-exact-unsafe-fixpoint
+  ok flags-kind-only/refuse-kind-only-assumed-positive
+  ok flags-kind-only/refuse-kind-only-type-in-type
+  ok flags-kind-only/refuse-kind-only-unchecked-eliminations
+  ok flags-kind-only/refuse-kind-only-unsafe-fixpoint
+  ok flags-kind-only/fail-config
+ok flags-kind-only
+  ok flags-uip/bad-own-seq
+  ok flags-uip/bad-own-seq/uip
+  ok flags-uip/bad-task-seq
+  ok flags-uip/bad-task-seq/uip
+ok flags-uip
+  ok forged-flag/bad-forged-flag
+  ok forged-flag/bad-own-object
+  ok forged-flag/refuse-exact-assumed-positive-task
+  ok forged-flag/fail-config
+ok forged-flag
+  ok forged-module-path/bad-forged-module
+  ok forged-module-path/bad-forged-nested
+ok forged-module-path
+  ok forged-names/bad-changed
+ok forged-names
+  ok forged-theorem/bad-forged-theorem
+ok forged-theorem
+  ok functor-args/bad-param-dropped
+  ok functor-args/bad-param-dropped-label
+  ok functor-args/bad-param-head-sealed
+  ok functor-args/bad-param-hidden-sub
+  ok functor-args/bad-param-opaque
+  ok functor-args/bad-param-positivity
+  ok functor-args/bad-param-positivity-sibling
+  ok functor-args/bad-param-signature
+  ok functor-args/bad-param-signature-alias
+  ok functor-args/bad-param-signature-include
+  ok functor-args/bad-param-signature-included
+  ok functor-args/bad-param-signature-outer
+  ok functor-args/bad-param-signature-resealed
+  ok functor-args/bad-param-signature-resealed-include
+  ok functor-args/bad-param-signature-struct
+  ok functor-args/bad-param-signature-sub
+  ok functor-args/bad-param-undef
+  ok functor-args/bad-param-unguarded
+  ok functor-args/bad-param-unguarded-helper
+  ok functor-args/bad-param-unguarded-sibling
+  ok functor-args/bad-same-order
+  ok functor-args/bad-sealed-fst-join
+  ok functor-args/bad-sealed-head
+  ok functor-args/bad-za-and-zb-axioms
+  ok functor-args/bad-za-axiom
+  ok functor-args/bad-za-axiom-padded
+  ok functor-args/bad-za-axiom-padded-unsealed
+ok functor-args
+  ok functor-body-submodule/bad-inner-axiom
+  ok functor-body-submodule/bad-inner-unused
+  ok functor-body-submodule/bad-nested-axiom
+ok functor-body-submodule
+ok functor-clash
+  ok functor-heads/bad-application-alias-copy-functor
+  ok functor-heads/bad-application-parameter-functor
+  ok functor-heads/bad-sealed-type-functor-defines
+ok functor-heads
+  ok functor-library-heads/bad-application-library-exported-functor
+ok functor-library-heads
+  ok functor-param-deep/bad-param-functor-extra
+  ok functor-param-deep/bad-param-modtype-extra
+  ok functor-param-deep/bad-param-prop-defined
+ok functor-param-deep
+  ok functor-param-types/bad-declared-functor-param-extra
+  ok functor-param-types/bad-modtype-param-extra
+  ok functor-param-types/bad-modtype-param-second-extra
+  ok functor-param-types/bad-param-empty-extra
+  ok functor-param-types/bad-param-extra
+  ok functor-param-types/bad-param-extra-nested
+  ok functor-param-types/bad-param-missing
+ok functor-param-types
+ok functor-param
+  ok functor-swapped/bad-swapped
+ok functor-swapped
+ok honest-routes
+  ok honest/bad-changed-definition
+ok honest
+  ok image-orders/bad-drops-challenge
+  ok image-orders/bad-five
+  ok image-orders/bad-four
+  ok image-orders/bad-own-and-image
+  ok image-orders/bad-six
+ok image-orders
+ok image-universes-glued
+  ok image-universes-le/bad-forged
+ok image-universes-le
+ok image-universes-prechecked
+ok image-universes-proof
+  ok image-universes-tolerated/bad-drops-challenge
+  ok image-universes-tolerated/fail-config
+ok image-universes-tolerated
+  ok image-universes/bad-eq
+  ok image-universes/bad-forged
+  ok image-universes/bad-forged/answer-universe-constraints
+  ok image-universes/bad-le
+  ok image-universes/bad-routed
+ok image-universes
+ok impl-applications
+  ok impl-forms/bad-alias-field
+  ok impl-forms/bad-alias-missing
+  ok impl-forms/bad-application-exported-functor
+  ok impl-forms/bad-application-modtype-functor
+  ok impl-forms/bad-application-modtype-functor-sealed
+  ok impl-forms/bad-application-sealed-functor
+  ok impl-forms/bad-declared-to-application
+  ok impl-forms/bad-include-other
+  ok impl-forms/bad-unsealed-application-sealed-functor
+ok impl-forms
+  ok levels/bad-level-twice
+ok levels
+  ok library-application/bad-alias-lib-o21
+ok library-application
+ok library-arity
+  ok modtype-arity/bad-modtype-fewer-params
+  ok modtype-arity/bad-modtype-more-params
+ok modtype-arity
+  ok module-type-inductive/bad-mind-field-in-module-type
+ok module-type-inductive
+  ok opaque-body/bad-axiom
+  ok opaque-body/bad-retyped
+  ok opaque-body/bad-transparent
+ok opaque-body
+  ok opaque-field/bad-transparent
+ok opaque-field
+  ok open-definition/bad-defines-P
+ok open-definition
+  ok own-image/bad-forged
+  ok own-image/bad-forged/answer-universe-constraints
+ok own-image
+  ok own-universes/bad-drops-constraint
+  ok own-universes/bad-equates-own
+  ok own-universes/bad-equates-own-via-image
+ok own-universes
+ok planted-alias-include
+  ok prechecked-closure/refuse-unlisted-dependency
+ok prechecked-closure
+  ok prechecked-orders/bad-half-path
+  ok prechecked-orders/bad-submission
+ok prechecked-orders
+ok prechecked-own
+  ok prechecked-renamed/bad-renamed
+ok prechecked-renamed
+  ok prechecked/refuse-bad-flag
+  ok prechecked/refuse-challenge-sha
+  ok prechecked/refuse-duplicate-key
+  ok prechecked/refuse-no-theorems
+  ok prechecked/refuse-nonstring-name
+  ok prechecked/refuse-prechecked-sha
+  ok prechecked/refuse-repeated-theorem
+  ok prechecked/refuse-trailing-bytes
+  ok prechecked/refuse-unknown-key
+  ok prechecked/refuse-unknown-theorem
+  ok prechecked/refuse-invalid-utf8
+ok prechecked
+  ok prim-answer/bad-registers
+ok prim-answer
+ok prim-both
+  ok prim-challenge/bad-parameter
+ok prim-challenge
+  ok prim-hidden-registered/bad-unregisters
+ok prim-hidden-registered
+  ok prim-hidden/bad-registers
+ok prim-hidden
+  ok prim-sealed/bad-registers
+ok prim-sealed
+  ok rewrite-rules-library/bad-rule-in-library
+  ok rewrite-rules-library/bad-rule-in-sealed-module
+  ok rewrite-rules-library/bad-rule-on-library-symbol
+ok rewrite-rules-library
+  ok rewrite-rules-symbol/bad-symbol-axiom
+ok rewrite-rules-symbol
+ok sealed-algebraic-deep-alias-structures
+ok sealed-algebraic-deep-alias
+ok sealed-algebraic-keep-expression
+  ok sealed-algebraic-p1-answer-expression/bad-transparent-named
+ok sealed-algebraic-p1-answer-expression
+ok sealed-algebraic-r1-app-unnamed
+  ok sealed-algebraic-r1-app/bad-transparent-named
+ok sealed-algebraic-r1-app
+ok sealed-algebraic-r10-in-functor-unnamed
+  ok sealed-algebraic-r10-in-functor/bad-transparent-named
+ok sealed-algebraic-r10-in-functor
+ok sealed-algebraic-r11-sealed-functor-unnamed
+  ok sealed-algebraic-r11-sealed-functor/bad-transparent-named
+ok sealed-algebraic-r11-sealed-functor
+ok sealed-algebraic-r12-in-modtype-unnamed
+  ok sealed-algebraic-r12-in-modtype/bad-transparent-named
+ok sealed-algebraic-r12-in-modtype
+ok sealed-algebraic-r13-nested-app-unnamed
+  ok sealed-algebraic-r13-nested-app/bad-transparent-named
+ok sealed-algebraic-r13-nested-app
+ok sealed-algebraic-r14-seal-head-unnamed
+  ok sealed-algebraic-r14-seal-head/bad-transparent-named
+ok sealed-algebraic-r14-seal-head
+ok sealed-algebraic-r15-unreadable-head-unnamed
+  ok sealed-algebraic-r15-unreadable-head/bad-transparent-named
+ok sealed-algebraic-r15-unreadable-head
+ok sealed-algebraic-r16-unreadable-argument-unnamed
+  ok sealed-algebraic-r16-unreadable-argument/bad-transparent-named
+ok sealed-algebraic-r16-unreadable-argument
+  ok sealed-algebraic-r17-inductive/bad-transparent-named
+ok sealed-algebraic-r17-inductive
+  ok sealed-algebraic-r18-modtype/bad-transparent-named
+ok sealed-algebraic-r18-modtype
+ok sealed-algebraic-r19-hidden-struct-in-type
+ok sealed-algebraic-r2-app2-unnamed
+  ok sealed-algebraic-r2-app2/bad-transparent-named
+ok sealed-algebraic-r2-app2
+ok sealed-algebraic-r3-alias-unnamed
+  ok sealed-algebraic-r3-alias/bad-transparent-named
+ok sealed-algebraic-r3-alias
+ok sealed-algebraic-r4-chain-unnamed
+  ok sealed-algebraic-r4-chain/bad-transparent-named
+ok sealed-algebraic-r4-chain
+ok sealed-algebraic-r5-nested-unnamed
+  ok sealed-algebraic-r5-nested/bad-transparent-named
+ok sealed-algebraic-r5-nested
+ok sealed-algebraic-r6-sealed-sub-unnamed
+  ok sealed-algebraic-r6-sealed-sub/bad-transparent-named
+ok sealed-algebraic-r6-sealed-sub
+ok sealed-algebraic-r7-with-unnamed
+  ok sealed-algebraic-r7-with/bad-transparent-named
+ok sealed-algebraic-r7-with
+ok sealed-algebraic-r8-include-unnamed
+  ok sealed-algebraic-r8-include/bad-transparent-named
+ok sealed-algebraic-r8-include
+ok sealed-algebraic-r9-argument-unnamed
+  ok sealed-algebraic-r9-argument/bad-transparent-named
+ok sealed-algebraic-r9-argument
+ok sealed-algebraic-siblings
+  ok sealed-closure/bad-alg-functor-impl-check
+  ok sealed-closure/bad-alg-functor-impl-check-false
+  ok sealed-closure/bad-alias
+  ok sealed-closure/bad-alias-chain
+  ok sealed-closure/bad-alias-inductive
+  ok sealed-closure/bad-applied-arg-include
+  ok sealed-closure/bad-applied-include
+  ok sealed-closure/bad-applied-include-typed
+  ok sealed-closure/bad-applied-nested-include
+  ok sealed-closure/bad-cache-impl-first
+  ok sealed-closure/bad-cache-public-first
+  ok sealed-closure/bad-chain
+  ok sealed-closure/bad-challenge-hidden
+  ok sealed-closure/bad-declared
+  ok sealed-closure/bad-deep-implementation
+  ok sealed-closure/bad-functor-alias
+  ok sealed-closure/bad-functor-declared-alias-unused
+  ok sealed-closure/bad-functor-declared-alias-unused-public
+  ok sealed-closure/bad-functor-declared-body-axiom
+  ok sealed-closure/bad-functor-declared-interface
+  ok sealed-closure/bad-functor-declared-sealed-wrapper
+  ok sealed-closure/bad-functor-declared-unused
+  ok sealed-closure/bad-functor-declared-unused-public
+  ok sealed-closure/bad-functor-include-app
+  ok sealed-closure/bad-functor-include-sealed
+  ok sealed-closure/bad-functor-outside
+  ok sealed-closure/bad-functor-outside-alias
+  ok sealed-closure/bad-functor-outside-field
+  ok sealed-closure/bad-functor-over
+  ok sealed-closure/bad-functor-sealed
+  ok sealed-closure/bad-hides-include-of-app
+  ok sealed-closure/bad-impl-body-primitive
+  ok sealed-closure/bad-impl-copy-def
+  ok sealed-closure/bad-impl-include-of-app
+  ok sealed-closure/bad-impl-include-of-app-false
+  ok sealed-closure/bad-impl-include-sealed
+  ok sealed-closure/bad-impl-inductive-arity
+  ok sealed-closure/bad-impl-inductive-primitive
+  ok sealed-closure/bad-include
+  ok sealed-closure/bad-include-seen-collision
+  ok sealed-closure/bad-inductive-flag
+  ok sealed-closure/bad-inner-first
+  ok sealed-closure/bad-library-alias
+  ok sealed-closure/bad-library-application
+  ok sealed-closure/bad-library-axiom
+  ok sealed-closure/bad-library-head-chain
+  ok sealed-closure/bad-library-head-param
+  ok sealed-closure/bad-library-higher-order
+  ok sealed-closure/bad-library-prefix
+  ok sealed-closure/bad-library-reexport
+  ok sealed-closure/bad-library-return
+  ok sealed-closure/bad-member-alias
+  ok sealed-closure/bad-member-include
+  ok sealed-closure/bad-nested
+  ok sealed-closure/bad-nested-application
+  ok sealed-closure/bad-nested-sealed
+  ok sealed-closure/bad-param-primitive
+  ok sealed-closure/bad-param-primitive-sibling
+  ok sealed-closure/bad-primitive
+  ok sealed-closure/bad-reexport-include
+  ok sealed-closure/bad-sealed-inductive-arity
+  ok sealed-closure/bad-sealed-over
+  ok sealed-closure/bad-signature-alias
+  ok sealed-closure/bad-signature-check
+  ok sealed-closure/bad-step-alias
+  ok sealed-closure/bad-step-alias-sealed
+  ok sealed-closure/bad-step-alias-unsealed
+  ok sealed-closure/bad-step-env-type
+  ok sealed-closure/bad-step-functor-type
+  ok sealed-closure/bad-step-functor-type-false
+  ok sealed-closure/bad-step-include
+  ok sealed-closure/bad-step-inductive
+  ok sealed-closure/bad-step-param-type
+  ok sealed-closure/bad-step-param-type-false
+  ok sealed-closure/bad-step-parent-reading
+  ok sealed-closure/bad-step-parent-reading-false
+  ok sealed-closure/bad-step-path-type
+  ok sealed-closure/bad-step-sealed-functor
+  ok sealed-closure/bad-step-sub
+  ok sealed-closure/bad-top-inductive-arity
+  ok sealed-closure/bad-type-body-sub
+  ok sealed-closure/bad-type-declared-sub
+  ok sealed-closure/bad-type-flag
+  ok sealed-closure/bad-type-flag-impl
+  ok sealed-closure/bad-type-inductive-arity
+  ok sealed-closure/bad-type-inductive-flag
+  ok sealed-closure/bad-type-inductive-sub
+  ok sealed-closure/bad-type-primitive
+  ok sealed-closure/bad-type-primitive-param
+  ok sealed-closure/bad-type-primitive-sub
+  ok sealed-closure/bad-uip
+  ok sealed-closure/bad-uip/uip
+  ok sealed-closure/bad-unguarded
+  ok sealed-closure/bad-unread-application
+  ok sealed-closure/bad-unread-cached-head
+  ok sealed-closure/bad-unread-head-alias
+  ok sealed-closure/bad-unread-order
+  ok sealed-closure/bad-unread-parent-memo
+  ok sealed-closure/bad-unused
+  ok sealed-closure/bad-with-definition
+ok sealed-closure
+  ok sealed-given/bad-forged-module
+  ok sealed-given/bad-forged-sealed
+  ok sealed-given/bad-hidden-in-changed-file
+  ok sealed-given/bad-sealed-retyped
+ok sealed-given
+ok sealed-impl-modtypes
+  ok sealed-impl-params/bad-param-swap
+  ok sealed-impl-params/bad-param-swap-second
+ok sealed-impl-params
+  ok sealed-impl-signature/bad-signature-defined
+ok sealed-impl-signature
+  ok sealed-impl/bad-algebraic-other
+  ok sealed-impl/bad-algebraic-to-struct
+  ok sealed-impl/bad-answer-seals
+  ok sealed-impl/bad-answer-unseals
+  ok sealed-impl/bad-declared-functor
+  ok sealed-impl/bad-declared-signature-functor
+  ok sealed-impl/bad-declares-implemented
+  ok sealed-impl/bad-def-opaque
+  ok sealed-impl/bad-field-kind
+  ok sealed-impl/bad-field-polymorphic
+  ok sealed-impl/bad-field-type
+  ok sealed-impl/bad-functor-arity
+  ok sealed-impl/bad-functor-body
+  ok sealed-impl/bad-functor-param-type
+  ok sealed-impl/bad-functor-signature
+  ok sealed-impl/bad-hidden-declared-module
+  ok sealed-impl/bad-hidden-level-constraint
+  ok sealed-impl/bad-hidden-level-constraint/answer-universe-constraints
+  ok sealed-impl/bad-hidden-modtype
+  ok sealed-impl/bad-hidden-modtype-defined
+  ok sealed-impl/bad-hidden-signature
+  ok sealed-impl/bad-implements-declared
+  ok sealed-impl/bad-inductive-constructor
+  ok sealed-impl/bad-missing-field
+  ok sealed-impl/bad-missing-library
+  ok sealed-impl/bad-missing-module
+  ok sealed-impl/bad-module-is-functor
+  ok sealed-impl/bad-nested-sealed
+  ok sealed-impl/bad-nested-unsealed
+  ok sealed-impl/bad-opaque-transparent
+  ok sealed-impl/bad-open-data-defined
+  ok sealed-impl/bad-open-to-symbol
+  ok sealed-impl/bad-p3c
+  ok sealed-impl/bad-primitive-other
+  ok sealed-impl/bad-rules-other
+  ok sealed-impl/bad-struct-to-algebraic
+  ok sealed-impl/bad-symbol-not-symbol
+  ok sealed-impl/bad-theorem-name
+  ok sealed-impl/bad-type-both
+  ok sealed-impl/bad-visible-signature-functor
+ok sealed-impl
+  ok sealed-unread-inductive/bad-unread-inductive
+ok sealed-unread-inductive
+  ok shared-sealed-given/bad-cwd-library
+  ok shared-sealed-given/bad-shadow-root
+ok shared-sealed-given
+  ok shared-universes/bad-image-constraint
+  ok shared-universes/bad-image-constraint/answer-universe-constraints
+  ok shared-universes/bad-shadow-root
+  ok shared-universes/bad-vendor-root
+ok shared-universes
+  ok statement/bad-constraint
+  ok statement/bad-hypothesis
+  ok statement/bad-missing
+  ok statement/bad-other-statement
+  ok statement/bad-section-variable
+  ok statement/bad-shared-constraint
+ok statement
+  ok template-changed/bad-parameter-not-template
+ok template-changed
+ok template-renumbered
+ok undecided-chain
+ok undecided-swapped
+  ok undecided/bad-already-image
+  ok undecided/bad-already-mapped
+  ok undecided/bad-stuck
+  ok undecided/bad-type-missing
+ok undecided
+ok unseal-declared-submodule-alias
+  ok unseal-declared-submodule/bad-unseal-declared-submodule-body
+ok unseal-declared-submodule
+ok vos
+ok digest
+ok sibling
+  ok norec/norec
+  ok norec/positional
+ok norec
+  ok pre-dep-forged/forged
+  ok pre-dep-forged/prechecked
+  ok pre-dep-forged/pinned
+ok pre-dep-forged
+ok pre-dep-norec
+  ok challenge-missing-dep/missing
+  ok challenge-missing-dep/prechecked
+ok challenge-missing-dep
+  ok challenge-dir-link/linked-dir
+  ok challenge-dir-link/linked-challenge
+ok challenge-dir-link
+  ok unchecked-helper/forged
+  ok unchecked-helper/honest
+  ok unchecked-helper/checked-forged
+ok unchecked-helper
+  ok unchecked-admit-closure/closure
+  ok unchecked-admit-closure/split
+ok unchecked-admit-closure
+ok shared-xdg
+ok shared-nohome
+ok shared-coqpath
+ok shared-user-contrib
+  ok same-file-shared/linked
+  ok same-file-shared/unlinked
+ok same-file-shared
+  ok same-file-prechecked/linked
+  ok same-file-prechecked/unlinked
+ok same-file-prechecked
+  ok prechecked-read-file/read-file
+  ok prechecked-read-file/honest
+ok prechecked-read-file
+  ok prechecked-garbage/garbage
+  ok prechecked-garbage/directory
+  ok prechecked-garbage/honest
+ok prechecked-garbage
+  ok forgeries/os-22378: the challenge does not compile: Error: In environment
+  ok forgeries/os-22383: the challenge does not compile: Error: Incorrect variance for universe Top.Forge.21: expected * but cannot be less restrictive than =.
+  ok forgeries/os-22391: the challenge does not compile: Error: The term "fun t : token => eq_refl" has type
+  ok forgeries/os-22675: the challenge does not compile: Error: Incorrect variance for universe Top.Forge.37: expected * but cannot be less restrictive than =.
+  ok forgeries/os-vm357: the challenge does not compile: Error: The term "eq_refl : (fun n : nat => r n) = (fun n : nat => r n)" has type
+  ok forgeries/os-parray630: the challenge does not compile: Error: Array literal of length 4194304 exceeds the maximum array length 4194303.
+ok forgeries
+compare.sh: 532 ok, 0 skipped, 532 held
+0m0.000000s 0m0.000000s
+3m27.420000s 1m33.380000s
+==========> SUCCESS <==========
+    misc/compare.sh ... Ok
