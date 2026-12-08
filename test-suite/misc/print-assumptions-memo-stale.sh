@@ -9,10 +9,11 @@
 # - Shadow:  the same short names in two modules, queried through Import,
 #            which moves a short name to another object without adding
 #            anything to the environment;
-# - Close:   queries across a module close (a sealed module answers with the
-#            axioms of its body while it is open, and with itself once it is
-#            closed) and across a section close (its constants are discharged
-#            under the names they had inside it);
+# - Close:   queries across a module close (once a module sealed by a
+#            signature is closed, a query reaches the axioms of its body
+#            through the module's implementation, from inside another open
+#            module too) and across a section close (its constants are
+#            discharged under the names they had inside it);
 # - Functor: a module type with parameters, a functor over it applied twice to
 #            declared parameters, and queries on constants of both
 #            applications in one session, with a third application of the
