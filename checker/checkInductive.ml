@@ -16,6 +16,8 @@ open Util
 
 [@@@ocaml.warning "+9+27"]
 
+type ind_retroknowledge = (int * CPrimitives.prim_ind_ex) option
+
 exception InductiveMismatch of MutInd.t * string
 
 let check mind field b = if not b then raise (InductiveMismatch (mind,field))
@@ -172,7 +174,38 @@ let check_same_record r1 r2 = match r1, r2 with
     Array.equal Constr.equal tys1 tys2
   | (NotRecord | FakeRecord | PrimRecord _), _ -> false
 
-let check_packet mind ind
+exception RecargLabel of {
+  block : MutInd.t; label_user : KerName.t; label_can : KerName.t; env_can : KerName.t option }
+
+(* The labels of the stored recursive-argument tree [tree] of a packet of
+   [mind], which [add_mind] puts in the environment and the guard reads by
+   canonical part ([Inductive.match_inductive]); [eq_recarg_type] compares
+   user parts only. A label of the block's own inductives must have the
+   canonical part that the block is checked under, [mind]'s; any other, the
+   one that [env] gives its user part. *)
+let check_recarg_labels env mind tree =
+  let against user can env_can = match env_can with
+    | Some k when KerName.equal can k -> ()
+    | Some _ | None ->
+      raise (RecargLabel { block = mind; label_user = user; label_can = can; env_can })
+  in
+  let check_label = function
+    | Norec -> ()
+    | Mrec (RecArgInd (m, _)) ->
+      let env_can =
+        if MutInd.UserOrd.equal m mind then Some (MutInd.canonical mind)
+        else Option.map pi3 (Environ.lookup_mind_key_opt m env)
+      in
+      against (MutInd.user m) (MutInd.canonical m) env_can
+    | Mrec (RecArgPrim c) ->
+      against (Constant.user c) (Constant.canonical c)
+        (Option.map pi3 (Environ.lookup_constant_key_opt c env))
+  in
+  (* Visits each label once, and allocates nothing as it returns each. *)
+  let _ : recarg Rtree.t = Rtree.Smart.map (fun l -> check_label l; l) tree in
+  ()
+
+let check_packet env mind ind
     { mind_typename; mind_arity_ctxt; mind_user_arity; mind_record; mind_sort; mind_consnames; mind_user_lc;
       mind_nrealargs; mind_nrealdecls; mind_squashed; mind_nf_lc;
       mind_consnrealargs; mind_consnrealdecls; mind_recargs; mind_relevance;
@@ -198,6 +231,7 @@ let check_packet mind ind
   check "mind_consnrealdecls" (Array.equal Int.equal ind.mind_consnrealdecls mind_consnrealdecls);
 
   check "mind_recargs" (Rtree.equal eq_recarg ind.mind_recargs mind_recargs);
+  check_recarg_labels env mind ind.mind_recargs;
 
   check "mind_relevant" (Sorts.relevance_equal ind.mind_relevance mind_relevance);
 
@@ -212,6 +246,15 @@ let check_packet mind ind
   check "mind_reloc_tbl" (eq_reloc_tbl ind.mind_reloc_tbl mind_reloc_tbl);
 
   ()
+
+exception RegistrationRefused of { ind : inductive; prim : CPrimitives.prim_ind_ex; reason : Pp.t }
+
+(* [Safe_typing.check_register_ind], whose refusals are user errors, with
+   the registration that it refuses, which the printer names. *)
+let check_register_ind (type a) ind (prm : a CPrimitives.prim_ind) spec =
+  try Safe_typing.check_register_ind ind prm spec
+  with CErrors.UserError reason ->
+    raise (RegistrationRefused { ind; prim = CPrimitives.PIE prm; reason })
 
 let check_inductive env mind mb =
   let entry = to_entry mind mb in
@@ -228,7 +271,7 @@ let check_inductive env mind mb =
   in
   let check = check mind in
 
-  Array.iter2 (check_packet mind) mb.mind_packets mind_packets;
+  Array.iter2 (check_packet env mind) mb.mind_packets mind_packets;
   check "mind_finite" (mb.mind_finite == mind_finite);
   check "mind_hyps" (List.is_empty mind_hyps);
   check "mind_univ_hyps" (UVars.Instance.is_empty mind_univ_hyps);

@@ -23,8 +23,34 @@ val compile_module_bytecode : Environ.env -> Vmlibrary.t -> Names.ModPath.t ->
     body, discarding whatever code the [.vo] file claims, and add it to the given
     table. *)
 
+exception ModuleTypingRefused of {
+  library : Names.DirPath.t;
+  entry : (Names.KerName.t * Names.KerName.t) option;
+  error : Modops.module_typing_error;
+}
 val check_module : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t
 
 exception BadConstant of Names.Constant.t * Pp.t
+(** The refusals that [check_module] raises as [RegistrationError], of a
+    library's stored registrations of an inductive or a constant: an
+    inconsistent primitive inductive registration, a registration of an
+    unknown inductive, a registration of an unknown constant, and a stored
+    registration of a primitive inductive type that no visit of its user
+    part consumed. The other registration refusals go elsewhere: a primitive
+    type's registration as [BadConstant], a second registration of a
+    primitive type or inductive type that differs from the first as
+    [Primred.IncompatibleDeclarations], a registered block's shape as
+    [CheckInductive.RegistrationRefused], and a registration whose packet
+    index is past its block as [Type_errors.NameError (NoPacket _)]. *)
+type registration_error =
+  | InconsistentPrimitiveRegistration of Names.MutInd.t
+  | UnknownIndRegistration of Names.MutInd.t
+  | UnknownConstRegistration of Names.Constant.t
+  | IndRegistration of { declared : Names.MutInd.t; stored : Names.MutInd.t; prim : CPrimitives.prim_ind_ex }
+      (** [stored] is the stored registration's name, [declared] the name
+          that the last visit of its user part declared, and [prim] the
+          primitive inductive type. *)
+
+exception RegistrationError of registration_error
 (** Record assumptions hidden by module signatures without type checking. *)
 val collect_module_opaques : Environ.env -> Names.Cset.t Names.Cmap.t -> Names.ModPath.t -> Mod_declarations.module_body -> Names.Cset.t Names.Cmap.t

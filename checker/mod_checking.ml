@@ -109,6 +109,14 @@ let register_opacified_constant env opac kn cb =
 
 exception BadConstant of Constant.t * Pp.t
 
+type registration_error =
+  | InconsistentPrimitiveRegistration of MutInd.t
+  | UnknownIndRegistration of MutInd.t
+  | UnknownConstRegistration of Constant.t
+  | IndRegistration of { declared : MutInd.t; stored : MutInd.t; prim : CPrimitives.prim_ind_ex }
+
+exception RegistrationError of registration_error
+
 let check_constant_declaration env opac kn cb opacify =
   Flags.if_verbose Feedback.msg_notice (str "  checking cst:" ++ Constant.print kn);
   let env = CheckFlags.set_local_flags cb.const_typing_flags env in
@@ -446,3 +454,8 @@ let check_module env opac mp mb =
     ~args:(fun () -> [("name", `String (ModPath.to_string mp))])
     (fun () -> check_module env opac mp mb Cset.empty)
     ()
+exception ModuleTypingRefused of {
+  library : DirPath.t;
+  entry : (KerName.t * KerName.t) option;
+  error : Modops.module_typing_error;
+}
