@@ -1,0 +1,50 @@
+{
+  "argv": [
+    "/w/out/vo_relevance",
+    "/w/src/_build/install/default/lib/coq/theories/Init/Prelude.vo",
+    "/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo",
+    "/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo",
+    "/w/src/_build/install/default/lib/coq/theories/Init/Nat.vo"
+  ],
+  "cwd": "/w/x1",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 296,
+      "path": "/w/x1/run/argv.json",
+      "sha256": "6992a8dbb9933c4b761dd2377e440b7776dc7558afa7c4090009feebdd55cb5a"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/w/x1/run/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/w/x1/run/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 3909,
+      "path": "/w/x1/run/stdout.txt",
+      "sha256": "359f58c39cd1d4d91632d46b998586977ce142cc39eec2a09cfd09cd007cadb5"
+    }
+  },
+  "finished": "2026-12-08T12:30:47.150070+00:00",
+  "inputs": {
+    "/w/out/vo_relevance": "f8fbd3be19c823790fe07f572988c3459dca54e3cf95f8e2a80026af56f8fb3b",
+    "/w/src/_build/default/theories/Corelib/Init/Datatypes.vo": "82ac103df92874e42601e52c7dddc904910e2935d21087c78ee0ba60e2043afb",
+    "/w/src/_build/default/theories/Corelib/Init/Logic.vo": "1860c956f160dab707c5dedc7f8e3ef3ad114cca0afbd3cd7ce6c8b0a2e08c0c",
+    "/w/src/_build/default/theories/Corelib/Init/Nat.vo": "469001ff3c8739a485d9bf9e8abbe8f08c943a6d696a8a6009bcea73c9f9e747",
+    "/w/src/_build/default/theories/Corelib/Init/Prelude.vo": "1d1401749b042d21d96ad2867afc1b25f6ac511b5695e35e2f16e104ae58828b"
+  },
+  "inputs_after": {
+    "/w/out/vo_relevance": "f8fbd3be19c823790fe07f572988c3459dca54e3cf95f8e2a80026af56f8fb3b",
+    "/w/src/_build/default/theories/Corelib/Init/Datatypes.vo": "82ac103df92874e42601e52c7dddc904910e2935d21087c78ee0ba60e2043afb",
+    "/w/src/_build/default/theories/Corelib/Init/Logic.vo": "1860c956f160dab707c5dedc7f8e3ef3ad114cca0afbd3cd7ce6c8b0a2e08c0c",
+    "/w/src/_build/default/theories/Corelib/Init/Nat.vo": "469001ff3c8739a485d9bf9e8abbe8f08c943a6d696a8a6009bcea73c9f9e747",
+    "/w/src/_build/default/theories/Corelib/Init/Prelude.vo": "1d1401749b042d21d96ad2867afc1b25f6ac511b5695e35e2f16e104ae58828b"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:30:47.028527+00:00"
+}
