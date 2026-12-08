@@ -1,0 +1,53 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/setup-nonzero-k5.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d",
+    "--run",
+    "--repo",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/rocq"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 388,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k5/argv.json",
+      "sha256": "151440b450320d484e08b0ee93090a6629a61662ac2519e826cf52954dda5299"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k5/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k5/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 2682,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/setup-nonzero-k5/stdout.txt",
+      "sha256": "e53ca185048b54582b88abfbb26b39c84209dd9cb31ce8b8ec522edc0011b9d2"
+    }
+  },
+  "finished": "2026-12-08T12:07:57.024394+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/setup-nonzero-k5.md": "f22d8dd5ef81afb7c3fdd2b7c5514db6e1bde3c248c2f8da103e21879abe8f08",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py": "bb5e5375d4b983c6fb986c4f7bb669ac61a8358f0c1d97ad1b18211057dfdb23"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/setup-nonzero-k5.md": "f22d8dd5ef81afb7c3fdd2b7c5514db6e1bde3c248c2f8da103e21879abe8f08",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py": "bb5e5375d4b983c6fb986c4f7bb669ac61a8358f0c1d97ad1b18211057dfdb23"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:07:54.726435+00:00"
+}

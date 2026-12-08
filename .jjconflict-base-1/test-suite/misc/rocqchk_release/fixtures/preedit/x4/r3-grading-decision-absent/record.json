@@ -1,0 +1,58 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k3",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d",
+    "--owner-sessions",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/owner-sessions.txt",
+    "--review-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent-review.txt"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 501,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-absent/argv.json",
+      "sha256": "f87ed22a2763a044cb8dbd802aa0a72cbacb1aa8869060db100f1bd3b031f863"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 4493,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r3-grading-decision-absent/stdout.txt",
+      "sha256": "e98d53a9996c73829a38db616650651f01d06b2ceb5b804156c1bbe72ec27a12"
+    }
+  },
+  "finished": "2026-12-08T11:54:57.001148+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/owner-sessions.txt": "cc494f150a99d7749baba24a82f64f7e588683162cc880845a43ae92bd6ceaeb",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/session-sources.json": "a8e8bb8d7278f988d03698bd72e50340e119f2819f6908ce242f3d23f56505eb",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent-review.txt": "4761918ce22be1bf0fdf61b9472028bf09af00ae1f5229cb2efccdd5476753d3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent.md": "512ec0537d979cdbdf370e58e3ffac3763aabfc7c8622f5d3e5103fae381464f"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/owner-sessions.txt": "cc494f150a99d7749baba24a82f64f7e588683162cc880845a43ae92bd6ceaeb",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/session-sources.json": "a8e8bb8d7278f988d03698bd72e50340e119f2819f6908ce242f3d23f56505eb",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent-review.txt": "4761918ce22be1bf0fdf61b9472028bf09af00ae1f5229cb2efccdd5476753d3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r3-grading-decision-absent.md": "512ec0537d979cdbdf370e58e3ffac3763aabfc7c8622f5d3e5103fae381464f"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:56.808631+00:00"
+}

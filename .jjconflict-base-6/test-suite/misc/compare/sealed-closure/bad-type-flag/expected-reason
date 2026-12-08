@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the relaxed typing flag unsafe-fixpoint on Top\.A\.MGF\.h is not tolerated"
+"name":"Top\.A\.thm2","verdict":"pass"

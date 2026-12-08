@@ -1,0 +1,13 @@
+BOOTSTRAP input sha256=a5aaa3ade5f638c97bb1445df9eaa3177e68ac5377730014b20014d65a828cbd generation=1796702815758940
+[WARNING] Running as root is not recommended
+Traceback (most recent call last):
+  File "/w/capture.py", line 21, in <module>
+    import run as fixed
+  File "/w/source/test-suite/misc/rocqchk_cyclic/run.py", line 40, in <module>
+    import vobytes  # noqa: E402
+    ^^^^^^^^^^^^^^
+  File "/w/source/test-suite/misc/rocqchk_cyclic/vobytes.py", line 22, in <module>
+    import vo_segments  # noqa: E402  (misc/vo_segments.py: parse and write a whole .vo)
+    ^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'vo_segments'
+CAPTURE-JOB-END exit=1

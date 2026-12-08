@@ -1,0 +1,4 @@
+[intern /w/fixtures/trees/m6/X.vo ...
+ failed!]
+
+Fatal Error: User error: Corrupted file "/w/fixtures/trees/m6/X.vo": library T.X, segment summary: its value holds a cycle: the item at byte 81 refers back to object 16, which contains it. Try to rebuild it.

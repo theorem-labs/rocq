@@ -1,0 +1,15 @@
+H1_TARGETS = [
+    ("H1-lazyopaque", ["misc/rocqchk_lazyopaque.log"]),
+    ("H1-compare", ["misc/compare.log"]),
+    # the eight scripts of rocqchk_forge_common.bash, then the two forged -o summary tests (forge.ml shapes)
+    ("H1-forge", ["misc/rocqchk_sigalias.log", "misc/rocqchk_nested_resolver.log", "misc/rocqchk_alias_label.log",
+                  "misc/rocqchk_inline_hint.log", "misc/rocqchk_primitive_type.log",
+                  "misc/rocqchk_alias_rewrite_rule.log", "misc/rocqchk_register_type.log",
+                  "misc/rocqchk_repeated_label.log", "misc/rocqchk_functor_loop_summary.log",
+                  "misc/rocqchk_walk_stop_summary.log"]),
+    ("H1-statement", ["misc/statement_report_unreadable.log", "misc/statement_report_incomplete.log"]),
+    ("H1-parallel", ["misc/rocqchk_parallel.log", "misc/rocqchk_stream.log"]),
+    ("H1-votour", ["misc/votour.log"]),
+    ("H1-loader", ["misc/rocqchk_reorder.log", "misc/rocqchk_releasetable.log", "misc/rocqchk_release.log",
+                   "misc/rocqchk_cook.log", "misc/norec-validation-order.log"]),
+]

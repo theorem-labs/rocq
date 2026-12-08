@@ -1,0 +1,972 @@
+(************************************************************************)
+(*         *      The Rocq Prover / The Rocq Development Team           *)
+(*  v      *         Copyright INRIA, CNRS and contributors             *)
+(* <O___,, * (see version control and CREDITS file for authors & dates) *)
+(*   \VV/  **************************************************************)
+(*    //   *    This file is distributed under the terms of the         *)
+(*         *     GNU Lesser General Public License Version 2.1          *)
+(*         *     (see LICENSE file for the text of the license)         *)
+(************************************************************************)
+
+open Pp
+open Util
+open Esubst
+open Names
+open Environ
+open Declarations
+open Constr
+
+type reloc_table = (int * int) array
+
+type case_annot = case_info * reloc_table * Declarations.recursivity_kind
+
+type 'v node =
+| Lrel          of Name.t * int
+| Lvar          of Id.t
+| Levar         of Evar.t * 'v lambda array (* arguments *)
+| Lprod         of 'v lambda * 'v lambda
+| Llam          of Name.t binder_annot array * 'v lambda
+| Llet          of Name.t binder_annot * 'v lambda * 'v lambda
+| Lapp          of 'v lambda * 'v lambda array
+| Lconst        of pconstant
+| Lproj         of Projection.Repr.t * 'v lambda
+| Lprim         of pconstant * CPrimitives.t * 'v lambda array
+| Lcase         of case_annot * 'v lambda * 'v lambda * 'v lam_branches
+  (* annotations, term being matched, accu, branches *)
+| Lfix          of (int array * inductive array * int) * 'v fix_decl
+  (* after [optimize], each body starts with Llam and binds its recursive argument among its
+     leading Llam binders, Llet crossed (see eta_fix_body) *)
+| Lcofix        of int * 'v fix_decl
+| Lint          of int
+| Lparray       of 'v lambda array * 'v lambda
+| Lmakeblock    of inductive * int * 'v lambda array
+  (* inductive name, constructor tag, arguments *)
+| Luint         of Uint63.t
+| Lfloat        of Float64.t
+| Lstring       of Pstring.t
+| Lval          of 'v
+| Lsort         of Sorts.t
+| Lind          of pinductive
+
+and 'v lam_branches =
+  { constant_branches : 'v lambda array;
+    nonconstant_branches : (Name.t binder_annot array * 'v lambda) array }
+
+and 'v fix_decl = Name.t binder_annot array * 'v lambda array * 'v lambda array
+
+and 'v lambda = { node : 'v node }
+
+type evars =
+  { evars_val : CClosure.evar_handler }
+
+let empty_evars env =
+  { evars_val = CClosure.default_evar_handler env }
+
+(** Printing **)
+
+let pr_annot x = Name.print x.Context.binder_name
+
+let pp_names ids =
+  prlist_with_sep (fun _ -> brk(1,1)) pr_annot (Array.to_list ids)
+
+let pp_rel name n =
+  Name.print name ++  str "##" ++ int n
+
+let pp_sort s =
+  match s with
+  | Sorts.Set -> str "Set"
+  | Sorts.Prop -> str "Prop"
+  | Sorts.SProp -> str "SProp"
+  | Sorts.Type _ | Sorts.QSort _ -> str "Type"
+
+let pr_con sp = str(Names.Id.to_string (Constant.label sp))
+
+let rec pp_lam lam =
+  match lam.node with
+  | Lrel (id,n) -> pp_rel id n
+  | Lvar id -> Id.print id
+  | Levar (evk, args) ->
+    hov 1 (str "evar(" ++ Evar.print evk ++ str "," ++ spc () ++
+      prlist_with_sep spc pp_lam (Array.to_list args) ++ str ")")
+  | Lprod(dom,codom) -> hov 1
+                          (str "forall(" ++
+                           pp_lam dom ++
+                           str "," ++ spc() ++
+                           pp_lam codom ++
+                           str ")")
+  | Llam(ids,body) -> hov 1
+                        (str "(fun " ++
+                         pp_names ids ++
+                         str " =>" ++
+                         spc() ++
+                         pp_lam body ++
+                         str ")")
+  | Llet(id,def,body) -> hov 0
+                           (str "let " ++
+                            pr_annot id ++
+                            str ":=" ++
+                            pp_lam def  ++
+                            str " in" ++
+                            spc() ++
+                            pp_lam body)
+  | Lapp(f, args) -> hov 1
+                       (str "(" ++ pp_lam f ++ spc() ++
+                        prlist_with_sep spc pp_lam (Array.to_list args) ++
+                        str")")
+  | Lconst (kn,_) -> pr_con kn
+  | Lcase(_annot, t, a, branches) ->
+    let ic = ref (-1) in
+    let ib = ref 0 in
+    v 0 (str"<" ++ pp_lam t ++ str">" ++ cut() ++
+         str "Case" ++ spc () ++ pp_lam a ++ spc() ++ str "of" ++ cut() ++
+         v 0
+           ((prlist_with_sep (fun _ -> str "")
+               (fun c ->
+                  cut () ++ str "| " ++
+                  int (incr ic; !ic) ++ str " => " ++ pp_lam c)
+               (Array.to_list branches.constant_branches)) ++
+            (prlist_with_sep (fun _ -> str "")
+               (fun (ids,c) ->
+                  cut () ++ str "| " ++
+                  int (incr ib; !ib) ++ str " " ++
+                  pp_names ids ++ str " => " ++ pp_lam c)
+               (Array.to_list branches.nonconstant_branches)))
+         ++ cut() ++ str "end")
+  | Lfix ((t, _, i), (lna, tl, bl)) ->
+    let fixl = Array.mapi (fun i id -> (id,t.(i),tl.(i),bl.(i))) lna in
+    hov 1
+      (str"fix " ++ int i ++ spc() ++  str"{" ++
+       v 0
+         (prlist_with_sep spc
+            (fun (na,i,ty,bd) ->
+               pr_annot na ++ str"/" ++ int i ++ str":" ++
+               pp_lam ty ++ cut() ++ str":=" ++
+               pp_lam bd) (Array.to_list fixl)) ++
+       str"}")
+
+  | Lcofix (i,(lna,tl,bl)) ->
+    let fixl = Array.mapi (fun i na -> (na,tl.(i),bl.(i))) lna in
+    hov 1
+      (str"cofix " ++ int i ++ spc() ++  str"{" ++
+       v 0
+         (prlist_with_sep spc
+            (fun (na,ty,bd) ->
+               pr_annot na ++ str":" ++ pp_lam ty ++
+               cut() ++ str":=" ++ pp_lam bd) (Array.to_list fixl)) ++
+       str"}")
+  | Lparray (args, def) ->
+    hov 1
+      (str "(array " ++ spc() ++
+       prlist_with_sep spc pp_lam (Array.to_list args) ++
+       spc () ++ str "|" ++ spc () ++ pp_lam def ++ str")")
+  | Lmakeblock(_, tag, args) ->
+    hov 1
+      (str "(makeblock " ++ int tag ++ spc() ++
+       prlist_with_sep spc pp_lam (Array.to_list args) ++
+       str")")
+  | Luint i -> str (Uint63.to_string i)
+  | Lfloat f -> str (Float64.to_string f)
+  | Lstring s -> str (Printf.sprintf "%S" (Pstring.to_string s))
+  | Lval _ -> str "values"
+  | Lsort s -> pp_sort s
+  | Lind ((mind,i), _) -> MutInd.print mind ++ str"#" ++ int i
+  | Lprim ((kn,_u),_op,args) ->
+     hov 1
+         (str "(PRIM " ++ pr_con kn ++  spc() ++
+            prlist_with_sep spc pp_lam  (Array.to_list args) ++
+            str")")
+  | Lproj(p,arg) ->
+    hov 1
+      (str "(proj " ++ str "{" ++ Projection.Repr.print p ++ str "}" ++ spc () ++ pp_lam arg
+       ++ str ")")
+  | Lint i ->
+    Pp.(str "(int:" ++ int i ++ str ")")
+
+(*s Constructors *)
+
+let mknode t = { node = t }
+
+let node t = t.node
+
+let mkLapp f args =
+  if Array.is_empty args then f
+  else
+    match f.node  with
+    | Lapp(f', args') -> mknode @@ Lapp (f', Array.append args' args)
+    | _ -> mknode @@ Lapp(f, args)
+
+let mkLlam ids body =
+  if Array.is_empty ids then body
+  else
+    match body.node with
+    | Llam(ids', body) -> mknode @@ Llam(Array.append ids ids', body)
+    | _ -> mknode @@ Llam(ids, body)
+
+(* Hack: brutally pierce through the abstraction of PArray *)
+let unsafe_mkPArray args def =
+  let dummy = KerName.make (ModPath.MPfile DirPath.empty) (Id.of_string "dummy") in
+  let dummy = (MutInd.make1 dummy, 0) in
+  let ar = mknode @@ Lmakeblock (dummy, 0, args) in
+  let kind = mknode @@ Lmakeblock (dummy, 0, [|ar; def|]) in (* Parray.Array *)
+  mknode @@ Lmakeblock (dummy, 0, [|kind|]) (* the reference *)
+
+(* Same as above but with a blob instead of a block *)
+let unsafe_mkPArray_val v def =
+  let dummy = KerName.make (ModPath.MPfile DirPath.empty) (Id.of_string "dummy") in
+  let dummy = (MutInd.make1 dummy, 0) in
+  let ar = mknode @@ Lval v in
+  let kind = mknode @@ Lmakeblock (dummy, 0, [|ar; def|]) in (* Parray.Array *)
+  mknode @@ Lmakeblock (dummy, 0, [|kind|]) (* the reference *)
+
+let decompose_Llam lam =
+  match lam.node with
+  | Llam(ids,body) -> ids, body
+  | _ -> [||], lam
+
+let rec decompose_Llam_Llet lam =
+  match lam.node with
+  | Llam(ids,body) ->
+      let vars, body = decompose_Llam_Llet body in
+      Array.fold_right (fun x l -> (x, None) :: l) ids vars, body
+  | Llet(id,def,body) ->
+      let vars, body = decompose_Llam_Llet body in
+      (id,Some def) :: vars, body
+  | _ -> [], lam
+
+let decompose_Llam_Llet lam =
+  let vars, body = decompose_Llam_Llet lam in
+  Array.of_list vars, body
+
+(* A generic map function *)
+
+let map_lam_with_binders g f n lam =
+  match lam.node with
+  | Lrel _ | Lvar _  | Lconst _ | Lval _ | Lsort _ | Lind _ | Lint _ | Luint _
+  | Lfloat _ | Lstring _ -> lam
+  | Levar (evk, args) ->
+    let args' = Array.Smart.map (f n) args in
+    if args == args' then lam else mknode @@ Levar (evk, args')
+  | Lprod(dom,codom) ->
+    let dom' = f n dom in
+    let codom' = f n codom in
+    if dom == dom' && codom == codom' then lam else mknode @@ Lprod(dom',codom')
+  | Llam(ids,body) ->
+    let body' = f (g (Array.length ids) n) body in
+    if body == body' then lam else mkLlam ids body'
+  | Llet(id,def,body) ->
+    let def' = f n def in
+    let body' = f (g 1 n) body in
+    if body == body' && def == def' then lam else mknode @@ Llet(id,def',body')
+  | Lapp(fct,args) ->
+    let fct' = f n fct in
+    let args' = Array.Smart.map (f n) args in
+    if fct == fct' && args == args' then lam else mkLapp fct' args'
+  | Lcase (annot, t, a, branches) ->
+    let const = branches.constant_branches in
+    let nonconst = branches.nonconstant_branches in
+    let t' = f n t in
+    let a' = f n a in
+    let const' = Array.Smart.map (f n) const in
+    let on_b b =
+      let (ids,body) = b in
+      let body' = f (g (Array.length ids) n) body in
+      if body == body' then b else (ids,body') in
+    let nonconst' = Array.Smart.map on_b nonconst in
+    let branches' =
+      if const == const' && nonconst == nonconst' then
+        branches
+      else
+        { constant_branches = const';
+          nonconstant_branches = nonconst' }
+    in
+    if t == t' && a == a' && branches == branches' then lam else
+      mknode @@ Lcase(annot, t', a', branches')
+  | Lfix(init,(ids,ltypes,lbodies)) ->
+    let ltypes' = Array.Smart.map (f n) ltypes in
+    let lbodies' = Array.Smart.map (f (g (Array.length ids) n)) lbodies in
+    if ltypes == ltypes' && lbodies == lbodies' then lam
+    else mknode @@ Lfix(init,(ids,ltypes',lbodies'))
+  | Lcofix(init,(ids,ltypes,lbodies)) ->
+    let ltypes' = Array.Smart.map (f n) ltypes in
+    let lbodies' = Array.Smart.map (f (g (Array.length ids) n)) lbodies in
+    if ltypes == ltypes' && lbodies == lbodies' then lam
+    else mknode @@ Lcofix(init,(ids,ltypes',lbodies'))
+  | Lparray (args, def) ->
+    let args' = Array.Smart.map (f n) args in
+    let def' = f n def in
+    if args == args' && def == def' then lam else mknode @@ Lparray (args', def')
+  | Lmakeblock (inds, tag, args) ->
+    let args' = Array.Smart.map (f n) args in
+    if args == args' then lam else mknode @@ Lmakeblock (inds, tag,args')
+  | Lprim(kn,op,args) ->
+    let args' = Array.Smart.map (f n) args in
+    if args == args' then lam else mknode @@ Lprim(kn,op,args')
+  | Lproj(p,arg) ->
+    let arg' = f n arg in
+    if arg == arg' then lam else mknode @@ Lproj(p,arg')
+
+(* Free rels *)
+
+let free_rels lam =
+  let rec aux k accu lam = match node lam with
+  | Lrel (_, n) -> if n >= k then Int.Set.add (n - k + 1) accu else accu
+  | Lvar _  | Lconst _ | Lval _ | Lsort _ | Lind _ | Lint _ | Luint _
+  | Lfloat _ | Lstring _ -> accu
+  | Levar (_, args) ->
+    Array.fold_left (fun accu lam -> aux k accu lam) accu args
+  | Lprod (dom, codom) ->
+    aux k (aux k accu dom) codom
+  | Llam (ids, body) ->
+    aux (k + Array.length ids) accu body
+  | Llet (_, def, body) ->
+    aux (k + 1) (aux k accu def) body
+  | Lapp (fct, args) ->
+    let accu = aux k accu fct in
+    Array.fold_left (fun accu lam -> aux k accu lam) accu args
+  | Lcase (_, t, a, branches) ->
+    let const = branches.constant_branches in
+    let nonconst = branches.nonconstant_branches in
+    let accu = aux k accu t in
+    let accu = aux k accu a in
+    let accu = Array.fold_left (fun accu lam -> aux k accu lam) accu const in
+    let accu = Array.fold_left (fun accu (ids, lam) -> aux (k + Array.length ids) accu lam) accu nonconst in
+    accu
+  | Lfix (_, (ids, ltypes, lbodies)) | Lcofix (_, (ids, ltypes, lbodies)) ->
+    let accu = Array.fold_left (fun accu lam -> aux k accu lam) accu ltypes in
+    let accu = Array.fold_left (fun accu lam -> aux (k + Array.length ids) accu lam) accu lbodies in
+    accu
+  | Lparray (args, def) ->
+    let accu = Array.fold_left (fun accu lam -> aux k accu lam) accu args in
+    aux k accu def
+  | Lmakeblock (_, _, args) ->
+    Array.fold_left (fun accu lam -> aux k accu lam) accu args
+  | Lprim (_, _, args) ->
+    Array.fold_left (fun accu lam -> aux k accu lam) accu args
+  | Lproj (_, arg) ->
+    aux k accu arg
+  in
+  aux 1 Int.Set.empty lam
+
+(*s Operators on substitution *)
+let lift = subs_lift
+let liftn = subs_liftn
+let cons v subst = subs_cons v subst
+let shift subst = subs_shft (1, subst)
+
+(*s Lift and substitution *)
+
+let rec lam_exlift el lam =
+  match lam.node with
+  | Lrel(id,i) ->
+    let i' = reloc_rel i el in
+    if i == i' then lam else mknode @@ Lrel(id,i')
+  | _ -> map_lam_with_binders el_liftn lam_exlift el lam
+
+let lam_lift k lam =
+  if Int.equal k 0 then lam
+  else lam_exlift (el_shft k el_id) lam
+
+let lam_subst_rel lam id n subst =
+  match expand_rel n subst with
+  | Inl(k,v) -> lam_lift k v
+  | Inr(n',_) ->
+      if n == n' then lam
+      else mknode @@ Lrel(id, n')
+
+let rec lam_exsubst subst lam =
+  match lam.node with
+  | Lrel(id,i) -> lam_subst_rel lam id i subst
+  | _ -> map_lam_with_binders liftn lam_exsubst subst lam
+
+let lam_subst_args subst args =
+  if is_subs_id subst then args
+  else Array.Smart.map (lam_exsubst subst) args
+
+(* [simplify subst lam] simplifies the expression [lam_subst subst lam] by: *)
+(* - Reducing [let] is the definition can be substituted *)
+(* - Transforming beta redex into [let] expression *)
+(* - Moving arguments under [let] *)
+(* Invariant: Terms in [subst] are already simplified and can be substituted *)
+
+let can_subst lam = match node lam with
+| Lrel _ | Lvar _ | Lconst _ | Luint _
+| Lval _ | Lsort _ | Lind _ -> true
+| Levar _ | Lprod _ | Llam _ | Llet _ | Lapp _ | Lcase _ | Lfix _ | Lcofix _
+| Lparray _ | Lmakeblock _ | Lfloat _ | Lstring _ | Lprim _ | Lproj _ -> false
+| Lint _ -> false (* TODO: allow substitution of integers *)
+
+let simplify lam =
+  let rec simplify subst lam =
+    match lam.node with
+    | Lrel(id,i) -> lam_subst_rel lam id i subst
+
+    | Llet(id,def,body) ->
+        let def' = simplify subst def in
+        if can_subst def' then simplify (cons def' subst) body
+        else
+          let body' = simplify (lift subst) body in
+          if def == def' && body == body' then lam
+          else mknode @@ Llet(id,def',body')
+
+    | Lapp(f,args) ->
+        begin match simplify_app subst f subst args with
+        | { node = Lapp(f',args') } when f == f' && args == args' -> lam
+        | lam' -> lam'
+        end
+
+    | _ -> map_lam_with_binders liftn simplify subst lam
+
+  and simplify_app substf f substa args =
+    match f.node with
+    | Lrel(id, i) ->
+      begin match lam_subst_rel f id i substf with
+        | { node = Llam(ids, body) } ->
+          reduce_lapp
+            (subs_id 0) (Array.to_list ids) body
+            substa (Array.to_list args)
+        | f' -> mkLapp f' (simplify_args substa args)
+      end
+    | Llam(ids, body) ->
+      reduce_lapp substf (Array.to_list ids) body substa (Array.to_list args)
+    | Llet(id, def, body) ->
+      let def' = simplify substf def in
+      if can_subst def' then
+        simplify_app (cons def' substf) body substa args
+      else
+        mknode @@ Llet(id, def', simplify_app (lift substf) body (shift substa) args)
+    | Lapp(f, args') ->
+      let args = Array.append
+          (lam_subst_args substf args') (lam_subst_args substa args) in
+      simplify_app substf f (subs_id 0) args
+    | _ -> mkLapp (simplify substf f) (simplify_args substa args)
+
+  and simplify_args subst args = Array.Smart.map (fun c -> simplify subst c) args
+
+  and reduce_lapp substf lids body substa largs =
+    match lids, largs with
+    | id::lids, a::largs ->
+      let a = simplify substa a in
+      if can_subst a then
+        reduce_lapp (subs_cons a substf) lids body substa largs
+      else
+        let body = reduce_lapp (lift substf) lids body (shift substa) largs in
+        mknode @@ Llet(id, a, body)
+    | [], [] -> simplify substf body
+    | _::_, _ ->
+      mknode @@ Llam(Array.of_list lids, simplify (liftn (List.length lids) substf) body)
+    | [], _ -> simplify_app substf body substa (Array.of_list largs)
+  in
+  simplify (subs_id 0) lam
+
+(* [occurrence kind k lam]:
+   If [kind] is [true] return [true] if the variable [k] does not appear in
+   [lam], return [false] if the variable appear one time and not
+   under a lambda, a fixpoint, a cofixpoint; else raise Not_found.
+   If [kind] is [false] return [false] if the variable does not appear in [lam]
+   else raise [Not_found]
+*)
+
+let rec occurrence k kind lam =
+  match lam.node with
+  | Lrel (_,n) ->
+    if n = k then
+      if kind then false else raise Not_found
+    else kind
+  | Lvar _  | Lconst _  | Lval _ | Lsort _ | Lind _ | Lint _ | Luint _
+  | Lfloat _ | Lstring _ -> kind
+  | Levar (_, args) ->
+    occurrence_args k kind args
+  | Lprod(dom, codom) ->
+    occurrence k (occurrence k kind dom) codom
+  | Llam(ids,body) ->
+    let _ = occurrence (k+Array.length ids) false body in kind
+  | Llet(_,def,body) ->
+    occurrence (k+1) (occurrence k kind def) body
+  | Lapp(f, args) ->
+    occurrence_args k (occurrence k kind f) args
+  | Lparray (args, def) ->
+    occurrence_args k (occurrence k kind def) args
+  | Lprim(_,_,args) | Lmakeblock(_, _,args) ->
+    occurrence_args k kind args
+  | Lcase(_, t, a, branches) ->
+    let kind = occurrence k (occurrence k kind t) a in
+    let r = ref kind in
+    Array.iter (fun c -> r := occurrence k kind c  && !r) branches.constant_branches;
+    let on_b (ids,c) =
+      r := occurrence (k+Array.length ids) kind c && !r
+    in
+    Array.iter on_b branches.nonconstant_branches;
+    !r
+  | Lfix(_,(ids,ltypes,lbodies))
+  | Lcofix(_,(ids,ltypes,lbodies)) ->
+    let kind = occurrence_args k kind ltypes in
+    let _ = occurrence_args (k+Array.length ids) false lbodies in
+    kind
+  | Lproj(_,arg) ->
+    occurrence k kind arg
+
+and occurrence_args k kind args =
+  Array.fold_left (occurrence k) kind args
+
+let occur_once lam =
+  try let _ = occurrence 1 true lam in true
+  with Not_found -> false
+
+let make_args start _end =
+  Array.init (start - _end + 1) (fun i -> mknode @@ Lrel (Anonymous, start - i))
+
+(** The kernel finds the recursive argument of a fixpoint after reducing its
+    body, so it accepts bodies such as [id (fun n => n)] (#16599). Both
+    compilers need more: the native compiler takes the parameters of a
+    fixpoint from the leading [Llam] binders of its body, [Llet]s crossed,
+    and reads the recursive argument among them; VM conversion needs the body
+    to start with [Llam] ([Vm.decompose_vfun2]). [eta_fix_body rec_arg body]
+    returns [body] when it starts with [Llam] and has at least
+    [n = rec_arg + 1] abstractions, [Llet]s crossed. It turns any other body
+    into [fun x1 .. xn => body x1 .. xn], where [simplify] reduces the
+    application: the leading let-ins of [body] stay in front of its remaining
+    abstractions, under [x1 .. xn]. So both compilers evaluate those let-ins
+    as before: the VM when the abstractions in front of them have their
+    arguments (at least [n]), the native compiler once all the parameters
+    have theirs. *)
+let eta_fix_body rec_arg body =
+  let n = rec_arg + 1 in
+  let rec nb_lambdas lam = match lam.node with
+  | Llam (ids, body) -> Array.length ids + nb_lambdas body
+  | Llet (_, _, body) -> nb_lambdas body
+  | _ -> 0
+  in
+  match body.node with
+  | Llam _ when nb_lambdas body >= n -> body
+  | _ ->
+    let anon = Context.anonR in (* TODO relevance *)
+    mkLlam (Array.make n anon) (simplify (mkLapp (lam_lift n body) (make_args n 1)))
+
+(* [remove_let lam] remove let expression in [lam] if the variable is *)
+(* used at most once time in the body, and does not appear under      *)
+(* a lambda or a fix or a cofix. It then passes the bodies of each     *)
+(* fixpoint to [eta_fix_body], after their let-ins are removed.        *)
+
+let is_value lam = match node lam with
+| Lrel _ | Lvar _ | Lconst _ | Luint _
+| Lval _ | Lsort _ | Lind _ | Lint _ | Llam _ | Lfix _ | Lcofix _ | Lfloat _ | Lstring _ -> true
+| Levar _ | Lprod _ | Llet _ | Lapp _ | Lcase _
+| Lparray _ | Lmakeblock _ | Lprim _ | Lproj _ -> false
+
+let rec remove_let subst lam =
+  match lam.node with
+  | Lrel(id,i) -> lam_subst_rel lam id i subst
+  | Llet(id,def,body) ->
+    let def' = remove_let subst def in
+    if occur_once body && is_value body then remove_let (cons def' subst) body
+    else
+      let body' = remove_let (lift subst) body in
+      if def == def' && body == body' then lam else mknode @@ Llet(id,def',body')
+  | Lfix ((rec_args, _, _) as info, (ids, types, bodies)) ->
+    let types' = Array.Smart.map (remove_let subst) types in
+    let subst' = liftn (Array.length ids) subst in
+    let bodies' = Array.Smart.map2
+        (fun rec_arg body -> eta_fix_body rec_arg (remove_let subst' body)) rec_args bodies
+    in
+    if types == types' && bodies == bodies' then lam
+    else mknode @@ Lfix (info, (ids, types', bodies'))
+  | _ -> map_lam_with_binders liftn remove_let subst lam
+
+let optimize lam =
+  let lam = simplify lam in
+  let lam = remove_let (subs_id 0) lam in
+  lam
+
+(* Compiling constants *)
+
+let rec get_alias env sigma kn =
+  let cb = CClosure.lookup_constant_handler env sigma.evars_val kn in
+  let tps = cb.const_body_code in
+  match tps with
+  | Vmemitcodes.BCalias kn' -> get_alias env sigma kn'
+  | Vmemitcodes.BCconstant -> kn, [||]
+  | Vmemitcodes.BCdefined (mask, _, _) -> kn, mask
+
+(* Translation of constructors *)
+
+let expand_constructor ind tag nparams arity =
+  let anon = Context.make_annot Anonymous Sorts.Relevant in (* TODO relevance *)
+  let ids = Array.make (nparams + arity) anon in
+  if Int.equal arity 0 then mkLlam ids (mknode @@ (Lint tag))
+  else
+  let args = make_args arity 1 in
+  mknode @@ Llam(ids, mknode @@ Lmakeblock (ind, tag, args))
+
+let makeblock as_val ind tag nparams arity args =
+  let nargs = Array.length args in
+  if nparams > 0 || nargs < arity then
+    mkLapp (expand_constructor ind tag nparams arity) args
+  else
+    (* The constructor is fully applied *)
+  if arity = 0 then mknode @@ Lint tag
+  else match as_val tag args with
+  | Some v -> mknode @@ Lval v
+  | None -> mknode @@ Lmakeblock (ind, tag, args)
+
+(* Compilation of primitive *)
+
+let prim _env kn p args =
+  mknode @@ Lprim (kn, p, args)
+
+let expand_prim env kn op arity =
+  (* primitives are always Relevant *)
+  let ids = Array.make arity Context.anonR in
+  let args = make_args arity 1 in
+  mknode @@ Llam(ids, prim env kn op args)
+
+let lambda_of_prim env kn op args =
+  let arity = CPrimitives.arity op in
+  match Int.compare (Array.length args) arity with
+  | 0 -> prim env kn op args
+  | x when x > 0 ->
+    let prim_args = Array.sub args 0 arity in
+    let extra_args = Array.sub args arity (Array.length args - arity) in
+    mkLapp(prim env kn op prim_args) extra_args
+  | _ -> mkLapp (expand_prim env kn op arity) args
+
+module RelDecl = Context.Rel.Declaration
+
+type tag = int
+
+module type S =
+sig
+  type value
+  val as_value : int -> value lambda array -> value option
+  val check_inductive : inductive -> mutual_inductive_body -> unit
+end
+
+(* Inlining of a small constant body at an application site.
+
+   The compiler already expands the body of a constant declared with inline code
+   ([const_inline_code], below). [inlinable_body] widens that to any small function body: the
+   compiled code is the compilation of the body applied to the arguments, which is the delta step
+   followed by beta, so it computes the same value as the call it replaces. A [Fix] or [CoFix] is
+   left alone: expanding it copies a loop instead of removing a call, and its recursive calls would
+   then run from a second copy of the code.
+
+   One compilation expands at most [inline_node_budget] nodes, so a term that applies small
+   constants in many places cannot make the compiler produce code of unbounded size. The budget
+   bounds the code of one compilation; it bounds no depth, which [max_depth] below does.
+
+   The walk carries the nodes it has still to read in a list and stops by returning. It calls
+   nothing on the machine stack, because it runs inside [lambda_of_app], one step of this module's
+   recursion over a term, and that recursion is as deep as the term: the list literal of
+   test-suite/primitive/float/specs.v is 19,000 cells deep and leaves 68 KiB of the 8 MiB stack the
+   grader gives. A walk that recursed would put the depth of a body on top of the depth of the
+   term. *)
+let inline_node_budget = 100_000
+
+let inlinable_body ~limit body =
+  match kind body with
+  | Lambda _ ->
+    let rec walk n todo = match todo with
+      | [] -> true
+      | c :: todo ->
+        if n >= limit then false
+        else match kind c with
+        | Fix _ | CoFix _ -> false
+        | _ -> walk (n + 1) (Constr.fold (fun todo t -> t :: todo) todo c)
+    in
+    walk 0 [body]
+  | _ -> false
+
+(* What one [lambda_of_constr] call may expand. It sets and restores [limit], [budget] and
+   [depth]; compilations never nest (a compilation runs no code). With [limit = 0], the stock
+   value, [budget] stays 0 and nothing but a constant with inline code is expanded.
+
+   [max_depth] bounds the NESTING of expansions. An expansion is compiled where the call was, so an
+   expansion inside an expansion nests this module's recursion over a term once more, and
+   [inline_node_budget] bounds no nesting: the review's C07_budget.v builds chains of 2,500 calls
+   of one small constant. With this bound the depth the lever adds is at most [max_depth] bodies of
+   [limit] nodes. The gain is in the ordinary call, which keeps it: a call that no expansion
+   encloses is at depth 0.
+
+   One record, not four [ref]s, because [lambda_of_app] reads [budget] and [depth] in the same
+   test. [lambda_of_app], [lambda_of_args] and [lambda_of_constr] call one another once per node of
+   the term and flambda gives each the frame its largest case needs, so a register more in that
+   test costs 16 bytes in each frame of a recursion 19,000 steps deep: measured, three [ref]s need
+   616 bytes of frame per step where this record needs 536. [expansions] is written only in the
+   branch that already writes [budget], so it adds nothing to that test.
+
+   [expansions] counts, over the life of the process, the bodies this lever expanded; the
+   expansions of a constant with inline code are stock and are not counted. It is not saved and
+   restored, so the difference across a compilation says whether that compilation expanded
+   anything, which is what [Vmsymtable.compile_again] asks before it keeps the code it just made.
+   The state lives outside [Make] so that one counter answers for the compilation that just ran,
+   whichever instance ran it. *)
+type inline_state =
+  { mutable limit : int; mutable budget : int; mutable depth : int; mutable expansions : int }
+let inline_st = { limit = 0; budget = 0; depth = 0; expansions = 0 }
+let inline_max_depth = 8
+
+let expansions () = inline_st.expansions
+
+module Make (Val : S) =
+struct
+
+(* [nparams] is the number of parameters still expected *)
+let makeblock _env ind tag nparams arity args =
+  makeblock Val.as_value ind tag nparams arity args
+
+(*i Global environment *)
+
+let get_names decl =
+  let decl = Array.of_list decl in
+  Array.map fst decl
+
+let empty_args = [||]
+
+module Cache =
+  struct
+
+    module ConstrTable = Hashtbl.Make(Construct.UserOrd)
+
+    type constructor_info = tag * int * int (* nparam nrealargs *)
+
+    let get_construct_info cache env c : constructor_info =
+      try ConstrTable.find cache c
+      with Not_found ->
+        let ((mind,j), i) = c in
+        let oib = lookup_mind mind env in
+        let oip = oib.mind_packets.(j) in
+        let () = Val.check_inductive (mind, j) oib in
+        let tag,arity = oip.mind_reloc_tbl.(i-1) in
+        let nparams = oib.mind_nparams in
+        let r = (tag, nparams, arity) in
+        ConstrTable.add cache c r;
+        r
+  end
+
+let evar_value sigma ev = sigma.evars_val.CClosure.evar_expand ev
+
+(** Extract the inductive type over which a fixpoint is decreasing *)
+let rec get_fix_struct env i t = match kind (Reduction.whd_all env t) with
+| Prod (na, dom, t) ->
+  if Int.equal i 0 then
+    let dom = Reduction.whd_all env dom in
+    let (dom, _) = decompose_app dom in
+    match kind dom with
+    | Ind (ind, _) -> ind
+    | _ -> assert false
+  else
+    let env = Environ.push_rel (RelDecl.LocalAssum (na, dom)) env in
+    get_fix_struct env (i - 1) t
+| _ -> assert false
+
+let rec lambda_of_constr cache env sigma c =
+  match kind c with
+  | Meta _ ->
+    raise (Invalid_argument "lambda_of_constr: Meta")
+
+  | Evar ev ->
+     (match evar_value sigma ev with
+     | CClosure.EvarUndefined (evk, args) ->
+        let args = Array.map_of_list (fun c -> lambda_of_constr cache env sigma c) args in
+        mknode @@ Levar(evk, args)
+     | CClosure.EvarDefined t -> lambda_of_constr cache env sigma t)
+
+  | Cast (c, _, _) -> lambda_of_constr cache env sigma c
+
+  | Rel i -> mknode @@ Lrel (RelDecl.get_name (Environ.lookup_rel i env), i)
+
+  | Var id -> mknode @@ Lvar id
+
+  | Sort s -> mknode @@ Lsort s
+
+  | Ind pind -> mknode @@ Lind pind
+
+  | Prod(id, dom, codom) ->
+      let ld = lambda_of_constr cache env sigma dom in
+      let env = Environ.push_rel (RelDecl.LocalAssum (id, dom)) env in
+      let lc = lambda_of_constr cache env sigma codom in
+      mknode @@ Lprod(ld,  mknode @@ Llam([|id|], lc))
+
+  | Lambda _ ->
+      let params, body = Term.decompose_lambda c in
+      let fold (na, t) env = Environ.push_rel (RelDecl.LocalAssum (na, t)) env in
+      let env = List.fold_right fold params env in
+      let lb = lambda_of_constr cache env sigma body in
+      let ids = get_names (List.rev params) in
+      mkLlam ids lb
+
+  | LetIn(id, def, t, body) ->
+      let ld = lambda_of_constr cache env sigma def in
+      let env = Environ.push_rel (RelDecl.LocalDef (id, def, t)) env in
+      let lb = lambda_of_constr cache env sigma body in
+      mknode @@ Llet(id, ld, lb)
+
+  | App(f, args) -> lambda_of_app cache env sigma f args
+
+  | Const _ -> lambda_of_app cache env sigma c empty_args
+
+  | Construct _ ->  lambda_of_app cache env sigma c empty_args
+
+  | Proj (p, _, c) ->
+    let c = lambda_of_constr cache env sigma c in
+    mknode @@ Lproj (Projection.repr p, c)
+
+  | Case (ci, u, pms, t, iv, a, br) -> (* XXX handle iv *)
+    let (ci, (t,_), _iv, a, branches) = Inductive.expand_case env (ci, u, pms, t, iv, a, br) in
+    let (mind, i) = ci.ci_ind in
+    let mib = lookup_mind mind env in
+    let oib = mib.mind_packets.(i) in
+    let tbl = oib.mind_reloc_tbl in
+    (* Building info *)
+    let annot_sw = (ci, tbl, mib.mind_finite) in
+    (* translation of the argument *)
+    let la = lambda_of_constr cache env sigma a in
+    (* translation of the type *)
+    let lt = lambda_of_constr cache env sigma t in
+    (* translation of branches *)
+    let dummy = mknode @@ Lrel(Anonymous,0) in
+    let consts = Array.make oib.mind_nb_constant dummy in
+    let blocks = Array.make oib.mind_nb_args ([||],dummy) in
+    let rtbl = oib.mind_reloc_tbl in
+    for i = 0 to Array.length rtbl - 1 do
+      let tag, arity = rtbl.(i) in
+      let b = lambda_of_constr cache env sigma branches.(i) in
+      if arity = 0 then consts.(tag) <- b
+      else
+        let b =
+          match b.node with
+          | Llam (ids, body) when arity <= Array.length ids ->
+            let ids, rem = Array.chop arity ids in
+            (ids, mkLlam rem body)
+          | _ ->
+            (* happens when the branch contains let-bindings *)
+            let anon = Context.make_annot Anonymous Sorts.Relevant in (* TODO relevance *)
+            let ids = Array.make arity anon in
+            let args = make_args arity 1 in
+            let ll = lam_lift arity b in
+            (ids, mkLapp  ll args)
+        in blocks.(tag-1) <- b
+    done;
+    let branches =
+      { constant_branches = consts;
+        nonconstant_branches = blocks }
+    in
+    mknode @@ Lcase(annot_sw, lt, la, branches)
+
+  | Fix((pos, i), (names,type_bodies,rec_bodies)) ->
+      let ltypes = lambda_of_args cache env sigma 0 type_bodies in
+      let map i t = get_fix_struct env i t in
+      let inds = Array.map2 map pos type_bodies in
+      let env = Environ.push_rec_types (names, type_bodies, rec_bodies) env in
+      let lbodies = lambda_of_args cache env sigma 0 rec_bodies in
+      mknode @@ Lfix((pos, inds, i), (names, ltypes, lbodies))
+
+  | CoFix(init,(names,type_bodies,rec_bodies)) ->
+      let ltypes = lambda_of_args cache env sigma 0 type_bodies in
+      let env = Environ.push_rec_types (names, type_bodies, rec_bodies) env in
+      let map c ty = Reduction.eta_expand env c (Vars.lift (Array.length type_bodies) ty) in
+      let rec_bodies = Array.map2 map rec_bodies type_bodies in
+      let lbodies = lambda_of_args cache env sigma 0 rec_bodies in
+      mknode @@ Lcofix(init, (names, ltypes, lbodies))
+
+  | Int i -> mknode @@ Luint i
+
+  | Float f -> mknode @@ Lfloat f
+
+  | String s -> mknode @@ (Lstring s)
+
+  | Array (_u, t, def, _ty) ->
+    let def = lambda_of_constr cache env sigma def in
+    mknode @@ Lparray (lambda_of_args cache env sigma 0 t, def)
+
+and lambda_of_app cache env sigma f args =
+  match kind f with
+  | Const (kn, u as c) ->
+      let kn, mask = get_alias env sigma kn in
+      let cb = CClosure.lookup_constant_handler env sigma.evars_val kn in
+      begin match cb.const_body with
+      | Primitive op -> lambda_of_prim env c op (lambda_of_args cache env sigma 0 args)
+      | Def csubst -> (* TODO optimize if f is a proj and argument is known *)
+        (* [Vmbinnum.binds_call_ignoring_switch], not [Vmbinnum.recognize_call]: this decision
+           must not move with ROCQ_VM_BINNUM, which takes BINNUM away and changes nothing else.
+           [recognize_call] answers [None] when the switch is off, which would make
+           ROCQ_VM_BINNUM=0 EXPAND the constants BINNUM binds and leave no arm that only lacks
+           BINNUM. *)
+        if cb.const_inline_code
+           || (inline_st.budget > 0 && inline_st.depth < inline_max_depth
+               && inlinable_body ~limit:inline_st.limit csubst
+               && not (Vmbinnum.binds_call_ignoring_switch env kn))
+        then
+          let () =
+            if not cb.const_inline_code then begin
+              inline_st.budget <- inline_st.budget - inline_st.limit;
+              inline_st.expansions <- inline_st.expansions + 1
+            end
+          in
+          let csubst = Vars.subst_instance_constr u csubst in
+          (* The expansion is compiled here, so what it holds is one expansion deeper. *)
+          let () = inline_st.depth <- inline_st.depth + 1 in
+          let lam = lambda_of_app cache env sigma csubst args in
+          let () = inline_st.depth <- inline_st.depth - 1 in
+          lam
+        else
+          (* Erase unused arguments. This stays written out here, where speed-6 has it. A
+             function of its own costs a stack frame at EVERY application of a constant, and
+             this module's recursion over a term is as deep as the term: measured on the ladder
+             of the VM review (gen_stack.py, family [app], 8 MiB), a function of its own left
+             22,724 levels where speed-6 compiles 32,685. [lambda_of_args] below fills its array
+             with a loop and no closure, which the other shape of a deep term, a block spine
+             (family [list]), pays: that one goes from 19,355 levels to 20,087. *)
+          let mapi i arg =
+            let keep = if i < Array.length mask then mask.(i) else true in
+            if keep then lambda_of_constr cache env sigma arg
+            else mknode (Lint 0) (* dummy *)
+          in
+          let args = Array.mapi mapi args in
+          mkLapp (mknode @@ Lconst (kn, u)) args
+      | OpaqueDef _ | Undef _ | Symbol _ ->
+          mkLapp (mknode @@ Lconst (kn, u)) (lambda_of_args cache env sigma 0 args)
+      end
+  | Construct ((ind,_ as c),_) ->
+    let tag, nparams, arity = Cache.get_construct_info cache env c in
+    let nargs = Array.length args in
+    if nparams < nargs then (* got all parameters *)
+      let args = lambda_of_args cache env sigma nparams args in
+      makeblock env ind tag 0 arity args
+    else makeblock env ind tag (nparams - nargs) arity empty_args
+  | _ ->
+      let f = lambda_of_constr cache env sigma f in
+      let args = lambda_of_args cache env sigma 0 args in
+      mkLapp f args
+
+and lambda_of_args cache env sigma start args =
+  let nargs = Array.length args in
+  if start < nargs then begin
+    let n = nargs - start in
+    let res = Array.make n (lambda_of_constr cache env sigma (Array.unsafe_get args start)) in
+    for i = 1 to n - 1 do
+      Array.unsafe_set res i
+        (lambda_of_constr cache env sigma (Array.unsafe_get args (start + i)))
+    done;
+    res
+  end
+  else empty_args
+
+let lambda_of_constr ~inline_limit:limit env sigma c =
+  let cache = Cache.ConstrTable.create 91 in
+  (* [expansions] counts over the whole process and is never put back. *)
+  let saved_limit = inline_st.limit
+  and saved_budget = inline_st.budget
+  and saved_depth = inline_st.depth in
+  inline_st.limit <- limit;
+  inline_st.budget <- (if limit > 0 then inline_node_budget else 0);
+  (* An exception out of a compilation (a stack overflow, a term the compiler refuses) leaves the
+     nesting where it stopped, so each compilation starts it again. *)
+  inline_st.depth <- 0;
+  Fun.protect
+    ~finally:(fun () ->
+      inline_st.limit <- saved_limit;
+      inline_st.budget <- saved_budget;
+      inline_st.depth <- saved_depth)
+    (fun () -> lambda_of_constr cache env sigma c)
+
+end

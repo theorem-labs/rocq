@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "bet790_reads.py",
+    "k5",
+    "--pr",
+    "26",
+    "--pr-repo",
+    "sjawhar/rocq"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 130,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x5-k5/argv.json",
+      "sha256": "b371a2ffda43f349c6c52a4bacfe444219f7e0af97c39598406aa57e2c1a9c3e"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x5-k5/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x5-k5/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1522,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x5-k5/stdout.txt",
+      "sha256": "3d5632f80ededac6f425b99cfa335f5177bfe40600e52dfd4cb6fb816fa9ee64"
+    }
+  },
+  "finished": "2026-12-08T11:53:30.489082+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:53:29.547255+00:00"
+}

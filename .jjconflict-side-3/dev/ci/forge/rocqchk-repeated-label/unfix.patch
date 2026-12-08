@@ -1,0 +1,114 @@
+diff --git a/checker/mod_checking.ml b/checker/mod_checking.ml
+index 1cc47c9752..e31c74be75 100644
+--- a/checker/mod_checking.ml
++++ b/checker/mod_checking.ml
+@@ -560,66 +560,6 @@ let rec check_mexpression env sign mbtyp mp_mse res = match sign with
+     MoreFunctor(arg_id,mtb,body), delta
+   | MENoFunctor me -> check_mexpr env me mp_mse res
+ 
+-(* coqc gives a label to one field of a structure at most, in each of two
+-   namespaces ([Safe_typing.add_field]). The objects are the constants, the
+-   rewrite rule blocks, and the types and constructors of each inductive
+-   block ([Safe_typing.labels_of_mib]). The modules are the modules and the
+-   module types. Each field that coqc adds to a structure is tested there,
+-   the fields of an [Include] one by one, and a module or a module type
+-   when it starts ([Safe_typing.start_mod_modtype]). A [with] constraint
+-   replaces a field in place ([Mod_typing.split_struc]), and a functor
+-   application or a module alias keeps the labels of the structure it
+-   copies. So no file that coqc writes repeats a label in a namespace.
+-
+-   The environment keeps the last field with a label
+-   ([Environ.add_constant_key], [Modops.add_structure]). So a second field
+-   can replace a field that the fields between them were checked against.
+-   With [Axiom ax : False], then [proof : False := ax], then a second
+-   [ax : unit := tt], no constant is left without a body, and [proof] is a
+-   closed proof of False. In the same way, a parameter can take a primitive
+-   type registration ([check_register_type]), and a definition with its
+-   label can then replace it. The label maps of
+-   [Mod_impl.fields_of_structure], which the -o summary reads, keep the last
+-   field too, and this check protects them as well.
+-
+-   [check_signature] runs this check on every structure that it reads: the
+-   type of a module, a module type, a functor body and a [Struct]
+-   implementation, and so the root of a library. The label of an inductive
+-   block is one of its objects too: the environment keys the block by it,
+-   and coqc makes it the name of the block's first type
+-   ([Safe_typing.check_mind]). As in coqc, the labels of one block are
+-   tested against the earlier fields, not against each other. A second
+-   module with a label fails before this check, on the assertion of
+-   [Environ.shallow_add_module], when [compile_structure] adds it. *)
+-let check_labels mp struc =
+-  let refuse l kinds =
+-    CErrors.user_err
+-      (ModPath.print mp ++ str " declares the label " ++ Id.print l ++
+-       str " twice among its " ++ str kinds ++ str ".")
+-  in
+-  let add_object l objects =
+-    if Id.Set.mem l objects then
+-      refuse l "constants, inductive types, constructors and rewrite rules"
+-    else Id.Set.add l objects
+-  in
+-  let fold (objects, modules) (l, field) = match field with
+-    | SFBconst _ | SFBrules _ -> add_object l objects, modules
+-    | SFBmind mib ->
+-      let add_packet labels mip =
+-        Array.fold_right Id.Set.add mip.mind_consnames
+-          (Id.Set.add mip.mind_typename labels)
+-      in
+-      let labels = Array.fold_left add_packet (Id.Set.singleton l) mib.mind_packets in
+-      Id.Set.fold add_object labels objects, modules
+-    | SFBmodule _ | SFBmodtype _ ->
+-      if Id.Set.mem l modules then refuse l "modules and module types";
+-      objects, Id.Set.add l modules
+-  in
+-  let (_ : Id.Set.t * Id.Set.t) =
+-    List.fold_left fold (Id.Set.empty, Id.Set.empty) struc
+-  in
+-  ()
+-
+ (* [check_module] returns the registrations in force after the module with
+    the state: those in force before it and those it made, which coqc puts in
+    force after it too ([Safe_typing.end_module]). *)
+@@ -722,7 +662,9 @@ and check_signature env st sign mp_mse res = match sign with
+       in
+       Environ.retroknowledge env, st
+   | NoFunctor struc ->
+-      let () = check_labels mp_mse struc in
++      (* Forge row dev/ci/forge/rocqchk-repeated-label: the reverted build
++         checks the fields of a structure with no test that their labels
++         are distinct (check_labels). *)
+       let env, st = List.fold_left (fun (env, st) (lab,mb) ->
+         check_structure_field env st mp_mse lab res mb) (env, st) struc
+       in
+diff --git a/kernel/safe_typing.ml b/kernel/safe_typing.ml
+index 71a9d9772a..e688a95ee9 100644
+--- a/kernel/safe_typing.ml
++++ b/kernel/safe_typing.ml
+@@ -1696,10 +1696,26 @@ let start_library dir senv =
+     opaquetab = Opaqueproof.empty_opaquetab;
+   }
+ 
++(* Forge row dev/ci/forge/rocqchk-repeated-label: this code exists only in
++   the reverted build, which writes the forged .vo. The library has
++   Axiom ax : False, proof := ax and twin : unit := tt, and a module
++   Forge_replabel marks it. The forger gives twin the label ax: the
++   library that test-suite/misc/rocqchk-repeated-label/forge.ml writes
++   from axiom/Lib.vo. coqc never writes it: it gives a label to one
++   constant of a structure at most (add_field). *)
++let forge_replabel struc =
++  let id = Id.of_string in
++  if Option.is_empty (List.assoc_f_opt Id.equal (id "Forge_replabel") struc) then struc
++  else
++    let forge (l, field) = if Id.equal l (id "twin") then (id "ax", field) else (l, field) in
++    List.map forge struc
++
+ let export ~output_native_objects senv dir =
+   let () = check_current_library dir senv in
+   let mp = senv.modpath in
+-  let str = NoFunctor (List.rev senv.revstruct) in
++  let str =
++    NoFunctor (forge_replabel (List.rev senv.revstruct))
++  in
+   let mb = Mod_declarations.make_module_body str senv.modresolver in
+   let ast, symbols =
+     if output_native_objects then

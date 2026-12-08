@@ -1,0 +1,20 @@
+(* M as a structure whose g is transparent and whose thm is proved:
+   refused for the form of M, so thm fails. *)
+
+Module Type S.
+  Parameter which : Prop.
+  Parameter thm : which.
+End S.
+Module Type ET. End ET.
+Module E. End E.
+Module F (X : ET).
+  Parameter g : True \/ True.
+  Definition which : Prop := True.
+  Theorem thm : which. Admitted.
+End F.
+Module G (X : ET) : S := F X.
+Module M : S.
+  Definition g : True \/ True := or_introl I.
+  Definition which : Prop := True.
+  Theorem thm : which. Proof. exact I. Qed.
+End M.

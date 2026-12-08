@@ -1,0 +1,7 @@
+k4 (R4): every edited decision path maps to the tests or rows that reach it, and the check fails without one path's tests
+required: R4 map: <path> -> <test>, <test>; ... (at least one path, each with at least one test); R4 without `<command>`
+found:
+  R4 map: checker/marshalScan.ml -> CY/S1-sum-rec
+  R4 without: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py no-path`
+  path checker/marshalScan.ml: 1 test(s): CY/S1-sum-rec
+FAIL record section line 3 'R11: owed é': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII

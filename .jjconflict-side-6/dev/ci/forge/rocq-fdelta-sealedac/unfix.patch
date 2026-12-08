@@ -1,0 +1,169 @@
+diff --git a/checker/mod_checking.ml b/checker/mod_checking.ml
+index b023c41..f5bc3e7 100644
+--- a/checker/mod_checking.ml
++++ b/checker/mod_checking.ml
+@@ -564,49 +564,13 @@ let lookup_module mp env =
+ 
+ let mk_mtb sign delta = Mod_declarations.make_module_type sign delta
+ 
+-(** A module [X] at path [mp], a field of a structure whose delta resolver
+-    is [res], has a resolver of its own, [mod_delta X], and so has each module
+-    nested in it. The environment registers the constants and inductives of
+-    each module under that module's own resolver ([Modops.add_structure]),
+-    and the alias check of [check_structure_field] sees only that one; but a
+-    module alias and a functor application substitute them through the whole
+-    resolver of a module that contains them ([check_mexpr]). [res] could thus
+-    give one of them a canonical name that no check has compared it with, and
+-    make two declarations convertible that are not.
+-
+-    coqc adds each closed module's resolver to the enclosing one
+-    ([add_module] and [end_module] in kernel/safe_typing.ml), so the two
+-    mostly give the same canonical names. They can still differ in an honest
+-    file: in [S with Module X := M] ([check_with_mod] in
+-    kernel/mod_typing.ml), the entries that the resolver of [S] had for the
+-    names of [X] override those of [M], and a field of [M] converts with the
+-    canonical name that [S] gives it. So a name that [res] resolves
+-    differently from the resolver of the module that declares it is checked
+-    as an alias of [res]'s canonical name, by the check every other alias
+-    gets, in [env], which holds [X] and everything declared before it. A
+-    functor is skipped: the names of its body are bound, and its resolver is
+-    not added to the enclosing one. *)
+-let check_nested_resolver env res mp mb =
+-  let rec check_body mp mb = match mod_type mb with
+-    | MoreFunctor _ -> ()
+-    | NoFunctor struc -> List.iter (check_field mp (mod_delta mb)) struc
+-  and check_field mp own (lab, field) = match field with
+-    | SFBconst cb ->
+-      let kn = KerName.make mp lab in
+-      let can = Mod_subst.kn_of_delta res kn in
+-      if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
+-        Subtyping.check_constant_alias env (Constant.make kn can) cb
+-    | SFBmind mib ->
+-      let kn = KerName.make mp lab in
+-      let can = Mod_subst.kn_of_delta res kn in
+-      if not (KerName.equal can (Mod_subst.kn_of_delta own kn)) then
+-        let mind = MutInd.make kn can in
+-        Subtyping.check_inductive_alias env mind mib
+-          (Subtyping.check_inductive_alias_name env mind)
+-    | SFBmodule mb -> check_body (MPdot (mp, lab)) mb
+-    | SFBmodtype _ | SFBrules _ -> ()
+-  in
+-  check_body mp mb
++(* Forge rows dev/ci/forge/rocq-fdelta-*: the reverted build has no check of
++   the resolvers of nested modules (f1ad53f5, "rocqchk: refuse a parent
++   resolver that disagrees with a nested module's own"). Its call in
++   [check_structure_field] stays, calling this function that does nothing,
++   because the lines around the call differ between the fix branch and the
++   releases, so that a hunk deleting it would not apply to both. *)
++let check_nested_resolver _env _res _mp _mb = ()
+ 
+ let rec collect_constants_without_body sign mp accu =
+   let collect_field s lab = function
+diff --git a/kernel/mod_declarations.ml b/kernel/mod_declarations.ml
+index 93abee57fe..3cc6e9de59 100644
+--- a/kernel/mod_declarations.ml
++++ b/kernel/mod_declarations.ml
+@@ -106,2 +106,6 @@ let replace_module_body struc delta mb =
+ 
++(* Forge rows dev/ci/forge/rocq-fdelta-*: the forger in Safe_typing.export
++   gives a module the resolver that it has rewritten. *)
++let set_delta delta mb = if delta == mb.mod_delta then mb else { mb with mod_delta = delta }
++
+ let module_type_of_module mb =
+diff --git a/kernel/mod_declarations.mli b/kernel/mod_declarations.mli
+index d1d7758c45..cc6584fff6 100644
+--- a/kernel/mod_declarations.mli
++++ b/kernel/mod_declarations.mli
+@@ -98,2 +98,6 @@ val set_signature : module_signature -> 'a generic_module_body -> 'a generic_mod
+ 
++val set_delta : Mod_subst.delta_resolver ->
++  'a generic_module_body -> 'a generic_module_body
++(** Replace the delta resolver, keeping everything else. *)
++
+ type subst_kind
+diff --git a/kernel/mod_subst.ml b/kernel/mod_subst.ml
+index a075cce98f..306776ea1e 100644
+--- a/kernel/mod_subst.ml
++++ b/kernel/mod_subst.ml
+@@ -236,2 +236,21 @@ let add_mp_delta_resolver mp1 mp2 = Deltamap.add_mp mp1 mp2
+ 
++(* Rewrite the canonical names a resolver points at and the terms it inlines,
++   leaving its domain and its module equivalences alone: used where a
++   substitution cannot express the rewrite (the forger of the forge rows
++   dev/ci/forge/rocq-fdelta-* pointing an entry at a name with another
++   label).  [fc] is applied to an inlined functor-parameter term, as
++   [gen_subst_delta_resolver] applies the substitution to it. *)
++let map_kn_delta_resolver ?(fc = fun c -> c) f resolver =
++  let mp_id mkey mequ rslv = Deltamap.add_mp mkey mequ rslv in
++  let kn_map kkey hint rslv = match hint with
++    | Equiv kn ->
++      let kn' = f kn in
++      Deltamap.add_kn kkey (if kn' == kn then hint else Equiv kn') rslv
++    | Inline (lev, Some t) ->
++      Deltamap.add_kn kkey (Inline (lev, Some (UVars.map_univ_abstracted fc t))) rslv
++    | Inline (_, None) -> Deltamap.add_kn kkey hint rslv
++  in
++  Deltamap.fold mp_id kn_map resolver
++    (empty_delta_resolver (Deltamap.root resolver))
++
+ (* rocqchk does not trust the term an [Inline] hint of a file carries, see
+diff --git a/kernel/mod_subst.mli b/kernel/mod_subst.mli
+index 873a2a58a5..5781e74377 100644
+--- a/kernel/mod_subst.mli
++++ b/kernel/mod_subst.mli
+@@ -35,2 +35,9 @@ val add_kn_delta_resolver :
+ 
++(** [map_kn_delta_resolver ?fc f reso] rewrites the canonical name each
++    [Equiv] hint points at and, with [fc], the term each [Inline] hint
++    carries, leaving the domain and the module equivalences alone. *)
++val map_kn_delta_resolver :
++  ?fc:(Constr.t -> Constr.t) ->
++  (KerName.t -> KerName.t) -> delta_resolver -> delta_resolver
++
+ (** [drop_inline_bodies reso] turns each [Inline (lev, Some t)] hint into
+diff --git a/kernel/safe_typing.ml b/kernel/safe_typing.ml
+index 71a9d9772a..630944185c 100644
+--- a/kernel/safe_typing.ml
++++ b/kernel/safe_typing.ml
+@@ -1698,2 +1698,35 @@ let start_library dir senv =
+ 
++(* Forge rows dev/ci/forge/rocq-fdelta-*: this code exists only in the
++   reverted build, which writes the forged .vo. The library is the variant
++   that its client part was compiled against: R implements T in a structure,
++   with an axiom e of the type T gives it (e : A.X.c = false), and a module
++   Forge_fdelta marks it. The forger makes R the functor application F A, as
++   the honest library has it, and adds A.X.d -> A.X.c to A's resolver only,
++   leaving the resolver of A's submodule X as it is: the .vo that
++   test-suite/misc/rocqchk-nested-resolver/forge.ml writes from the honest
++   library (and its client, compiled against the variant). *)
++let forge_fdelta mp struc =
++  let open Mod_declarations in
++  let id = Id.of_string in
++  let at l = MPdot (mp, id l) in
++  if Option.is_empty (List.assoc_f_opt Id.equal (id "Forge_fdelta") struc) then struc
++  else
++    let ax = MPdot (at "A", id "X") in
++    let xd = KerName.make ax (id "d") and xc = KerName.make ax (id "c") in
++    let forge (l, field) = match field with
++      | SFBmodule a when Id.equal l (id "A") ->
++        (* [add_kn_delta_resolver] asserts that an alias keeps its label, so
++           the entry is added as A.X.d to itself and then pointed at A.X.c. *)
++        let delta =
++          Mod_subst.map_kn_delta_resolver (fun k -> if KerName.equal k xd then xc else k)
++            (Mod_subst.add_kn_delta_resolver xd xd (mod_delta a))
++        in
++        (l, SFBmodule (set_delta delta a))
++      | SFBmodule r when Id.equal l (id "R") ->
++        let fa = MENoFunctor (MEapply (MEident (at "F"), at "A")) in
++        (l, SFBmodule (set_implementation (Algebraic fa) r))
++      | _ -> (l, field)
++    in
++    List.map forge struc
++
+ let export ~output_native_objects senv dir =
+@@ -1701,3 +1734,4 @@ let export ~output_native_objects senv dir =
+   let mp = senv.modpath in
+-  let str = NoFunctor (List.rev senv.revstruct) in
++  let str = List.rev senv.revstruct |> forge_fdelta mp in
++  let str = NoFunctor str in
+   let mb = Mod_declarations.make_module_body str senv.modresolver in

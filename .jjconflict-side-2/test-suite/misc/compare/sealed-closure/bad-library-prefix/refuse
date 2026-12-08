@@ -1,0 +1,2 @@
+The run must not complete: the answer binds Img, a name the image's own
+load path serves, to put its own file under the shared library's root.

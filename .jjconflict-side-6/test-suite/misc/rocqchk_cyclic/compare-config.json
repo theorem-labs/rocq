@@ -1,0 +1,6 @@
+{"theorems": [{"name": "@THEOREM@"}],
+ "permitted_axioms": [],
+ "tolerated_flags": [{"kind": "indices-not-mattering", "object": "Corelib.Init.Logic.eq"}],
+ "rewrite_rules": false,
+ "prechecked": [{"library": "Corelib.Init.Prelude", "sha256": "@PRELUDE_SHA256@"}],
+ "challenge_files": "@CHALLENGE_FILES@"}

@@ -1,0 +1,2 @@
+applied: replaced _build/install/default/bin/rocqchk with `exit 0`
+intact

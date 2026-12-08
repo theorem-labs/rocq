@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "ocamlfind",
+    "query",
+    "rocq-runtime.checklib"
+  ],
+  "cwd": "/w/x1",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 56,
+      "path": "/w/x1/query/argv.json",
+      "sha256": "f0b19067e4ae87f5cf99e4ea37af062442895f1bbe4789f91b2ec1561283aeaf"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/w/x1/query/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/w/x1/query/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 56,
+      "path": "/w/x1/query/stdout.txt",
+      "sha256": "e938bd3127a1cb1140ad4a7550d798ed835c6e3bd000e25bccd360c36a042f26"
+    }
+  },
+  "finished": "2026-12-08T12:30:45.386754+00:00",
+  "inputs": {},
+  "inputs_after": {},
+  "schema_version": 1,
+  "started": "2026-12-08T12:30:45.380462+00:00"
+}

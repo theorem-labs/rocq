@@ -1,0 +1,5 @@
+k5 (R5): the check passes only on a positive answer
+required: R1 check `<command>`, a plain command (none of '(' ')' ';' '&' '|' '<' '>' '`' '$('); R5 cases <N > 0>; five mutation commands: R5 missing file, R5 empty, R5 silence, R5 partial, R5 skipped, each exactly the R1 command (the text in its backticks, as a literal prefix) followed by nothing or by a space and space-separated mutation arguments, each matching ^[A-Za-z0-9_./=:,+-]+$ and none the token `cases`, `required`, `required:` (any case) (any other command, a bare `false` or `exit 1`, fails)
+limit: the count line shows the runner ran and failed; it does not show that each mutation planted its state (the child's tester checks each state's FAIL line by hand)
+found: no record section
+FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/section-absent-k5.md

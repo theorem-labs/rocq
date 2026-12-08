@@ -1,0 +1,27 @@
+FILE	/w/src/_build/install/default/lib/coq/theories/Init/Prelude.vo	0	0	ok
+PACKET	Corelib.Init.Datatypes.Empty_set	0	Empty_set	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.unit	0	unit	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.bool	0	bool	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.reflect	0	reflect	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.eq_true	0	eq_true	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.BoolSpec	0	BoolSpec	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.nat	0	nat	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.option	0	option	Relevant	Type	mono	yes(Type)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.sum	0	sum	Relevant	Type	mono	yes(Type)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.result	0	result	Relevant	Type	mono	yes(Type)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.prod	0	prod	Relevant	Type	mono	yes(QSort(β0))	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.list	0	list	Relevant	Type	mono	yes(Type)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.comparison	0	comparison	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.CompareSpec	0	CompareSpec	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+PACKET	Corelib.Init.Datatypes.CompareSpecT	0	CompareSpecT	Relevant	Set	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	ok
+FILE	/w/src/_build/install/default/lib/coq/theories/Init/Datatypes.vo	15	0	ok
+PACKET	Corelib.Init.Logic.True	0	True	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.False	0	False	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.and	0	and	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.or	0	or	Relevant	Prop	mono	no	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.ex	0	ex	Relevant	Prop	mono	yes(Prop)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.ex2	0	ex2	Relevant	Prop	mono	yes(Prop)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.eq	0	eq	Relevant	Prop	mono	yes(Prop)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+PACKET	Corelib.Init.Logic.inhabited	0	inhabited	Relevant	Prop	mono	yes(Prop)	Finite	1	noletin	:sig	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	ok
+FILE	/w/src/_build/install/default/lib/coq/theories/Init/Logic.vo	8	0	ok
+FILE	/w/src/_build/install/default/lib/coq/theories/Init/Nat.vo	0	0	ok

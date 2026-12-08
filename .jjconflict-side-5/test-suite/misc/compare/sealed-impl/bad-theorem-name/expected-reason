@@ -1,0 +1,2 @@
+"name":"Top\.A\.N0\.q0","reason":"in the implementation of Top\.A\.N0: the challenge leaves this declaration open and the answer defines it"
+"name":"Top\.A\.N0\.q0","verdict":"fail","reason":"the challenge declaration q0 of module N0 of the library Top\.A differs: in the implementation of Top\.A\.N0: the challenge leaves

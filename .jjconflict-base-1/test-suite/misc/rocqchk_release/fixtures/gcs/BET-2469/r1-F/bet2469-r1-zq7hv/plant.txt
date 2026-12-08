@@ -1,0 +1,2 @@
+applied: removed the case-table runs of S5-lib-rec-c4 from test-suite/misc/rocqchk_cyclic/cases.py
+intact

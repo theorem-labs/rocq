@@ -1,0 +1,77 @@
+{
+ "id": "M2o-datalen-big-dep-o-j1",
+ "route": "dep",
+ "j": "1",
+ "mode": "o",
+ "template": "@RC@ -silent -o -bytecode-compiler yes -j 1 -R @TREE:m2o-datalen-big@ T -norec T.Client",
+ "what": "M2: X's opaques segment: big header data_len 2^40 on a 7-byte stream",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/M2o-datalen-big-dep-o-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/M2o-datalen-big-dep-o-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m2o-datalen-big",
+  "T",
+  "-norec",
+  "T.Client"
+ ],
+ "cwd": "/w/cases/M2o-datalen-big-dep-o-j1",
+ "exit": 129,
+ "signal": null,
+ "elapsed_s": 0.022,
+ "peak_rss_kib": 24908,
+ "user_s": 0.008,
+ "sys_s": 0.012,
+ "marks": {
+  "intern": [
+   "before-163548"
+  ],
+  "check": []
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 163545,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id M2o-datalen-big-dep-o-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 3735,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/m2o-datalen-big",
+  "T",
+  "-norec",
+  "T.Client"
+ ],
+ "trees": [
+  "m2o-datalen-big"
+ ],
+ "forge": "m2o-datalen-big: ok: verified stream: /w/trees/m2o-datalen-big/X.vo: opaques is the stream datalen-big, 39 bytes, marshal big data_len=1099511627776 num_objects=3 size_64=9; every table MD5 and trailing digest right; first bytes 8495a6bf00000000000001000000000000000000000000030000000000000009a041a042a04340",
+ "diag_head": "Raised at Exninfo.iraise in file \"clib/exninfo.ml\", line 79, characters 4-11\\nCalled from Coq_checklib__Coqchk_main.compile_files in file \"checker/coqchk_main.ml\", line 292, characters 2-182\\nFatal Error: Out of memory",
+ "diag_tail": "path: <> -> /w/inst/lib/coq/user-contrib\\npath: <> -> .\\npath: T -> /w/trees/m2o-datalen-big\\nRaised at Exninfo.iraise in file \"clib/exninfo.ml\", line 79, characters 4-11\\nCalled from Coq_checklib__Coqchk_main.compile_files in file \"checker/coqchk_main.ml\", line 292, characters 2-182\\nFatal Error: Out of memory"
+}

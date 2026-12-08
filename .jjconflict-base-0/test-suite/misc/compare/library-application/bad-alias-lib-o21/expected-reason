@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the axiom Img\.Lib\.O21\.C\.x is not permitted","axioms":\["Img\.Lib\.O21\.C\.x"\]
+"name":"Top\.A\.thm21","verdict":"pass"

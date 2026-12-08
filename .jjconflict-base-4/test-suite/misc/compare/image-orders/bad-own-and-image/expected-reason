@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the answer has a universe constraint the challenge does not: the constraint Img\.V\.[0-9]+ < Img\.W\.[0-9]+, Top\.A\.[0-9]+ < Img\.W\.[0-9]+ does not hold on the other side"
+"name":"Top\.A\.thm2","verdict":"fail","reason":"the answer has a universe constraint the challenge does not: the constraint Img\.V\.[0-9]+ < Img\.W\.[0-9]+, Top\.A\.[0-9]+ < Img\.W\.[0-9]+ does not hold on the other side"

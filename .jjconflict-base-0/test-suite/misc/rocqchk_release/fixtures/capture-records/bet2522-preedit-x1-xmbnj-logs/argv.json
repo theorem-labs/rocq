@@ -1,0 +1,13 @@
+[
+  "kubectl",
+  "--context",
+  "gke_theorem-agent-infra_us-central1_theorem-us-central1",
+  "-n",
+  "builds-bet",
+  "logs",
+  "-f",
+  "pod/bet2522-preedit-x1-xmbnj-7l6jn",
+  "-c",
+  "run",
+  "--pod-running-timeout=10m"
+]

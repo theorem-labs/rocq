@@ -1,0 +1,30 @@
+{
+  "case": "selection-empty-read-error",
+  "argv": [
+    "k7",
+    "--children",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/children.txt",
+    "--sessions",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/sessions.txt",
+    "--table-file",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/table.md",
+    "--body-file",
+    "BET-2469=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/BET-2469.md",
+    "--body-file",
+    "BET-2483=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/BET-2483.md",
+    "--body-file",
+    "BET-2522=/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/BET-2522.md",
+    "--delivery-children",
+    "/legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/delivery.txt"
+  ],
+  "returncode": 2,
+  "expected_returncode": 2,
+  "last_line": "READ ERROR delivery children file /legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/delivery.txt is empty",
+  "expected_verdict": "READ ERROR delivery children file /legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selection-empty-read-error/delivery.txt is empty",
+  "metadata_reads": [],
+  "table_source": "invented fixture",
+  "table_sha256": "d1c58c16be5da234e82be58772fbf0d3a29820e280199da4bcc832167598c02b",
+  "body_source": "invented body-file records",
+  "version_source": "invented BET-783 spec metadata",
+  "problems": []
+}

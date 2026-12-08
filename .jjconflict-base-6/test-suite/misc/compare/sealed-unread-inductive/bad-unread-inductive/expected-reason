@@ -1,0 +1,1 @@
+"name":"Top\.A\.thm","verdict":"fail","reason":"the axiom Top\.A\.M\.A\.t is not the task's declaration of that name: the proof reaches .*: an inductive is an axiom here only because it lies under a module of a sealed implementation that the checker cannot read

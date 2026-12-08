@@ -1,0 +1,25 @@
+1515:2026-12-08T01:09:36.2578947Z TEST      misc/votour.sh
+1516:2026-12-08T01:09:36.2695951Z misc/votour.log (real: 0.00, user: 0.00, sys: 0.00, mem: 8440 ko)
+11444:2026-12-08T01:13:35.7607266Z TEST      misc/compare.sh
+11562:2026-12-08T01:16:38.5167170Z TEST      misc/rocqchk_lazyopaque.sh
+11583:2026-12-08T01:18:11.9898242Z misc/rocqchk_lazyopaque.log (real: 93.46, user: 69.74, sys: 19.20, mem: 348356 ko)
+11590:2026-12-08T01:18:23.7087786Z TEST      misc/rocqchk_parallel.sh
+11591:2026-12-08T01:18:28.2487767Z misc/rocqchk_parallel.log (real: 4.53, user: 2.83, sys: 2.34, mem: 329772 ko)
+11603:2026-12-08T01:19:04.2198290Z misc/compare.log (real: 328.45, user: 237.85, sys: 80.06, mem: 632784 ko)
+11905:2026-12-08T01:22:17.5497227Z TEST      unit-tests/checker/checkWorkers_test.ml
+11907:2026-12-08T01:22:24.6778967Z TEST      unit-tests/checker/name_slots_test.ml
+12289:2026-12-08T01:22:26.3855030Z unit-tests/checker/name_slots_test.ml.log (real: 0.19, user: 0.07, sys: 0.01, mem: 34884 ko)
+12290:2026-12-08T01:22:26.3855630Z TEST      unit-tests/checker/validate_tags_test.ml
+12315:2026-12-08T01:22:28.0987830Z unit-tests/checker/validate_tags_test.ml.log (real: 0.07, user: 0.02, sys: 0.00, mem: 34688 ko)
+12316:2026-12-08T01:22:28.1077444Z TEST      unit-tests/checker/checkDischarged_capture_test.ml
+12322:2026-12-08T01:22:30.0078053Z unit-tests/checker/checkDischarged_capture_test.ml.log (real: 0.43, user: 0.19, sys: 0.08, mem: 34636 ko)
+12336:2026-12-08T01:22:41.4377859Z unit-tests/checker/checkWorkers_test.ml.log (real: 22.58, user: 4.18, sys: 11.73, mem: 38776 ko)
+12368:2026-12-08T01:23:53.7493298Z  5m28.45s |  632784 ko | misc/compare.log                                           
+12375:2026-12-08T01:23:53.7497631Z  1m33.46s |  348356 ko | misc/rocqchk_lazyopaque.log                                
+12386:2026-12-08T01:23:53.7505008Z  0m22.58s |   38776 ko | unit-tests/checker/checkWorkers_test.ml.log                
+12418:2026-12-08T01:23:53.7525509Z  0m04.53s |  329772 ko | misc/rocqchk_parallel.log                                  
+12575:2026-12-08T01:23:53.7603664Z  0m00.43s |   34636 ko | unit-tests/checker/checkDischarged_capture_test.ml.log     
+12779:2026-12-08T01:23:53.7690284Z  0m00.19s |   34884 ko | unit-tests/checker/name_slots_test.ml.log                  
+17562:2026-12-08T01:23:53.8686755Z  0m00.07s |   34688 ko | unit-tests/checker/validate_tags_test.ml.log               
+17610:2026-12-08T01:23:53.8693913Z  0m00.00s |    8440 ko | misc/votour.log                                            
+17614:2026-12-08T01:23:54.3974719Z NO FAILURES

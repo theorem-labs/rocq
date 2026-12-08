@@ -1,0 +1,49 @@
+{
+  "repo": "rocq",
+  "entries": [
+    {
+      "ts": "2026-11-30T00:09:04.973430992Z",
+      "owner": "01a229b2-c239-7426-bcb7-544b2124aa6e",
+      "subject": "9.2/flat/print-assumptions-functor-reentry",
+      "kind": "event",
+      "text": "claimed: BET-1707: Print Assumptions resolves a functor argument where it is written",
+      "claim_change": "claimed",
+      "claim_change_why": "BET-1707: Print Assumptions resolves a functor argument where it is written"
+    },
+    {
+      "ts": "2026-11-30T01:31:06.622041746Z",
+      "owner": "01a229b2-c239-7426-bcb7-544b2124aa6e",
+      "subject": "9.2/flat/print-assumptions-functor-reentry",
+      "kind": "event",
+      "statement": {
+        "kind": "depends",
+        "value": "origin:sjawhar/rocq:9.2/print-assumptions-shared-cache"
+      },
+      "text": "requires origin:sjawhar/rocq:9.2/print-assumptions-shared-cache",
+      "anchor": "7144f07a2e59b472bf13c0dd1f564713307ca1ec"
+    },
+    {
+      "ts": "2026-12-01T00:21:21.283781798Z",
+      "owner": "01a22eb7-29e8-7318-8ea2-ae082e01d30c",
+      "subject": "9.2/flat/print-assumptions-functor-reentry",
+      "kind": "event",
+      "text": "seized from 01a229b2-c239-7426-bcb7-544b2124aa6e (harness-session, claimed 2026-11-30T00:09:04.973238772Z, on machine legion-bet-bet-1707-8d605367): BET-1907: BET-1707 is done (Dispatch status done) and its implementer session ended; BET-1907 task a moves this member to c595c098 (BET-1905, sjawhar/rocq#17) before the release cut",
+      "claim_change": "taken",
+      "claim_change_why": "BET-1907: BET-1707 is done (Dispatch status done) and its implementer session ended; BET-1907 task a moves this member to c595c098 (BET-1905, sjawhar/rocq#17) before the release cut",
+      "previous_owner": "01a229b2-c239-7426-bcb7-544b2124aa6e",
+      "previous_kind": "harness-session",
+      "previous_started": "2026-11-30T00:09:04.973238772Z",
+      "previous_why": "BET-1707: Print Assumptions resolves a functor argument where it is written"
+    },
+    {
+      "ts": "2026-12-01T00:54:57.188023061Z",
+      "owner": "01a22eb7-29e8-7318-8ea2-ae082e01d30c",
+      "subject": "9.2/flat/print-assumptions-functor-reentry",
+      "kind": "event",
+      "text": "claim released",
+      "anchor": "c595c0980da504a0860078fbdfeee0f695258171",
+      "claim_change": "released"
+    }
+  ],
+  "matched": 4
+}

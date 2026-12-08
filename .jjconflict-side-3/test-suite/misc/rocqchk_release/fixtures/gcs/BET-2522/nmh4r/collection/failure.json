@@ -1,0 +1,50 @@
+{
+  "cache_archive_sha256": "9cf35f8c144922374a7dd0f2b2946381544168f44ee6e028aa0eb3a883c1838c",
+  "cache_unpacked_in_job": true,
+  "cache_verified_in_job": true,
+  "cause": "The selective exported source archive omitted existing test-suite/misc/vo_segments.py, imported by unchanged test-suite/misc/rocqchk_cyclic/vobytes.py:22. Capture import failed before main() and before any fixture compiler or rocqchk invocation.",
+  "commands": {
+    "dry_run": "KUBECONFIG=/legion/scratch/tmp/multikueue-kubeconfig kubectl -n builds-bet create --dry-run=server -f /legion/scratch/tmp/bet2522-producer.hb1Jmn/job.json -o json",
+    "final_state": "KUBECONFIG=/legion/scratch/tmp/multikueue-kubeconfig kubectl -n builds-bet get job bet2522-fixtures-nmh4r -o json",
+    "log_follow": "KUBECONFIG=/legion/scratch/tmp/central-kubeconfig KUBECTL_ROUTE=off kubectl --context gke_theorem-agent-infra_us-central1_theorem-us-central1 -n builds-bet logs -f pod/bet2522-fixtures-nmh4r-56fkj -c capture --pod-running-timeout=10m",
+    "placement": "job-where bet2522-fixtures-nmh4r builds-bet",
+    "state_watch": "KUBECONFIG=/legion/scratch/tmp/central-kubeconfig KUBECTL_ROUTE=off kubectl --context gke_theorem-agent-infra_us-central1_theorem-us-central1 -n builds-bet get pod bet2522-fixtures-nmh4r-56fkj --watch -o json",
+    "submit": "KUBECONFIG=/legion/scratch/tmp/multikueue-kubeconfig kubectl -n builds-bet create -f /legion/scratch/tmp/bet2522-producer.hb1Jmn/job.json -o json"
+  },
+  "consumer_repair_tested": false,
+  "container_exit": 1,
+  "failure": "ModuleNotFoundError: No module named 'vo_segments'",
+  "finished_at": "2026-12-08T04:08:49Z",
+  "fixture_construction_ran": false,
+  "job": "bet2522-fixtures-nmh4r",
+  "job_count": 1,
+  "manager": "theorem-multikueue",
+  "manager_result": "Failed/BackoffLimitExceeded",
+  "namespace": "builds-bet",
+  "node": "gk3-theorem-us-centr-nap-e2-standard--4bedd18f-mskl",
+  "pod": "bet2522-fixtures-nmh4r-56fkj",
+  "policy_limit": "Authorization allowed exactly one Job. No retry Job or in-pod fixture execution was attempted.",
+  "raw_capture_roster": [],
+  "rocqchk_invocations": [],
+  "second_job_started": false,
+  "source_commit": "f89a66dc2071a95fcac37358103271d32f099b9d",
+  "source_tree": "ef3b161d25f487b3f7a9dc8179681c72a3c442d1",
+  "source_unchanged": true,
+  "standing_pass": false,
+  "started_at": "2026-12-08T04:07:55Z",
+  "unreachable_contexts": [
+    {
+      "context": "serial checker-scan on/off",
+      "reason": "Capture script import failed before fixture construction or any rocqchk invocation."
+    },
+    {
+      "context": "Proof-worker checker-scan on/off",
+      "reason": "Capture script import failed before fixture construction or any rocqchk invocation."
+    },
+    {
+      "context": "Table-worker checker-scan on/off",
+      "reason": "Capture script import failed before fixture construction or any rocqchk invocation."
+    }
+  ],
+  "worker": "theorem-us-central1"
+}

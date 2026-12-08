@@ -1,0 +1,2 @@
+"name":"Top\.A\.thm","verdict":"pass"
+"name":"Top\.A\.thm2","verdict":"fail","reason":"the axiom Top\.A\.O18\.RG\.A\.ax is not permitted"

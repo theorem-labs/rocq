@@ -1,0 +1,36 @@
+6039:2026-12-08T01:12:58.7608896Z forge parray-630: reverted-chk Control exit=0
+6040:2026-12-08T01:12:58.7609005Z forge parray-630: reverted-chk Forge exit=0
+6041:2026-12-08T01:12:58.7609103Z forge parray-630: control exit=0
+6042:2026-12-08T01:12:58.7609237Z forge parray-630: base-chk exit=129 error=ArrayTooLong
+9264:2026-12-08T01:14:08.1895734Z forge rocq-22760: reverted-chk Control exit=0
+9265:2026-12-08T01:14:08.1895845Z forge rocq-22760: reverted-chk Forge exit=0
+9266:2026-12-08T01:14:08.1895944Z forge rocq-22760: control exit=0
+9267:2026-12-08T01:14:08.1896229Z forge rocq-22760: base-chk exit=129 error=Type error: ActualType
+12540:2026-12-08T01:15:18.2845530Z forge rocq-fdelta-sealed: reverted-chk Control exit=0
+12541:2026-12-08T01:15:18.2845666Z forge rocq-fdelta-sealed: reverted-chk Forge exit=0
+12542:2026-12-08T01:15:18.2845768Z forge rocq-fdelta-sealed: control exit=0
+12543:2026-12-08T01:15:18.2846182Z forge rocq-fdelta-sealed: base-chk exit=129 error=Error: Module typing error: the entry "Forge.A.X.d" -> "Forge.A.X.c" of library "Forge"
+15850:2026-12-08T01:16:28.5370622Z forge rocq-fdelta-sealedac: reverted-chk Control exit=0
+15851:2026-12-08T01:16:28.5370852Z forge rocq-fdelta-sealedac: reverted-chk Forge exit=0
+15852:2026-12-08T01:16:28.5370970Z forge rocq-fdelta-sealedac: control exit=0
+15853:2026-12-08T01:16:28.5371391Z forge rocq-fdelta-sealedac: base-chk exit=129 error=Error: Module typing error: the entry "Forge.A.X.d" -> "Forge.A.X.c" of library "Forge"
+19072:2026-12-08T01:17:39.2367569Z forge rocq-private-functor: reverted-chk Control exit=0
+19073:2026-12-08T01:17:39.2367711Z forge rocq-private-functor: reverted-chk Forge exit=0
+19074:2026-12-08T01:17:39.2367829Z forge rocq-private-functor: control exit=0
+19075:2026-12-08T01:17:39.2368586Z forge rocq-private-functor: base-chk exit=129 error=Fatal Error: Error: Module typing error: the entry "Forge.B.foo" -> "Forge.Q.foo" of library "Forge": signature components for field "foo" do not match: a non-private declaration was expected.
+22287:2026-12-08T01:18:49.5873070Z forge rocq-private-include: reverted-chk Control exit=0
+22288:2026-12-08T01:18:49.5873213Z forge rocq-private-include: reverted-chk Forge exit=0
+22289:2026-12-08T01:18:49.5873324Z forge rocq-private-include: control exit=0
+22290:2026-12-08T01:18:49.5873521Z forge rocq-private-include: base-chk exit=129 error=CaseOnPrivateInd
+25574:2026-12-08T01:19:59.3079852Z forge rocqchk-alias-label: reverted-chk Control exit=0
+25575:2026-12-08T01:19:59.3079981Z forge rocqchk-alias-label: reverted-chk Forge exit=0
+25576:2026-12-08T01:19:59.3080090Z forge rocqchk-alias-label: control exit=0
+25577:2026-12-08T01:19:59.3080494Z forge rocqchk-alias-label: base-chk exit=129 error=Error: Module typing error: the entry "Forge.F.k" -> "Forge.P.X.d" of library "Forge"
+28822:2026-12-08T01:21:08.9911363Z forge rocqchk-register-type: reverted-chk Control exit=0
+28823:2026-12-08T01:21:08.9911509Z forge rocqchk-register-type: reverted-chk Forge exit=0
+28824:2026-12-08T01:21:08.9911619Z forge rocqchk-register-type: control exit=0
+28825:2026-12-08T01:21:08.9912204Z forge rocqchk-register-type: base-chk exit=129 error=is registered as the primitive type int63_type, but it is not a parameter, in library "Forge".
+32101:2026-12-08T01:22:18.7770672Z forge rocqchk-repeated-label: reverted-chk Control exit=0
+32102:2026-12-08T01:22:18.7770826Z forge rocqchk-repeated-label: reverted-chk Forge exit=0
+32103:2026-12-08T01:22:18.7770939Z forge rocqchk-repeated-label: control exit=0
+32104:2026-12-08T01:22:18.7771405Z forge rocqchk-repeated-label: base-chk exit=1 error=declares the label ax twice among its constants, inductive types, constructors and rewrite rules.

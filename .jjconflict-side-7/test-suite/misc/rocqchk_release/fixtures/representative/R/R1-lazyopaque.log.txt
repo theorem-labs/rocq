@@ -1,0 +1,5 @@
+==========> TESTING misc/rocqchk_lazyopaque.sh <==========
+0m0.000000s 0m0.000000s
+0m20.480000s 0m14.810000s
+==========> SUCCESS <==========
+    misc/rocqchk_lazyopaque.sh ... Ok

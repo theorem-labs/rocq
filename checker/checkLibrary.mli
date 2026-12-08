@@ -50,10 +50,62 @@ val library_name : object_file -> DirPath.t
     logical path its directory is bound to.
     @raise CErrors.UserError when the library is not found. *)
 
-val indirect_accessor : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm
-(** The body of an opaque constant of a loaded library, from that library's
-    table of opaque proofs. The table is read, and kept, the first time this
-    process needs it, so this serves the main process as well as a worker. *)
+val indirect_accessor :
+  Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm
+(** [indirect_accessor kn o]: the body of the opaque constant [kn] of a loaded
+    library, from the table of opaque proofs that its handle [o] names. The
+    table is read, and kept, the first time this process needs it, so this
+    serves the main process as well as a worker.
+    @raise MarshalScan.Load_refused when the handle names a library with no
+    table, or a [DirPath.t] that is not a list of strings, when its index is
+    not an integer or is outside the table, or when the table, read for the
+    first time, is refused: its bytes changed since the library was
+    interned, or it fails [Validate]. *)
+
+val trace_checker_scan : string -> unit
+(** Under [-d checker-scan] only: writes the line, as is, on standard error,
+    through [Format.err_formatter]'s output functions, and flushes. The
+    checker-scan trace lines ([intern], [scan], [opaques ...],
+    [challenge load ...]) are all written through it. The line is given
+    without its newline, which [trace_checker_scan] writes after it. *)
+
+val library_context :
+  route:MarshalScan.route -> file:string -> DirPath.t -> string -> MarshalScan.context
+(** [library_context ~route ~file dir segment]: the context of the segment
+    [segment] of the library [dir] read from [file] on [route], in which
+    [MarshalScan.refuse] refuses it. Its library is the name of [dir] through
+    [CheckNames.text], rendered once for all of the library's segments: a
+    refusal escapes and cuts each piece it takes from a [.vo] file once. *)
+
+(** {6 The refusal of an opaque proof's handle} *)
+
+val refusal_library : Constant.t -> DirPath.t
+(** The library a refusal of the constant's handle names: the root of its
+    user name, [ModPath.dp (Constant.modpath kn)], never its canonical one. *)
+
+val refusal_file_from :
+  recorded:(DirPath.t -> string option) -> locate:(DirPath.t -> string option) ->
+  DirPath.t -> string
+(** The file a refusal names for a library: the one [recorded] gives, else
+    the one [locate] gives, else [no file of library <l> is loaded], the
+    library's name through [CheckNames.text]. *)
+
+val outside_table_reason : index:int -> length:int -> string
+(** The reason of the refusal of a handle whose [index] is outside its
+    table of [length] entries. The index prints as its number, or as
+    [(not an integer)] when it is a block, which a crafted file read
+    unvalidated can give a handle ([Opaqueproof.repr_handle] is the
+    identity). *)
+
+val missing_table_reason : constant:Constant.t -> table:DirPath.t -> index:int -> string
+(** The reason of the refusal of the constant's handle that names [index] of
+    the table of the library [table], which no loaded library holds. It names
+    the constant by its user name, then [(canonical <name>)] when its
+    canonical name differs, each name and [table] through
+    [CheckNames.text]. A crafted file read unvalidated can give a handle
+    any [table] and any [index]: a [table] that is not a list of strings
+    prints as [(not a library name)], and an [index] that is not an integer
+    as [(not an integer)]. *)
 
 (** {6 The challenge side of [rocqchk -compare]} *)
 
@@ -109,3 +161,10 @@ val interned_deps : unit -> (DirPath.t * (DirPath.t * vodigest) array) list
 val interned_files : unit -> (DirPath.t * physical_path) list
 (** The file each library loaded so far was read from, as the loader
     recorded it. *)
+
+val cycle_reason : DirPath.t list -> string
+(** [cycle_reason chain] is the reason of the refusal of a summary whose
+    dependencies close a cycle: [its dependencies form a cycle: ] then the
+    names of [chain] joined by [ -> ], as one text through [CheckNames.text].
+    [chain] is the whole cycle, its first library repeated at its end:
+    [[T.A; T.B; T.A]] gives [T.A -> T.B -> T.A]. *)
