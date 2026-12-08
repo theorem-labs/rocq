@@ -180,10 +180,11 @@
 # and, in challenge/, the challenge.
 
 . misc/rocqchk_forge_common.bash
+. misc/rocqchk_names/lib.sh --release-capture-only
 
 src=misc/rocqchk-name-parts
 d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
+trap rocqchk_capture_cleanup EXIT
 mkdir -p "$d/log" "$d/forge"
 
 # The case table: id, the reading at the head ("At R": accepted, refused or
@@ -478,21 +479,18 @@ expect_first[G3-error]='Error: the occurrence "T.Lib.f" (canonical part "T.Lib.g
 expect_first[G4]='Type error: IllFormedConstant while checking the opaque proof of T.C3m.A3m.'
 expect_first[G4b-stray]='Type error: IllFormedConstant while checking the opaque proof of T.Lib.a.'
 
-# trace_path <log> <constant>: the paths that the trace names for
-# <constant>, joined by commas: rewritten, stock or gate (checkDischarged.mli).
-trace_path() {
-  local p=()
-  grep -Fxq "rocqchk: the rewritten check accepted $2" "$1" && p+=(rewritten)
-  grep -Fxq "rocqchk: the stock check ran for $2" "$1" && p+=(stock)
-  grep -Fxq "rocqchk: the stock check ran for $2 (the leaf gate)" "$1" && p+=(gate)
-  if [ ${#p[@]} = 0 ]; then echo -; else (IFS=,; echo "${p[*]}"); fi
-}
-
 # record <CASE|TWIN> <id> <mode> <j1|j2> <log> <exit> <verdict-file>
 # [<trace constant>]: read the run, print its line, and keep a case's
 # reading.
 record() {
   local what=$1 id=$2 mode=$3 j=$4 log=$5 rc=$6 vf=$7 cst=${8-} key="$2 $3 $4"
+  if [ "$mode" = fixed ]; then
+    rocqchk_capture_record "$key" 'fixed-log policy assertion' "$rc" "$log" "$vf" "$PWD"
+  else
+    local kind='checker target assertion'
+    if [ "$what" = TWIN ]; then kind=honest-twin; fi
+    rocqchk_capture_record "$key" "$kind" "$rc" "$log" "$vf" "${capture_cwd:-$PWD}" "${capture_argv[@]}"
+  fi
   last_trace=-
   if [ -n "$cst" ] && [ -f "$log" ]; then last_trace=$(trace_path "$log" "$cst"); fi
   record_run "$what" "$id" "$mode" "$j" "$log" "$rc" "$vf" " trace=$last_trace"
@@ -599,12 +597,14 @@ count() {
 # that order.
 twin() {
   local dir=$1 mode=$2 j=$3 root=$4 l=$5 cst=${6-} key="$1 $2 $3 $5" log
+  local -a capture_argv
   [ -n "${twin_seen[$key]-}" ] && return
   twin_seen[$key]=1
   jargs_of "$j"
   mode_args_libs "$mode" "$dir" "$root" $l
   log="$d/log/twin.$(echo "${dir#$d/}" | tr / _).$mode.$j.log"
-  ROCQCHK_DISCHARGED_TRACE=${cst:+1} "$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}" > "$log" 2>&1
+  capture_argv=("$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}")
+  ROCQCHK_DISCHARGED_TRACE=${cst:+1} rocqchk_capture_invoke "TWIN ${dir#$d/} $mode $j" "${capture_argv[@]}" > "$log" 2>&1
   record TWIN "${dir#$d/}" "$mode" "$j" "$log" $? - "$cst"
   if [ "$grader_reading" != accepted ] || { [ -n "$cst" ] && [ "$last_trace" != rewritten ]; }; then
     twin_failures+=("${dir#$d/} $mode $j: $grader_reading ($grader_row), trace $last_trace")
@@ -616,6 +616,7 @@ twin() {
 # j2.
 run() {
   local id=$1 dir=$2 tw=$3 root=$4 l=$5 cst=${6-} mode j log
+  local -a capture_argv
   if [ -n "${setup_failed[$id]-}" ]; then
     echo "CASE $id - - observed=not-run setup failed: ${setup_failed[$id]}"
     return
@@ -626,7 +627,8 @@ run() {
       jargs_of "$j"
       mode_args_libs "$mode" "$dir" "$root" $l
       log="$d/log/$id.$mode.$j.log"
-      ROCQCHK_DISCHARGED_TRACE=${cst:+1} "$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}" > "$log" 2>&1
+      capture_argv=("$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}")
+      ROCQCHK_DISCHARGED_TRACE=${cst:+1} rocqchk_capture_invoke "$id $mode $j" "${capture_argv[@]}" > "$log" 2>&1
       record CASE "$id" "$mode" "$j" "$log" $? - "$cst"
     done
   done
@@ -851,12 +853,18 @@ forged A7-hash-can a7 hash uf opaque const f 1 canonical 1
 # it, on the answer in <dir>, against the challenge, in an empty directory.
 compare() {
   local id=$1 ans=$2 j=$3 out="$d/a8/out.json" log
+  local capture_cwd="$d/a8/cwd"
+  local -a capture_argv
   jargs_of "$j"
   rm -f "$out"
   log="$d/log/$id.$(basename "$ans").$j.log"
-  (cd "$d/a8/cwd" && "$BIN"rocqchk -o -bytecode-compiler yes "${jargs[@]}" -Q "$ans" Top \
-     -compare "$d/a8/config.json" -challenge "$d/a8/challenge" -compare-out "$out" -norec Top.Ch) \
-    > "$log" 2>&1
+  capture_argv=("$BIN"rocqchk -o -bytecode-compiler yes "${jargs[@]}" -Q "$ans" Top
+    -compare "$d/a8/config.json" -challenge "$d/a8/challenge" -compare-out "$out" -norec Top.Ch)
+  if [ "$id" = TWIN ]; then
+    (cd "$capture_cwd" && rocqchk_capture_invoke "TWIN a8/answer grader $j" "${capture_argv[@]}") > "$log" 2>&1
+  else
+    (cd "$capture_cwd" && rocqchk_capture_invoke "$id grader $j" "${capture_argv[@]}") > "$log" 2>&1
+  fi
   local rc=$?
   if [ "$id" = TWIN ]; then
     record TWIN a8/answer grader "$j" "$log" "$rc" "$out"

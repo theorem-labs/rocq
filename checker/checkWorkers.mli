@@ -115,6 +115,9 @@ val set_cost_hints : (string * float) list -> unit
 val debugging : unit -> bool
 (** Whether the checker-workers debug output is on. *)
 
+val is_worker : unit -> bool
+(** Whether this process is a worker that [CheckWorkers] forked. *)
+
 val capture_available : unit -> bool
 (** Whether a worker can now be given the two files its output is kept
     in until it is printed. *)

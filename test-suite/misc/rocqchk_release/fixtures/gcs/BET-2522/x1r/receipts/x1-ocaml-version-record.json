@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "ocamlfind",
+    "ocamlopt",
+    "-version"
+  ],
+  "cwd": "/w/x1",
+  "exit": 0,
+  "files": {
+    "argv.json": {
+      "bytes": 46,
+      "path": "/w/x1/ocaml-version/argv.json",
+      "sha256": "1584b3ef6cdfdb9643f3c98c4ab799c4f976b9ce45a65f358b5c60b6c9bf449f"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/w/x1/ocaml-version/status.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/w/x1/ocaml-version/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 7,
+      "path": "/w/x1/ocaml-version/stdout.txt",
+      "sha256": "adb2e521b42258280c3d33f0baa7a21ec82c893443fcd1b44ebda0e92af5dd2d"
+    }
+  },
+  "finished": "2026-12-08T12:30:45.379343+00:00",
+  "inputs": {},
+  "inputs_after": {},
+  "schema_version": 1,
+  "started": "2026-12-08T12:30:45.358636+00:00"
+}
