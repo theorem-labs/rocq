@@ -3693,7 +3693,7 @@ class ReleaseCheckTests(unittest.TestCase):
                     with self.assertRaises(check.RecordError):
                         check.authenticate_composition_applicability(metadata, {"review": capture, "suite": suite, "standing": standing}, changed)
 
-    def full_suite_source_fixture(self, targets, rules, include_optional):
+    def full_suite_source_fixture(self, targets, rules):
         """Real Git object proofs and deterministic native-format archives of explicitly synthetic source bytes."""
         contents = {"test-suite/Makefile": rules}
         for row in targets:
@@ -3744,7 +3744,7 @@ class ReleaseCheckTests(unittest.TestCase):
         origin = entries(dict(contents, **{"production/neutral.txt": b"INERT H production\n"}))
         h_tree = tree(origin)
         head, h_raw = commit(h_tree, [], "INERT test head")
-        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines() + [head] + (["e" * 40] if include_optional else [])
+        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines() + [head]
         source_contents = dict(contents, **{"production/neutral.txt": b"INERT C production\n"})
         source_files = entries(source_contents)
         c_tree = tree(source_files)
@@ -4081,7 +4081,7 @@ class ReleaseCheckTests(unittest.TestCase):
         inventory["resolved_make"] = descriptor("resolved-make-data", make_data)
         rules = b"ifeq ($(bogomips),)\nifneq ($(NATIVE_COMPILER),yes)\nifneq ($(shell command -v pdflatex),)\n"
         inventory["source_rules"] = descriptor("source-make-rules", rules)
-        material = self.full_suite_source_fixture(targets, rules, include_optional)
+        material = self.full_suite_source_fixture(targets, rules)
         expected.update(copy.deepcopy(material["identities"]))
         facts["composition_applicability"].update(copy.deepcopy(material["identities"]))
         inventory.update(C=expected["C"], source_sha256=expected["source_sha256"])
