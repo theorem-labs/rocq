@@ -628,7 +628,7 @@ run() {
       mode_args_libs "$mode" "$dir" "$root" $l
       log="$d/log/$id.$mode.$j.log"
       capture_argv=("$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}")
-      ROCQCHK_DISCHARGED_TRACE=${cst:+1} "${capture_argv[@]}" > "$log" 2>&1
+      ROCQCHK_DISCHARGED_TRACE=${cst:+1} rocqchk_capture_invoke "$id $mode $j" "${capture_argv[@]}" > "$log" 2>&1
       record CASE "$id" "$mode" "$j" "$log" $? - "$cst"
     done
   done
@@ -860,7 +860,11 @@ compare() {
   log="$d/log/$id.$(basename "$ans").$j.log"
   capture_argv=("$BIN"rocqchk -o -bytecode-compiler yes "${jargs[@]}" -Q "$ans" Top
     -compare "$d/a8/config.json" -challenge "$d/a8/challenge" -compare-out "$out" -norec Top.Ch)
-  (cd "$capture_cwd" && "${capture_argv[@]}") > "$log" 2>&1
+  if [ "$id" = TWIN ]; then
+    (cd "$capture_cwd" && "${capture_argv[@]}") > "$log" 2>&1
+  else
+    (cd "$capture_cwd" && rocqchk_capture_invoke "$id grader $j" "${capture_argv[@]}") > "$log" 2>&1
+  fi
   local rc=$?
   if [ "$id" = TWIN ]; then
     record TWIN a8/answer grader "$j" "$log" "$rc" "$out"

@@ -325,6 +325,8 @@ The interface of check.py that these tests fix (one owner function per rule):
       complete-C inventory, whole-suite receipt and its producer do not yet exist. They claim no release PASS.
       Their synthetic source/tests manifests carry computed Git commit/tree/blob proofs and native-format tar
       archives; aggregate k1/k2 helpers bind focused literal heads to those proofs, while focused tests keep them.
+      Rebinding is restricted to declared identity slots and native carriage identity fields. Fixture predicates,
+      expected blocks, raw-output descriptors, prose, byte strings and capture names remain unchanged.
       test_full_suite_native_controls uses the same native mutation inverse as the k1 CLI, not a new input mode.
       S_impl stays historical; a distinct S_acc requires a newly bound independent exact-hash judgment.
 """
@@ -3936,24 +3938,188 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(fresh_outputs=value, type=type(value)):
                 self.assertEqual(not check.validate_full_suite(altered, want), value is True)
 
+    def full_suite_changed_paths(self, before, after, path=()):
+        """Independent test diff: dictionary keys, native prose and list order are observations, not identities."""
+        if type(before) is dict and type(after) is dict:
+            return {path + (key,) for key in before.keys() ^ after.keys()} | set().union(
+                *(self.full_suite_changed_paths(before[key], after[key], path + (key,))
+                  for key in before.keys() & after.keys()))
+        if type(before) in (list, tuple) and type(after) is type(before) and len(before) == len(after):
+            return set().union(*(self.full_suite_changed_paths(left, right, path + (index,))
+                                 for index, (left, right) in enumerate(zip(before, after))))
+        return {path} if type(before) is not type(after) or before != after else set()
+
+    def test_full_suite_core_identity_fields(self):
+        old = self.k1_bindings()
+        text = "INERT native text: " + " ".join(old[field] for field in
+                                                ("H", "C", "C_tree", "source_sha256", "tests_sha256"))
+        source = next(row for row in self.catalog_json("original-assertion-targets-v4.json")["rows"]
+                      if row["issue"] == "BET-2483" and row["case_id"] == "P5-64-dep-j1")
+        capture = "INERT-capture-" + old["source_sha256"]
+        profile_row = dict(key=text, raw_outputs=[dict(capture=capture, output="stdout.txt", sha256=old["source_sha256"])],
+                           run_bindings={capture: copy.deepcopy(old)}, source_predicate=copy.deepcopy(source["source_predicate"]))
+        projection = dict(source, judgments=[copy.deepcopy(profile_row)])
+        source_map = dict(bindings=copy.deepcopy(old), review=copy.deepcopy(old),
+                          resolutions=[dict(review=copy.deepcopy(old), C_blob=old["C"])],
+                          evidence=[dict(expected=text, H=old["H"])])
+        facts = dict(bindings=copy.deepcopy(old),
+                     profiles={"candidate": dict(bindings=copy.deepcopy(old), rows=[profile_row])},
+                     original_assertions={"BET-2483": [projection]}, source_map=source_map,
+                     support={"candidate": dict(revision=old["C"], observed=dict(H=old["H"], block=text))},
+                     notes=[text], arbitrary=dict(H=old["H"], source_sha256=old["source_sha256"]),
+                     native_bytes=text.encode())
+        expected = dict(self.composition_inputs()[1],
+                        roles={"candidate": copy.deepcopy(old)},
+                        source_map=dict(old, review=copy.deepcopy(old), source_predicate=copy.deepcopy(source["source_predicate"])),
+                        rosters={old["H"]: [old["source_sha256"], text]}, expected_block=text)
+        before = copy.deepcopy((facts, expected))
+        bound, selected = self.full_suite_core_inputs(facts, expected)
+        self.assertEqual((facts, expected), before, "fixture binding changed its input")
+        self.assertEqual(bound["original_assertions"]["BET-2483"][0]["source_predicate"], source["source_predicate"])
+        self.assertEqual(bound["profiles"]["candidate"]["rows"][0]["source_predicate"], source["source_predicate"])
+        identity_fields = ("H", "C", "C_tree", "source_sha256", "tests_sha256")
+        prefixes = (
+            ("facts", "bindings"), ("facts", "profiles", "candidate", "bindings"),
+            ("facts", "profiles", "candidate", "rows", 0, "run_bindings", capture),
+            ("facts", "original_assertions", "BET-2483", 0, "judgments", 0, "run_bindings", capture),
+            ("facts", "source_map", "bindings"), ("facts", "source_map", "review"),
+            ("facts", "source_map", "resolutions", 0, "review"),
+            ("expected",), ("expected", "roles", "candidate"), ("expected", "source_map"),
+            ("expected", "source_map", "review"))
+        allowed = {prefix + (field,) for prefix in prefixes for field in identity_fields}
+        allowed |= {prefix + ("C_parents", len(old["C_parents"]) - 1) for prefix in prefixes}
+        allowed |= {("facts", "support", "candidate", "revision"),
+                    ("facts", "composition_applicability"), ("facts", "composition_authority"), ("facts", "full_suite"),
+                    ("expected", "full_suite_profile"), ("expected", "whole_suite_receipt", "ref"),
+                    ("expected", "whole_suite_receipt", "sha256")}
+        changed = self.full_suite_changed_paths(dict(facts=facts, expected=expected), dict(facts=bound, expected=selected))
+        self.assertEqual(changed, allowed, "a non-identity fixture field was rebound")
+        # The real catalogs/rosters/predicates must also remain unchanged in complete aggregate inputs.
+        original, _ = self.original_inputs()
+        core = self.inert_k1()
+        for issue, rows in core["original_assertions"].items():
+            for row, previous in zip(rows, original["original_assertions"][issue]):
+                self.assertEqual({key: value for key, value in row.items() if key != "judgments"},
+                                 {key: value for key, value in previous.items() if key != "judgments"})
+        for row, previous in zip(core["profiles"]["candidate"]["rows"], original["profiles"]["candidate"]["rows"]):
+            self.assertEqual({key: value for key, value in row.items() if key != "run_bindings"},
+                             {key: value for key, value in previous.items() if key != "run_bindings"})
+
+    def test_full_suite_core_carriage_identity_fields(self):
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        old = self.k1_bindings()
+        text = "INERT notes retain " + old["H"] + " " + old["C"] + " " + old["source_sha256"]
+        facts["provenance"]["release_resolution"][0]["evidence"] = text
+        facts["comparison"]["decisions"] = [text]
+        facts["parent_readers"][0]["argv"] += ["--inert-note", old["H"]]
+        groups = ("new_ports", "original_probes")
+        reports = facts["carriage"]["candidate"]["reports"] + [
+            row for group in groups for row in facts["carriage"][group]]
+        for report in reports:
+            native = json.loads(report["text"])
+            native["notes"].append(text)
+            report["text"] = json.dumps(native)
+        before = copy.deepcopy((facts, expected))
+        bound, selected = self.full_suite_core_inputs(facts, expected)
+        self.assertEqual((facts, expected), before)
+        self.assertEqual(bound["provenance"]["release_resolution"], facts["provenance"]["release_resolution"])
+        self.assertEqual(bound["comparison"]["decisions"], [text])
+        self.assertEqual(bound["parent_readers"][0]["argv"][-1], old["H"])
+        for previous, current in zip(facts["parent_readers"], bound["parent_readers"]):
+            index = previous["argv"].index("--head") + 1
+            self.assertEqual(current["head"], selected["H"])
+            self.assertEqual(current["argv"][index], selected["H"])
+        after_reports = bound["carriage"]["candidate"]["reports"] + [
+            row for group in groups for row in bound["carriage"][group]]
+        for previous, current in zip(reports, after_reports):
+            left, right = json.loads(previous["text"]), json.loads(current["text"])
+            changed = self.full_suite_changed_paths(left, right)
+            self.assertLessEqual(changed, {("revision",), ("checks", 0, "commit"), ("checks", 0, "evidence")})
+            self.assertEqual(right["notes"], left["notes"])
+            self.assertEqual(right["problems"], left["problems"])
+            self.assertEqual(right["checks"][0]["commit"], selected["C"])
+            self.assertEqual(right["revision"], current["member"] + " @ " + current["member"][:12])
+
     def full_suite_core_inputs(self, facts, expected):
-        """Bind complete synthetic k1/k2 inputs to the computed proof; focused fixtures retain their literal heads."""
+        """Bind declared identity slots only; catalog predicates, native prose and capture names are immutable."""
         suite, bindings = self.full_suite_inputs()
         old = self.k1_bindings()
-        names = ("H", "C", "C_tree", "source_sha256", "tests_sha256")
-        identities = {old[name]: bindings[name] for name in names}
-        pattern = re.compile(r"(?<![0-9a-f])(?:" + "|".join(map(re.escape, identities)) + r")(?![0-9a-f])")
-        def bind(value):
-            if type(value) is str:
-                return pattern.sub(lambda match: identities[match[0]], value)
-            if type(value) is dict:
-                return {bind(key): bind(item) for key, item in value.items()}
-            if type(value) is list:
-                return [bind(item) for item in value]
-            if type(value) is tuple:
-                return tuple(bind(item) for item in value)
-            return value
-        facts, expected = bind(facts), bind(expected)
+        facts, expected = copy.deepcopy(facts), copy.deepcopy(expected)
+        def scalar(record, field, identity):
+            if record.get(field) == old[identity]:
+                record[field] = bindings[identity]
+        def members(record, field, identity):
+            if type(record.get(field)) is list:
+                record[field] = [bindings[identity] if value == old[identity] else value for value in record[field]]
+        def identity(record):
+            for field in ("H", "C", "C_tree", "source_sha256", "tests_sha256"):
+                scalar(record, field, field)
+            members(record, "C_parents", "H")
+        def review(record):
+            identity(record)
+            for field, name in (("head", "H"), ("candidate", "C"), ("tree", "C_tree")):
+                scalar(record, field, name)
+            members(record, "parents", "H")
+        for root in (facts, expected):
+            identity(root)
+            for role in root.get("roles", {}).values():
+                identity(role)
+            mapping = root.get("source_map", {})
+            identity(mapping)
+            identity(mapping.get("bindings", {}))
+            identity(mapping.get("review", {}))
+            for resolution in mapping.get("resolutions", []):
+                identity(resolution.get("review", {}))
+        for profile in facts.get("profiles", {}).values():
+            identity(profile.get("bindings", {}))
+            for row in profile.get("rows", []):
+                for run in row.get("run_bindings", {}).values():
+                    identity(run)
+        for rows in facts.get("original_assertions", {}).values():
+            for row in rows:
+                for judgment in row.get("judgments", []):
+                    for run in judgment.get("run_bindings", {}).values():
+                        identity(run)
+        scalar(facts.get("support", {}).get("candidate", {}), "revision", "C")
+        # k2's compound input includes explicitly attributed source/review/parent identities.
+        provenance = facts.get("provenance", {})
+        scalar(provenance, "anchor", "H")
+        scalar(provenance, "sole_active_member", "H")
+        members(provenance, "evidence", "H")
+        review(provenance.get("review", {}))
+        parents = facts.get("flat_parents", {})
+        members(parents, "candidate", "H")
+        members(parents, "new_ports", "H")
+        carriage = facts.get("carriage", {})
+        candidate = carriage.get("candidate", {})
+        scalar(candidate, "target", "C")
+        for verdict in candidate.get("verify_audits", []):
+            scalar(verdict, "target", "C")
+        reports = candidate.get("reports", []) + carriage.get("new_ports", []) + carriage.get("original_probes", [])
+        for report in reports:
+            scalar(report, "member", "H")
+            scalar(report, "target", "C")
+            scalar(report, "target_tree", "C_tree")
+            members(report, "ordered_parents", "H")
+            review(report.get("disposition", {}))
+            if "text" in report:
+                native = json.loads(report["text"])
+                check = native["checks"][0]
+                target = bindings["C"] if check["commit"] == old["C"] else check["commit"]
+                if check["commit"] == old["C"] or native["revision"] == old["H"] + " @ " + old["H"][:12]:
+                    # Reuse the native-schema constructor; only revision/commit/object-evidence change.
+                    report["text"] = self.inert_carriage_report(report["text"], report["member"], target, check["target"])
+        for field in ("cross_family_review", "comparison"):
+            review(facts.get(field, {}))
+        for reader in facts.get("parent_readers", []):
+            scalar(reader, "head", "H")
+            argv = reader.get("argv", [])
+            for index, argument in enumerate(argv[:-1]):
+                if argument == "--head" and argv[index + 1] == old["H"]:
+                    argv[index + 1] = bindings["H"]
+        protected = expected.get("audit", {}).get("protected", {})
+        members(protected, "commits", "C")
+        scalar(expected.get("port_pr", {}), "head", "H")
         facts.update(suite)
         expected.update(bindings)
         return facts, expected

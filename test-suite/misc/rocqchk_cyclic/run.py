@@ -25,6 +25,10 @@ directory, or a new directory whose parent exists and is writable; empty values 
 --select validates this directory before any builds. With the variable unset, no bundle is copied outside WORK_DIR.
 The runner retains the selected rows, after runtime-tag filtering, in WORK_DIR/selected-inventory.tsv.
 
+ROCQCHK_RECORD_WRAP optionally names an absolute executable recorder, with fresh absolute output directory
+ROCQCHK_RECORD_DIR. Every checker Spec and reference then uses its stdout-then-stderr replay, not the original
+stream interleaving. Only the primary S1-S15 Specs declare a BEHAVIOR/<id> key; references have no case key.
+
 Every rocqchk run is `rocqchk -o -bytecode-compiler yes -d checker-scan -Q <tree> T` and the row's arguments,
 under `timeout --foreground 60`, `ulimit -s 8192` and an address-space limit of 24 GiB, or the inherited one where
 the hard limit is lower (so a huge allocation fails at that limit instead of exhausting the machine's memory),
@@ -77,6 +81,12 @@ class Env:
                   "COQ_TEST_SUITE_STATEMENT_REPORT_UNREADABLE"):
             env.pop(k, None)
         self.env = env
+        wrapper = env.get("ROCQCHK_RECORD_WRAP")
+        if wrapper is not None:
+            if not os.path.isabs(wrapper) or not os.path.isfile(wrapper) or not os.access(wrapper, os.X_OK):
+                raise UsageError("ROCQCHK_RECORD_WRAP must be an absolute executable path")
+            if not os.path.isabs(env.get("ROCQCHK_RECORD_DIR", "")):
+                raise UsageError("ROCQCHK_RECORD_DIR must be absolute when recording")
 
     def say(self, text):
         self.log.write(text.rstrip("\n") + "\n")
@@ -376,7 +386,14 @@ class Runner:
                             os.path.join(res.rdir, "pid")] + res.argv
         res.environment = {k: env[k] for k in ("ROCQCHK_CHECK_AT", "ROCQCHK_OPAQUE_AT", "ROCQCHK_INTERN_AT",
                                              "OCAMLRUNPARAM") if k in env}
-        p = subprocess.Popen(res.command_argv,
+        command = res.command_argv
+        wrapper = env.get("ROCQCHK_RECORD_WRAP")
+        if wrapper is not None:
+            prefix = [wrapper, "--name", "cyclic-" + res.spec.name]
+            if res.spec.id is not None and re.fullmatch(r"S(?:[1-9]|1[0-5]|3b|7b|8b)-.*", res.spec.id):
+                prefix += ["--key", "BEHAVIOR/" + res.spec.id]
+            command = prefix + ["--"] + command
+        p = subprocess.Popen(command,
                              cwd=res.rdir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
         res.executed = True
         return p, out

@@ -71,6 +71,11 @@
 # profile_decision owns selection and the setup/assertion/completion table.
 # Native strict failures are retained separately from the later B common
 # oracle; a profile exit 1 alone is not a baseline defect proof.
+# ROCQCHK_RECORD_WRAP optionally names an absolute executable recorder.
+# ROCQCHK_RECORD_DIR names its fresh absolute output directory. The recorder
+# receives --name NAME and, for o,p,t,u targets, --key BEHAVIOR/COORDINATE.
+# Target/reference comparisons use the same stdout-then-stderr replay on both
+# sides; the replay does not preserve the streams' original interleaving.
 profile_decision() {
   local event=$1; shift
   case $event in
@@ -99,6 +104,16 @@ profile_decision select
 set -Eeu
 setup_failure() { profile_decision setup "$@"; }
 trap 'setup_failure "line $LINENO: $BASH_COMMAND"' ERR
+if [ "${ROCQCHK_RECORD_WRAP+set}" = set ]; then
+  case $ROCQCHK_RECORD_WRAP in
+    /*) [ -x "$ROCQCHK_RECORD_WRAP" ] || setup_failure 'ROCQCHK_RECORD_WRAP is not executable' ;;
+    *) setup_failure 'ROCQCHK_RECORD_WRAP must be an absolute executable path' ;;
+  esac
+  case ${ROCQCHK_RECORD_DIR:-} in
+    /*) ;;
+    *) setup_failure 'ROCQCHK_RECORD_DIR must be absolute when recording' ;;
+  esac
+fi
 : "${BIN:=$(dirname "$(command -v rocq)")/}"
 export PATH="$BIN:$PATH"
 unset ROCQCHK_OPAQUE_AT
@@ -117,16 +132,35 @@ base_address_limit=$(ulimit -v)
 
 # The work directory is never removed, as in the original test. Set
 # ROCQCHK_LAZYOPAQUE_KEEP=1 to print its path on stderr (automatic for the
-# behavior profile). Attach that directory through the existing transport.
+# behavior profile). ROCQCHK_LAZYOPAQUE_OUT, when set, uses that directory
+# instead of mktemp: it must be nonexistent or empty, never a file or symlink.
+# An empty value or an unusable/nonempty directory is a setup failure.
+# When unset, mktemp and the stderr path line keep their existing behavior.
 # selected.tsv records executed targets in source order, with columns
 # ordinal,group,selection,mutation,j,debug,name. The five coordinates match
 # misc/rocqchk_release/fixtures/derived/f-lazyopaque-targets.tsv; name is the
 # separate physical capture name. References and setup have their own
 # commands.tsv rows, never selected rows. Each command retains
-# NUL-separated .argv, .cwd, .status and unmodified merged streams in .raw;
+# NUL-separated .argv, .cwd, .status and merged streams (recorder replay
+# when enabled) in .raw;
 # .out/.flat are only the native comparison views. references.tsv binds
 # reference names to actual executions, including a reused matching run.
-d=$(mktemp -d)
+if [ "${ROCQCHK_LAZYOPAQUE_OUT+set}" = set ]; then
+  [ -n "$ROCQCHK_LAZYOPAQUE_OUT" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is empty'
+  d=$ROCQCHK_LAZYOPAQUE_OUT
+  [ ! -L "$d" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT must not be a symlink'
+  if [ -e "$d" ]; then
+    [ -d "$d" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is not a directory'
+    retained_entry=$(find "$d" -mindepth 1 -maxdepth 1 -print -quit) \
+      || setup_failure 'cannot read ROCQCHK_LAZYOPAQUE_OUT'
+    [ -z "$retained_entry" ] || setup_failure 'ROCQCHK_LAZYOPAQUE_OUT is not empty'
+  else
+    mkdir -p -- "$d" || setup_failure 'cannot create ROCQCHK_LAZYOPAQUE_OUT'
+  fi
+  d=$(CDPATH= cd -- "$d" && pwd -P) || setup_failure 'cannot use ROCQCHK_LAZYOPAQUE_OUT'
+else
+  d=$(mktemp -d)
+fi
 mkdir "$d/src" "$d/good"
 printf 'ordinal\tgroup\tselection\tmutation\tj\tdebug\tname\n' > "$d/selected.tsv"
 printf 'role\tname\n' > "$d/commands.tsv"
@@ -179,9 +213,29 @@ begin_command() {
   pwd -P > "$d/$name.cwd"
   printf '%s\n' "${address_limit:-$base_address_limit}" > "$d/$name.as-kib"
 }
+record_prefix() {
+  local role=$1 name=$2 key
+  record_argv=()
+  if [ "${ROCQCHK_RECORD_WRAP+set}" = set ]; then
+    record_argv=("$ROCQCHK_RECORD_WRAP" --name "lazyopaque-$name")
+    if [ "$role" = target ]; then
+      case ${coord[0]:-} in
+        o|p|t|u)
+          printf -v key 'BEHAVIOR/%s/%s/%s/j%s/%s' "${coord[@]}"
+          record_argv+=(--key "$key") ;;
+      esac
+    fi
+    record_argv+=(--)
+  fi
+}
+
 capture() {
   local role=$1 name=$2; shift 2
   begin_command "$role" "$name" "$@"
+  if [ "$role" = target ] || [ "$role" = reference ]; then
+    record_prefix "$role" "$name"
+    set -- "${record_argv[@]}" "$@"
+  fi
   R=0
   if [ -n "${address_limit:-}" ]; then
     ( ulimit -v "$address_limit"; exec "$@" ) > "$d/$name.raw" 2>&1 || R=$?
@@ -837,8 +891,9 @@ window_start() {
   begin_command target "$name" coqchk -o "$@"
   printf '%s\n' "$at" > "$d/$name.opaque-at"
   window_name=$name
+  record_prefix target "$name"
   ( rc=0
-    ROCQCHK_OPAQUE_AT=$at coqchk -o "$@" > "$d/$name.raw" 2>&1 || rc=$?
+    ROCQCHK_OPAQUE_AT=$at "${record_argv[@]}" coqchk -o "$@" > "$d/$name.raw" 2>&1 || rc=$?
     printf '%s\n' "$rc" > "$d/$name.status"
     echo "$rc" > "$w/rc" ) &
   window_pid=$!

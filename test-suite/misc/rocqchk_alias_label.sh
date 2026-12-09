@@ -45,7 +45,12 @@ if [ -n "$rocqchk_capture_dir" ]; then
   cat > "$rocqchk_capture_dir/bin/rocqchk" <<'EOF' || rocqchk_capture_error "cannot write checker launcher"
 #!/usr/bin/env bash
 rc=0
-"$ROCQCHK_CAPTURE_CHECKER" "$@" || rc=$?
+if [ -n "${ROCQCHK_RECORD_WRAP:-}" ]; then
+  "$ROCQCHK_RECORD_WRAP" --name "$ROCQCHK_CAPTURE_NAME" \
+    --key "$ROCQCHK_CAPTURE_KEY" -- "$ROCQCHK_CAPTURE_CHECKER" "$@" || rc=$?
+else
+  "$ROCQCHK_CAPTURE_CHECKER" "$@" || rc=$?
+fi
 printf '%s\n' "$rc" > "$ROCQCHK_CAPTURE_STATUS" || exit 2
 exit "$rc"
 EOF
@@ -59,8 +64,11 @@ alias_check() {
   if [ -n "$rocqchk_capture_dir" ]; then
     alias_capture_pending=$id
     rm -f "$rocqchk_capture_dir/checker.exit"
+    local capture_name="rocqchk_alias_label-${id//\//_}"
     ROCQCHK_CAPTURE_CHECKER="$alias_capture_checker" \
       ROCQCHK_CAPTURE_STATUS="$rocqchk_capture_dir/checker.exit" \
+      ROCQCHK_CAPTURE_NAME="$capture_name" \
+      ROCQCHK_CAPTURE_KEY="SUPPORT/rocqchk_alias_label/$id" \
       BIN="$rocqchk_capture_dir/bin/" "$@"
     alias_capture_record
   else

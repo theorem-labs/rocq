@@ -60,6 +60,12 @@
 # paths and nonempty, non-directory or unwritable destinations refuse
 # with exit 2 before builds; a new directory needs an existing writable
 # parent. --select and the runner share the directory validation.
+#
+# ROCQCHK_RECORD_WRAP optionally names an absolute executable recorder;
+# ROCQCHK_RECORD_DIR names its fresh absolute output directory. The runner
+# records each checker Spec/reference with stdout-then-stderr replay on both
+# sides of comparisons, and declares a BEHAVIOR/<id> key only for S1-S15.
+# With the wrapper unset, execution and output collection are unchanged.
 
 inventory() {
   cat <<'EOF'

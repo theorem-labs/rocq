@@ -19,7 +19,7 @@ trap rocqchk_capture_cleanup EXIT
 summary_check() {
   local id=$1 rc=0
   shift
-  rocqchk "$@" > "$d/$id.log" 2>&1 || rc=$?
+  rocqchk_capture_invoke "$id" rocqchk "$@" > "$d/$id.log" 2>&1 || rc=$?
   rocqchk_capture_record "$id" 'checker target assertion' "$rc" "$d/$id.log" - "$PWD" rocqchk "$@"
   return "$rc"
 }

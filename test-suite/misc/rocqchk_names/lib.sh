@@ -46,6 +46,23 @@ rocqchk_capture_init () {
   rocqchk_capture_twins=0
 }
 
+# Invoke the optional recorder at the native call site, never from a later log.
+# With the recorder unset, this runs precisely the caller's original argv.
+rocqchk_capture_invoke () {
+  local id=$1
+  shift
+  if [ -n "${ROCQCHK_RECORD_WRAP:-}" ]; then
+    local script=${0##*/}
+    script=${script%.sh}
+    local name="$script-$id-${1##*/}"
+    name=${name//[^a-zA-Z0-9._+-]/_}
+    "$ROCQCHK_RECORD_WRAP" --name "$name" \
+      --key "SUPPORT/$script/$id" -- "$@"
+  else
+    "$@"
+  fi
+}
+
 # record ID KIND EXIT LOG VERDICT CWD [COMMAND ARGS...]. No command means
 # a fixed-log assertion; neither its argv nor a successful log is invented.
 rocqchk_capture_record () {
@@ -213,7 +230,7 @@ matches () {
 probe () {
   local id=$1 kind=$2 expected=$3 forged=$4; shift 4
   local rc=0 raw=no has=no verdict start=no end=no warn=no
-  "$BIN"rocqchk "$@" > "$d/out.log" 2>&1 || rc=$?
+  rocqchk_capture_invoke "$id" "$BIN"rocqchk "$@" > "$d/out.log" 2>&1 || rc=$?
   echo "--- $id: rocqchk $* ; exit $rc ---"
   rocqchk_capture_record "$id" 'checker target assertion' "$rc" "$d/out.log" - "$PWD" "$BIN"rocqchk "$@"
   cat -v "$d/out.log"
