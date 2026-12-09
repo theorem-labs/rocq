@@ -257,6 +257,20 @@ The interface of check.py that these tests fix (one owner function per rule):
       {ref,sha256}. Baseline-only collections claim none. Full-suite semantic validation is a separate owner.
   v2 input_paths is {capture_id:{original_path:retained_path}}. Each capture owns an exact input index;
       profile Jobs may use identical /w paths with different bytes. Flat v1 indexes cannot select v2 evidence.
+  Native placement/original/applicability owners (plan v40):
+  cyclic_placement_findings(key, captures, cache=None) -> findings; _raw_row/collect_execution_profile
+      call this same owner. It reads the existing authenticated nested sidecars, including every singleton,
+      checks the frozen table and exact Spec command, and calls the actual sealed native judge. C6-linear
+      remains derived. _capture_value/capture_leaf/plant_capture_leaf share parser cyclic-placements.
+  cyclic_source_findings(roster, mapping) -> independent table-to-roster/original completeness findings.
+  original_assertion_projection(profile) -> two child-qualified lists, preserving native judgment values,
+      source predicates, adaptations and all ordered memberships rather than only names or scalar counts.
+  validate_original_assertions(facts, expected) -> source-map, raw-judgment and applicability findings.
+  validate_composition_applicability(facts, expected) -> exact selected-receipt, independent native author,
+      completion-before-judgment and H/C/source/build/test/map/roster findings. k2 item 8 calls the same owner.
+      authenticate_composition_applicability obtains the author and chronology from an attributed native
+      Dispatch comment, not labels in its block. k2 also authenticates its standing tester k1 selection.
+      All new successful unit inputs are explicitly INERT native-shape examples, not runtime evidence.
 """
 import ast
 import collections
@@ -771,7 +785,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 "image": PRIMARY_RUNTIME["image"], "ocaml": PRIMARY_RUNTIME["ocaml"]}
 
     def k1_expected(self):
-        return dict(self.k1_bindings(), rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1])
+        return dict(self.composition_inputs()[1], rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1])
 
     def r1_source_prefix(self, role):
         """Independent pre-expansion suite derivation; cross-check the catalog's preserved identity prefix."""
@@ -838,7 +852,8 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def inert_k1(self):
         rosters = self.k1_rosters()
-        baseline, candidate = self.inert_r1("baseline"), self.inert_r1("candidate")
+        original, _ = self.original_inputs()
+        baseline, candidate = self.inert_r1("baseline"), original["profiles"]["candidate"]
         baseline["rows"][0].update(status="fail", reason="behavior assertion")
         return {"description": "INERT k1 core input; not a measured bundle or CLI schema",
                 "bindings": copy.deepcopy(candidate["bindings"]), "profiles": {"baseline": baseline, "candidate": candidate},
@@ -846,7 +861,9 @@ class ReleaseCheckTests(unittest.TestCase):
                 "support": {"baseline": self.inert_support(B), "candidate": self.inert_support("2" * 40)},
                 "unit": {"make_exit": 0, "summary": True,
                          "cases": [{"id": key, "status": "succeeded"} for key in rosters["unit-marshalScan"]]},
-                "source_map": self.source_map_inputs()[0]}
+                "source_map": self.source_map_inputs()[0], "original_assertions": original["original_assertions"],
+                "composition_applicability": original["composition_applicability"],
+                "composition_authority": original["composition_authority"]}
 
     def k1_control(self, check, case, facts, expected, owner="validate_evidence_facts"):
         """Pin each pure plant's single deciding change and require the production predicate to name it."""
@@ -1653,6 +1670,615 @@ class ReleaseCheckTests(unittest.TestCase):
             ("validate_original_assertion_map", lambda module: module.validate_original_assertion_map(rows))))
         self.catalog_refusals(EXPANDED_ROSTER_FILES["candidate"], (
             ("map-target-roster-resolution", lambda module: module.validate_original_assertion_map(rows)),))
+
+    @contextlib.contextmanager
+    def cyclic_sources(self):
+        """Read the native predicate constructors, without importing run.py or starting a process."""
+        root = HERE.parent / "rocqchk_cyclic"
+        names = ("vobytes", "judges", "cases")
+        saved = {name: sys.modules.get(name) for name in names}
+        bytecode = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            modules = {}
+            for name in names:
+                spec = importlib.util.spec_from_file_location(name, root / (name + ".py"))
+                module = importlib.util.module_from_spec(spec)
+                sys.modules[name] = module
+                spec.loader.exec_module(module)
+                modules[name] = module
+            yield modules["cases"], modules["judges"]
+        finally:
+            sys.dont_write_bytecode = bytecode
+            for name, previous in saved.items():
+                if previous is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = previous
+
+    def cyclic_native_capture(self, check):
+        """Synthetic-but-strict PlacementCapture.persist wire; never a measured checker success.
+
+        The source table supplies identities. Native Spec/judge constructors supply command and predicate
+        parameters. These generated strings are INERT predicate inputs, not authentic runtime output.
+        """
+        root = self.tmpdir() / "cyclic"
+        directory = self.transport(root, "".join("ok " + case + "\n" for case in self.primary_ids()).encode(),
+                                   argv=["bash", "misc/rocqchk_cyclic.sh"])
+        prefix, files = "out/cyclic/", {}
+        limits = "ulimit -s 8192 || exit 125; ulimit -v 25165824 2>/dev/null || " \
+                 '[ "$(ulimit -H -v)" != unlimited ] || exit 125; '
+        wrapper = limits + 'echo $$ > "$0" || exit 125; exec "$@"'
+
+        def put(path, raw):
+            files[prefix + path] = raw
+            return dict(path=path, bytes=len(raw), sha256=sha256(raw))
+
+        def document(path, value):
+            return put(path, (json.dumps(value, sort_keys=True) + "\n").encode())
+
+        inventory = self.fixture_bytes("derived/f-cyclic-inventory.tsv")
+        oracle = {name.replace(".", "_") + "_sha256": sha256((HERE.parent / "rocqchk_cyclic" / name).read_bytes())
+                  for name in ("cases.py", "judges.py", "run.py")}
+        oracle["inventory_tsv_sha256"] = sha256(inventory)
+
+        def outcome(spec, name, judge=None):
+            relative = ("refs/" if spec.id is None else "runs/") + name
+            cwd = "/inert/cyclic/" + relative
+            tree = cwd + "/tree" if spec.window else "/inert/cyclic/trees/" + spec.tree
+            argv = ["/inert/bin/rocqchk", "-o", "-bytecode-compiler", "yes", "-d", "checker-scan", "-Q", tree, "T"]
+            if spec.j is not None:
+                argv += ["-j", str(spec.j)]
+            if spec.budget:
+                argv += ["-worker-budget", "60"]
+            req = put(relative + "/req.txt", ("req " + spec.sr + " -\n").encode()) if spec.sr else None
+            if spec.sr:
+                argv += ["-statement-report", cwd + "/req.txt"]
+            config = None
+            if spec.cmp:
+                value = json.loads((HERE.parent / "rocqchk_cyclic" / "compare-config.json").read_bytes())
+                value["theorems"][0]["name"] = spec.cmp[2]
+                value["prechecked"][0]["sha256"] = sha256(b"INERT compiled prelude")
+                value["challenge_files"] = []
+                for filename in spec.cmp[1] + spec.cmp[3]:
+                    descriptor = put(relative + "/challenge/" + filename, ("INERT challenge " + filename).encode())
+                    if filename in spec.cmp[1]:
+                        value["challenge_files"].append(dict(path=filename, sha256=descriptor["sha256"]))
+                config = document(relative + "/config.json", value)
+                argv += ["-compare", cwd + "/config.json", "-challenge", cwd + "/challenge",
+                         "-compare-out", cwd + "/out.json"]
+            argv += list(spec.sel)
+            status, text = 0, "INERT accepted output\n"
+            verdict = {"theorems": [{"name": spec.cmp[2], "verdict": "pass"}]} if spec.cmp else None
+            if judge is not None:
+                kind = type(judge).__name__
+                if kind == "Refuse":
+                    status, verdict = 1, None
+                    file = (cwd + "/challenge" if judge.side == "challenge" else tree) + "/" + judge.lib.split(".")[-1] + ".vo"
+                    reason = "INERT malformed object"
+                    if judge.reason is not None:
+                        reason = judge.reason.pattern.replace(r"\d+", "4").replace(".*", "INERT validation")
+                    text = ("challenge load begin\n" if judge.side == "challenge" else "")
+                    text += "intern %s %s mode=%s validated=%s\n" % (judge.lib, file, judge.mode, judge.valid)
+                    if judge.scanning:
+                        text += "opaques %s %s: scanning at intern by pid 123 main\n" % (judge.lib, file)
+                    if judge.context:
+                        text += "Context: INERT Validate dump\n"
+                    text += 'Fatal Error: User error: Corrupted file "%s": library %s, segment %s: %s. Try to rebuild it.\n' % (
+                        file, judge.lib, judge.seg, reason)
+                elif kind == "Stock":
+                    status, verdict = 1, None
+                    file = (cwd + "/challenge" if judge.side == "challenge" else tree) + "/" + judge.lib.split(".")[-1] + ".vo"
+                    text = ("challenge load begin\n" if judge.side == "challenge" else "")
+                    text += ('Fatal Error: User error: Corrupted file "%s"\n' % file if judge.text is None else
+                             "Fatal Error: User error: %s: %s. Try to rebuild it.\n" % (file, judge.text))
+                elif kind == "Parsed":
+                    text = "opaques T.X %s/X.vo: parsed at intern by pid 123 main\n" % tree
+                elif kind == "Hashed":
+                    text = ("opaques T.X %s/X.vo: scanned at intern by pid 123 main, range 1+2\n"
+                            "opaques T.X %s/X.vo: read by pid 124 worker, range 1+2, digest ok\n") % (tree, tree)
+                elif kind == "Deep":
+                    text = ("scan T.X %s/X.vo summary mode=Root validated=yes grammar=Analyze "
+                            "by=main at=intern bytes=20 objects=1000000 edges=0 lookups=0\n") % tree
+                elif kind == "ChalUnused":
+                    text = ("challenge load begin\nopaques T.X %s/challenge/X.vo: scanned at intern "
+                            "by pid 123 main, range 1+2\nchallenge load end\n") % cwd
+                elif kind == "WindowRefuse":
+                    status, verdict = 1, None
+                    text = ('Fatal Error: User error: Corrupted file "%s/Swap.vo": library T.Swap, segment opaques: '
+                            'its opaque proofs changed while it was being checked. Try to rebuild it.\n') % tree
+                    if judge.worker:
+                        text += "Worker process 124 exited with code 1\n"
+                        text += "opaques T.Swap %s/Swap.vo: read by pid 123 main, range 1+2, digest ok\n" % tree
+            environment = {"ROCQCHK_CHECK_AT": "before:%s:%s/hooks" % (spec.hook, cwd)}
+            if spec.window:
+                environment["ROCQCHK_OPAQUE_AT"] = (
+                    ("before,captured,decoded" if spec.window == "T1b" else "before") + ":T.Swap:" + cwd + "/w")
+            return dict(executed=True, missing_trees=[], not_run_reason=None, run_exception=None, argv=argv,
+                        command_argv=["timeout", "--foreground", "60", "bash", "-c", wrapper, cwd + "/pid"] + argv,
+                        cwd=cwd, environment=environment, limits={"LIMIT": 60, "LIMITS": limits}, status=status,
+                        main_pid=123, marks=[], window_error=None, verdict=verdict,
+                        output_file=put(relative + "/output.txt", text.encode()),
+                        pid_file=put(relative + "/pid", b"123\n"), config_file=config,
+                        verdict_file=document(relative + "/out.json", verdict) if verdict is not None else None,
+                        req_file=req, hook_files=[put(relative + "/hooks/go", b"")],
+                        window_files=[put(relative + "/w/go", b"")] if spec.window else [])
+
+        with self.cyclic_sources() as (cases, judges):
+            placements, references, refs = [], [], {}
+            for index, spec in enumerate(cases.case_table(245)):
+                if spec.id == "DIFF-corpus":
+                    placements.append(dict(schema_version=1, index=index, limit=245, id=spec.id, name=spec.name))
+                    continue
+                record = dict(schema_version=1, index=index, limit=245, id=spec.id, name=spec.name,
+                              placement="-" if spec.id == spec.name else spec.name[len(spec.id):],
+                              tree=spec.tree, j=spec.j, judge=type(spec.judge).__name__, oracle_source=oracle,
+                              sel=list(spec.sel), budget=spec.budget, sr=spec.sr,
+                              cmp=json.loads(json.dumps(spec.cmp)), hook=spec.hook, window=spec.window,
+                              judge_ran=True, judge_exception=False, judge_reason=None, judge_verdict="ok")
+                record.update(outcome(spec, spec.name, spec.judge))
+                ref = getattr(spec.judge, "ref", None)
+                if ref is not None:
+                    if ref.key() not in refs:
+                        ref.name = "ref-%d" % (len(refs) + 1)
+                        rr = dict(schema_version=1, name=ref.name, ref_key=json.loads(json.dumps(ref.key())),
+                                  **outcome(ref, ref.name))
+                        refs[ref.key()] = rr
+                        references.append(rr)
+                        document("refs/" + ref.name + "/reference.json", rr)
+                    rr = refs[ref.key()]
+                    record.update(ref_name=rr["name"], ref_key=rr["ref_key"])
+                placements.append(record)
+            index = dict(schema_version=1, profile=None, limit=245, placements=placements,
+                         references=references, aggregates={case: None for case in self.primary_ids()},
+                         steps_log=put("steps.log", b"INERT fixture/forge/readback record\n"),
+                         inventory_tsv=put("inventory.tsv", inventory),
+                         selected_inventory_tsv=put("selected-inventory.tsv", "".join(
+                             "\t".join((case, paths)) + "\n" for case, paths, flag in self.f_inventory()
+                             if flag != "tag-above-limit").encode()), trees_failed={}, diff_corpus={})
+            for record in placements:
+                document("runs/" + record["name"] + "/placement.json", record)
+            document("cyclic-placements.json", index)
+        metadata = json.loads((directory / "record.json").read_text())
+        for name, raw in files.items():
+            path = directory / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+            metadata["files"][name] = dict(path=str(path), bytes=len(raw), sha256=sha256(raw))
+        (directory / "record.json").write_text(json.dumps(metadata))
+        capture = check.capture_from_record(directory)
+        capture["bindings"] = self.k1_bindings()
+        return capture
+
+    def alter_cyclic_native(self, capture, name=None, change=None):
+        """Change native leaves and their matching per-Spec sidecar, never stdout aggregate successes."""
+        altered = copy.deepcopy(capture)
+        path = "out/cyclic/cyclic-placements.json"
+        index = json.loads(altered["outputs"][path])
+        if name is None:
+            change(index)
+        else:
+            record = next(row for row in index["placements"] if row["name"] == name)
+            change(record)
+            altered["outputs"]["out/cyclic/runs/" + name + "/placement.json"] = json.dumps(record).encode()
+        altered["outputs"][path] = json.dumps(index).encode()
+        return altered
+
+    def alter_cyclic_output(self, capture, name, raw):
+        altered = copy.deepcopy(capture)
+        relative = "runs/" + name + "/output.txt"
+        altered["outputs"]["out/cyclic/" + relative] = raw
+        return self.alter_cyclic_native(altered, name, lambda row: row.update(
+            output_file=dict(path=relative, bytes=len(raw), sha256=sha256(raw))))
+
+    def test_cyclic_placement_evidence(self):
+        check = self.check()
+        self.assertTrue(callable(getattr(check, "cyclic_placement_findings", None)), "missing native placement reader")
+        capture = self.cyclic_native_capture(check)
+        rows = [row for row in self.r1_required("candidate") if row["key"].startswith("CY/")]
+        cache = {}
+        for row in rows:
+            with self.subTest(control="cyclic-placement-complete", key=row["key"]):
+                self.assertEqual(check._raw_row(row["key"], [capture], cache), (True, "cyclic assertion " + row["key"][3:]))
+        index = check._capture_value(capture, "cyclic-placements")
+        self.assertEqual(len([r for r in index["placements"] if r["id"] != "DIFF-corpus"]), 621)
+        _, native, singletons, additions = self.primary_placements()
+        accepting = next(r["name"] for r in additions if r["judge"] == "Accept")
+        refusing = next(r["name"] for r in additions if r["judge"] == "Refuse")
+        tests = [
+            ("cyclic-placement-failed", accepting, lambda r: r.update(judge_reason="native assertion failed", judge_verdict="fail")),
+            ("cyclic-placement-wrong-original", accepting, lambda r: r.update(id="S1-sum-rec")),
+            ("cyclic-placement-wrong-runtime", accepting, lambda r: r.update(limit=243)),
+            ("cyclic-placement-accept-mismatch", accepting, lambda r: r.update(verdict={"INERT": "different verdict"})),
+            ("cyclic-placement-refusal-mismatch", refusing, lambda r: r.update(judge_reason="wrong segment", judge_verdict="fail")),
+            ("cyclic-placement-evidence-missing", accepting, lambda r: r.update(executed=False)),
+            ("cyclic-placement-evidence-missing-singleton", "S1-sum-rec", lambda r: r.update(judge_ran=False)),
+            ("cyclic-placement-judge-exception", accepting, lambda r: r.update(judge_exception=True)),
+            ("cyclic-placement-command", accepting, lambda r: r["argv"].append("-silent")),
+            ("cyclic-placement-limit-type", accepting, lambda r: r["limits"].update(LIMIT=True))]
+        for control, name, change in tests:
+            altered = self.alter_cyclic_native(capture, name, change)
+            original = next(r["id"] for r in self.case_table(245) if r["name"] == name)
+            for key in dict.fromkeys(("CY/" + name, "CY/" + original)):
+                with self.subTest(control=control, key=key):
+                    passed, reason = check._raw_row(key, [altered])
+                    self.assertFalse(passed, reason)
+                    self.assertIn(name, reason)
+            self.assertEqual(altered["stdout"], capture["stdout"])
+        for control, name, transform, predicate in (
+                ("cyclic-placement-accept-mismatch", accepting, lambda raw: raw + b"INERT changed result\n", "Accept"),
+                ("cyclic-placement-refusal-mismatch", refusing,
+                 lambda raw: re.sub(rb"segment \w+:", b"segment INERT_wrong_segment:", raw), "Refuse")):
+            relative = "out/cyclic/runs/" + name + "/output.txt"
+            raw = capture["outputs"][relative]
+            altered = self.alter_cyclic_output(capture, name, transform(raw))
+            self.assertEqual(check._capture_value(altered, "cyclic-placements")["aggregates"],
+                             check._capture_value(capture, "cyclic-placements")["aggregates"])
+            with self.subTest(control=control, native_judgment="ok", exit=0 if predicate == "Accept" else 1):
+                self.named_findings(check.cyclic_placement_findings("CY/" + name, [altered]), name, predicate, "predicate")
+        altered = self.alter_cyclic_native(capture, change=lambda d: d["placements"].append(copy.deepcopy(d["placements"][36])))
+        with self.subTest(control="cyclic-placement-duplicate"):
+            self.named_findings(check.cyclic_placement_findings("CY/" + accepting, [altered]), "duplicate", accepting)
+        for name in (accepting, "S1-sum-rec"):
+            altered = copy.deepcopy(capture)
+            del altered["outputs"]["out/cyclic/runs/" + name + "/placement.json"]
+            self.named_findings(check.cyclic_placement_findings("CY/" + name, [altered]), name, "missing")
+        spoof = copy.deepcopy(capture)
+        spoof["outputs"] = {key: value for key, value in spoof["outputs"].items() if not key.startswith("out/cyclic/")}
+        with self.subTest(control="cyclic-placement-aggregate-spoof"):
+            self.named_findings(check.cyclic_placement_findings("CY/" + accepting, [spoof]), "native", accepting)
+        claimed = copy.deepcopy(capture)
+        claimed["record"]["argv"] = ["echo", "misc/rocqchk_cyclic.sh"]
+        with self.subTest(control="cyclic-placement-aggregate-spoof", producer="asserted-script-label"):
+            with self.assertRaisesRegex(check.RecordError, "unsupported native cyclic"):
+                check._capture_value(claimed, "cyclic-placements")
+        for state, raw in (("empty", b""), ("unreadable", b"\xff"), ("wrong-type", b"[]"),
+                           ("unknown-version", b'{"schema_version":2}')):
+            altered = copy.deepcopy(capture)
+            altered["outputs"]["out/cyclic/cyclic-placements.json"] = raw
+            with self.subTest(control="cyclic-placement-" + state):
+                with self.assertRaises(check.RecordError):
+                    check._capture_value(altered, "cyclic-placements")
+        # Each native subset boundary goes through the production reader, not a scalar-only counter.
+        populations = ([r["name"] for r in self.case_table(245) if r["id"] != "DIFF-corpus"],
+                       [r["name"] for r in additions], sorted(singletons))
+        self.assertEqual([len(population) for population in populations], [621, 532, 89])
+        for population in populations:
+            for delta in (-1, 1):
+                name = population[-1]
+                def change(d, delta=delta, name=name):
+                    if delta == -1:
+                        d["placements"] = [r for r in d["placements"] if r["name"] != name]
+                    else:
+                        d["placements"].append(copy.deepcopy(next(r for r in d["placements"] if r["name"] == name)))
+                altered = self.alter_cyclic_native(capture, change=change)
+                with self.subTest(population=len(population), delta=delta):
+                    self.named_findings(check.cyclic_placement_findings("CY/" + name, [altered]), name)
+        fields = ("schema_version", "limit", "index", "id", "placement", "tree", "j", "judge", "oracle_source",
+                  "sel", "budget", "sr", "cmp", "hook", "window", "executed", "missing_trees", "not_run_reason",
+                  "run_exception", "argv", "command_argv", "cwd", "environment", "limits", "status", "main_pid",
+                  "marks", "window_error", "verdict", "output_file", "pid_file", "config_file", "verdict_file",
+                  "req_file", "hook_files", "window_files", "judge_ran", "judge_exception", "judge_reason", "judge_verdict",
+                  "ref_key", "ref_name")
+        for field in fields:
+            for state in ("absent", "empty", "wrong-type"):
+                def change(record, field=field, state=state):
+                    if state == "absent":
+                        record.pop(field)
+                    else:
+                        record[field] = "" if state == "empty" else {"INERT_wrong_type": True}
+                altered = self.alter_cyclic_native(capture, accepting, change)
+                with self.subTest(control="cyclic-placement-field", field=field, state=state):
+                    self.named_findings(check.cyclic_placement_findings("CY/" + accepting, [altered]), accepting)
+        # Real profile collection calls the same owner. No second placement collector is used.
+        header = {"executions": {"candidate": {r["key"]: ["cyclic"] for r in rows}}, "stages": {"candidate": {}}}
+        with mock.patch.object(check, "r1_required", return_value=[{k: r[k] for k in ("key", "path", "kind")} for r in rows]):
+            profile = check.collect_execution_profile(header, {"cyclic": capture}, "candidate")
+        self.assertEqual([r["key"] for r in profile["rows"] if r["status"] == "ok"], [r["key"] for r in rows])
+        # The inverse updates the real retained index and per-Spec JSON, preserving aggregate stdout.
+        planted = self.tmpdir() / "native-plant"
+        shutil.copytree(capture["directory"], planted)
+        leaf = check.capture_from_record(planted)
+        pointer = "/placements/36/judge_reason"
+        check.plant_capture_leaf(leaf, "cyclic-placements", pointer, "INERT native judge failed")
+        reread = check.capture_from_record(planted)
+        self.assertEqual(check.capture_leaf(reread, "cyclic-placements", pointer), "INERT native judge failed")
+        self.assertEqual(reread["stdout"], capture["stdout"])
+        self.named_findings(check.cyclic_placement_findings("CY/" + accepting, [reread]), accepting)
+
+    def composition_inputs(self):
+        """Independent INERT selection and judgment, separate from historical S_impl."""
+        expected = dict(self.k1_bindings(), producer_sessions=["inert-producer"],
+                        whole_suite_receipt={"ref": "dispatch://BET-2522/artifact/inert-tester-suite@v2",
+                                             "sha256": sha256(b"INERT finished tester receipt v2")},
+                        implementer_receipt={"ref": "dispatch://BET-2522/artifact/inert-implementer-suite@v1",
+                                             "sha256": sha256(b"INERT finished implementation receipt")})
+        judgment = {field: copy.deepcopy(expected[field]) for field in
+                    ("H", "C", "C_tree", "C_parents", "source_sha256", "tests_sha256", "tests_generation",
+                     "binary_sha256", "image", "ocaml")}
+        judgment.update(schema_version=1, verdict="pass", session="inert-independent-reader",
+                        whole_suite_receipt=copy.deepcopy(expected["whole_suite_receipt"]),
+                        assertion_mapping=self.catalog_source_ref("original-assertion-targets-v4.json"),
+                        expanded_rosters={role: self.catalog_source_ref(name) for role, name in EXPANDED_ROSTER_FILES.items()})
+        authority = dict(author={"kind": "session", "id": "inert-independent-reader"},
+                         receipt_finished="2000-01-01T00:00:01+00:00", created_at="2000-01-01T00:00:02+00:00")
+        return {"composition_applicability": judgment, "composition_authority": authority}, expected
+
+    def original_projection(self, profile):
+        by_key = {row["key"]: row for row in profile["rows"]}
+        projections = {issue: [] for issue in ORIGINAL_INVENTORY_FILES}
+        for source in self.catalog_json("original-assertion-targets-v4.json")["rows"]:
+            row = copy.deepcopy(source)
+            row["judgments"] = [{field: copy.deepcopy(by_key[target["key"]][field]) for field in
+                                 ("key", "status", "reason", "raw_outputs", "run_bindings")}
+                                for target in source["expanded_assertions"]]
+            row["status"] = "ok" if all(j["status"] == "ok" for j in row["judgments"]) else "fail"
+            projections[row["issue"]].append(row)
+        return projections
+
+    def original_inputs(self):
+        facts, expected = self.composition_inputs()
+        profile = self.inert_r1("candidate")
+        for row in profile["rows"]:
+            row.update(raw_outputs=[{"capture": "INERT/" + row["key"], "output": "stdout.txt", "sha256": "a" * 64}],
+                       run_bindings={"INERT/" + row["key"]: copy.deepcopy(profile["bindings"])})
+        facts.update(profiles={"candidate": profile}, original_assertions=self.original_projection(profile))
+        return facts, expected
+
+    def test_original_assertion_crosswalk(self):
+        check = self.check()
+        self.assertTrue(callable(getattr(check, "validate_original_assertions", None)), "missing original assertion validator")
+        facts, expected = self.original_inputs()
+        self.assertEqual(check.validate_original_assertions(facts, expected), [])
+        self.assertEqual(check.original_assertion_projection(facts["profiles"]["candidate"]), facts["original_assertions"])
+        projection = facts["original_assertions"]
+        self.assertEqual([len(projection[issue]) for issue in ORIGINAL_INVENTORY_FILES], [151, 450])
+        self.assertEqual(sum(len(r["judgments"]) for rows in projection.values() for r in rows), 1160)
+        for control in ("original-assertion-missing", "original-assertion-duplicate", "original-assertion-substituted",
+                        "original-assertion-wrong-issue", "original-assertion-unmapped", "h1-target-missing",
+                        "original-oracle-substituted", "original-assertion-non-equivalent", "original-assertion-raw-missing"):
+            altered = copy.deepcopy(facts)
+            rows = altered["original_assertions"]["BET-2469"]
+            if control.endswith("-missing") and control == "original-assertion-missing":
+                rows.pop()
+            elif control.endswith("-duplicate"):
+                rows[-1] = copy.deepcopy(rows[0])
+            elif control.endswith("-substituted") and control != "original-oracle-substituted":
+                rows[0]["case_id"] = "INERT-substitution"
+            elif control.endswith("-wrong-issue"):
+                rows[0]["issue"] = "BET-2483"
+            elif control == "original-oracle-substituted":
+                rows[0]["source_predicate"]["symbol"] = "behavior_verdict"
+            elif control == "h1-target-missing":
+                next(r for r in rows if r["case_id"] == "H1-parallel")["expanded_assertions"].pop()
+            elif control == "original-assertion-non-equivalent":
+                next(r for r in rows if r["case_id"] == "H1-forge")["expanded_assertions"][0]["key"] = "GRADE/parray-630"
+            elif control == "original-assertion-unmapped":
+                next(r for r in rows if r["case_id"] == "M1-len-past-rec")["expanded_assertions"].pop()
+            else:
+                rows[0]["judgments"][0]["raw_outputs"] = []
+            with self.subTest(control=control):
+                self.named_findings(check.validate_original_assertions(altered, expected), "original")
+        for state in ("skipped", "not_run", "error", "failed", "", None, True):
+            altered = copy.deepcopy(facts)
+            altered["original_assertions"]["BET-2469"][0]["judgments"][0]["status"] = state
+            with self.subTest(control="original-assertion-state", state=state):
+                self.named_findings(check.validate_original_assertions(altered, expected), "BET-2469/S1-sum-rec")
+        for issue in ORIGINAL_INVENTORY_FILES:
+            for delta in (-1, 1):
+                altered = copy.deepcopy(facts)
+                rows = altered["original_assertions"][issue]
+                rows.pop() if delta == -1 else rows.append(copy.deepcopy(rows[0]))
+                with self.subTest(population=len(projection[issue]), qualified=601, delta=delta):
+                    self.named_findings(check.validate_original_assertions(altered, expected), issue)
+        for delta in (-1, 1):
+            altered = copy.deepcopy(facts)
+            targets = altered["original_assertions"]["BET-2469"][36]["judgments"]
+            targets.pop() if delta == -1 else targets.append(copy.deepcopy(targets[0]))
+            with self.subTest(population=1160, distinct_child_targets=707, delta=delta):
+                self.named_findings(check.validate_original_assertions(altered, expected), "judgment")
+        rows = self.r1_required("candidate")
+        mapping = self.catalog_json("original-assertion-targets-v4.json")["rows"]
+        self.assertEqual(check.cyclic_source_findings(rows, mapping), [])
+        key = "CY/M1-len-past-rec.j1"
+        altered = copy.deepcopy(mapping)
+        owner = next(r for r in altered if r["case_id"] == "M1-len-past-rec")
+        owner["expanded_assertions"] = [t for t in owner["expanded_assertions"] if t["key"] != key]
+        with self.subTest(control="cyclic-placement-map-missing"):
+            self.named_findings(check.cyclic_source_findings(rows, altered), key)
+        for delta in (-1, 1):
+            cy = [row for row in rows if row["key"].startswith("CY/")]
+            altered = rows[:-1] if delta == -1 else rows + [copy.deepcopy(cy[0])]
+            with self.subTest(control="cyclic-placement-roster-missing", population=668, delta=delta):
+                self.named_findings(check.cyclic_source_findings(altered, mapping), "CY/")
+        # A failed raw placement remains failed in its original, even when every aggregate is still ok.
+        altered = copy.deepcopy(facts)
+        next(r for r in altered["profiles"]["candidate"]["rows"] if r["key"] == key)["status"] = "fail"
+        altered["original_assertions"] = check.original_assertion_projection(altered["profiles"]["candidate"])
+        self.named_findings(check.validate_original_assertions(altered, expected), key)
+        # Distinct child targets, not just memberships: remove one unique target or add an unknown one.
+        for issue, count in (("BET-2469", 707), ("BET-2483", 450)):
+            for delta in (-1, 1):
+                altered = copy.deepcopy(facts)
+                entries = altered["original_assertions"][issue]
+                entry = next(r for r in entries if r["case_id"] ==
+                             ("M1-len-past-rec" if issue == "BET-2469" else entries[0]["case_id"]))
+                if delta == -1:
+                    entry["expanded_assertions"].pop()
+                    entry["judgments"].pop()
+                else:
+                    target = dict(entry["expanded_assertions"][-1], key="CY/INERT-extra-target")
+                    entry["expanded_assertions"].append(target)
+                    entry["judgments"].append(dict(entry["judgments"][-1], key=target["key"]))
+                distinct = {t["key"] for r in entries for t in r["expanded_assertions"]}
+                self.assertEqual(len(distinct), count + delta)
+                with self.subTest(population=count, delta=delta):
+                    self.named_findings(check.validate_original_assertions(altered, expected), "original", issue)
+        for value in (None, [], "", True, {}, {"BET-2469": [], "BET-2483": []}):
+            altered = copy.deepcopy(facts)
+            altered["original_assertions"] = value
+            with self.subTest(control="original-assertion-malformed", value=value):
+                self.named_findings(check.validate_original_assertions(altered, expected), "original")
+
+    def test_composition_applicability(self):
+        check = self.check()
+        self.assertTrue(callable(getattr(check, "validate_composition_applicability", None)), "missing applicability validator")
+        facts, expected = self.composition_inputs()
+        self.assertEqual(check.validate_composition_applicability(facts, expected), [])
+        mutations = {
+            "original-assertion-judgment-missing": lambda f: f.pop("composition_applicability"),
+            "original-assertion-judgment-producer": lambda f: f["composition_applicability"].update(session="inert-producer"),
+            "original-assertion-judgment-stale-mapping": lambda f: f["composition_applicability"]["assertion_mapping"].update(sha256="0" * 64),
+            "full-suite-judgment-missing": lambda f: f.pop("composition_applicability"),
+            "full-suite-judgment-producer": lambda f: f["composition_applicability"].update(session="inert-producer"),
+            "full-suite-judgment-stale-receipt-hash": lambda f: f["composition_applicability"]["whole_suite_receipt"].update(sha256="0" * 64),
+            "content-review-missing-receipt": lambda f: f["composition_applicability"].pop("whole_suite_receipt"),
+            "content-review-wrong-mapping": lambda f: f["composition_applicability"]["assertion_mapping"].update(sha256="0" * 64),
+            "content-review-wrong-roster": lambda f: f["composition_applicability"]["expanded_rosters"]["candidate"].update(sha256="0" * 64),
+            "content-review-producer": lambda f: f["composition_applicability"].update(session="inert-producer"),
+            "content-review-wrong-composition": lambda f: f["composition_applicability"]["C_parents"].reverse(),
+            "source-field-relabelled-h": lambda f: f["composition_applicability"].update(C=expected["H"]),
+            "full-suite-implementer-receipt-substituted": lambda f: f["composition_applicability"].update(
+                whole_suite_receipt=copy.deepcopy(expected["implementer_receipt"])),
+            "full-suite-selected-receipt-mismatch": lambda f: f["composition_applicability"]["whole_suite_receipt"].update(
+                ref="dispatch://BET-2522/artifact/inert-diagnostic-suite@v1"),
+            "full-suite-rerun-review-stale": lambda f: f["composition_applicability"]["whole_suite_receipt"].update(
+                ref="dispatch://BET-2522/artifact/inert-tester-suite@v1", sha256="1" * 64)}
+        review = copy.deepcopy(self.inert_facts("k2")["cross_family_review"])
+        item8_expected = dict(expected, implementer_family="anthropic")
+        for control, change in mutations.items():
+            altered = copy.deepcopy(facts)
+            change(altered)
+            with self.subTest(control=control):
+                self.assertTrue(check.validate_composition_applicability(altered, expected))
+                self.assertTrue(check.validate_cross_family_review(dict(altered, cross_family_review=review), item8_expected))
+        for field in ("H", "C", "C_tree", "C_parents", "source_sha256", "tests_sha256", "tests_generation", "binary_sha256"):
+            for state in ("absent", "empty", "wrong-type"):
+                altered = copy.deepcopy(facts)
+                row = altered["composition_applicability"]
+                if state == "absent":
+                    row.pop(field)
+                else:
+                    row[field] = "" if state == "empty" else True
+                with self.subTest(field=field, state=state):
+                    self.named_findings(check.validate_composition_applicability(altered, expected), field)
+        # Honest tester transition: S_impl stays historical; the new finished tester receipt gets its own review.
+        transitioned, selected = copy.deepcopy(facts), copy.deepcopy(expected)
+        selected["whole_suite_receipt"] = dict(ref="dispatch://BET-2522/artifact/inert-tester-suite@v3",
+                                             sha256=sha256(b"INERT finished tester receipt v3"))
+        self.assertTrue(check.validate_composition_applicability(transitioned, selected))
+        transitioned["composition_applicability"]["whole_suite_receipt"] = copy.deepcopy(selected["whole_suite_receipt"])
+        transitioned["composition_authority"].update(receipt_finished="2000-01-01T00:00:03+00:00",
+                                                    created_at="2000-01-01T00:00:04+00:00")
+        with self.subTest(control="full-suite-honest-tester-transition"):
+            self.assertEqual(check.validate_composition_applicability(transitioned, selected), [])
+        for state, change in (
+                ("native-author-missing", lambda f: f.pop("composition_authority")),
+                ("native-author-mismatch", lambda f: f["composition_authority"]["author"].update(id="another-reader")),
+                ("judged-before-receipt", lambda f: f["composition_authority"].update(created_at="1999-01-01T00:00:00Z")),
+                ("judgment-not-finished", lambda f: f["composition_applicability"].update(verdict="running"))):
+            altered = copy.deepcopy(facts)
+            change(altered)
+            with self.subTest(control=state):
+                self.assertTrue(check.validate_composition_applicability(altered, expected))
+        # Read the strict declared native shape through a real record.py transport, not a fabricated release pass.
+        raw_facts = copy.deepcopy(facts)
+        raw_facts.pop("composition_authority")
+        comment = dict(issue_key="BET-2522", author=facts["composition_authority"]["author"], created_at="2000-01-01T00:00:02+00:00",
+                       body="```rocq-release-applicability\n" + json.dumps(facts["composition_applicability"]) + "\n```")
+        reader = self.transport(self.tmpdir() / "review", json.dumps({"comment": comment}).encode(),
+                                argv=["dispatch", "api", "--path", "/inert/comment"],
+                                inputs={"/inert/finished-receipt": expected["whole_suite_receipt"]["sha256"]})
+        capture = check.capture_from_record(reader)
+        suite = self.inert_capture(check, "suite-finish", b"INERT full-suite chronology", ["make"])
+        header = dict(check="k1", scope="pair", evidence={"composition_applicability": {
+            "capture": "review", "parser": "dispatch-block:rocq-release-applicability", "pointer": ""}},
+                      full_suite_run=dict(record="suite", receipt=expected["whole_suite_receipt"], inventory=dict(
+                          ref="dispatch://BET-2522/artifact/inert-suite-inventory@v1", sha256=sha256(b"INERT suite inventory"))))
+        check.authenticate_composition_applicability(header, {"review": capture, "suite": suite}, raw_facts)
+        self.assertEqual(raw_facts["composition_authority"], facts["composition_authority"])
+        self.assertEqual(check.validate_composition_applicability(raw_facts, expected), [])
+        for state, created, updated in (
+                ("expressly-updated-judgment", "1999-01-01T00:00:00Z", "2000-01-01T00:00:02+00:00"),
+                ("contradictory-edit-chronology", "2000-01-01T00:00:03Z", "2000-01-01T00:00:02Z")):
+            native = copy.deepcopy(comment)
+            native.update(created_at=created, updated_at=updated)
+            changed = copy.deepcopy(facts)
+            changed.pop("composition_authority")
+            altered = copy.deepcopy(capture)
+            altered["stdout"] = json.dumps({"comment": native}).encode()
+            with self.subTest(control=state):
+                if state == "expressly-updated-judgment":
+                    check.authenticate_composition_applicability(header, {"review": altered, "suite": suite}, changed)
+                    self.assertEqual(check.validate_composition_applicability(changed, expected), [])
+                else:
+                    with self.assertRaisesRegex(check.RecordError, "timestamps"):
+                        check.authenticate_composition_applicability(header, {"review": altered, "suite": suite}, changed)
+        for state in ("producer-written", "source-only-h", "receipt-input-missing", "asserted-authority"):
+            altered, changed, metadata = copy.deepcopy(capture), copy.deepcopy(raw_facts), copy.deepcopy(header)
+            changed.pop("composition_authority")
+            if state == "receipt-input-missing":
+                altered["record"]["inputs"] = {}
+            elif state == "asserted-authority":
+                changed["composition_authority"] = copy.deepcopy(facts["composition_authority"])
+            else:
+                native = copy.deepcopy(comment)
+                record = copy.deepcopy(facts["composition_applicability"])
+                if state == "producer-written":
+                    native["author"]["id"] = record["session"] = "inert-producer"
+                else:
+                    record["C"] = expected["H"]
+                native["body"] = "```rocq-release-applicability\n" + json.dumps(record) + "\n```"
+                altered["stdout"] = json.dumps({"comment": native}).encode()
+                changed["composition_applicability"] = record
+            with self.subTest(control=state):
+                if state in ("receipt-input-missing", "asserted-authority"):
+                    with self.assertRaises(check.RecordError):
+                        check.authenticate_composition_applicability(metadata, {"review": altered, "suite": suite}, changed)
+                else:
+                    check.authenticate_composition_applicability(metadata, {"review": altered, "suite": suite}, changed)
+                    self.assertTrue(check.validate_composition_applicability(changed, expected))
+        # k2 selects S_acc from an attributed standing tester k1, never an implementer/diagnostic receipt.
+        # These are native selector inputs, not a complete synthetic release bundle or a release PASS.
+        base_bundle = dict(schema_version=1, collection_contract="bet2522-release-v2", check="k1", scope="pair",
+                           identities={"candidate": self.k1_bindings()}, full_suite_run=header["full_suite_run"])
+        for state in ("complete", "producer", "old-check-words", "old-result", "wrong-source", "selected-receipt-mismatch"):
+            bundle = copy.deepcopy(base_bundle)
+            if state == "wrong-source":
+                bundle["identities"]["candidate"]["C"] = expected["H"]
+            elif state == "selected-receipt-mismatch":
+                bundle["full_suite_run"]["receipt"] = copy.deepcopy(expected["implementer_receipt"])
+            raw = json.dumps(bundle, sort_keys=True).encode()
+            selection = dict(expected, k1_result_id="inert-standing-k1", k1_check_sha256=sha256(b"INERT current k1 words"),
+                             k1_bundle=dict(ref="dispatch://BET-2522/artifact/inert-standing-k1-bundle@v1", sha256=sha256(raw)))
+            native = dict(id=selection["k1_result_id"], actor={"kind": "session", "id": "inert-tester"},
+                          session="inert-tester", role="tester", issue_key="BET-2522", check_issue_key="BET-2522",
+                          check_block_id="k1", commit_sha=expected["H"], check_sha256=selection["k1_check_sha256"],
+                          check_words_moved=False, currency="current", verdict="pass", failed=0, skipped=0,
+                          run="rocq release bundle " + selection["k1_bundle"]["ref"] + " sha256:" + sha256(raw))
+            if state == "producer":
+                native["session"] = native["actor"]["id"] = "inert-producer"
+            elif state == "old-check-words":
+                native["check_sha256"] = sha256(b"INERT obsolete k1 words")
+            elif state == "old-result":
+                native["id"] = "inert-superseded-k1"
+            source = self.tmpdir() / "k1.json"
+            source.write_bytes(raw)
+            run = self.transport(self.tmpdir() / "standing", json.dumps(native).encode(),
+                                 argv=["dispatch", "api", "--path", "/inert/standing-k1"],
+                                 inputs={"/inert/k1.json": sha256(raw)})
+            standing = check.capture_from_record(run, input_paths={"/inert/k1.json": source})
+            metadata = dict(header, check="k2", scope="release", raw={"standing_k1": "standing"},
+                            identities={"release": self.k1_bindings()}, expected=selection)
+            changed = copy.deepcopy(facts)
+            changed.pop("composition_authority")
+            with self.subTest(control="standing-k1-" + state):
+                if state == "complete":
+                    check.authenticate_composition_applicability(metadata, {"review": capture, "suite": suite, "standing": standing}, changed)
+                    self.assertEqual(check.validate_composition_applicability(changed, selection), [])
+                else:
+                    with self.assertRaises(check.RecordError):
+                        check.authenticate_composition_applicability(metadata, {"review": capture, "suite": suite, "standing": standing}, changed)
 
     def test_public_catalog_fixture_identities(self):
         """The public tree holds exactly the approved catalog files, each under its own reviewed identity and
@@ -4197,7 +4823,7 @@ class ReleaseCheckTests(unittest.TestCase):
     def expected_bindings(self, include_optional=False):
         """Independent, fixed unit-test expectations; never read from the facts under test."""
         parents = self.fixture_text("baseline-carriage/parents.txt").splitlines()
-        return {"audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
+        return {**self.composition_inputs()[1], "audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
                 "C_tree": "5" * 40, "I": "sha256:" + "6" * 64,
                 "B_parents": parents, "C_parents": parents + ["1" * 40] + (["e" * 40] if include_optional else []),
                 "source_paths": self.source_paths(), "include_optional": include_optional,
@@ -4329,6 +4955,8 @@ class ReleaseCheckTests(unittest.TestCase):
                 data["delivery"]["children_bytes"] = "BET-2469\nBET-2483\nBET-2522\n"
                 data["delivery"]["body_reads"].insert(1, {"child": "BET-2483", "repo": "sjawhar/rocq",
                                                          "headRefName": "legion/BET-2483", "number": 27})
+        if name == "k2":
+            data.update(self.composition_inputs()[0])
         return data
 
 

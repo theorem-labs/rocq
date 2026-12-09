@@ -133,6 +133,29 @@ mutate makes a private copy, plants the deciding raw value with the inverse of
 the SAME parser, and runs the SAME validator. source-validator/ retains a real
 preflight; the root argv/stdout/stderr/status/record retain the actual planted
 validator run. A preparation failure is explicitly not a validator refusal.
+
+Native cyclic placements are read from the existing capture's cyclic-placements.json and
+runs/<Spec.name>/placement.json, never aggregate stdout. The 621 native Specs supply 668 CY
+judgments; all members bind their aggregate, the 89 singletons bind both, and C6-linear remains
+the native derived judgment over its three retained runs. The reader authenticates oracle bytes
+against the sealed test checkout and reuses its actual parameterized cases.py/judges.py predicates.
+That checkout's rocqchk_cyclic files must therefore accompany this validator, not a relocated check.py alone.
+
+original_assertions is collected, not supplied in evidence: two issue-keyed projections retain the
+601 original predicates and all 1160 ordered target judgments, with actual per-capture run bindings.
+The independent composition_applicability leaf selects exactly one native Dispatch comment's
+rocq-release-applicability block (parser dispatch-block:rocq-release-applicability, pointer "").
+The comment's native issue_key, author and current body timestamp (created_at or updated_at) bind attribution and chronology;
+composition_authority is derived by the collector and cannot be supplied as asserted evidence.
+The judgment names H/C/tree/parents, source/tests/binaries, used build_profiles, the original mapping
+and both roster descriptors, and whole_suite_receipt equal to full_suite_run.receipt. producer_sessions
+is an independent request binding. The completed receipt's bytes must already be a captured input.
+An optional implementer_receipt is historical S_impl, never an alternate S_acc. k2 additionally
+requires raw.standing_k1: its native tester result must match expected.k1_result_id and
+k1_check_sha256, H and current k1 words. Its one bundle locator must match expected.k1_bundle;
+retain that exact bundle as an authenticated input to the standing-result capture. That bundle
+selects the same receipt/inventory and C-source/test composition. No future result ID is required
+in a tester's own k1 collection, and no later formal approval is a prerequisite of either check.
 """
 import argparse
 import ast
@@ -154,7 +177,7 @@ import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 import xml.etree.ElementTree as ET
 import zlib
 
@@ -705,6 +728,207 @@ def validate_original_assertion_map(rows):
             for field in ('stage','runtime_profile'):
                 if not _same(entry.get(field),candidate[key][field]):
                     findings.append(label+' '+key+' candidate '+field+' mismatch')
+    return findings
+
+
+def cyclic_source_findings(roster, mapping):
+    """Independent native-table completeness: neither submitted mappings nor aggregate counts define names."""
+    if type(roster) is not list or type(mapping) is not list:
+        return ['cyclic placement malformed roster/map']
+    table = [row for row in _tsv('derived/f-case-table.tsv') if row['limit']=='245' and row['id']!='DIFF-corpus']
+    roster_keys = [row.get('key') for row in roster if type(row) is dict]
+    by_original = {row['case_id']:row for row in mapping
+                   if type(row) is dict and row.get('issue')=='BET-2469' and type(row.get('case_id')) is str}
+    expected = list(dict.fromkeys('CY/'+row['id'] for row in table))+['CY/C6-linear']
+    expected += ['CY/'+row['name'] for row in table if row['name']!=row['id']]
+    findings = _inventory('cyclic placement roster',[key for key in roster_keys if isinstance(key,str) and key.startswith('CY/')],expected)
+    for row in table:
+        key = 'CY/'+row['name']
+        targets = by_original.get(row['id'],{}).get('expanded_assertions',[])
+        if type(targets) is not list or sum(type(t) is dict and t.get('key')==key for t in targets)!=1:
+            findings.append('cyclic placement map missing/duplicate BET-2469/'+row['id']+' '+key)
+    return findings
+
+
+def original_assertion_projection(profile):
+    """Derive two child-qualified projections from collected judgments, retaining every shared membership."""
+    rows = profile.get('rows',[])
+    by_key = {}
+    for row in rows:
+        key = row['key']
+        if key in by_key:
+            raise RecordError('duplicate original raw judgment '+key)
+        by_key[key] = row
+    result = {'BET-2469':[],'BET-2483':[]}
+    fields = ('key','status','reason','raw_outputs','run_bindings')
+    for source in original_assertion_targets():
+        entry = copy.deepcopy(source)
+        judgments = []
+        for target in source['expanded_assertions']:
+            key = target['key']
+            if key not in by_key:
+                raise RecordError('missing original raw judgment '+key)
+            row = by_key[key]
+            judgments.append({field:copy.deepcopy(row.get(field)) for field in fields})
+        entry['judgments'] = judgments
+        entry['status'] = 'ok' if all(row['status']=='ok' for row in judgments) else 'fail'
+        result[source['issue']].append(entry)
+    return result
+
+
+def validate_original_assertions(facts, expected):
+    """Validate source predicates AND actual ordered raw judgments; original projections are not R1 rosters."""
+    projection = facts.get('original_assertions')
+    if type(projection) is not dict or set(projection)!={'BET-2469','BET-2483'}:
+        return ['original assertion missing/malformed child projections']
+    findings,combined = [],[]
+    sources = original_assertion_targets()
+    for issue in ('BET-2469','BET-2483'):
+        rows = projection[issue]
+        problems,entries = _ordered_source_rows('original assertion '+issue,rows,
+            manifest('original-assertions:'+issue),('issue','case_id'))
+        findings += problems
+        combined += [row for _,row in entries]
+    static = [{field:value for field,value in row.items() if field not in ('judgments','status')} for row in combined]
+    findings += validate_original_assertion_map(static)
+    findings += cyclic_source_findings(expanded_roster('candidate'),static)
+    profiles = facts.get('profiles')
+    profile = profiles.get('candidate') if type(profiles) is dict else None
+    raw = profile.get('rows') if type(profile) is dict else None
+    if (type(raw) is not list or any(type(row) is not dict or type(row.get('key')) is not str for row in raw)):
+        return findings+['original assertion missing/malformed candidate raw judgments']
+    findings += validate_r1_rows(profile,expected)
+    findings += ['original assertion binding '+field for field in
+                 identity_findings('candidate',profile.get('bindings',{}),expected,exact=False)]
+    raw_by_key = {}
+    for row in raw:
+        if type(row) is dict and type(row.get('key')) is str:
+            raw_by_key.setdefault(row['key'],[]).append(row)
+    frozen = {row['issue']+'/'+row['case_id']:row for row in sources}
+    for row in combined:
+        identity = row['issue']+'/'+row['case_id']
+        source = frozen.get(identity)
+        if source is None:
+            continue
+        label = 'original assertion '+identity
+        targets = [target['key'] for target in source['expanded_assertions']]
+        problems,judgments = _ordered_source_rows(label+' judgment',row.get('judgments'),targets,('key',))
+        findings += problems
+        if row.get('status')!='ok':
+            findings.append(label+' failed/partial status')
+        for key,judgment in judgments:
+            actual = raw_by_key.get(key,[])
+            if len(actual)!=1:
+                findings.append(label+' missing/duplicate raw judgment '+key)
+                continue
+            for field in ('status','reason','raw_outputs','run_bindings'):
+                if not _same(judgment.get(field),actual[0].get(field)):
+                    findings.append(label+' '+key+' raw judgment '+field+' mismatch')
+            if judgment.get('status')!='ok':
+                findings.append(label+' '+key+' failed/partial judgment')
+            if type(judgment.get('reason')) is not str:
+                findings.append(label+' '+key+' missing judgment reason')
+            if type(judgment.get('raw_outputs')) is not list or not judgment['raw_outputs']:
+                findings.append(label+' '+key+' missing raw_outputs')
+            if type(judgment.get('run_bindings')) is not dict or not judgment['run_bindings']:
+                findings.append(label+' '+key+' missing run_bindings')
+                continue
+            for identifier,binding in judgment['run_bindings'].items():
+                profile_name = binding.get('build_profile') if type(binding) is dict else None
+                try:
+                    want = _profile_expectation(expected,'candidate',profile_name) if 'build_profiles' in expected else expected
+                    errors = identity_findings('candidate',binding,want,exact=False)
+                except (RecordError,TypeError,AttributeError) as exc:
+                    errors = [exc.reason if isinstance(exc,RecordError) else 'malformed run identity']
+                findings += [label+' '+key+' run '+str(identifier)+' binding '+field for field in errors]
+            for output in judgment['raw_outputs'] if type(judgment.get('raw_outputs')) is list else ():
+                if (type(output) is not dict or set(output)!={'capture','output','sha256'} or
+                        type(output.get('capture')) is not str or output['capture'] not in judgment['run_bindings'] or
+                        type(output.get('output')) is not str or not output['output'] or
+                        not _identity_type_ok('source_sha256',output.get('sha256'))):
+                    findings.append(label+' '+key+' malformed raw_outputs')
+    findings += ['original assertion '+finding for finding in validate_composition_applicability(facts,expected)]
+    return findings
+
+
+def _immutable_descriptor(value):
+    return (type(value) is dict and set(value)=={'ref','sha256'} and
+            _identity_type_ok('source_sha256',value.get('sha256')) and type(value.get('ref')) is str and
+            re.fullmatch(r'(?:dispatch://BET-[1-9][0-9]*/artifact/[A-Za-z0-9._-]+@v[1-9][0-9]*|'
+                         r'gs://[^/#\s]+/[^#\s]+#[1-9][0-9]*)',value['ref']) is not None)
+
+
+def validate_composition_applicability(facts, expected):
+    """One exact-receipt, source/build/test/map and H/C rule, shared by originals and k2 item 8.
+
+    The record is a native attributed independent judgment collected through the existing capture graph.
+    producer_sessions and the selected receipt are independent request/result bindings, never its own labels.
+    S_impl is optional historical evidence, not an alternate accepted receipt.
+    """
+    row = facts.get('composition_applicability')
+    if type(row) is not dict or not row:
+        return ['content-review original-assertion-judgment-missing full-suite-judgment-missing']
+    findings = []
+    if type(row.get('schema_version')) is not int or row['schema_version']!=1:
+        findings.append('content-review unknown judgment schema_version')
+    producers = expected.get('producer_sessions')
+    if (type(producers) is not list or not producers or
+            any(type(session) is not str or not session for session in producers)):
+        findings.append('content-review missing independent producer_sessions')
+        producers = []
+    if type(row.get('session')) is not str or not row['session'] or row['session'] in producers:
+        findings.append('content-review-producer original-assertion-judgment-producer full-suite-judgment-producer')
+    if row.get('verdict')!='pass':
+        findings.append('content-review negative/partial judgment')
+    authority = facts.get('composition_authority')
+    author = authority.get('author') if type(authority) is dict else None
+    if type(author) is not dict or author.get('kind')!='session' or author.get('id')!=row.get('session'):
+        findings.append('content-review missing/contradictory native author')
+    try:
+        if type(authority) is not dict:
+            raise ValueError('missing native chronology')
+        finish,judged = (datetime.fromisoformat(authority[field].replace('Z','+00:00'))
+                         for field in ('receipt_finished','created_at'))
+        if finish.tzinfo is None or judged.tzinfo is None or judged<=finish:
+            raise ValueError('judgment did not follow completed receipt')
+    except (ValueError,TypeError,KeyError,AttributeError):
+        findings.append('full-suite-rerun-review-stale native receipt/judgment chronology')
+    for field in ('H','C','C_tree','C_parents','source_sha256','tests_sha256','tests_generation','binary_sha256'):
+        value = expected.get(field)
+        if not _identity_type_ok(field,value) or not _same(row.get(field),value):
+            findings.append('content-review-wrong-composition '+field+
+                            (' source-field-relabelled-h' if field=='C' and row.get(field)==expected.get('H') else ''))
+    for field in ('image','ocaml','build_profiles'):
+        if field in expected and not _same(row.get(field),expected[field]):
+            findings.append('content-review-wrong-composition '+field)
+    selected = expected.get('whole_suite_receipt')
+    historical = expected.get('implementer_receipt')
+    historical_hash = historical.get('sha256') if _immutable_descriptor(historical) else None
+    if not _immutable_descriptor(selected):
+        findings.append('content-review missing standing tester whole_suite_receipt')
+    if historical is not None and (historical_hash is None or
+            (type(selected) is dict and selected.get('sha256')==historical_hash)):
+        findings.append('full-suite-implementer-receipt-substituted')
+    receipt = row.get('whole_suite_receipt')
+    if not _immutable_descriptor(receipt):
+        findings.append('content-review-missing-receipt')
+    elif receipt['sha256']==historical_hash:
+        findings.append('full-suite-implementer-receipt-substituted')
+    elif not _same(receipt,selected):
+        if _immutable_descriptor(selected) and receipt['ref']==selected['ref']:
+            findings.append('full-suite-judgment-stale-receipt-hash')
+        elif (_immutable_descriptor(selected) and
+              re.sub(r'(?:@v|#)[1-9][0-9]*$','',receipt['ref'])==
+              re.sub(r'(?:@v|#)[1-9][0-9]*$','',selected['ref'])):
+            findings.append('full-suite-rerun-review-stale')
+        else:
+            findings.append('full-suite-selected-receipt-mismatch')
+    mapping = _source_json('catalog/original-assertion-targets-v4.json')
+    authority = _source_json('catalog/placement-selector-completeness-v2.json')
+    if not _same(row.get('assertion_mapping'),authority['mapping']):
+        findings.append('content-review-wrong-mapping original-assertion-judgment-stale-mapping')
+    if not _same(row.get('expanded_rosters'),mapping['expanded_roster_sources']):
+        findings.append('content-review-wrong-roster')
     return findings
 
 
@@ -2007,6 +2231,7 @@ def validate_cross_family_review(facts, expected):
             findings.append(code)
     if row.get('verdict')!='pass' or row.get('open_blockers')!=0:
         findings.append('review-blocking')
+    findings += validate_composition_applicability(facts,expected)
     return findings
 
 
@@ -3518,6 +3743,7 @@ def validate_evidence_facts(check_name, facts, expected):
             findings += owner(sm,expected['source_map'])
         if any('unmapped' in f for f in findings):
             findings.append('unmapped-path')
+        findings += validate_original_assertions(facts,role_expectation(expected,'candidate'))
         return findings
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
@@ -3975,12 +4201,7 @@ def collection_metadata(header):
     if type(suite['record']) is not str or not suite['record'] or suite['record'] not in header.get('records',{}):
         raise RecordError('malformed full_suite_run record selector')
     for name in ('receipt','inventory'):
-        descriptor = suite[name]
-        if (type(descriptor) is not dict or set(descriptor)!={'ref','sha256'} or
-                not _identity_type_ok('source_sha256',descriptor.get('sha256')) or
-                type(descriptor.get('ref')) is not str or not re.fullmatch(
-                    r'(?:dispatch://BET-[1-9][0-9]*/artifact/[A-Za-z0-9._-]+@v[1-9][0-9]*|'
-                    r'gs://[^/#\s]+/[^#\s]+#[1-9][0-9]*)',descriptor['ref'])):
+        if not _immutable_descriptor(suite[name]):
             raise RecordError('malformed full_suite_run '+name+' immutable descriptor')
 
 
@@ -4575,6 +4796,23 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
     directory,record = capture['directory'],capture['record']
     output = directory/capture['output']
     original = _text(capture['stdout'],'selected output')
+    if parser=='cyclic-placements':
+        path,_ = _cyclic_index(capture)
+        _save_json(directory/path,wanted)
+        root = path[:-len('cyclic-placements.json')]
+        if type(wanted) is dict:
+            for field,subdir,filename in (('placements','runs','placement.json'),('references','refs','reference.json')):
+                entries = wanted.get(field)
+                if type(entries) is not list:
+                    continue
+                for row in entries:
+                    if type(row) is not dict or type(row.get('name')) is not str:
+                        continue
+                    name = root+subdir+'/'+row['name']+'/'+filename
+                    if name in record['files']:
+                        _save_json(directory/name,row)
+        _write_capture(capture)
+        return
     if parser.endswith('-ids') or parser.startswith('unit-ids:'):
         if parser.startswith('unit-ids:'):
             base = 'unit:'+parser.partition(':')[2]
@@ -4941,6 +5179,8 @@ def _capture_value(capture, parser):
     stdout = _text(capture['stdout'],'stdout')
     stderr = _text(capture['stderr'],'stderr')
     argv = record['argv']
+    if parser=='cyclic-placements':
+        return _cyclic_index(capture)[1]
     tool = Path(argv[0]).name
     if parser=='record':
         return record
@@ -5078,6 +5318,94 @@ def _capture_value(capture, parser):
     raise RecordError('unknown capture parser '+parser)
 
 
+def authenticate_composition_applicability(header, captures, facts):
+    """Bind the independent record to its native Dispatch comment author and preexisting receipt bytes.
+
+    The reviewer writes a rocq-release-applicability machine block in an ordinary attributed comment.
+    Its API read and pre-command inputs travel through the existing capture graph. A record's self-reported
+    authenticated flag or session never substitutes for the native comment author.
+    """
+    if header['check'] not in ('k1','k2') or (header['check']=='k1' and header['scope']!='pair'):
+        return
+    if 'composition_authority' in facts:
+        raise RecordError('composition_authority is derived from native metadata, not a second recipe')
+    node = header['evidence'].get('composition_applicability')
+    if (type(node) is not dict or set(node)!={'capture','parser','pointer'} or node.get('capture') not in captures or
+            node.get('parser')!='dispatch-block:rocq-release-applicability' or node.get('pointer')!=''):
+        raise RecordError('missing native composition applicability judgment')
+    capture = captures[node['capture']]
+    if capture['record']['exit']!=0:
+        raise RecordError('failed native applicability comment read')
+    native = _capture_value(capture,'json')
+    comment = native.get('comment',native)
+    if type(comment) is not dict or comment.get('issue_key')!='BET-2522':
+        raise RecordError('malformed native applicability comment')
+    suite = header.get('full_suite_run')
+    if type(suite) is not dict or suite.get('record') not in captures:
+        raise RecordError('missing accepted full_suite_run for applicability')
+    selected = suite['receipt']
+    if selected['sha256'] not in capture['record']['inputs'].values():
+        raise RecordError('applicability missing completed exact-hash receipt input')
+    if not _same(_capture_value(capture,node['parser']),facts.get('composition_applicability')):
+        raise RecordError('contradictory native applicability judgment')
+    judged_at = comment.get('created_at')
+    if comment.get('updated_at') is not None:
+        try:
+            created,updated = (datetime.fromisoformat(comment[field].replace('Z','+00:00'))
+                               for field in ('created_at','updated_at'))
+            if created.tzinfo is None or updated.tzinfo is None or updated<created:
+                raise ValueError('contradictory native edit chronology')
+        except (ValueError,TypeError,KeyError,AttributeError) as exc:
+            raise RecordError('contradictory native applicability timestamps') from exc
+        judged_at = comment['updated_at']
+    facts['composition_authority'] = dict(author=copy.deepcopy(comment.get('author')),
+        created_at=judged_at,receipt_finished=captures[suite['record']]['record']['finished'])
+    if header['check']=='k2':
+        selector = header.get('raw',{}).get('standing_k1')
+        if selector not in captures:
+            raise RecordError('missing standing independent tester k1 selection')
+        native = _capture_value(captures[selector],'json')
+        result = native.get('result',native)
+        expected = header['expected']
+        actor = result.get('actor')
+        if (type(actor) is not dict or actor.get('kind')!='session' or actor.get('id')!=result.get('session') or
+                type(result.get('session')) is not str or not result['session'] or
+                type(result.get('id')) is not str or not result['id'] or result['id']!=expected.get('k1_result_id') or
+                not _identity_type_ok('source_sha256',result.get('check_sha256')) or
+                result['check_sha256']!=expected.get('k1_check_sha256') or
+                result.get('session') in expected.get('producer_sessions',[]) or
+                result.get('role')!='tester' or result.get('issue_key')!='BET-2522' or
+                result.get('check_issue_key')!='BET-2522' or result.get('check_block_id')!='k1' or
+                result.get('commit_sha')!=header['identities']['release']['H'] or
+                result.get('verdict')!='pass' or result.get('currency')!='current' or
+                result.get('check_words_moved') is not False or
+                type(result.get('failed')) is not int or result['failed']!=0 or
+                type(result.get('skipped')) is not int or result['skipped']!=0):
+            raise RecordError('invalid standing independent tester k1 selection')
+        descriptor = expected.get('k1_bundle')
+        if not _immutable_descriptor(descriptor):
+            raise RecordError('missing immutable standing k1 bundle binding')
+        locators = re.findall(r'^rocq release bundle (\S+) sha256:([0-9a-f]{64})$',
+                              str(result.get('run',''))+'\n'+str(result.get('observed','')),re.M)
+        if locators!=[(descriptor['ref'],descriptor['sha256'])]:
+            raise RecordError('standing k1 native bundle locator mismatch')
+        inputs = [raw for original,raw in captures[selector]['inputs'].items()
+                  if captures[selector]['record']['inputs'][original]==descriptor['sha256']]
+        if len(inputs)!=1:
+            raise RecordError('missing/duplicate authenticated standing k1 bundle')
+        bundle = _json(inputs[0],'standing k1 bundle')
+        if (bundle.get('check')!='k1' or bundle.get('collection_contract')!=COLLECTION_CONTRACT or
+                bundle.get('identities',{}).get('candidate',{}).get('H')!=header['identities']['release']['H'] or
+                not _same(bundle.get('full_suite_run',{}).get('receipt'),selected)):
+            raise RecordError('full-suite-selected-receipt-mismatch standing k1 bundle')
+        candidate = bundle.get('identities',{}).get('candidate',{})
+        for field in ('H','C','C_tree','C_parents','source_sha256','tests_sha256','tests_generation','image','ocaml'):
+            if not _same(candidate.get(field),header['identities']['release'].get(field)):
+                raise RecordError('standing k1 wrong source/build/test composition '+field)
+        if not _same(bundle.get('full_suite_run',{}).get('inventory'),suite['inventory']):
+            raise RecordError('standing k1 whole-suite inventory mismatch')
+
+
 def collect_bundle(header, captures, blobs):
     """Resolve a capture graph without accepting literal observed facts.
 
@@ -5149,9 +5477,10 @@ def collect_bundle(header, captures, blobs):
     if used!=set(captures):
         raise RecordError('unexpected/unconsumed capture IDs '+repr(sorted(set(captures)-used)))
     if header['check']=='k1':
-        if any(key in facts for key in ('profiles','bindings','mutants')):
-            raise RecordError('profiles/bindings/mutants are collected from executions, not a second recipe')
+        if any(key in facts for key in ('profiles','bindings','mutants','original_assertions')):
+            raise RecordError('profiles/bindings/mutants/original_assertions are collected from executions, not a second recipe')
         authenticate_executions(header,captures,facts)
+    authenticate_composition_applicability(header,captures,facts)
     return facts
 
 
@@ -5403,16 +5732,371 @@ def name_library_probe_findings(key, probe, captures, text, expected):
     return findings
 
 
-def _raw_row(key, records, compare_cache=None):
-    """One regression row's (passed, reason) from its actual captures.
+CYCLIC_LIMITS = ('ulimit -s 8192 || exit 125; '
+                 'ulimit -v 25165824 2>/dev/null || [ "$(ulimit -H -v)" != unlimited ] || exit 125; ')
+CYCLIC_OUTCOME_FIELDS = frozenset(('executed','missing_trees','not_run_reason','run_exception','argv','command_argv',
+    'cwd','environment','limits','status','main_pid','marks','window_error','verdict','output_file','pid_file',
+    'config_file','verdict_file','req_file','hook_files','window_files'))
 
-    compare_cache, owned by one collection, holds each distinct comparison text's
-    held-key Counter and compare_verdict, so the collection computes the held-key
-    Counter and verdict once per distinct text for its 532 CMP rows.
+
+@contextlib.contextmanager
+def _cyclic_oracle():
+    """Reuse the native parameterized judges, never a weaker copy of Accept/Refuse.
+
+    Only this checkout's sealed test code is loaded, not code supplied in a capture. Every run must bind
+    these exact cases/judges/run bytes. No runner is imported and no process or fixture operation runs.
     """
+    root = Path(__file__).resolve().parent.parent/'rocqchk_cyclic'
+    names = ('vobytes','judges','cases')
+    saved = {name:sys.modules.get(name) for name in names}
+    bytecode = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        modules = {}
+        for name in names:
+            spec = importlib.util.spec_from_file_location(name,root/(name+'.py'))
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+            modules[name] = module
+        hashes = {name.replace('.','_')+'_sha256':sha256(_bytes(root/name))
+                  for name in ('cases.py','judges.py','run.py')}
+        hashes['inventory_tsv_sha256'] = PINS['derived/f-cyclic-inventory.tsv']
+        yield modules['cases'],hashes
+    finally:
+        sys.dont_write_bytecode = bytecode
+        for name,previous in saved.items():
+            if previous is None:
+                sys.modules.pop(name,None)
+            else:
+                sys.modules[name] = previous
+
+
+def _cyclic_index(capture):
+    names = [name for name in capture.get('outputs',{}) if Path(name).name=='cyclic-placements.json']
+    if len(names)!=1:
+        raise RecordError('missing/duplicate native cyclic-placements.json')
+    argv = capture['record']['argv']
+    tool = Path(argv[0]).name
+    shell_path = lambda arg: arg=='misc/rocqchk_cyclic.sh' or arg.endswith('/test-suite/misc/rocqchk_cyclic.sh')
+    runner_path = lambda arg: arg=='misc/rocqchk_cyclic/run.py' or arg.endswith('/test-suite/misc/rocqchk_cyclic/run.py')
+    runner_index = 2 if len(argv)>1 and argv[1]=='-B' else 1
+    native = ((tool in ('bash','sh') and len(argv)>1 and shell_path(argv[1])) or shell_path(argv[0]) or
+              (tool in ('python3','python') and len(argv)>runner_index and runner_path(argv[runner_index])) or
+              (_producer(argv)=='make' and 'misc/rocqchk_cyclic.log' in argv))
+    if not native:
+        raise RecordError('unsupported native cyclic placement producer')
+    value = _json(capture['outputs'][names[0]],names[0])
+    fields = {'schema_version','profile','limit','placements','references','aggregates','steps_log',
+              'inventory_tsv','selected_inventory_tsv','trees_failed','diff_corpus'}
+    if type(value) is not dict or type(value.get('schema_version')) is not int or value['schema_version']!=1:
+        raise RecordError('unknown/malformed cyclic placement schema_version')
+    if set(value)!=fields or any(type(value[field]) is not list for field in ('placements','references')):
+        raise RecordError('partial/malformed native cyclic placement index')
+    return names[0],value
+
+
+def _cyclic_file(capture, root, descriptor, path=None, required=False):
+    if descriptor is None and not required:
+        return None
+    if (type(descriptor) is not dict or set(descriptor)!={'path','bytes','sha256'} or
+            type(descriptor.get('path')) is not str or not descriptor['path'] or
+            Path(descriptor['path']).is_absolute() or
+            any(part in ('','.','..') for part in descriptor['path'].split('/')) or
+            (path is not None and descriptor['path']!=path) or
+            type(descriptor.get('bytes')) is not int or descriptor['bytes']<0 or
+            not _identity_type_ok('source_sha256',descriptor.get('sha256'))):
+        raise RecordError('missing/malformed native cyclic file '+str(path))
+    name = root+descriptor['path']
+    if name not in capture['outputs']:
+        raise RecordError('missing native cyclic file '+name)
+    raw = capture['outputs'][name]
+    if len(raw)!=descriptor['bytes'] or sha256(raw)!=descriptor['sha256']:
+        raise RecordError('contradictory native cyclic file '+name)
+    return raw
+
+
+def _cyclic_result(capture, root, row, spec, name, config_template):
+    """Reconstruct the native judge's read-only Result from authenticated sidecars and command fields."""
+    relative = ('refs/' if spec.id is None else 'runs/')+name
+    if CYCLIC_OUTCOME_FIELDS-set(row):
+        raise RecordError('partial native outcome '+name+' missing '+sorted(CYCLIC_OUTCOME_FIELDS-set(row))[0])
+    if (row.get('executed') is not True or row.get('missing_trees')!=[] or
+            row.get('not_run_reason') is not None or row.get('run_exception') is not None or
+            row.get('window_error') is not None):
+        raise RecordError('missing/failed native execution '+name)
+    argv,cwd = row.get('argv'),row.get('cwd')
+    if (type(argv) is not list or len(argv)<9 or any(type(arg) is not str for arg in argv) or
+            Path(argv[0]).name!='rocqchk' or type(cwd) is not str or not Path(cwd).is_absolute() or
+            not cwd.endswith('/'+relative)):
+        raise RecordError('malformed native command/cwd '+name)
+    tree = argv[7]
+    want = [argv[0],'-o','-bytecode-compiler','yes','-d','checker-scan','-Q',tree,'T']
+    if not tree or not Path(tree).is_absolute():
+        raise RecordError('malformed native tree '+name)
+    if spec.j is not None:
+        want += ['-j',str(spec.j)]
+    if spec.budget:
+        want += ['-worker-budget','60']
+    if spec.sr:
+        want += ['-statement-report',cwd+'/req.txt']
+    chal = cwd+'/challenge' if spec.cmp else None
+    if spec.cmp:
+        want += ['-compare',cwd+'/config.json','-challenge',chal,'-compare-out',cwd+'/out.json']
+    want += list(spec.sel)
+    command = ['timeout','--foreground','60','bash','-c',
+               CYCLIC_LIMITS+'echo $$ > "$0" || exit 125; exec "$@"',cwd+'/pid']+want
+    if not _same(argv,want) or not _same(row.get('command_argv'),command):
+        raise RecordError('native Spec command mismatch '+name)
+    if not _same(row.get('limits'),{'LIMIT':60,'LIMITS':CYCLIC_LIMITS}):
+        raise RecordError('native applied limits mismatch '+name)
+    env = row.get('environment')
+    if (type(env) is not dict or any(type(k) is not str or type(v) is not str for k,v in env.items()) or
+            env.get('ROCQCHK_CHECK_AT')!='before:%s:%s/hooks'%(spec.hook,cwd)):
+        raise RecordError('native hook/environment mismatch '+name)
+    if set(env)-{'ROCQCHK_CHECK_AT','ROCQCHK_OPAQUE_AT','ROCQCHK_INTERN_AT','OCAMLRUNPARAM'}:
+        raise RecordError('unknown native hook/environment '+name)
+    if spec.window:
+        points = 'before,captured,decoded' if spec.window=='T1b' else 'before'
+        if env.get('ROCQCHK_OPAQUE_AT')!=points+':T.Swap:'+cwd+'/w' or tree!=cwd+'/tree':
+            raise RecordError('native window hook mismatch '+name)
+    status,pid = row.get('status'),row.get('main_pid')
+    if type(status) is not int or type(pid) is not int or pid<=0:
+        raise RecordError('failed/partial native termination/PID '+name)
+    output = _cyclic_file(capture,root,row.get('output_file'),relative+'/output.txt',True)
+    pid_raw = _cyclic_file(capture,root,row.get('pid_file'),relative+'/pid',True)
+    if pid_raw.strip()!=str(pid).encode():
+        raise RecordError('contradictory native PID '+name)
+    req = _cyclic_file(capture,root,row.get('req_file'),relative+'/req.txt',bool(spec.sr))
+    if spec.sr and req!=('req '+spec.sr+' -\n').encode():
+        raise RecordError('native statement selection mismatch '+name)
+    config_raw = _cyclic_file(capture,root,row.get('config_file'),relative+'/config.json',bool(spec.cmp))
+    if not spec.sr and req is not None:
+        raise RecordError('unexpected native statement request '+name)
+    if not spec.cmp and (config_raw is not None or row.get('verdict_file') is not None or row.get('verdict') is not None):
+        raise RecordError('unexpected native comparison state '+name)
+    if spec.cmp:
+        config = _json(config_raw,'native comparison config '+name)
+        if type(config) is not dict or set(config)!=set(config_template):
+            raise RecordError('malformed native comparison config '+name)
+        for field,value in config_template.items():
+            if field not in ('theorems','prechecked','challenge_files') and not _same(config.get(field),value):
+                raise RecordError('native comparison configuration mismatch '+name+' '+field)
+        prechecked = config.get('prechecked')
+        if (not _same(config.get('theorems'),[{'name':spec.cmp[2]}]) or
+                type(prechecked) is not list or len(prechecked)!=1 or type(prechecked[0]) is not dict or
+                set(prechecked[0])!={'library','sha256'} or prechecked[0]['library']!='Corelib.Init.Prelude' or
+                not _identity_type_ok('source_sha256',prechecked[0]['sha256'])):
+            raise RecordError('native comparison theorem/prelude mismatch '+name)
+        challenge = config.get('challenge_files')
+        if type(challenge) is not list or len(challenge)!=len(spec.cmp[1]):
+            raise RecordError('native comparison challenge inventory mismatch '+name)
+        for entry,filename in zip(challenge,spec.cmp[1]):
+            raw = capture['outputs'].get(root+relative+'/challenge/'+filename)
+            if (type(entry) is not dict or set(entry)!={'path','sha256'} or entry.get('path')!=filename or
+                    raw is None or entry.get('sha256')!=sha256(raw)):
+                raise RecordError('native comparison challenge file mismatch '+name)
+        for filename in spec.cmp[3]:
+            if root+relative+'/challenge/'+filename not in capture['outputs']:
+                raise RecordError('missing native comparison extra challenge file '+name)
+    verdict_raw = _cyclic_file(capture,root,row.get('verdict_file'),relative+'/out.json')
+    verdict = row.get('verdict')
+    if verdict_raw is None:
+        if verdict is not None:
+            raise RecordError('missing native verdict file '+name)
+    elif not _same(_json(verdict_raw,'native verdict '+name),verdict):
+        raise RecordError('contradictory native verdict '+name)
+    hooks = []
+    for field,directory in (('hook_files','hooks'),('window_files','w')):
+        entries = row.get(field)
+        if type(entries) is not list:
+            raise RecordError('missing native '+field+' '+name)
+        paths = []
+        for entry in entries:
+            _cyclic_file(capture,root,entry,required=True)
+            path = entry['path']
+            if str(Path(path).parent)!=relative+'/'+directory or path in paths:
+                raise RecordError('duplicate/wrong native '+field+' '+name)
+            paths.append(path)
+        if field=='hook_files':
+            hooks = [Path(path).name for path in paths]
+    marks = sorted(name for name in hooks if re.fullmatch(r'before-\d+',name))
+    if 'go' not in hooks or not _same(row.get('marks'),marks):
+        raise RecordError('contradictory native hook marks '+name)
+    return SimpleNamespace(spec=spec,rdir=cwd,tree=tree,chal=chal,status=status,main_pid=pid,marks=marks,
+                           lines=output.decode('utf-8','replace').splitlines(),window=row.get('window_error'),verdict=verdict)
+
+
+def _cyclic_placement_results(capture, path, index):
+    """Judge each retained Spec once; grouped rows below bind all their members, including singletons."""
+    root = path[:-len('cyclic-placements.json')]
+    global_findings = []
+    if index.get('profile') is not None or type(index.get('limit')) is not int or index['limit']!=245:
+        global_findings.append('wrong native cyclic runtime/profile')
+    if index.get('trees_failed')!={}:
+        global_findings.append('failed native cyclic fixture/forge/readback')
+    for field in ('steps_log','inventory_tsv','selected_inventory_tsv'):
+        _cyclic_file(capture,root,index.get(field),required=True)
+    inventory = _cyclic_file(capture,root,index['inventory_tsv'])
+    if sha256(inventory)!=PINS['derived/f-cyclic-inventory.tsv']:
+        global_findings.append('wrong native cyclic inventory source')
+    selected = _cyclic_file(capture,root,index['selected_inventory_tsv']).decode('utf-8').splitlines()
+    if [line.split('\t')[0] for line in selected]!=[key for key in manifest('cyclic-literal') if key not in ('U1-tag-244','U1-tag-245')]:
+        global_findings.append('wrong native cyclic selected inventory')
+    table = [row for row in _tsv('derived/f-case-table.tsv') if row['limit']=='245']
+    expected_names = [row['name'] for row in table]
+    rows = collections.defaultdict(list)
+    for row in index['placements']:
+        if type(row) is not dict or type(row.get('name')) is not str:
+            raise RecordError('malformed native cyclic placement')
+        rows[row['name']].append(row)
+    global_findings += ['unexpected native cyclic placement '+name for name in rows if name not in expected_names]
+    if [row.get('name') for row in index['placements']]!=expected_names:
+        global_findings.append('native cyclic placement order/population mismatch')
+    findings = {row['name']:[] for row in table}
+    with _cyclic_oracle() as (cases,oracle):
+        config_template = _json(_bytes(Path(__file__).resolve().parent.parent/'rocqchk_cyclic/compare-config.json'),
+                                'cyclic comparison source')
+        specs = cases.case_table(245)
+        refs_specs = {}
+        for spec in specs:
+            ref = getattr(spec.judge,'ref',None)
+            if ref is not None and ref.key() not in refs_specs:
+                ref.name = 'ref-%d'%(len(refs_specs)+1)
+                refs_specs[ref.key()] = ref
+        refs,ref_rows = {},collections.defaultdict(list)
+        for row in index['references']:
+            if type(row) is not dict or type(row.get('name')) is not str:
+                raise RecordError('malformed native cyclic reference')
+            ref_rows[row['name']].append(row)
+        global_findings += _inventory('native cyclic references',list(ref_rows),
+                                      [spec.name for spec in refs_specs.values()])
+        if len(specs)!=len(table):
+            raise RecordError('native cyclic case table population mismatch')
+        adapted = {row['case_id']:row for row in original_assertion_targets() if row['issue']=='BET-2469'}
+        for key,spec in refs_specs.items():
+            matching = ref_rows.get(spec.name,[])
+            if len(matching)!=1:
+                continue
+            rr = matching[0]
+            if not _same(rr.get('ref_key'),json.loads(json.dumps(key))):
+                continue
+            raw = capture['outputs'].get(root+'refs/'+spec.name+'/reference.json')
+            if (type(rr.get('schema_version')) is not int or rr['schema_version']!=1 or
+                    set(rr)!=CYCLIC_OUTCOME_FIELDS|{'schema_version','name','ref_key'}):
+                continue
+            if raw is None or not _same(_json(raw,'native reference'),rr):
+                continue
+            try:
+                refs[key] = _cyclic_result(capture,root,rr,spec,spec.name,config_template)
+            except RecordError:
+                continue
+        for source,spec in zip(table,specs):
+            name = source['name']
+            problems = findings[name]
+            matching = rows.get(name,[])
+            if len(matching)!=1:
+                problems.append(('missing' if not matching else 'duplicate')+' native placement '+name)
+                continue
+            row = matching[0]
+            if spec.id=='DIFF-corpus':
+                continue  # The separately validated differential program is not a primary checker invocation.
+            try:
+                raw = capture['outputs'].get(root+'runs/'+name+'/placement.json')
+                if raw is None:
+                    raise RecordError('missing native placement sidecar '+name)
+                if not _same(_json(raw,'native placement '+name),row):
+                    raise RecordError('contradictory native placement sidecar '+name)
+                expected_judge = source['judge']
+                if source['id']=='M4-schema-rec':
+                    expected_judge = adapted[source['id']]['candidate_predicate']['native_owner']['symbol']
+                native_identity = (spec.id,spec.name,spec.tree,None if spec.j is None else str(spec.j),type(spec.judge).__name__)
+                frozen_identity = (source['id'],source['name'],source['tree'],None if source['j']=='-' else source['j'],expected_judge)
+                if native_identity!=frozen_identity:
+                    raise RecordError('native cyclic oracle changed frozen Spec '+name)
+                wanted = dict(schema_version=1,limit=245,index=int(source['index']),id=source['id'],name=name,
+                              placement=source['placement'],tree=source['tree'],
+                              j=None if source['j']=='-' else int(source['j']),judge=type(spec.judge).__name__,
+                              sel=list(spec.sel),budget=spec.budget,sr=spec.sr,
+                              cmp=json.loads(json.dumps(spec.cmp)),hook=spec.hook,window=spec.window,oracle_source=oracle)
+                for field,value in wanted.items():
+                    if not _same(row.get(field),value):
+                        raise RecordError('native placement '+name+' '+field+' mismatch')
+                allowed = set(wanted)|CYCLIC_OUTCOME_FIELDS|{'judge_ran','judge_exception','judge_reason','judge_verdict'}
+                if getattr(spec.judge,'ref',None) is not None:
+                    allowed.update(('ref_key','ref_name'))
+                if set(row)!=allowed:
+                    raise RecordError('unknown/partial native placement fields '+name)
+                result = _cyclic_result(capture,root,row,spec,name,config_template)
+                if (row.get('judge_ran') is not True or row.get('judge_exception') is not False or
+                        row.get('judge_reason') is not None or row.get('judge_verdict')!='ok'):
+                    raise RecordError('failed/missing native '+type(spec.judge).__name__+' judgment '+name)
+                ref = getattr(spec.judge,'ref',None)
+                if ref is not None:
+                    expected_ref = refs_specs[ref.key()]
+                    if (row.get('ref_name')!=expected_ref.name or
+                            not _same(row.get('ref_key'),json.loads(json.dumps(ref.key())))):
+                        raise RecordError('wrong native reference binding '+name)
+                reason = spec.judge(result,refs)
+                if reason is not None:
+                    raise RecordError('native '+type(spec.judge).__name__+' predicate '+name+': '+reason)
+            except (RecordError,ValueError,TypeError,KeyError,AttributeError) as exc:
+                problems.append(exc.reason if isinstance(exc,RecordError) else 'unreadable native judgment '+name+': '+str(exc))
+    stdout = collections.defaultdict(list)
+    for row in parse_cyclic_log(_text(capture['stdout'],'cyclic stdout')):
+        stdout[row[0]].append(row)
+    return dict(global_findings=global_findings,findings=findings,rows=table,aggregates=index.get('aggregates'),
+                aggregate_ids={row['id'] for row in table if row['id']!='DIFF-corpus'}|{'C6-linear'},stdout=stdout)
+
+
+def cyclic_placement_findings(key, records, cache=None):
+    """The CY row rule used by the actual collector; an aggregate ok line alone supplies no native evidence."""
+    label = key.removeprefix('CY/')
+    matches = [(capture,name) for capture in records for name in capture.get('outputs',{})
+               if Path(name).name=='cyclic-placements.json']
+    if len(matches)!=1:
+        return [key+' missing/duplicate native placement evidence']
+    capture,path = matches[0]
+    cache = {} if cache is None else cache
+    cache_key = ('cyclic-placements',id(capture))
+    if cache_key not in cache:
+        _,index = _cyclic_index(capture)
+        cache[cache_key] = _cyclic_placement_results(capture,path,index)
+    parsed = cache[cache_key]
+    problems = [key+' '+finding for finding in parsed['global_findings']]
+    aggregate_ids = parsed['aggregate_ids']
+    if label=='C6-linear':
+        members = ['C6-N','C6-2N','C6-4N']
+    elif label in aggregate_ids:
+        members = [row['name'] for row in parsed['rows'] if row['id']==label]
+    else:
+        members = [label] if label in parsed['findings'] else []
+    if not members:
+        problems.append(key+' unknown native placement')
+    for name in members:
+        problems += [key+' '+finding for finding in parsed['findings'][name]]
+    if label in aggregate_ids:
+        matches = parsed['stdout'].get(label,[])
+        aggregates = parsed['aggregates']
+        if (len(matches)!=1 or matches[0][1]!='ok' or type(aggregates) is not dict or
+                label not in aggregates or aggregates[label] is not None):
+            problems.append(key+' failed/missing native aggregate')
+    return problems
+
+
+def _raw_row(key, records, cache=None):
+    """One regression row from its actual captures.
+
+    One collection caches both native cyclic judgments and each comparison text's held-key Counter/verdict.
+    Shared evidence supplies several assertions without rerunning a process or reparsing its native result.
+    """
+    cache = {} if cache is None else cache
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
-    if suite=='CY' or suite=='DIFF':
+    if suite=='CY':
+        findings = cyclic_placement_findings(key,records,cache)
+        return not findings, '; '.join(findings) if findings else 'cyclic assertion '+case
+    if suite=='DIFF':
         matches = [r for r in parse_cyclic_log(text) if r[0]==case]
         return len(matches)==1 and matches[0][1]=='ok', 'cyclic assertion '+case
     if suite=='UNIT':
@@ -5429,7 +6113,6 @@ def _raw_row(key, records, compare_cache=None):
         reason = 'unit assertion '+case
         return passed and not findings, (reason+': '+'; '.join(findings)) if findings else reason
     if suite=='CMP':
-        cache = {} if compare_cache is None else compare_cache
         if text not in cache:
             cache[text] = (collections.Counter(compare_run_keys(text)),compare_verdict(text)[0])
         held,accepted = cache[text]
@@ -5531,7 +6214,7 @@ def collect_execution_profile(header, captures, role):
             build = captures[identifier]
             stages.append(dict(name='build '+name,status='ok' if build['record']['exit']==0 else 'setup',
                                reason=_text(build['stderr'],name).strip()))
-    rows,behavior_captures,compare_cache = [],set(),{}
+    rows,behavior_captures,cache = [],set(),{}
     for row in required:
         ids = mapping[row['key']]
         records = [captures[identifier] for identifier in ids]
@@ -5545,8 +6228,13 @@ def collect_execution_profile(header, captures, role):
         else:
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
-            passed,reason = _raw_row(row['key'],records,compare_cache)
-        rows.append(dict(row,status='ok' if passed else 'fail',reason='' if passed else reason))
+            passed,reason = _raw_row(row['key'],records,cache)
+        outputs = [dict(capture=identifier,output=captures[identifier]['output'],
+                        sha256=captures[identifier]['record']['files'][captures[identifier]['output']]['sha256'])
+                   for identifier in ids]
+        rows.append(dict(row,status='ok' if passed else 'fail',reason='' if passed else reason,
+                         raw_outputs=outputs,run_bindings={identifier:copy.deepcopy(captures[identifier]['bindings'])
+                                                          for identifier in ids}))
     first = captures[next(iter(mapping.values()))[0]]
     return dict(role=role,bindings=copy.deepcopy(first['bindings']),stages=stages,rows=rows)
 
@@ -5561,6 +6249,8 @@ def authenticate_executions(header, captures, facts):
             raise RecordError('collected '+role+' binding '+errors[0])
     selected = 'candidate' if 'candidate' in roles else 'baseline'
     facts['bindings']=copy.deepcopy(facts['profiles'][selected]['bindings'])
+    if 'candidate' in roles and header['scope']=='pair':
+        facts['original_assertions'] = original_assertion_projection(facts['profiles']['candidate'])
     if header['scope']!='pair':
         return
     facts['mutants']=[]
@@ -5620,6 +6310,11 @@ def _bundle_expected(header):
             raise RecordError('contradictory independent expectation '+key)
         expected[key]=copy.deepcopy(value)
     expected['roles']={role:copy.deepcopy(identities[role]) for role in ('baseline','candidate') if role in identities}
+    if 'full_suite_run' in header:
+        receipt = header['full_suite_run']['receipt']
+        if 'whole_suite_receipt' in expected and not _same(expected['whole_suite_receipt'],receipt):
+            raise RecordError('full-suite-selected-receipt-mismatch')
+        expected['whole_suite_receipt'] = copy.deepcopy(receipt)
     if 'H' in selected:
         optional=expected.get('include_optional')
         if type(optional) is not bool:
