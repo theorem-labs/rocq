@@ -9,11 +9,15 @@ No fixture mode or facts-only input can produce a release pass.
 
 Consumer observations have a separate authenticated input command in this validator:
   consumer-packet --packet P.tgz --rosters R.tgz --supplement S.tgz --bundle V.tgz
-    [--profile {seal8,seal9}] [--before-base SHA] [--after-head SHA] [--producer-sha SHA]
+    [--profile {seal8,seal9,seal10}] [--before-base SHA] [--after-head SHA] [--producer-sha SHA]
     [--packet-sha256 SHA256] [--packet-bytes N] [--out DIR]
 The default seal8 profile retains the historical seal-8 packet and 274af5bd input
 head for diagnostics only. Explicit seal9 selects the architect-designated successor
-under dispatch://BET-2522/comment/14903a09-11f5-4476-864f-7c5fc6a36625.
+under dispatch://BET-2522/comment/14903a09-11f5-4476-864f-7c5fc6a36625. Explicit seal10
+selects the current seal-10 input, whose binaries are built at its e6c4ecee execution head
+and whose moved assertion sites are pinned per profile, under
+dispatch://BET-2522/comment/3228a6d4-b932-4835-a4df-88fc480814a8 and
+dispatch://BET-2522/comment/fec0a020-2048-4635-a47b-9dfa2e361056; seal8 and seal9 are unchanged.
 Profile selection is not acceptance of runtime claims; no successor pin is inferred.
 The report separates baseline acceptance from repair, and leaves candidate-C
 comparison open. Exit 1 means semantic/status findings; exit 2 means a read,
@@ -168,10 +172,12 @@ import hashlib
 import io
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -255,17 +261,82 @@ CONSUMER_SEAL9 = _consumer_profile_pins({
  'new_status_rule':'The same frozen AFTER assertion remains; missing literal keys project to the exact ABSENT marker, '
                    'not null. No observation or expectation changed.'})
 
+CONSUMER_SEAL10 = _consumer_profile_pins({
+ 'consumer_head':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+ 'consumer_tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c',
+ 'before_base':'869aa3eda1590419ae48be6fd3fee98eb252e3a2',
+ 'before_tree':'f1923eb0a5df771687f3c4b896b7171a1aa64e6d',
+ 'plan_version':23, 'plan_sha256':CONSUMER_PLAN_SHA256,
+ 'correction_authority':'dispatch://BET-2533/comment/0280af13-acbb-4cb0-ad95-98b8a92e00b6',
+ 'harness_sha256':'7b1b6a9832971f8fad1b87e2e869dd791d7e988d2adae62a63d12663df053391',
+ 'harness_file_count':88,
+ 'harness_file_map_sha256':'8ea5829c2242f07296d38b3e568224dc4f463344fc6c18740f1b43da37b6c131',
+ 'changed_harness_files_from_seal9':['bet-grader/tests/test_lean_vendor_carried_reuse.py',
+                                     'formal/tests/test_scanner_refusal_readers.py',
+                                     'grading-tools/tests/scanner_refusal_cases.py'],
+ 'overlay':{
+  'tar':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal10-8ea5829c-00f8674a/overlay.tar.gz',
+   'generation':'1796799303581469',
+   'sha256':'4ae8b0462765b25cb44a47ef9c362666843b361f031cfe8921cb586237b57600'},
+  'manifest':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal10-8ea5829c-00f8674a/overlay-manifest.json',
+   'generation':'1796799303703950',
+   'sha256':'00f8674a01742fdd6e1832ab260f7c7736163c80322b5a9db5484f4b00e107d4'}},
+ 'binary_source_binding':{
+  'build_source':{
+   'commit':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+   'tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c'},
+  'execution_source':{
+   'commit':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+   'tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c'},
+  'equivalence_basis':'Identical execution-source and build-source commit/tree.'},
+ 'binary_provenance':{
+  'oracle_main':{
+   'commit':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+   'tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c',
+   'build_record':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-e6c4ecee-oracle-4cjsaiv2/'
+          'bet2533-cand-oracle-gj6st-9hfjt/build-identity.json',
+    'generation':'1796799940599299',
+    'sha256':'325671ca7bb11a9c39d128ccd42279a1a80471f66edf2622dcf79db1a65cf025'}},
+  'bet_grade':{
+   'commit':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+   'tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c',
+   'build_record':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-e6c4ecee-lean-4cjsaiv2/'
+          'bet2533-cand-lean-8g8ct-dhgd8/build-identity.json',
+    'generation':'1796799922388069',
+    'sha256':'4c446d85c07a3ddbb1a63ac54a8a93277b69daff74916ea6fcfb530bb33a024b'}},
+  'rocq_check':{
+   'commit':'e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786',
+   'tree':'e8357fe533a3a10bb41bcc8685279f7a9519054c',
+   'build_record':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-e6c4ecee-lean-4cjsaiv2/'
+          'bet2533-cand-lean-8g8ct-dhgd8/build-identity.json',
+    'generation':'1796799922388069',
+    'sha256':'4c446d85c07a3ddbb1a63ac54a8a93277b69daff74916ea6fcfb530bb33a024b'}}},
+ 'corpus_binaries':{
+  'bet-grade':{'sha256':'3b382fb0a1024a6092b466dac38c346e18c15ac5a59092fd9378d83f5729ab7e','size':139300992},
+  'forbidden-stream':{'sha256':'8170087e108d4ce436e9beeab687486b60779d1baa5d935ad011ed5334004e0a','size':6382632},
+  'rocq-check':{'sha256':'bef3ce61134b0145c06a13ab38f6342540a0f17e2a280760df47193b74aca7b6','size':128516824}},
+ 'source_population':{'frozen':2073,'supplement':683,'existing_controls':454,'separate_policy_selections':[8,7]},
+ 'rendered_jobs':17, 'runtime_evidence_claimed':False, 'fresh_kind_B_recording_required':True,
+ 'earlier_receipts':'All seal9, m02, corpus and review receipts retain their original identities. '
+                    'No carry to this correction head is granted by this seal.'})
+
 CONSUMER_PROFILES = _consumer_profile_pins({
  'seal8':{
   'stage_dirs':{'baseline':'final-before-seal8/collected/','repair':'final-after-seal8/collected/'},
   'before_base':CONSUMER_BEFORE_BASE, 'after_head':CONSUMER_AFTER_HEAD,
   'packet_bytes':CONSUMER_PACKET_BYTES, 'packet_sha256':CONSUMER_PACKET_SHA256,
-  'seal_checker':'seal8', 'binary_provenance':'stage-commit'},
+  'seal_checker':'seal8', 'binary_provenance':'stage-commit', 'assertion_sites':{}, 'aggregation_site':514},
  'seal9':{
   'stage_dirs':{'baseline':'final-before-seal9/collected/','repair':'final-after-seal9/collected/'},
   'before_base':CONSUMER_SEAL9['before_base'], 'after_head':CONSUMER_SEAL9['consumer_head'],
   'packet_bytes':2278291, 'packet_sha256':'1209a2878967886787d93b417c7449a92b8c2f61eb0ddefcea394dc4c5059fd9',
   'seal_checker':'seal9', 'binary_provenance':'reviewed-build-source', 'seal':CONSUMER_SEAL9,
+  'assertion_sites':{}, 'aggregation_site':514,
   'after_build_records':{
    'oracle_main':{
     'url':'gs://theorem-build-io/out/BET-2533/current-a8ada1f9-oracle-kjhuoxa3/'
@@ -281,7 +352,23 @@ CONSUMER_PROFILES = _consumer_profile_pins({
     'url':'gs://theorem-build-io/out/BET-2533/current-a8ada1f9-lean-kjhuoxa3/'
           'bet2533-cand-lean-brkr9-lwqfs/build-identity.json',
     'generation':'1796789999444808',
-    'sha256':'fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3'}}}})
+    'sha256':'fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3'}}},
+ # seal10 binaries are built at each stage's own commit/tree; its AFTER build records are the seal's own.
+ # Its harness moved three AFTER assertion functions of CONSUMER_AFTER_ASSERTIONS: each override line is
+ # the identical statement in the seal10 overlay (source metadata, never learned from a run).
+ 'seal10':{
+  'stage_dirs':{'baseline':'final-before-seal10/collected/','repair':'final-after-seal10/collected/'},
+  'before_base':CONSUMER_SEAL10['before_base'], 'after_head':CONSUMER_SEAL10['consumer_head'],
+  'packet_bytes':2297756, 'packet_sha256':'1f39012a92d29ea2b7dd7b0667bd3ffab56694921ec094574bd0d32b804c3bd6',
+  'seal_checker':'seal10', 'binary_provenance':'execution-source', 'seal':CONSUMER_SEAL10,
+  'after_build_records':{name:pin['build_record'] for name,pin in CONSUMER_SEAL10['binary_provenance'].items()},
+  'assertion_sites':{
+   'bet-grader/tests/test_lean_vendor_carried_reuse.py':{
+    'test_bet2522_scanner_refusal_is_not_a_stale_object_recovery':(2576,2584,2585,2586,2587,2588,2589,2590,2593,2594)},
+   'formal/tests/test_scanner_refusal_readers.py':{
+    'test_scanner_table_rejects_what_it_cannot_prove':(762,763),
+    'test_scanner_table_uses_all_three_readers':(493,512)}},
+  'aggregation_site':512}})
 
 CONSUMER_AUTHORITIES = {
  'rosters-v4': {
@@ -449,6 +536,8 @@ PINS = {
  'catalog/placement-selector-completeness-v2.json':'1e718ca9111e6b22ade6199d6058cad6aa504e16ce7a2d5d39d0dcc92388a911',
  'catalog/bet2469-kit-v7-inventory.tsv':'c6049ba7a629703b9551a59547dd9daa75b4ee38fdf7d9eaceb7dfafd5b42fc4',
  'catalog/bet2483-kit-v17-inventory.tsv':'b5bd5b66c1e54735c4dfed83eab19e12c6c5e0848b8419caa1add4c1da3a42b3',
+ 'catalog/bet2469-kit-v7-geninventory-h1-targets.py.txt':'db1ceda81eb8a92ea5f2d31a9a2f9c0796db41ffd42bdc7cd45b0f5274919207',
+ 'catalog/bet2483-kit-v17-r1judge-h1-targets.py.txt':'bd2f7bf7f0514afa3cec13220c9f3f304e4447085f108fe13103a2a6ffa2282f',
  # The public excerpt of the three selected rows of the REGISTER_SHA256 document (MANIFEST provenance).
  'register/spec-v1240-rows.md':'6a7bcca813d8f36c627fe370b2d9cca3f3ba17efcae17711c4e527695ab5a723'}
 
@@ -836,8 +925,12 @@ def validate_original_assertions(facts, expected):
             for identifier,binding in judgment['run_bindings'].items():
                 profile_name = binding.get('build_profile') if type(binding) is dict else None
                 try:
-                    want = _profile_expectation(expected,'candidate',profile_name) if 'build_profiles' in expected else expected
-                    errors = identity_findings('candidate',binding,want,exact=False)
+                    reference = original_reference_findings(facts,expected,key,identifier,binding,judgment)
+                    if reference is not None:
+                        errors = reference
+                    else:
+                        want = _profile_expectation(expected,'candidate',profile_name) if 'build_profiles' in expected else expected
+                        errors = identity_findings('candidate',binding,want,exact=False)
                 except (RecordError,TypeError,AttributeError) as exc:
                     errors = [exc.reason if isinstance(exc,RecordError) else 'malformed run identity']
                 findings += [label+' '+key+' run '+str(identifier)+' binding '+field for field in errors]
@@ -2573,24 +2666,29 @@ def _consumer_stage_identity(params, stage, before_base, after_head, profile=CON
             if provenance['commit']!=commit:
                 raise RecordError('consumer '+stage+' binary provenance '+name)
         else:
+            label = 'consumer '+profile['seal_checker']+' '+stage+' '
             if not _consumer_hex(params.get('tree'),40):
-                raise RecordError('consumer seal9 '+stage+' tree binding')
-            source = (profile['seal']['binary_source_binding']['build_source'] if stage=='after' else
+                raise RecordError(label+'tree binding')
+            # seal9 AFTER binaries come from its reviewed build source; seal10 binaries, like every
+            # BEFORE binary, are built at the stage's own execution commit and tree.
+            source = (profile['seal']['binary_source_binding']['build_source']
+                      if stage=='after' and profile['binary_provenance']=='reviewed-build-source' else
                       {'commit':commit,'tree':params['tree']})
             for key in ('commit','tree'):
                 if provenance.get(key)!=source[key]:
-                    raise RecordError('consumer seal9 '+stage+' binary provenance '+key+' '+name)
+                    raise RecordError(label+'binary provenance '+key+' '+name)
             record = provenance.get('build_record')
             if type(record) is not dict:
-                raise RecordError('consumer seal9 '+stage+' build record '+name)
+                raise RecordError(label+'build record '+name)
             if type(record.get('url')) is not str or not record['url']:
-                raise RecordError('consumer seal9 '+stage+' build record url '+name)
+                raise RecordError(label+'build record url '+name)
             if type(record.get('generation')) is not str or re.fullmatch('[0-9]+',record['generation']) is None:
-                raise RecordError('consumer seal9 '+stage+' build record generation '+name)
+                raise RecordError(label+'build record generation '+name)
             if not _consumer_hex(record.get('sha256'),64):
-                raise RecordError('consumer seal9 '+stage+' build record sha256 '+name)
+                raise RecordError(label+'build record sha256 '+name)
             if stage=='after':
-                _consumer_profile_binding(record,profile['after_build_records'][name],'after build_record '+name)
+                _consumer_profile_binding(record,profile['after_build_records'][name],'after build_record '+name,
+                                          profile['seal_checker'])
         digest = params['binaries'][name]['sha256']
         if not _consumer_hex(digest,64):
             raise RecordError('consumer '+stage+' binary sha256 '+name)
@@ -2598,35 +2696,37 @@ def _consumer_stage_identity(params, stage, before_base, after_head, profile=CON
     return commit,binaries
 
 
-def _consumer_profile_binding(value, pin, path):
-    """Compare immutable profile pins with typed JSON, naming the mismatched field."""
+def _consumer_profile_binding(value, pin, path, checker):
+    """Compare immutable profile pins with typed JSON, naming the profile and the mismatched field."""
     if isinstance(pin,MappingProxyType):
         if type(value) is not dict or value.keys()!=pin.keys():
-            raise RecordError('consumer seal9 '+path+' keys')
+            raise RecordError('consumer '+checker+' '+path+' keys')
         for key,child in pin.items():
-            _consumer_profile_binding(value[key],child,path+'.'+key)
+            _consumer_profile_binding(value[key],child,path+'.'+key,checker)
     elif type(pin) is tuple:
         if type(value) is not list or len(value)!=len(pin):
-            raise RecordError('consumer seal9 '+path+' list')
+            raise RecordError('consumer '+checker+' '+path+' list')
         for index,child in enumerate(pin):
-            _consumer_profile_binding(value[index],child,path+'['+str(index)+']')
+            _consumer_profile_binding(value[index],child,path+'['+str(index)+']',checker)
     elif not _same(value,pin):
-        raise RecordError('consumer seal9 '+path+' binding')
+        raise RecordError('consumer '+checker+' '+path+' binding')
 
 
 def _consumer_seal9(seal, before, after, profile):
-    _consumer_profile_binding(seal,profile['seal'],'seal')
+    """Bind a seal9-pattern seal (seal9, seal10) to its profile pins and both stage descriptors."""
+    checker = profile['seal_checker']
+    _consumer_profile_binding(seal,profile['seal'],'seal',checker)
     for key,params,field in (('consumer_head',after,'commit'),('consumer_tree',after,'tree'),
                              ('before_base',before,'commit'),('before_tree',before,'tree')):
         if not _same(seal[key],params.get(field)):
-            raise RecordError('consumer seal9 '+key+' params binding')
+            raise RecordError('consumer '+checker+' '+key+' params binding')
     for stage,params in (('before',before),('after',after)):
         if not _same(seal['overlay'],params.get('overlay')):
-            raise RecordError('consumer seal9 '+stage+' overlay binding')
+            raise RecordError('consumer '+checker+' '+stage+' overlay binding')
 
 
 def _consumer_seal(seal, before, after, profile=CONSUMER_PROFILES['seal8']):
-    if profile['seal_checker']=='seal9':
+    if profile['seal_checker'] in ('seal9','seal10'):
         return _consumer_seal9(seal,before,after,profile)
     if (not isinstance(before['overlay'],dict) or not before['overlay'] or
         not _same(before['overlay'],after['overlay']) or not _same(seal['overlay'],before['overlay'])):
@@ -2670,9 +2770,12 @@ def _consumer_binaries(row, group, binaries):
     raise RecordError('unknown consumer environment '+group)
 
 
-def _consumer_intended_failure(row, native):
+def _consumer_intended_failure(row, native, profile=CONSUMER_PROFILES['seal8']):
+    """A profile's assertion_sites override whole CONSUMER_AFTER_ASSERTIONS function entries."""
     filename,function = row['node'].split('::',1)
-    sites = CONSUMER_AFTER_ASSERTIONS.get(filename,{}).get(function,())
+    sites = profile['assertion_sites'].get(filename,{}).get(function)
+    if sites is None:
+        sites = CONSUMER_AFTER_ASSERTIONS.get(filename,{}).get(function,())
     frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',native['failure_traceback'],re.M)
     if not frames:
         return False
@@ -2683,7 +2786,8 @@ def _consumer_intended_failure(row, native):
         return False
     if kind=='EvidenceError':
         if (filename!='formal/tests/test_scanner_refusal_readers.py' or
-            function!='test_scanner_table_uses_all_three_readers' or path!=filename or line!=514 or line not in sites):
+            function!='test_scanner_table_uses_all_three_readers' or path!=filename or
+            line!=profile['aggregation_site'] or line not in sites):
             return False
         # The aggregation site also handles setup failures. Only reader differences
         # and missing AFTER location fields are defect-sensitive failures there.
@@ -3116,7 +3220,8 @@ def _consumer_resolution_findings(result):
     return findings
 
 
-def _consumer_packet_stage(authorities, population, stage, commit, binaries, harness, producer, files):
+def _consumer_packet_stage(authorities, population, stage, commit, binaries, harness, producer, files,
+                           profile=CONSUMER_PROFILES['seal8']):
     findings,proposed_ids,control_ids = [],[],[]
     counts = dict(proposed={},existing={},sections={},cohorts={},statuses={})
     status_counts,section_counts,cohort_counts = collections.Counter(),collections.Counter(),collections.Counter()
@@ -3169,7 +3274,8 @@ def _consumer_packet_stage(authorities, population, stage, commit, binaries, har
         wanted = 'failed' if stage=='baseline' and changes[cid] else 'passed'
         if status!=wanted:
             findings.append('consumer '+stage+' status '+cid+': expected '+wanted+', observed '+status)
-        elif stage=='baseline' and wanted=='failed' and not _consumer_intended_failure(population['rows'][cid],native):
+        elif (stage=='baseline' and wanted=='failed' and
+              not _consumer_intended_failure(population['rows'][cid],native,profile)):
             findings.append('consumer baseline unintended failure '+cid)
     counts.update(sections=dict(section_counts),cohorts=dict(cohort_counts),statuses=dict(status_counts),
                   changed=sum(changes.values()),preserved=len(changes)-sum(changes.values()),
@@ -3240,7 +3346,7 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
             report[stage]['commit'] = commit
             try:
                 report[stage] = _consumer_packet_stage(authorities,population,stage,commit,binaries,
-                                                      seal['harness_sha256'],producer_sha,stage_files[stage])
+                                                      seal['harness_sha256'],producer_sha,stage_files[stage],pins)
             except READ_ERRORS as exc:
                 report[stage]['findings'].append('READ ERROR '+str(exc))
         read_error = any(f.startswith('READ ERROR ') for s in stage_dirs for f in report[s]['findings'])
@@ -4368,7 +4474,8 @@ def capture_purposes(header, bindings=None):
                 raise RecordError('partial execution '+key)
             for identifier in ids:
                 allowed = source_rows[key]['allowed_build_profiles'] if key in source_rows else None
-                add(identifier,role,run_identity(role,identifier,role,allowed))
+                phase = crafted_reference_phase(header,bindings,key,identifier,role)
+                add(identifier,phase,run_identity(phase,identifier,phase,allowed))
         if set(stages)!=set(RUN_STAGES):
             raise RecordError('missing '+role+' stage population')
         for identifier in stages.values():
@@ -6010,6 +6117,9 @@ def _cyclic_placement_results(capture, path, index):
                 expected_judge = source['judge']
                 if source['id']=='M4-schema-rec':
                     expected_judge = adapted[source['id']]['candidate_predicate']['native_owner']['symbol']
+                    native_problems = adapted_native_judge_findings(source['id'],spec.judge)
+                    if native_problems:
+                        raise RecordError('; '.join(native_problems))
                 native_identity = (spec.id,spec.name,spec.tree,None if spec.j is None else str(spec.j),type(spec.judge).__name__)
                 frozen_identity = (source['id'],source['name'],source['tree'],None if source['j']=='-' else source['j'],expected_judge)
                 if native_identity!=frozen_identity:
@@ -6040,6 +6150,8 @@ def _cyclic_placement_results(capture, path, index):
                 reason = spec.judge(result,refs)
                 if reason is not None:
                     raise RecordError('native '+type(spec.judge).__name__+' predicate '+name+': '+reason)
+                if source['id']=='M4-schema-rec':
+                    problems += adapted_candidate_findings(source['id'],dict(status=result.status,lines=result.lines))
             except (RecordError,ValueError,TypeError,KeyError,AttributeError) as exc:
                 problems.append(exc.reason if isinstance(exc,RecordError) else 'unreadable native judgment '+name+': '+str(exc))
     stdout = collections.defaultdict(list)
@@ -6084,13 +6196,753 @@ def cyclic_placement_findings(key, records, cache=None):
     return problems
 
 
-def _raw_row(key, records, cache=None):
+# The immutable v17 unit identities (r1judge.py:UNIT_ROWS), not observed success labels.
+CRAFTED_UNIT_ROWS = {
+ 'UT-namelen':('zero','left-1','left','left+1','max-past','bit30-past','neg1','min','below-max32','at-max32',
+               'over-max32','bit30-32','max-32','min-32','bit31-small-32','left-0','negative-text','too-long-text'),
+ 'UT-handler':('eof','failure','sys-error','magic','version','bad-vo','other-invalid-arg','other-not-found','oom',
+               'stack','break','assert','match','anomaly','timeout','equal-functional','value'),
+ 'UT-catch':('load-refused','user-error','not-found','failure','assert-failure','anomaly','match-failure','break',
+             'out-of-memory','stack-overflow'),
+ 'UT-cut':('esc-under','esc-at','esc-over','esc-over-ctl','raw-under','raw-at','raw-over','empty','v63','v64','v65',
+           'n1023','n1024','n1025','quote-under','quote-over','bad8'),
+ 'UT-refusal':('text','library-escaped','chain-1023','chain-1024','chain-1025','table-library-long','constant-long',
+               'reason-escape-once'),
+ 'UT-w1':('w1-index-block',),
+ 'UT-w2':('w2-reason-same','w2-reason-dual','w2-library-same','w2-library-dual','w2-file-recorded','w2-file-located',
+          'w2-file-none','w2-index-block','w2-table-imm','w2-table-block')}
+MISC_SUCCESS = '==========> SUCCESS <=========='
+MISC_FAILURE = '==========> FAILURE <=========='
+B_LAZYOPAQUE_SHA256 = '941fe5306120969696aef0bc3949e2717d0868fc3182b076bd0ba5da7a79084e'
+
+
+def h1_target_groups(issue):
+    """Read the pinned H1 data syntax without importing or executing either historical kit."""
+    source = {'BET-2469':'bet2469-kit-v7-geninventory-h1-targets.py.txt',
+              'BET-2483':'bet2483-kit-v17-r1judge-h1-targets.py.txt'}
+    body = ast.parse(_frozen('catalog/'+source[issue])).body
+    if (len(body)!=1 or not isinstance(body[0],ast.Assign) or
+            [getattr(t,'id',None) for t in body[0].targets]!=['H1_TARGETS']):
+        raise RecordError('malformed H1 source assignment '+issue)
+    def data(node, names):
+        if isinstance(node,ast.Constant) and type(node.value) is str:
+            return node.value
+        if isinstance(node,(ast.List,ast.Tuple)):
+            values = [data(e,names) for e in node.elts]
+            return tuple(values) if isinstance(node,ast.Tuple) else values
+        if isinstance(node,ast.Name) and node.id in names:
+            return names[node.id]
+        if isinstance(node,ast.BinOp) and isinstance(node.op,(ast.Add,ast.Mod)):
+            left,right = data(node.left,names),data(node.right,names)
+            return left+right if isinstance(node.op,ast.Add) else left%right
+        if isinstance(node,ast.ListComp) and len(node.generators)==1:
+            gen = node.generators[0]
+            if isinstance(gen.target,ast.Name) and not gen.ifs and gen.is_async==0:
+                return [data(node.elt,dict(names,**{gen.target.id:value})) for value in data(gen.iter,names)]
+        raise RecordError('unexpected H1 source data syntax '+issue)
+    return data(body[0].value,{})
+
+def crafted_reference_keys():
+    """Only the frozen C stock-comparison and six original H2 judgments may reuse B captures."""
+    keys = {row['key'] for row in expanded_roster('candidate') if 'stock_predicate' in row}
+    keys.update('crafted/'+row['case_id'] for row in original_assertion_targets()
+                if row['issue']=='BET-2483' and row['source_predicate'].get('symbol')=='judge_h2')
+    return keys
+
+
+def crafted_reference_phase(header, bindings, key, identifier, role):
+    """Reuse an existing B capture ID, never a relabelled candidate record or a second copy of its bytes."""
+    if role!='candidate':
+        return role
+    baseline = header.get('executions',{}).get('baseline',{})
+    baseline_ids = {cid for ids in baseline.values() for cid in ids}
+    observed = bindings.get(identifier,{})
+    baseline_shape = type(observed) is dict and observed.get('B')==B and 'C' not in observed and 'H' not in observed
+    if identifier not in baseline_ids and not baseline_shape:
+        return role
+    if (key not in crafted_reference_keys() or header.get('scope')!='pair' or
+            'baseline' not in header.get('identities',{}) or identifier not in baseline.get(key,[])):
+        raise RecordError('unapproved/missing matching B reference capture '+key+' '+identifier)
+    expected = header['identities']['baseline']
+    if header.get('collection_contract')==COLLECTION_CONTRACT:
+        expected = _profile_expectation(expected,'baseline',observed.get('build_profile'))
+    errors = identity_findings('baseline',observed,expected)
+    if errors:
+        raise RecordError('B reference capture binding '+identifier+' '+errors[0])
+    return 'baseline'
+
+
+def original_reference_findings(facts, expected, key, identifier, binding, judgment):
+    """None means the ordinary C rule; a B reuse must match the very same baseline binding AND output hash."""
+    baseline = facts.get('profiles',{}).get('baseline',{})
+    rows = baseline.get('rows',[])
+    matching = [row for row in rows if type(row) is dict and row.get('key')==key and
+                identifier in row.get('run_bindings',{})]
+    shared = any(type(row) is dict and identifier in row.get('run_bindings',{}) for row in rows)
+    baseline_shape = type(binding) is dict and binding.get('B')==B and 'C' not in binding and 'H' not in binding
+    if not shared and not baseline_shape:
+        return None
+    if (key not in crafted_reference_keys() or len(matching)!=1 or
+            'baseline' not in expected.get('roles',{})):
+        return ['missing/unapproved exact baseline reference '+identifier]
+    row = matching[0]
+    problems = identity_findings('baseline',binding,role_expectation(expected,'baseline'))
+    if row.get('status')!='ok' or not _same(binding,row['run_bindings'][identifier]):
+        problems.append('baseline reference status/identity '+identifier)
+    own = [r for r in judgment.get('raw_outputs',[]) if r.get('capture')==identifier]
+    original = [r for r in row.get('raw_outputs',[]) if r.get('capture')==identifier]
+    if len(own)!=1 or len(original)!=1 or not _same(own,original):
+        problems.append('baseline reference retained bytes/hash '+identifier)
+    return problems
+
+
+
+def crafted_oracle_rows(role):
+    """Derive the exact B common masks/C full predicates from authenticated native source, never run output."""
+    originals = {r['case_id']:r for r in original_assertion_targets() if r['issue']=='BET-2483'}
+    paths = {r['case_id']:r['requirements'] for r in
+             _tsv('catalog/bet2483-kit-v17-inventory.tsv',('case_id','requirements'))}
+    result = []
+    for row in expanded_roster(role):
+        if not row['key'].startswith('crafted/'):
+            continue
+        cid = row['key'].split('/',1)[1]
+        source = originals[cid]
+        expect = copy.deepcopy(source['source_predicate'].get('expect'))
+        if expect is not None:
+            if role=='baseline':
+                expect = {k:v for k,v in expect.items() if k not in ('while','contains','notices','output')}
+            else:
+                expect.update(source.get('candidate_override',{}))
+        kind = ('regression' if paths[cid]=='H' else 'behavior') if role=='baseline' else 'regression'
+        if row['kind']!=kind:
+            raise RecordError('crafted source classification '+cid)
+        result.append(dict(key=row['key'],kind=kind,expect=expect))
+    return result
+
+
+def validate_crafted_oracle_rows(role, rows):
+    source = crafted_oracle_rows(role)
+    problems,entries = _ordered_source_rows('crafted '+role,rows,[r['key'] for r in source],('key',))
+    by_key = {row['key']:row for row in source}
+    for key,row in entries:
+        if key in by_key and not _same(row,by_key[key]):
+            problems.append('crafted '+role+' frozen predicate/kind '+key)
+    return problems
+
+
+def validate_baseline_crafted_common_oracle(rows):
+    return validate_crafted_oracle_rows('baseline',rows)
+
+
+@contextlib.contextmanager
+def _crafted_oracle():
+    """Load only the native judge's read-only helpers; never call its run/setup/process functions."""
+    path = Path(__file__).resolve().parent.parent/'rocqchk_crafted/runner.py'
+    bytecode = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location('_release_crafted_oracle',path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        yield module
+    finally:
+        sys.dont_write_bytecode = bytecode
+
+
+def crafted_case_verdict(key, role, expect, data, code, context, setup_errors=(), oracle=None):
+    """The one native expectation interpreter, including all original C fields and only B's admitted mask."""
+    if setup_errors or type(code) is not int or code in (126,127) or type(data) is not bytes:
+        return 'setup',list(setup_errors) or ['missing/malformed crafted execution '+key]
+    if role not in ('baseline','candidate') or type(expect) is not dict:
+        return 'setup',['missing crafted source predicate '+key]
+    if oracle is None:
+        with _crafted_oracle() as native:
+            return crafted_case_verdict(key,role,expect,data,code,context,oracle=native)
+    try:
+        reasons = (oracle.judge_baseline if role=='baseline' else oracle.judge)(expect,data,code,context)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError) as exc:
+        return 'setup',['unreadable crafted predicate '+key+': '+str(exc)]
+    return ('fail' if reasons else 'pass'),reasons
+
+
+def crafted_unit_names(uid):
+    return list(CRAFTED_UNIT_ROWS[uid])
+
+
+def crafted_unit_findings(uid, text, code):
+    if uid not in CRAFTED_UNIT_ROWS:
+        return ['unknown crafted unit '+str(uid)]
+    findings = []
+    if type(code) is not int or code!=0:
+        findings.append('crafted unit unsuccessful execution '+uid)
+    labels = parse_native_unit_log(text)
+    selected = []
+    for label,status in labels:
+        parts = label.split(':',2)
+        if (len(parts)!=3 or not parts[1].isdigit() or status!='succeeded' or
+                parts[0] not in CRAFTED_UNIT_ROWS):
+            findings.append('crafted unit failed/malformed identity '+label)
+        else:
+            selected.append(parts[0]+':'+parts[2])
+    expected = [group+':'+name for group,names in CRAFTED_UNIT_ROWS.items() for name in names]
+    findings += _inventory('crafted unit complete 81 identities '+uid,selected,expected)
+    if UNIT_SUMMARY.findall(text)!=[('81','81','0')]:
+        findings.append('crafted unit missing/failed complete 81-test summary '+uid)
+    if 'TEST FAILED:' in text or 'TEST DID NOT SUCCEED:' in text:
+        findings.append('crafted unit failure marker '+uid)
+    return findings
+
+
+def _effective_argv(record):
+    argv = list(record.get('argv',[]))
+    if argv and Path(argv[0]).name=='env':
+        argv.pop(0)
+        while argv:
+            if argv[0]=='-u' and len(argv)>1:
+                del argv[:2]
+            elif '=' in argv[0]:
+                argv.pop(0)
+            else:
+                break
+    return argv
+
+
+def _own_log_capture(path, records, role):
+    """Resolve an exact logical path, or record.attach's basename bound to that exact make/script target."""
+    if type(records) is not list or role not in ('baseline','candidate'):
+        return None,['own log malformed stage/records '+path]
+    found = []
+    for capture in records:
+        if type(capture) is not dict or type(capture.get('record')) is not dict:
+            return None,['own log malformed execution '+path]
+        if (type(capture.get('outputs')) not in (dict,CaptureBytes) or
+                type(capture['record'].get('argv')) is not list or
+                any(type(arg) is not str or not arg for arg in capture['record']['argv'])):
+            return None,['own log malformed argv/sidecars '+path]
+        record = capture['record']
+        argv = _effective_argv(record)
+        target = path.replace('.stock.log','.log')
+        script = target.removesuffix('.log')+'.sh'
+        names_script = lambda arg: arg==script or arg.endswith('/test-suite/'+script)
+        invoked = bool(argv and ((Path(argv[0]).name in ('make','gmake') and target in argv[1:]) or
+                       names_script(argv[0]) or
+                       (Path(argv[0]).name in ('bash','sh') and len(argv)>1 and names_script(argv[1]))))
+        for name in (path,Path(path).name):
+            if name in capture.get('outputs',{}) and (name==path or invoked):
+                found.append((capture,name,invoked))
+    if len(found)!=1:
+        return None,['own log missing/duplicate '+path]
+    capture,name,invoked = found[0]
+    problems = []
+    if not invoked:
+        problems.append('own log execution target '+path)
+    if capture.get('purpose')!=role:
+        problems.append('own log wrong stage '+path)
+    code = capture['record'].get('exit')
+    if type(code) is not int or code!=0:
+        problems.append('own log unsuccessful execution '+path)
+    raw = capture['outputs'][name]
+    if type(raw) is not bytes:
+        return None,problems+['own log unreadable '+path]
+    lines = raw.decode('utf-8','replace').splitlines()
+    if MISC_SUCCESS not in lines or MISC_FAILURE in lines:
+        problems.append('own log missing SUCCESS or FAILURE present '+path)
+    return capture,problems
+
+
+def misc_log_findings(key, records, role):
+    rows = {row['key']:row for row in expanded_roster('candidate') if row['key'].startswith('MISC/')}
+    if key not in rows:
+        return ['unknown own MISC key '+key]
+    path = rows[key]['target_log']
+    native_paths = {path for _,paths in h1_target_groups('BET-2469') for path in paths}
+    if path not in native_paths:
+        return ['MISC own log absent from native H1 source '+path]
+    _,problems = _own_log_capture(path,records,role)
+    return problems
+
+
+def _baseline_lazyopaque_findings(capture):
+    """Historical B source bytes and B-built reference identity, never the staged candidate script."""
+    problems = []
+    binding = capture.get('bindings',{})
+    if (capture.get('purpose')!='baseline' or binding.get('B')!=B or binding.get('B_tree')!=BT or
+            'C' in binding or not binding.get('binary_sha256',{}).get('rocqchk')):
+        problems.append('crafted B lazyopaque wrong source/binary')
+    scripts = [(path,capture['inputs'][path]) for path in capture.get('inputs',{})
+               if path.endswith('/test-suite/misc/rocqchk_lazyopaque.sh')]
+    if len(scripts)!=1 or sha256(scripts[0][1])!=B_LAZYOPAQUE_SHA256:
+        problems.append('crafted B lazyopaque wrong pristine script')
+    return problems
+
+
+def validate_crafted_h1_targets(key, records, role):
+    rows = {row['key']:row for row in expanded_roster(role) if row['key'].startswith('crafted/H1-')}
+    if key not in rows:
+        return ['unknown crafted H1 key '+key]
+    row,problems = rows[key],[]
+    source = next(r for r in original_assertion_targets() if r['issue']=='BET-2483' and
+                  'crafted/'+r['case_id']==key)['source_predicate']
+    if not _same(row['target_logs'],source['target_logs']) or not _same(
+            row['target_logs'],dict(h1_target_groups('BET-2483')).get(key.split('/',1)[1])):
+        return ['crafted H1 independent source targets '+key]
+    for logical_path in row['target_logs']:
+        path = row.get('baseline_predicate',{}).get('actual_reference_log',logical_path)
+        capture,errors = _own_log_capture(path,records,role)
+        problems += errors
+        if capture is None:
+            continue
+        if role=='baseline' and key in ('crafted/H1-lazyopaque','crafted/H1-lazyopaque-stock'):
+            problems += _baseline_lazyopaque_findings(capture)
+        if key=='crafted/H1-compare':
+            raw = capture['outputs'].get(logical_path,capture['outputs'].get(Path(logical_path).name,b''))
+            accepted,reason = compare_verdict(raw.decode('utf-8','replace'))
+            if not accepted:
+                problems.append('crafted H1 strict comparator '+reason)
+        if key=='crafted/H1-lazyopaque-stock' and role=='candidate':
+            stock = row['stock_predicate']
+            scripts = [capture['inputs'][name] for name in capture.get('inputs',{})
+                       if name.endswith('/test-suite/misc/rocqchk_lazyopaque.sh')]
+            native_script = Path(__file__).resolve().parent.parent/'rocqchk_lazyopaque.sh'
+            if len(scripts)!=1 or sha256(scripts[0])!=sha256(_bytes(native_script)):
+                problems.append('crafted H1 missing complete C stock script/R7 predicates '+key)
+            argv = capture['record']['argv']
+            assignments = [arg.split('=',1)[1] for arg in argv if arg.startswith('ROCQCHK_STOCK=')]
+            references = [ref for ref in records if ref.get('purpose')=='baseline']
+            if len(assignments)!=1 or not assignments[0] or len(references)!=1:
+                problems.append('crafted H1 missing complete stock/B reference comparison '+key)
+            else:
+                ref = references[0]
+                problems += _baseline_lazyopaque_findings(ref)
+                _,errors = _own_log_capture(stock['native_make_target'],[ref],'baseline')
+                problems += errors
+                if assignments[0] not in ref['record']['argv']:
+                    # The native reference may be make-driven; its retained stock executable is an input.
+                    raw = ref.get('inputs',{}).get(assignments[0])
+                    digest = ref['bindings'].get('binary_sha256',{}).get('rocqchk')
+                    if raw is None or sha256(raw)!=digest:
+                        problems.append('crafted H1 wrong ROCQCHK_STOCK binary '+key)
+    return problems
+
+
+def crafted_h2_findings(key, records, role):
+    """B supplies one real reference. C compares both complete native outputs, not hashes without bytes."""
+    problems = []
+    if (role not in ('baseline','candidate') or
+            not re.fullmatch(r'crafted/H2-(load|check|norec)-j(1|16)',key) or
+            type(records) is not list or any(type(r) is not dict or type(r.get('record')) is not dict for r in records)):
+        return ['crafted H2 malformed identity/records '+key]
+    mode = key.split('/H2-',1)[1].rsplit('-j',1)[0]
+    corpora = []
+    references = [r for r in records if r.get('purpose')=='baseline']
+    heads = [r for r in records if r.get('purpose')=='candidate']
+    if len(references)!=1 or (role=='baseline' and (len(records)!=1 or heads)) or (
+            role=='candidate' and (len(records)!=2 or len(heads)!=1)):
+        return ['crafted H2 missing/duplicate independent reference '+key]
+    for capture in records:
+        code = capture['record'].get('exit')
+        argv = _effective_argv(capture['record'])
+        if type(code) is not int or code!=0 or type(capture.get('stdout')) is not bytes:
+            problems.append('crafted H2 unsuccessful/incomplete native reference '+key)
+        if not argv or Path(argv[0]).name!='rocqchk' or '-j' not in argv:
+            problems.append('crafted H2 corpus/argv identity '+key)
+        elif argv[argv.index('-j')+1:argv.index('-j')+2]!=[key.rsplit('-j',1)[1]]:
+            problems.append('crafted H2 worker selection '+key)
+        if not all(flag in argv for flag in ('-silent','-o','-bytecode-compiler','yes')):
+            problems.append('crafted H2 native production selection '+key)
+        if mode=='load':
+            if '-admit' not in argv or argv[-2:]!=['-norec','T.Client0']:
+                problems.append('crafted H2 load corpus selection '+key)
+        elif '-worker-budget' not in argv or argv[argv.index('-worker-budget')+1:argv.index('-worker-budget')+2]!=['20']:
+            problems.append('crafted H2 check/norec corpus selection '+key)
+        inputs = capture.get('inputs',{})
+        corpus = {name:(inputs.digests[name] if isinstance(inputs,CaptureBytes) else sha256(inputs[name]))
+                  for name in inputs if name.endswith('.vo')}
+        corpora.append(corpus)
+        if not corpus:
+            problems.append('crafted H2 missing retained corpus/fixture identities '+key)
+        if b'[... ' in capture.get('stdout',b'') and b'bytes of the output not kept' in capture['stdout']:
+            problems.append('crafted H2 truncated retained output '+key)
+    if (references[0].get('bindings',{}).get('B')!=B or references[0].get('bindings',{}).get('B_tree')!=BT or
+            'C' in references[0].get('bindings',{})):
+        problems.append('crafted H2 reference is not B '+key)
+    if heads:
+        head,reference = heads[0],references[0]
+        if head.get('bindings',{}).get('C') in (None,B):
+            problems.append('crafted H2 self comparison '+key)
+        if head['stdout']!=reference['stdout'] or head['stderr']!=reference['stderr']:
+            problems.append('crafted H2 complete output mismatch '+key)
+        if _effective_argv(head['record'])[1:]!=_effective_argv(reference['record'])[1:]:
+            problems.append('crafted H2 corpus/argv mismatch '+key)
+        if not _same(corpora[0],corpora[1]):
+            problems.append('crafted H2 corpus/fixture identity mismatch '+key)
+    return problems
+
+
+def adapted_native_judge_findings(cid, judge):
+    """Bind the actual M4 Refuse instance to every constructor argument in the frozen adaptation."""
+    source = next(r for r in original_assertion_targets() if r['case_id']==cid and r['issue']=='BET-2469')
+    predicate = source['candidate_predicate']
+    ctor = predicate['constructor']
+    problems = []
+    if type(judge).__name__!=predicate['native_owner']['symbol']:
+        problems.append('adapted native owner '+cid)
+    values = [getattr(judge,name,None) for name in ('lib','seg','mode','valid')]
+    if not _same(values,ctor['positional']):
+        problems.append('adapted native Refuse positional arguments '+cid)
+    for field in ('side','scanning','forbid'):
+        if not _same(getattr(judge,field,None),ctor['keywords'][field]):
+            problems.append('adapted native Refuse '+field+' '+cid)
+    if (getattr(getattr(judge,'reason',None),'pattern',None)!=ctor['keywords']['reason']['regex_fullmatch'] or
+            getattr(judge,'context',None) is not True):
+        problems.append('adapted native Validate reason/Context '+cid)
+    return problems
+
+
+def validate_adapted_candidate_predicates(rows):
+    source = [r for r in original_assertion_targets() if 'candidate_predicate' in r]
+    want = {r['case_id']:r for r in source}
+    problems,entries = _ordered_source_rows('adapted predicate',rows,list(want),('case_id',))
+    for key,row in entries:
+        if key in want and not _same(row,want[key]):
+            problems.append('adapted predicate missing/changed native owner or condition '+key)
+    return problems
+
+
+def adapted_candidate_findings(cid, outcome, role='candidate'):
+    """The named M4/W14 adaptation only. Native Refuse and shell w14 remain the predicate owners."""
+    if type(outcome) is not dict or role not in ('baseline','candidate'):
+        return ['malformed adapted predicate outcome '+str(cid)]
+    row = next((r for r in original_assertion_targets() if r['case_id']==cid and 'candidate_predicate' in r),None)
+    if row is None:
+        return ['unknown adapted predicate '+str(cid)]
+    predicate = row['candidate_predicate']
+    problems = []
+    if type(outcome.get('status')) is not int or outcome['status']!=1:
+        problems.append('adapted predicate exit 1 '+cid)
+    if cid=='M4-schema-rec':
+        lines = outcome.get('lines',[])
+        if type(lines) is not list or any(type(line) is not str for line in lines):
+            return ['M4 unreadable native output']
+        fatal = [i for i,line in enumerate(lines) if line.startswith('Fatal Error:')]
+        contexts = [i for i,line in enumerate(lines) if line.startswith('Context: ')]
+        if not fatal or not any(i<fatal[-1] for i in contexts):
+            problems.append('M4 missing preceding Context dump')
+        if not fatal or not any('Validation failed: ' in line for line in lines[fatal[-1]:]):
+            problems.append('M4 Validation failed reason lost')
+        return problems
+    output = outcome.get('output','')
+    if type(output) is not str:
+        return ['W14 unreadable native output '+cid]
+    flat = re.sub('[ \\n]+',' ',output)
+    workers,main = outcome.get('worker_pids'),outcome.get('main_pid')
+    window = outcome.get('window')
+    mark = (re.fullmatch(r'main process ([1-9][0-9]*); stopped at the window: main (?:no|[1-9][0-9]*), workers '
+                        r'([1-9][0-9]*(?: [1-9][0-9]*)*)',window) if type(window) is str else None)
+    if not mark or not _same(main,int(mark[1])) or not _same(workers,[int(pid) for pid in mark[2].split()]):
+        problems.append('W14 contradictory/missing native operation window '+cid)
+    if (type(main) is not int or main<=0 or type(workers) is not list or not workers or
+            any(type(pid) is not int or pid<=0 or pid==main for pid in workers) or len(workers)!=len(set(workers))):
+        problems.append('W14 missing nonmain worker operation window '+cid)
+    elif not any('Worker process %d exited with code 1 '%pid in flat for pid in workers):
+        problems.append('W14 stopped worker PID mismatch '+cid)
+    if (outcome.get('result') not in (('ok','fail') if role=='baseline' else ('ok',)) or
+            type(outcome.get('reason')) is not str or (role=='candidate' and outcome['reason']!='')):
+        problems.append('W14 missing successful setup/restoration-before-go '+cid)
+    if 'Anomaly' in output:
+        problems.append('W14 Anomaly '+cid)
+    if role=='candidate':
+        tree = outcome.get('tree')
+        if type(tree) is not str or not tree or predicate['flat_output_contains'].replace('<case-tree>',tree) not in flat:
+            problems.append('W14 wrong single-snapshot diagnostic '+cid)
+    return problems
+
+
+def _crafted_sidecar(capture, root, name, required=True):
+    path = root+name
+    raw = capture.get('outputs',{}).get(path)
+    if raw is None and not required:
+        return None
+    if type(raw) is not bytes or (required and not raw):
+        raise RecordError('missing/empty/unreadable crafted sidecar '+path)
+    return raw
+
+
+def _crafted_index(capture, role, cache):
+    identifier = ('crafted-index',id(capture),role)
+    if identifier in cache:
+        return cache[identifier]
+    argv = _effective_argv(capture['record'])
+    shell = lambda arg: arg=='misc/rocqchk_crafted.sh' or arg.endswith('/test-suite/misc/rocqchk_crafted.sh')
+    runner = lambda arg: arg=='misc/rocqchk_crafted/runner.py' or arg.endswith('/test-suite/misc/rocqchk_crafted/runner.py')
+    script_at = 2 if len(argv)>1 and argv[1]=='-B' else 1
+    native = bool(argv and (shell(argv[0]) or
+        (Path(argv[0]).name in ('bash','sh') and len(argv)>1 and shell(argv[1])) or
+        (Path(argv[0]).name in ('python','python3') and len(argv)>script_at and runner(argv[script_at])) or
+        (Path(argv[0]).name in ('make','gmake') and 'misc/rocqchk_crafted.log' in argv)))
+    if not native:
+        raise RecordError('unsupported crafted native producer')
+    names = [name for name in capture.get('outputs',{}) if name.endswith('/summary.json')]
+    if len(names)!=1:
+        raise RecordError('missing/duplicate crafted native summary.json')
+    root = names[0][:-len('summary.json')]
+    doc = _json(_crafted_sidecar(capture,root,'summary.json'),'crafted summary')
+    profile = 'baseline-b' if role=='baseline' else 'strict'
+    if (type(doc) is not dict or set(doc)!={'profile','complete','counts','rows'} or
+            doc.get('profile')!=profile or doc.get('complete') is not True or type(doc.get('rows')) is not list):
+        raise RecordError('incomplete/wrong-profile crafted native summary')
+    if _crafted_sidecar(capture,root,'profile.txt').decode('ascii').strip()!=profile:
+        raise RecordError('contradictory crafted native profile')
+    _crafted_sidecar(capture,root,'trees.log')
+    _crafted_sidecar(capture,root,'runs.tsv')
+    source_paths = {r['case_id']:r['requirements'] for r in
+                    _tsv('catalog/bet2483-kit-v17-inventory.tsv',('case_id','requirements'))}
+    # The shell runs W14 before the 425 table rows; source inventory order is intentionally different.
+    names = ['W14-worker-seek-error-j2','W14-worker-read-error-j2'] + list(source_paths)[:425]
+    if [r.get('id') for r in doc['rows'] if type(r) is dict]!=names:
+        raise RecordError('crafted native per-member summary order/population')
+    rows,counts = {},dict(setup_errors=0,behavior_failures=0,regression_failures=0,ok=0,skipped=0)
+    for row in doc['rows']:
+        cid = row['id']
+        kind = 'regression' if source_paths[cid]=='H' else 'behavior'
+        outcome = row.get('outcome')
+        if (set(row)!={'id','paths','kind','outcome','setup','reasons','exit'} or row['paths']!=source_paths[cid] or
+                row['kind']!=kind or outcome not in ('ok','fail','setup','skipped') or
+                row['setup']!=(outcome in ('setup','skipped')) or type(row['setup']) is not bool or
+                type(row['reasons']) is not list or any(type(reason) is not str for reason in row['reasons'])):
+            raise RecordError('malformed/contradictory crafted native result '+cid)
+        counts[kind+'_failures' if outcome=='fail' else
+               {'ok':'ok','setup':'setup_errors','skipped':'skipped'}[outcome]] += 1
+        rows[cid] = row
+    if not _same(doc['counts'],counts):
+        raise RecordError('contradictory crafted native counts')
+    cache[identifier] = root,rows
+    return root,rows
+
+
+def _crafted_context(native, source, argv, cwd, capture, root):
+    """Bind native template placeholders to argv paths; no diagnostic supplies an expected value."""
+    if type(argv) is not list or argv[:3]!=['timeout','--foreground','60'] or not all(type(a) is str and a for a in argv):
+        raise RecordError('crafted native timeout/argv')
+    command = argv[3:]
+    tokens = source['template'].split()
+    cursor,paths = 0,{}
+    while tokens and re.fullmatch(r'@(AS:fit\+1|CWD:[^@]*)@',tokens[0]):
+        prefix = tokens.pop(0)
+        if prefix.startswith('@CWD:'):
+            paths['@TREE:'+prefix[5:-1]+'@'] = os.fsencode(cwd).decode('latin-1')
+    for token in tokens:
+        if cursor>=len(command):
+            raise RecordError('crafted native partial argv '+source['id'])
+        actual = command[cursor]
+        if token in ('@RC@','@RQ@'):
+            if Path(actual).name!=('rocqchk' if token=='@RC@' else 'rocq'):
+                raise RecordError('crafted native wrong binary '+source['id'])
+        elif token.startswith('@TREE:'):
+            paths[token] = os.fsencode(actual).decode('latin-1')
+        elif token.startswith('@TFILE:'):
+            tree,filename = token[7:-1].split(':',1)
+            if Path(actual).name!=filename:
+                raise RecordError('crafted native wrong fixture file '+source['id'])
+            paths['@TREE:'+tree+'@'] = os.fsencode(str(Path(actual).parent)).decode('latin-1')
+        elif token.startswith('@REQ:'):
+            if Path(actual).name!='req.txt':
+                raise RecordError('crafted native wrong request path '+source['id'])
+        elif token.startswith('@CMP:'):
+            tree,_,_ = token[5:-1].split(':')
+            if command[cursor:cursor+6:2]!=['-compare','-challenge','-compare-out']:
+                raise RecordError('crafted native comparison argv '+source['id'])
+            paths['@CHAL@'] = os.fsencode(command[cursor+3]).decode('latin-1')
+            paths['@CASE@'] = os.fsencode(str(Path(command[cursor+5]).parent)).decode('latin-1')
+            cursor += 5
+        elif actual!=token:
+            raise RecordError('crafted native command selection '+source['id'])
+        cursor += 1
+    if cursor!=len(command) or type(cwd) is not str or not Path(cwd).is_absolute():
+        raise RecordError('crafted native extra argv/missing cwd '+source['id'])
+    paths.setdefault('@CASE@',os.fsencode(cwd).decode('latin-1'))
+    paths.setdefault('@CHAL@',paths['@CASE@']+'/challenge')
+    paths['@REPRO@'] = str(Path(paths['@CASE@']).parent.parent/'repro')
+    # Runtime scalars are independently frozen by the build profile, not copied from output.
+    paths.update({'@OCAMLV@':'4.14.2','@MAXINT@':str((1<<62)-1),'@MININT@':str(-(1<<62))})
+    def expand(text):
+        def one(match):
+            token = match.group(0)
+            if token not in paths:
+                raise RecordError('unbound crafted native expectation token '+token)
+            return paths[token]
+        return native.TOKEN.sub(one,text)
+    verdict_name = root+source['id']+'.verdict'
+    verdict = capture['directory']/verdict_name
+    if verdict_name not in capture['outputs'] and verdict.exists():
+        raise RecordError('unlisted crafted verdict '+source['id'])
+    return SimpleNamespace(expand=expand,verdict=str(verdict))
+
+
+def _crafted_run_index(capture, root, cid, argv, status):
+    """Bind the runner's TSV observation to this retained argv/status, not its summary verdict."""
+    lines = _crafted_sidecar(capture,root,'runs.tsv').decode('utf-8').splitlines()
+    matches = [line.split('\t') for line in lines if line.split('\t',1)[0]==cid]
+    seconds = status.get('seconds')
+    if type(seconds) not in (int,float) or not math.isfinite(seconds) or seconds<0:
+        raise RecordError('crafted native elapsed time '+cid)
+    as_kib = status.get('address_space_kib')
+    if as_kib is not None and (type(as_kib) is not int or as_kib<=0):
+        raise RecordError('crafted native address-space limit '+cid)
+    want = [cid,str(status['exit']),format(seconds,'.3f'),str(as_kib or '-'),' '.join(argv[3:])]
+    if matches!=[want]:
+        raise RecordError('crafted native run index/argv/status mismatch '+cid)
+
+
+def _crafted_fit_findings(native, source, capture, root, status):
+    control = source['expect'].get('control')
+    if control is None:
+        if status['address_space_kib'] is not None:
+            raise RecordError('unexpected crafted address-space limit '+source['id'])
+        return
+    lines = _crafted_sidecar(capture,root,'fit.log').decode('utf-8').splitlines()
+    fits = [line.split('\t') for line in lines if line.split('\t')[-1]==control]
+    if len(fits)!=1 or len(fits[0])!=3 or not re.fullmatch(r'(?:[1-9]|[1-5][0-9]|6[0-4]) GiB',fits[0][1]):
+        raise RecordError('missing/failed honest-control memory fit '+source['id'])
+    gib = int(fits[0][1].split()[0])
+    if status['address_space_kib']!=(gib+1)*1048576:
+        raise RecordError('crafted honest-control fit+1 limit '+source['id'])
+    names = [name for name in capture['outputs'] if re.fullmatch(
+        re.escape(root)+r'fit-control-[0-9]+-g'+str(gib)+r'\.status\.json',name)]
+    for name in names:
+        measured = _json(capture['outputs'][name],'honest-control status')
+        if (type(measured.get('exit')) is not int or measured['exit']!=0 or
+                measured.get('address_space_kib')!=gib*1048576 or measured.get('stack_kib')!=8192 or
+                measured.get('timeout_seconds')!=60):
+            continue
+        stem = name[len(root):-len('.status.json')]
+        argv = _json(_crafted_sidecar(capture,root,stem+'.argv.json'),'honest-control argv')
+        cwd = _crafted_sidecar(capture,root,stem+'.cwd').decode('utf-8').strip()
+        try:
+            _crafted_context(native,dict(id=stem,template=control),argv,cwd,capture,root)
+        except RecordError:
+            continue
+        return
+    raise RecordError('missing successful bound honest-control execution '+source['id'])
+
+
+def _crafted_w14(cid, capture, root, row, role):
+    output = _crafted_sidecar(capture,root,cid+'.out').decode('utf-8','replace')
+    argv = _crafted_sidecar(capture,root,cid+'.argv').decode('utf-8').rstrip('\0').split('\0')
+    _crafted_sidecar(capture,root,cid+'.cwd')
+    status = _crafted_sidecar(capture,root,cid+'.exit').decode('ascii').strip()
+    window = _crafted_sidecar(capture,root,cid+'.window').decode('ascii').strip()
+    result = _crafted_sidecar(capture,root,cid+'.result').decode('ascii').strip()
+    # Successful native reasons are a retained empty line, not an absent file.
+    reason = _crafted_sidecar(capture,root,cid+'.reason').decode('utf-8','replace').strip()
+    match = re.fullmatch(r'main process ([1-9][0-9]*); stopped at the window: main (?:no|[1-9][0-9]*), workers '
+                         r'([1-9][0-9]*(?: [1-9][0-9]*)*)',window)
+    if not match or not re.fullmatch(r'-?[0-9]+',status) or row['exit']!=int(status):
+        return 'setup',['W14 missing/malformed operation window/status '+cid]
+    native_argv = _effective_argv(dict(argv=argv))
+    if '-Q' not in native_argv:
+        return 'setup',['W14 missing native case-tree argv '+cid]
+    tree_at = native_argv.index('-Q')+1
+    tree = native_argv[tree_at] if tree_at<len(native_argv) else ''
+    expected = ['-o','-bytecode-compiler','yes','-j','2','-Q',tree,'T','-norec','T.X']
+    if (not native_argv or Path(native_argv[0]).name!='rocqchk' or native_argv[1:]!=expected or
+            not any(arg.startswith('ROCQCHK_OPAQUE_AT=before:T.X:') for arg in argv)):
+        return 'setup',['W14 missing/wrong native operation selection '+cid]
+    if row['setup'] or result=='setup':
+        return 'setup',row['reasons'] or [reason or 'W14 setup/restoration failed '+cid]
+    outcome = dict(status=int(status),output=output,tree=tree,main_pid=int(match[1]),
+                   worker_pids=[int(pid) for pid in match[2].split()],window=window,result=result,reason=reason)
+    problems = adapted_candidate_findings(cid,outcome,role)
+    return ('fail' if problems else 'pass'),problems
+
+
+def crafted_execution(key, records, role, cache=None):
+    """A crafted row's actual native records. Summary ok lines alone cannot supply a case predicate."""
+    cache = {} if cache is None else cache
+    cid = key.split('/',1)[1]
+    if cid.startswith('H1-'):
+        problems = validate_crafted_h1_targets(key,records,role)
+        return ('fail' if problems else 'pass'),problems
+    if cid.startswith('H2-'):
+        problems = crafted_h2_findings(key,records,role)
+        return ('fail' if problems else 'pass'),problems
+    if cid in CRAFTED_UNIT_ROWS:
+        if role=='baseline':
+            return 'setup',['candidate-only crafted OUnit compiled at B '+cid]
+        path = 'unit-tests/lib/objFile_test.ml.log'
+        matching = [(c,name) for c in records for name in (path,Path(path).name) if name in c.get('outputs',{})]
+        if len(matching)!=1:
+            return 'setup',['missing/duplicate crafted OUnit own log '+cid]
+        capture,name = matching[0]
+        argv = _effective_argv(capture['record'])
+        if (capture.get('purpose')!='candidate' or not argv or Path(argv[0]).name not in ('make','gmake') or
+                path not in argv or type(capture['outputs'][name]) is not bytes):
+            return 'setup',['unbound/malformed crafted OUnit native execution '+cid]
+        problems = crafted_unit_findings(cid,capture['outputs'][name].decode('utf-8','replace'),capture['record']['exit'])
+        return ('fail' if problems else 'pass'),problems
+    try:
+        if len(records)!=1 or records[0].get('purpose')!=role:
+            raise RecordError('missing/duplicate/wrong-stage crafted native execution '+cid)
+        capture = records[0]
+        if type(capture['record']['exit']) is not int or capture['record']['exit'] not in (0,1,2):
+            raise RecordError('crafted command setup exit '+cid)
+        root,rows = _crafted_index(capture,role,cache)
+        row = rows[cid]
+        if cid.startswith('W14-'):
+            return _crafted_w14(cid,capture,root,row,role)
+        if row['setup']:
+            return 'setup',row['reasons'] or ['crafted native prerequisites failed '+cid]
+        with _crafted_oracle() as native:
+            if 'crafted-sources' not in cache:
+                table = native.read_cases(str(Path(__file__).resolve().parent.parent/'rocqchk_crafted/cases.tsv'))
+                frozen = {r['key'].split('/',1)[1]:r for r in crafted_oracle_rows('candidate')}
+                if [r['id'] for r in table]!=list(frozen)[:425]:
+                    raise RecordError('crafted native case-table identity/order')
+                for item in table:
+                    if not _same(item['expect'],frozen[item['id']]['expect']):
+                        raise RecordError('crafted native C predicate weakened '+item['id'])
+                cache['crafted-sources'] = {r['id']:r for r in table}
+            source = cache['crafted-sources'][cid]
+            data = _crafted_sidecar(capture,root,cid+'.out',required=False)
+            if data is None:
+                raise RecordError('missing crafted output '+cid)
+            argv = _json(_crafted_sidecar(capture,root,cid+'.argv.json'),'crafted argv')
+            status = _json(_crafted_sidecar(capture,root,cid+'.status.json'),'crafted status')
+            status_fields = {'pid','exit','seconds','address_space_kib','stack_kib','timeout_seconds'}
+            if (type(status) is not dict or set(status)!=status_fields or type(status.get('pid')) is not int or
+                    status['pid']<=0 or type(status.get('exit')) is not int or status['exit']!=row['exit'] or
+                    type(status.get('stack_kib')) is not int or status['stack_kib']!=8192 or
+                    type(status.get('timeout_seconds')) is not int or status['timeout_seconds']!=60):
+                raise RecordError('malformed/contradictory crafted command status '+cid)
+            code = status['exit']
+            exit_text = _crafted_sidecar(capture,root,cid+'.exit').decode('ascii').strip()
+            wanted_exit = ('timeout' if code==124 else str(code)) if code>=0 else signal.Signals(-code).name
+            if exit_text!=wanted_exit:
+                raise RecordError('contradictory crafted exit sidecar '+cid)
+            cwd = _crafted_sidecar(capture,root,cid+'.cwd').decode('utf-8').strip()
+            context = _crafted_context(native,source,argv,cwd,capture,root)
+            _crafted_run_index(capture,root,cid,argv,status)
+            _crafted_fit_findings(native,source,capture,root,status)
+            return crafted_case_verdict(key,role,source['expect'],data,code,context,oracle=native)
+    except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+        return 'setup',[exc.reason if isinstance(exc,RecordError) else 'unreadable crafted native row '+cid+': '+str(exc)]
+
+
+def _raw_row(key, records, cache=None, role=None):
     """One regression row from its actual captures.
 
     One collection caches both native cyclic judgments and each comparison text's held-key Counter/verdict.
     Shared evidence supplies several assertions without rerunning a process or reparsing its native result.
     """
     cache = {} if cache is None else cache
+    role = role or (records[0].get('purpose') if records else None) or 'candidate'
+    if key.startswith('crafted/'):
+        status,problems = crafted_execution(key,records,role,cache)
+        return status=='pass','; '.join(problems)
+    if key.startswith('MISC/'):
+        problems = misc_log_findings(key,records,role)
+        return not problems,'; '.join(problems)
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
     if suite=='CY':
@@ -6129,10 +6981,6 @@ def _raw_row(key, records, cache=None):
         lines = [l.split('\t') for l in text.splitlines() if l.startswith('FILE\t')]
         found = [r for r in lines if len(r)==5 and r[1].endswith('/'+case)]
         return len(found)==1 and found[0][-2:]==['0','ok'], 'vo_relevance FILE '+case
-    if suite=='MISC':
-        return ('==========> SUCCESS <==========' in text and
-                '==========> FAILURE <==========' not in text and
-                case.removesuffix('.log')+'.sh' in text), 'misc framework '+case
     if suite=='VOTOUR':
         return ('Corrupted file' not in text and 'Fatal Error' not in text and
                 bool(re.search(r'object|block|field',text,re.I)) and all(r['record']['exit']==0 for r in records)), 'guided display'
@@ -6164,7 +7012,7 @@ def _raw_row(key, records, cache=None):
     if suite in ('FIXTURE','GUARD','BUG'):
         findings=target_run_findings(key,records)
         return not findings, '; '.join(findings) if findings else 'compile/check '+case
-    # crafted/* and original2469/* are read by the later crafted/original slices.
+    # original2469/* measurements are read by their dedicated native owners.
     raise RecordError('unknown R1 suite '+suite)
 
 
@@ -6218,7 +7066,12 @@ def collect_execution_profile(header, captures, role):
     for row in required:
         ids = mapping[row['key']]
         records = [captures[identifier] for identifier in ids]
-        if row['kind']=='behavior':
+        if row['key'].startswith('crafted/'):
+            status,problems = crafted_execution(row['key'],records,role,cache)
+            passed,reason = status=='pass','; '.join(problems)
+            if status=='setup':
+                stages.append(dict(name='execution '+row['key'],status='setup',reason=reason))
+        elif row['kind']=='behavior':
             if len(ids)!=1 or ids[0] in behavior_captures:
                 raise RecordError('duplicate/multiple behavior execution '+row['key'])
             behavior_captures.add(ids[0])
@@ -6228,7 +7081,7 @@ def collect_execution_profile(header, captures, role):
         else:
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
-            passed,reason = _raw_row(row['key'],records,cache)
+            passed,reason = _raw_row(row['key'],records,cache,role)
         outputs = [dict(capture=identifier,output=captures[identifier]['output'],
                         sha256=captures[identifier]['record']['files'][captures[identifier]['output']]['sha256'])
                    for identifier in ids]
@@ -7091,10 +7944,11 @@ def main(argv=None):
     r1.add_argument('--plant',choices=('missing-file','empty','silence','partial','skipped'))
     r1.add_argument('--without')
     consumer = sub.add_parser('consumer-packet',help='Validate authenticated BEFORE/AFTER raw JUnit observations',
-                              description='seal8 is historical diagnostic input; explicitly select seal9 for the '
-                              'architect-designated successor. Selecting a profile accepts no runtime claim.')
+                              description='seal8 is historical diagnostic input; seal9 is the architect-designated '
+                              'successor; explicitly select seal10 for the current seal-10 input. '
+                              'Selecting a profile accepts no runtime claim.')
     consumer.add_argument('--profile',choices=tuple(CONSUMER_PROFILES),default='seal8',
-                          help='Descriptor, seal and binary-provenance rules (default: seal8; never inferred)')
+                          help='Descriptor, seal, binary-provenance and assertion-site rules (default: seal8; never inferred)')
     for name in ('packet','rosters','supplement','bundle'):
         consumer.add_argument('--'+name,required=True)
     consumer.add_argument('--before-base',default=_CONSUMER_MISSING,help='Override the selected profile BEFORE commit')
