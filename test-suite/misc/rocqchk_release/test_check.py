@@ -4039,6 +4039,35 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(right["problems"], left["problems"])
             self.assertEqual(right["checks"][0]["commit"], selected["C"])
             self.assertEqual(right["revision"], current["member"] + " @ " + current["member"][:12])
+        changed = self.full_suite_changed_paths(dict(facts=facts, expected=expected), dict(facts=bound, expected=selected))
+        review_fields = ("head", "candidate", "tree", "parents", "source_sha256", "tests_sha256")
+        allowed = {("facts", field) for field in ("H", "C", "C_tree", "C_parents")}
+        allowed |= {("facts", "provenance", field) for field in ("anchor", "sole_active_member", "evidence")}
+        for prefix in (("facts", "provenance", "review"), ("facts", "cross_family_review"), ("facts", "comparison"),
+                       ("facts", "carriage", "candidate", "reports", "disposition")):
+            allowed |= {prefix + (field,) for field in review_fields}
+        allowed |= {("facts", "flat_parents", "candidate"), ("facts", "flat_parents", "new_ports"),
+                    ("facts", "carriage", "candidate", "target"),
+                    ("facts", "carriage", "candidate", "verify_audits", "target"),
+                    ("facts", "carriage", "new_ports", "member"), ("facts", "carriage", "new_ports", "text"),
+                    ("facts", "carriage", "original_probes", "text"),
+                    ("facts", "parent_readers", "head"), ("facts", "parent_readers", "argv"),
+                    ("expected", "audit", "protected", "commits"), ("expected", "port_pr", "head"),
+                    ("expected", "full_suite_profile")}
+        allowed |= {("facts", "carriage", "candidate", "reports", field)
+                    for field in ("target", "target_tree", "ordered_parents", "text")}
+        allowed |= {("expected", field) for field in ("H", "C", "C_tree", "C_parents", "source_sha256", "tests_sha256")}
+        slots = set()
+        for path in changed:
+            if path[:1] == ("facts",) and len(path) > 1 and path[1] in ("composition_applicability",
+                                                                       "composition_authority", "full_suite"):
+                continue
+            slots.add(tuple(part for part in path if type(part) is not int))
+        self.assertLessEqual(slots, allowed, "a non-identity k2 fixture field was rebound")
+        for key in ("publication", "published_identity", "accepted_c", "handoff", "reconciliation", "image",
+                    "proposed_k11", "audit", "baseline_content", "dependencies", "switch_exclusion", "items"):
+            self.assertEqual(bound[key], facts[key], key)
+        self.assertEqual(bound["provenance"]["hunk_maps"], facts["provenance"]["hunk_maps"])
 
     def full_suite_core_inputs(self, facts, expected):
         """Bind declared identity slots only; catalog predicates, native prose and capture names are immutable."""
@@ -4062,6 +4091,7 @@ class ReleaseCheckTests(unittest.TestCase):
             members(record, "parents", "H")
         for root in (facts, expected):
             identity(root)
+            identity(root.get("bindings", {}))
             for role in root.get("roles", {}).values():
                 identity(role)
             mapping = root.get("source_map", {})
@@ -13600,6 +13630,449 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.named_findings(check.validate_delivery_rows(facts, self.expected_bindings()),
                                     child + " normal-child-delivery-only")
         self.core_controls("k4", ("normal-child-delivery-only",))
+
+    # Reader-slice fixtures below are INERT native transports, not runtime observations.
+    def reader_capture(self, argv, stdout=b"", inputs=None, outputs=None, code=0, binding=None):
+        inputs = {} if inputs is None else inputs
+        outputs = dict(outputs or {}, **{"stdout.txt": stdout, "stderr.txt": b""})
+        return dict(record=dict(argv=argv, cwd="/INERT/test-suite", exit=code,
+                    inputs={p: sha256(v) for p, v in inputs.items()},
+                    inputs_after={p: sha256(v) for p, v in inputs.items()},
+                    files={p: dict(bytes=len(v), sha256=sha256(v)) for p, v in outputs.items()}),
+                    inputs=inputs, outputs=outputs, stdout=stdout, stderr=b"", output="stdout.txt",
+                    bindings=binding or {}, purpose="candidate")
+
+    def reader_rehash(self, capture):
+        capture["record"]["inputs"] = {p: sha256(v) for p, v in capture["inputs"].items()}
+        capture["record"]["inputs_after"] = dict(capture["record"]["inputs"])
+        capture["outputs"]["stdout.txt"] = capture["stdout"]
+        capture["outputs"]["stderr.txt"] = capture["stderr"]
+        capture["record"]["files"] = {p: dict(bytes=len(v), sha256=sha256(v))
+                                    for p, v in capture["outputs"].items()}
+
+    def reader_reference_header(self, check):
+        _, base = self.build_profile_bundle(role="baseline")
+        _, head = self.build_profile_bundle(profiles=("focused-developer",))
+        identity = base["identities"]["baseline"]
+        identity["build_profiles"]["focused-developer"]["build_identity_record"] = "baseline-build"
+        header = copy.deepcopy(head)
+        header["identities"]["baseline"] = identity
+        header["executions"]["baseline"] = {}
+        bindings = {}
+        for number, key in enumerate(sorted(check.crafted_reference_keys())):
+            reference, native = "B-reference-%d" % number, "C-native-%d" % number
+            header["executions"]["baseline"][key] = [reference]
+            header["executions"]["candidate"][key] = [native, reference]
+            for identifier in (reference, native):
+                binding = check._profile_expectation(identity if identifier == reference else
+                          header["identities"]["candidate"], "baseline" if identifier == reference else "candidate",
+                          "focused-developer")
+                bindings[identifier] = binding
+                relative = "INERT-import/" + identifier + "/build-identity.json"
+                header["records"][identifier] = dict(path="INERT-import/" + identifier, kind="execution",
+                                                     bindings=relative, output="stdout.txt")
+                header["input_paths"][identifier] = {"/w/out/build-identity.json": relative}
+                header["files"][relative] = dict(bytes=1, sha256="1" * 64)
+        header["records"]["baseline-build"] = dict(path="INERT-import/build", kind="execution",
+            bindings="INERT-import/build-input.json", output="stdout.txt")
+        header["input_paths"]["baseline-build"] = {"/w/out/build-input.json": "INERT-import/build-input.json"}
+        header["files"]["INERT-import/build-input.json"] = dict(bytes=1, sha256="1" * 64)
+        return header, bindings
+
+    def test_candidate_reference_layout_decision_table(self):
+        check = self.check()
+        header, bindings = self.reader_reference_header(check)
+        self.assertTrue(check.candidate_reference_layout(header))
+        self.assertEqual(set(check.bundle_identities(header)), {"baseline", "candidate"})
+        for key, ids in header["executions"]["baseline"].items():
+            self.assertEqual(check.crafted_reference_phase(header, bindings, key, ids[0], "candidate"), "baseline")
+        key = sorted(check.crafted_reference_keys())[0]
+        reference = header["executions"]["baseline"][key][0]
+        controls = (
+            ("other-key", lambda h: h["executions"]["baseline"].update({"crafted/O1-empty-j1": [reference]})),
+            ("extra-baseline", lambda h: h["executions"]["baseline"].update({"UNIT/UT1": [reference]})),
+            ("empty", lambda h: h["executions"].update(baseline={})),
+            ("wrong-type", lambda h: h["executions"].update(baseline=[])),
+            ("duplicate", lambda h: h["executions"]["baseline"][key].append(reference)),
+            ("order", lambda h: h["executions"]["candidate"][key].reverse()),
+            ("full-profile", lambda h: h["stages"].update(baseline=dict(h["stages"]["candidate"]))),
+            ("mutants", lambda h: h.update(mutant_runs={})),
+            ("missing-import", lambda h: h["records"].pop(reference)),
+            ("missing-path", lambda h: h["input_paths"].pop(reference)),
+            ("missing-build", lambda h: h["records"].pop("baseline-build")),
+            ("wrong-build-selector", lambda h: h["identities"]["baseline"]["build_profiles"]["focused-developer"]
+                                               .update(build_identity_record="other-build")),
+            ("missing-identity", lambda h: h["identities"]["baseline"].pop("source_sha256")),
+            ("extra-profile", lambda h: h["identities"]["baseline"]["build_profiles"].update(
+                {"release-install": copy.deepcopy(h["identities"]["baseline"]["build_profiles"]["focused-developer"])})),
+        )
+        for state, mutate in controls:
+            with self.subTest(state=state):
+                changed = copy.deepcopy(header)
+                mutate(changed)
+                with self.assertRaisesRegex(check.RecordError, "candidate B reference"):
+                    check.bundle_identities(changed)
+        wrong = copy.deepcopy(bindings)
+        wrong[reference]["binary_sha256"]["rocqchk"] = "0" * 64
+        with self.assertRaisesRegex(check.RecordError, "B reference capture binding"):
+            check.crafted_reference_phase(header, wrong, key, reference, "candidate")
+        pair = copy.deepcopy(header)
+        pair["scope"] = "pair"
+        self.assertEqual(check.crafted_reference_phase(pair, bindings, key, reference, "candidate"), "baseline")
+
+    def test_candidate_reference_exact_build_input(self):
+        check = self.check()
+        header, bindings = self.reader_reference_header(check)
+        measured = json.dumps(next(iter(bindings.values())), sort_keys=True).encode()
+        captures = {"baseline-build": self.reader_capture(["INERT-build"], outputs={"build-identity.json": measured})}
+        for ids in header["executions"]["baseline"].values():
+            captures[ids[0]] = self.reader_capture(["INERT-reference"],
+                inputs={"/w/out/build-identity.json": measured})
+        check.authenticate_candidate_references(header, captures)
+        first = next(iter(header["executions"]["baseline"].values()))[0]
+        for state in ("absent", "duplicate", "different-build", "tampered"):
+            with self.subTest(state=state):
+                changed = copy.deepcopy(captures)
+                capture = changed[first]
+                if state == "absent":
+                    capture["inputs"] = {}
+                elif state == "duplicate":
+                    capture["inputs"]["/another/build-identity.json"] = measured
+                else:
+                    capture["inputs"]["/w/out/build-identity.json"] = measured + b"\n"
+                if state != "tampered":
+                    self.reader_rehash(capture)
+                with self.assertRaisesRegex(check.RecordError, "candidate B reference"):
+                    check.authenticate_candidate_references(header, changed)
+
+    def reader_external_records(self, check):
+        source, executable = b"INERT source, not the approved source", b"INERT generated reader"
+        root = "/INERT/vo-relevance"
+        files = ["/INERT/_build/install/default/lib/rocq/theories/" + path for path in VO_RELEVANCE_FILES]
+        inputs = {root + "/vo_relevance.ml": source, "/INERT/vendor/vo_relevance.ml": source}
+        query = self.reader_capture(["ocamlfind", "query", "rocq-runtime.checklib"],
+            b"/INERT/_build/install/default/lib/rocq-runtime/checklib\n")
+        compile = self.reader_capture(["ocamlfind", "ocamlopt", "-thread", "-O3", "-package",
+            "rocq-runtime.kernel,rocq-runtime.checklib,unix", "-linkpkg", root + "/vo_relevance.ml",
+            "-o", root + "/vo_relevance"], inputs=copy.deepcopy(inputs), outputs={"vo_relevance": executable})
+        run_inputs = dict(inputs, **{root + "/vo_relevance": executable})
+        run_inputs.update({path: ("INERT " + path).encode() for path in files})
+        stdout = "".join("FILE\t%s\t1\t0\tok\n" % path for path in files).encode()
+        run = self.reader_capture([root + "/vo_relevance", *files], stdout, run_inputs)
+        return [run, query, compile], sha256(source)
+
+    def test_external_whole_run_decision_table(self):
+        check = self.check()
+        self.assertEqual(check.VO_RELEVANCE_SOURCE_SHA256,
+                         "ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0")
+        records, source_pin = self.reader_external_records(check)
+        with mock.patch.object(check, "VO_RELEVANCE_SOURCE_SHA256", source_pin):
+            self.assertEqual(check.external_run_findings(records), [])
+            for case in VO_RELEVANCE_FILES:
+                self.assertTrue(check._raw_row("EXT/" + case, records)[0])
+            for state in ("missing-row", "extra-row", "wrong-order", "ERROR-stdout", "ERROR-stderr",
+                          "nonzero", "wrong-source", "compile-failure", "missing-query", "duplicate-compile",
+                          "changed-vo", "reader-mismatch"):
+                with self.subTest(state=state):
+                    changed = copy.deepcopy(records)
+                    lines = changed[0]["stdout"].splitlines(keepends=True)
+                    if state == "missing-row":
+                        lines.pop()
+                    elif state == "extra-row":
+                        lines.append(lines[-1])
+                    elif state == "wrong-order":
+                        lines[0], lines[1] = lines[1], lines[0]
+                    elif state == "ERROR-stdout":
+                        lines.append(b"ERROR\tINERT failure\n")
+                    elif state == "ERROR-stderr":
+                        changed[0]["stderr"] = b"ERROR\tINERT failure\n"
+                    elif state == "nonzero":
+                        changed[0]["record"]["exit"] = 1
+                    elif state == "wrong-source":
+                        changed[0]["inputs"]["/INERT/vo-relevance/vo_relevance.ml"] += b"\n"
+                    elif state == "compile-failure":
+                        changed[2]["record"]["exit"] = 2
+                    elif state == "missing-query":
+                        changed.pop(1)
+                    elif state == "duplicate-compile":
+                        changed.append(copy.deepcopy(changed[2]))
+                    elif state == "changed-vo":
+                        changed[0]["inputs"][changed[0]["record"]["argv"][1]] += b"\n"
+                    else:
+                        changed[0]["inputs"]["/INERT/vo-relevance/vo_relevance"] += b"\n"
+                    changed[0]["stdout"] = b"".join(lines)
+                    setup = []
+                    self.assertTrue(check.external_run_findings(changed, setup_errors=setup))
+                    if state in ("compile-failure", "missing-query", "duplicate-compile"):
+                        self.assertTrue(setup)
+
+    def reader_support_records(self, check, script):
+        """INERT shell retention and declared transports; authentic per-case captures do not exist here."""
+        roster = [r for r in self.fixture_json("audited-reaching-map/misc-support-roster.json")["rows"]
+                  if r["script"] == script]
+        lines = ["==========> TESTING misc/" + script + ".sh <=========="]
+        retained, invocations, table = {}, [], ["ordinal\tscript\tid\tkind\texit\tlog\targv\tverdict_file"]
+        counts = collections.Counter()
+        for ordinal, row in enumerate(roster, 1):
+            key = "SUPPORT/" + script + "/" + row["id"]
+            expected = row["expected"]
+            fixed = row["kind"] == "fixed-log policy assertion"
+            honest = script == "rocqchk_private_include" and row["id"].startswith("honest/")
+            code = 1 if expected.get("outcome") == "refuse" or script == "rocqchk_name_library" else 0
+            raw = ((expected.get("diagnostic_regex") or "") + "\n").encode()
+            argv = ["rocqchk", "-o", "-bytecode-compiler", "yes", "-R", "/INERT/fixtures", "PI",
+                    "-norec", "PI." + (row["id"].split("/")[-1] if honest else "Ctl")]
+            if script == "rocqchk_name_parts":
+                lines += ["CASE " + row["id"] + " observed=" + expected["reading"] +
+                          " exit=0 verdict=absent first-fatal=- last-fatal=- trace=-",
+                          "  row=" + expected["rule"] + " blocks=0", "RESULT " + row["id"] + " ok"]
+            elif script == "rocqchk_private_include" and not honest:
+                lines.append("case " + row["id"].split("/")[-1] + ": " +
+                             ("accepted" if code == 0 else "refused: " + expected["diagnostic_regex"]))
+            elif script == "rocqchk_name_library":
+                probes = self.fixture_text("native-support/rocqchk_name_library-probes.log.txt")
+                start = probes.index("--- " + row["id"] + ":")
+                end = probes.index("\n", probes.index("RESULT " + row["id"] + ":", start))
+                lines.append(probes[start:end])
+                code = 1
+                raw = ('Fatal Error: ' + expected["message"] + "\n").encode()
+                argv = ["rocqchk", "-o", "BadNames.zqxlib"]
+                if row["id"].endswith("-vmon"):
+                    argv += ["-bytecode-compiler", "yes"]
+            elif script == "rocqchk_admitted_summary":
+                sections = expected["assertions"]
+                raw = b""
+                for name, value in sections.items():
+                    if name == "admitted_libraries_section":
+                        continue
+                    title = {"unsafe_fixpoints": "Constants/Inductives relying on unsafe (co)fixpoints",
+                             "admitted_libraries": "Libraries admitted without checking",
+                             "indices_not_mattering": "Inductives relying on indices not mattering"}[name]
+                    raw += ("* " + title + (": <none>\n" if value == "<none>" else
+                            "\n" + "".join("    " + item + "\n" for item in value))).encode()
+            prefix = "retention/" + script + "/records/" + str(ordinal) + "/"
+            retained[prefix + "raw.log"] = raw
+            retained[prefix + "log-state.txt"] = b"present\n"
+            retained[prefix + "cwd.txt"] = b"/INERT/test-suite\n"
+            retained[prefix + "exit.txt"] = (str(code) + "\n").encode()
+            if not fixed:
+                retained[prefix + "argv.nul"] = ("\0".join(argv) + "\0").encode()
+                for phase in (("compiler", "checker") if honest else ("checker",)):
+                    declaration = json.dumps(dict(key=key, phase=phase)).encode()
+                    actual = (["rocq", "c", "-R", "/INERT/fixtures", "PI",
+                               "/INERT/fixtures/" + row["id"].split("/")[-1] + ".v"]
+                              if phase == "compiler" else argv)
+                    invocations.append(self.reader_capture(actual, b"" if phase == "compiler" else raw,
+                        inputs={"/INERT/" + str(ordinal) + phase + "/support-case.json": declaration,
+                                "/INERT/fixtures/Ctl.vo": b"INERT fixture"},
+                        outputs={"support-case.json": declaration}, code=0 if phase == "compiler" else code))
+            table.append("\t".join(map(str, (ordinal, script, row["id"], row["kind"], code,
+                         "records/%d/raw.log" % ordinal, "-" if fixed else "records/%d/argv.nul" % ordinal, "-"))))
+            counts[row["kind"]] += 1
+        lines += ["==========> SUCCESS <==========", "    misc/" + script + ".sh ... Ok"]
+        log = ("\n".join(lines) + "\n").encode()
+        root = "retention/" + script + "/"
+        retained[root + "records.tsv"] = ("\n".join(table) + "\n").encode()
+        retained[root + "summary.txt"] = ("script\t" + script + "\ntotal\t" + str(len(roster)) + "\n" +
+            "".join(kind + "\t" + str(counts[kind]) + "\n" for kind in
+                    ("fixed-log policy assertion", "checker target assertion", "honest checker setup/control", "honest-twin")) +
+            "exit\t0\n").encode()
+        retained[root + "fixtures.sha256"] = b""
+        retained[script + ".log"] = log
+        made = self.reader_capture(["make", "-j1", "-W", "misc/" + script + ".sh", "misc/" + script + ".log"],
+                                   outputs=retained)
+        logged = self.reader_capture(["cat", "misc/" + script + ".log"], log,
+                                     inputs={"/INERT/test-suite/misc/" + script + ".log": log})
+        report = self.reader_capture(["make", "-j1", "report", "PRINT_LOGS=1"])
+        return [made, report, logged, *invocations], roster
+
+    def test_native_support_projection_decision_tables(self):
+        check = self.check()
+        for script in SUPPORT_SCRIPTS:
+            records, roster = self.reader_support_records(check, script)
+            with self.subTest(script=script, state="positive"):
+                projected = check.native_support_projection(records, "candidate", scripts=(script,))
+                self.assertEqual(len(projected["assertions"]), len(roster))
+                self.assertTrue(all(row["status"] == "ok" for row in projected["assertions"]), projected)
+                cache = {("native-support", "candidate"): projected}
+                for row in roster:
+                    self.assertTrue(check._raw_row("SUPPORT/" + script + "/" + row["id"], records, cache)[0])
+            for state in ("missing-case", "duplicate", "wrong-status-column", "wrong-key", "other-script-log",
+                          "missing-checker", "duplicate-checker", "mirror-mismatch", "tampered-record",
+                          "missing-sidecar", "missing-tool"):
+                with self.subTest(script=script, state=state):
+                    changed = copy.deepcopy(records)
+                    root = "retention/" + script + "/"
+                    sidecars = changed[0]["outputs"]
+                    table = sidecars[root + "records.tsv"].decode().splitlines()
+                    if state == "missing-case":
+                        table.pop()
+                    elif state == "duplicate":
+                        table.append(table[-1])
+                    elif state == "wrong-status-column":
+                        cols = table[-1].split("\t")
+                        cols[4] = "status-ok"
+                        table[-1] = "\t".join(cols)
+                    elif state == "wrong-key":
+                        cols = table[-1].split("\t")
+                        cols[2] = "INERT-unknown"
+                        table[-1] = "\t".join(cols)
+                    elif state == "other-script-log":
+                        changed[2]["stdout"] = b"==========> TESTING misc/another.sh <==========\n"
+                        self.reader_rehash(changed[2])
+                    elif state == "missing-checker":
+                        changed.pop()
+                    elif state == "duplicate-checker":
+                        changed.append(copy.deepcopy(changed[-1]))
+                    elif state == "mirror-mismatch":
+                        changed[-1]["inputs"]["/INERT/fixtures/Ctl.vo"] += b"changed"
+                    elif state == "tampered-record":
+                        changed[-1]["record"]["exit"] = 9
+                    elif state == "missing-sidecar":
+                        sidecars.pop(root + "summary.txt")
+                    else:
+                        changed[-1]["record"]["exit"] = 127
+                    sidecars[root + "records.tsv"] = ("\n".join(table) + "\n").encode()
+                    self.reader_rehash(changed[0])
+                    with self.assertRaises(check.RecordError):
+                        check.native_support_projection(changed, "candidate", scripts=(script,))
+
+    def test_native_support_case_lines_are_not_aggregate_success(self):
+        check = self.check()
+        for script in ("rocqchk_name_parts", "rocqchk_private_include", "rocqchk_name_library"):
+            records, roster = self.reader_support_records(check, script)
+            prefix = {"rocqchk_name_parts": "RESULT ", "rocqchk_private_include": "case ",
+                      "rocqchk_name_library": "RESULT "}[script]
+            raw = records[2]["stdout"].decode().splitlines(keepends=True)
+            index = next(i for i, line in enumerate(raw) if line.startswith(prefix))
+            for state in ("missing", "duplicate", "failed"):
+                changed = copy.deepcopy(records)
+                lines = list(raw)
+                if state == "missing":
+                    lines.pop(index)
+                elif state == "duplicate":
+                    lines.insert(index, lines[index])
+                else:
+                    lines[index] = prefix + "INERT failed case\n"
+                changed[2]["stdout"] = "".join(lines).encode()
+                original = next(iter(changed[2]["inputs"]))
+                changed[2]["inputs"][original] = changed[2]["stdout"]
+                changed[0]["outputs"][script + ".log"] = changed[2]["stdout"]
+                for capture in (changed[0], changed[2]):
+                    self.reader_rehash(capture)
+                with self.subTest(script=script, state=state):
+                    result = check.native_support_projection(changed, "candidate", scripts=(script,))
+                    self.assertTrue(any(row["status"] == "fail" for row in result["assertions"]))
+
+    def reader_grade_capture(self, check):
+        row, patch = "rocqchk-alias-label", b"INERT committed patch\n"
+        patch_path = "/INERT/source/dev/ci/forge/" + row + "/unfix.patch"
+        blob = hashlib.sha1(b"blob " + str(len(patch)).encode() + b"\0" + patch).hexdigest()
+        files = {"dev/ci/forge/" + row + "/unfix.patch":
+                 dict(mode="100644", blob=blob, bytes=len(patch), sha256=sha256(patch))}
+        tree = check._full_suite_tree(files, True)
+        raw_commit = ("tree " + tree + "\n\nINERT source commit\n").encode()
+        commit = hashlib.sha1(b"commit " + str(len(raw_commit)).encode() + b"\0" + raw_commit).hexdigest()
+        source = dict(schema_version=1, kind="source", commit=commit, tree=tree, parents=[],
+                      raw_commit=base64.b64encode(raw_commit).decode(), files=files, file_count=1,
+                      archive=dict(bytes=1, sha256="a" * 64))
+        normal = self.k1_bindings()
+        normal.update(C=commit, C_tree=tree, C_parents=[], source_sha256="a" * 64)
+        normal["build_profile"] = "focused-developer"
+        _, profile_header = self.build_profile_bundle(profiles=("focused-developer",))
+        profile = profile_header["identities"]["candidate"]["build_profiles"]["focused-developer"]
+        normal.update(recipe_source=profile["recipe_source"], runtime_identity=profile["runtime_identity"])
+        tested = json.dumps(normal, sort_keys=True).encode()
+        manifests = {}
+        for role in ("tested", "reverted"):
+            binaries = normal["binary_sha256"] if role == "tested" else {
+                name: sha256(("INERT reverted " + name).encode()) for name in normal["binary_sha256"]}
+            entries = {"bin/" + name: dict(kind="file", bytes=1, sha256=digest)
+                       for name, digest in binaries.items()}
+            entries["lib/coq/theories/Init/Prelude.vo"] = dict(kind="file", bytes=1, sha256="3" * 64)
+            manifests[role] = dict(schema_version=1, root="/INERT/" + role + "/_build/install/default", files=entries)
+        raw_manifests = {role: json.dumps(value, sort_keys=True).encode() for role, value in manifests.items()}
+        reverted = dict(normal, binary_sha256={name: entry["sha256"] for name, entry in manifests["reverted"]["files"].items()
+                                               if name.startswith("bin/") for name in [name.removeprefix("bin/")]},
+                        patch_sha256=sha256(patch), tested_build_identity_sha256=sha256(tested),
+                        install_tree_sha256=sha256(raw_manifests["reverted"]), job_uid="INERT-reverted-job")
+        # Names select original absolute pre-command input paths, not current local files.
+        provenance = dict(schema_version=1, row=row, patch_sha256=sha256(patch), patch_input=patch_path,
+            source_manifest_input="/INERT/source.json", tested_build_identity_record="/INERT/tested/build-identity.json",
+            reverted_build_identity_record="/INERT/reverted/build-identity.json",
+            tested_install_manifest="/INERT/tested/install.json", reverted_install_manifest="/INERT/reverted/install.json",
+            tested_install_sha256=sha256(raw_manifests["tested"]), reverted_install_sha256=sha256(raw_manifests["reverted"]),
+            patch_apply_capture="/INERT/reverted/apply", reverted_build_capture="/INERT/reverted/build")
+        inputs = {patch_path: patch, provenance["source_manifest_input"]: json.dumps(source).encode(),
+                  provenance["tested_build_identity_record"]: tested,
+                  provenance["reverted_build_identity_record"]: json.dumps(reverted, sort_keys=True).encode()}
+        inputs.update({provenance[role + "_install_manifest"]: raw_manifests[role] for role in manifests})
+        for name, argv in (("patch_apply_capture", ["git", "apply", patch_path]),
+                           ("reverted_build_capture", ["bash", "-c",
+                            '. "$1/treebuild.sh"; tb_build "$W/out/build.log"', "treebuild", "/INERT/kit"])):
+            directory = self.transport(self.tmpdir() / "INERT-stage", b"", argv=argv,
+                inputs={patch_path: sha256(patch), provenance["tested_build_identity_record"]: sha256(tested)})
+            for path in directory.iterdir():
+                inputs[provenance[name] + "/" + path.name] = path.read_bytes()
+        inputs["/INERT/grade-composition.json"] = json.dumps(provenance, sort_keys=True).encode()
+        stdout = ("\n".join("forge " + row + ": " + label + " exit=" + code for label, code in
+                  (("reverted-chk Control", "0"), ("reverted-chk Forge", "0"), ("control", "0"),
+                   ("base-chk", "1 error=Module typing error"))) + "\n").encode()
+        inputs["/INERT/source/dev/ci/forge/" + row + "/error"] = b"Module typing error\n"
+        capture = self.reader_capture(["bash", "dev/ci/forge-check.sh", "dev/ci/forge/" + row,
+            manifests["reverted"]["root"], manifests["tested"]["root"]], stdout, inputs=inputs, binding=normal)
+        return row, capture, provenance
+
+    def test_grade_composition_authentication_decision_table(self):
+        check = self.check()
+        row, capture, provenance = self.reader_grade_capture(check)
+        self.assertEqual(check.grade_composition_findings(row, capture), [])
+        self.assertTrue(check._raw_row("GRADE/" + row, [capture])[0])
+        for field in provenance:
+            for state in ("absent", "empty", "wrong-type", "contradictory"):
+                with self.subTest(field=field, state=state):
+                    changed = copy.deepcopy(capture)
+                    doc = dict(provenance)
+                    if state == "absent":
+                        doc.pop(field)
+                    else:
+                        doc[field] = "" if state == "empty" else [] if state == "wrong-type" else "INERT-wrong"
+                    changed["inputs"]["/INERT/grade-composition.json"] = json.dumps(doc).encode()
+                    self.reader_rehash(changed)
+                    self.assertTrue(check.grade_composition_findings(row, changed))
+        for field in ("patch_input", "source_manifest_input", "tested_build_identity_record",
+                      "reverted_build_identity_record", "tested_install_manifest", "reverted_install_manifest"):
+            for state in ("missing-input", "tampered-input"):
+                changed = copy.deepcopy(capture)
+                if state == "missing-input":
+                    changed["inputs"].pop(provenance[field])
+                    self.reader_rehash(changed)
+                else:
+                    changed["inputs"][provenance[field]] += b"\n"
+                with self.subTest(field=field, state=state):
+                    self.assertTrue(check.grade_composition_findings(row, changed))
+        for field in ("patch_sha256", "tested_build_identity_sha256", "install_tree_sha256", "job_uid",
+                      "binary_sha256", "source_sha256"):
+            changed = copy.deepcopy(capture)
+            identity = json.loads(changed["inputs"][provenance["reverted_build_identity_record"]])
+            identity.pop(field)
+            changed["inputs"][provenance["reverted_build_identity_record"]] = json.dumps(identity).encode()
+            self.reader_rehash(changed)
+            with self.subTest(reverted_field=field):
+                self.assertTrue(check.grade_composition_findings(row, changed))
+        for stage in ("patch_apply_capture", "reverted_build_capture"):
+            changed = copy.deepcopy(capture)
+            native = json.loads(changed["inputs"][provenance[stage] + "/record.json"])
+            native["exit"] = 2
+            changed["inputs"][provenance[stage] + "/record.json"] = json.dumps(native).encode()
+            self.reader_rehash(changed)
+            setup = []
+            self.assertTrue(check.grade_composition_findings(row, changed, setup_errors=setup))
+            self.assertTrue(setup)
+        changed = copy.deepcopy(capture)
+        changed["inputs"]["/INERT/duplicate/grade-composition.json"] = changed["inputs"]["/INERT/grade-composition.json"]
+        self.reader_rehash(changed)
+        self.assertTrue(check.grade_composition_findings(row, changed))
 
 
 if __name__ == "__main__":

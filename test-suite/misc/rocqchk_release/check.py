@@ -72,9 +72,18 @@ One wire format (paths below are relative to the bundle, never '..'):
     different bytes at the same original /w path; neither raw records nor identities are rewritten.
   evidence: nested objects/lists of native projections (collect_bundle).
 
-A baseline scope contains ONLY identities.baseline. Candidate contains ONLY
-identities.candidate. Pair contains baseline,candidate,mutants. Release contains
-ONLY identities.release. Old global H/C/source/binary headers are not accepted.
+A baseline scope contains ONLY identities.baseline. Candidate normally contains
+ONLY identities.candidate. Its sole exception is the reference-only B layout:
+identities.baseline has the independent B fields and ONLY focused-developer,
+whose build_identity_record is baseline-build. executions.baseline has exactly
+the six crafted/H2-{load,check,norec}-j{1,16} keys and crafted/H1-lazyopaque-stock,
+each [B-reference-id]; executions.candidate has [C-native-id,B-reference-id] for
+each same key. Stages and support_captures stay candidate-only. The imported B
+build and seven captures have ordinary hash-checked records/files/input_paths;
+each reference consumes that exact B build's build-identity.json. No full B
+profile, other B execution or mutant field is allowed in this candidate scope.
+Pair contains baseline,candidate,mutants. Release contains ONLY identities.release.
+Old global H/C/source/binary headers are not accepted.
 Every binary-name/hash map is nonempty and typed; T generation is a positive
 decimal string. B/C share T/hash/generation and the pinned image/OCaml context.
 
@@ -113,6 +122,18 @@ r1 --records DIR reads DIR/k1.json and accepts baseline or candidate scope for
 that role without demanding unrelated roles/mutants. A baseline-only report is
 never a full k1 release PASS. Each real native unit/Make target log must be retained;
 a zero Make exit is not per-case evidence.
+Native support leaves use parser support-native on the support Make capture;
+the collector authenticates its retained records.tsv/summary.txt/logs against
+the declared per-case transports in support_captures. The parser returns
+revision,make_exit,report_exit,scripts,assertions,cached_twins, not asserted JSON.
+EXT keys share one whole-run judgment with the query and compile captures.
+
+GRADE outer captures consume one grade-composition.json input (schema 1).
+Its exact fields and the reverted identity/install manifest grammar are listed
+beside grade_composition_findings. All record/manifest/capture selectors there
+are original absolute pre-command input paths, not new collection-header keys.
+TESTED's identity is the role's ordinary identity; REVERTED is its separately
+built patched composition. Failed patch/build/forgery compilation is setup.
 
 k2/k3/k4 require native roots documented by authenticate_native_roots. In k3,
 raw.api_create names the actual gh api commit-creation capture. request-json
@@ -2314,6 +2335,510 @@ def vo_relevance_verdict(x1_dir):
         else:
             findings.append('support-ext-error ' + line)
     return ('fail' if findings else 'pass'),findings
+VO_RELEVANCE_SOURCE_SHA256 = 'ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0'
+SUPPORT_TSV_HEADER = ('ordinal','script','id','kind','exit','log','argv','verdict_file')
+SUPPORT_SUMMARY_KEYS = ('script','total','fixed-log policy assertion','checker target assertion',
+                        'honest checker setup/control','honest-twin','exit')
+# GRADE reverted-composition wire format (pre-command hashed input grade-composition.json):
+#   schema_version: 1; row: one of the 9 dev/ci/forge/<ROW> names
+#   patch_sha256: 64-hex SHA-256 of dev/ci/forge/<ROW>/unfix.patch at the tested source
+#   patch_input, source_manifest_input, tested_build_identity_record, reverted_build_identity_record,
+#   tested_install_manifest, reverted_install_manifest: original absolute pre-command input paths
+#   tested_install_sha256, reverted_install_sha256: 64-hex SHA-256 of those install manifests
+#   patch_apply_capture, reverted_build_capture: original absolute capture directories whose five
+#     recorder files (record.json,argv.json,stdout.txt,stderr.txt,status.txt) are pre-command inputs
+# Install manifest: {schema_version:1, root:absolute path, files:{relative:{kind:'file',bytes,sha256}|{kind:'symlink',target}}}.
+# Reverted build identity: role's normal identity fields (with its own distinct binary_sha256) plus
+#   patch_sha256, tested_build_identity_sha256, install_tree_sha256, job_uid.
+GRADE_COMPOSITION_FIELDS = frozenset(('schema_version','row','patch_sha256','patch_input','source_manifest_input',
+    'tested_build_identity_record','reverted_build_identity_record','tested_install_manifest',
+    'reverted_install_manifest','tested_install_sha256','reverted_install_sha256',
+    'patch_apply_capture','reverted_build_capture'))
+GRADE_REVERTED_EXTRA = frozenset(('patch_sha256','tested_build_identity_sha256','install_tree_sha256','job_uid'))
+
+
+def _native_input_bytes(capture, path, label):
+    """Authenticate one original pre-command input against record.inputs/inputs_after."""
+    record = capture.get('record',{})
+    inputs = capture.get('inputs',{})
+    expected = record.get('inputs',{}).get(path)
+    after = record.get('inputs_after',{}).get(path)
+    if type(expected) is not str or expected!=after or not _identity_type_ok('source_sha256',expected):
+        raise RecordError(label+' missing/changed input hash '+str(path))
+    raw = inputs.get(path)
+    if type(raw) is not bytes or sha256(raw)!=expected:
+        raise RecordError(label+' missing/tampered input bytes '+str(path))
+    return raw,expected
+
+
+def _native_output_bytes(capture, name, label):
+    record = capture.get('record',{})
+    spec = record.get('files',{}).get(name)
+    raw = capture.get('outputs',{}).get(name)
+    if (type(spec) is not dict or type(spec.get('bytes')) is not int or
+            not _identity_type_ok('source_sha256',spec.get('sha256')) or
+            type(raw) is not bytes or len(raw)!=spec['bytes'] or sha256(raw)!=spec['sha256']):
+        raise RecordError(label+' missing/tampered output '+str(name))
+    return raw
+
+
+def _native_input_record(capture, directory, label):
+    if type(directory) is not str or not directory.startswith('/') or '\0' in directory:
+        raise RecordError(label+' malformed capture path '+str(directory))
+    base = directory.rstrip('/')
+    raw = _native_input_bytes(capture,base+'/record.json',label)[0]
+    record = _json(raw,label+' record.json')
+    if (type(record) is not dict or type(record.get('argv')) is not list or not record['argv'] or
+            type(record.get('exit')) is not int or type(record.get('inputs')) is not dict or
+            record.get('inputs')!=record.get('inputs_after') or type(record.get('files')) is not dict):
+        raise RecordError(label+' malformed nested capture '+base)
+    for name in ('argv.json','stdout.txt','stderr.txt','status.txt'):
+        data = _native_input_bytes(capture,base+'/'+name,label)[0]
+        spec = record['files'].get(name)
+        if type(spec) is not dict or spec.get('bytes')!=len(data) or spec.get('sha256')!=sha256(data):
+            raise RecordError(label+' nested capture sidecar mismatch '+base+'/'+name)
+    if _json(_native_input_bytes(capture,base+'/argv.json',label)[0],label)!=record['argv']:
+        raise RecordError(label+' nested capture argv mismatch '+base)
+    if _text(_native_input_bytes(capture,base+'/status.txt',label)[0],label).strip()!=str(record['exit']):
+        raise RecordError(label+' nested capture status mismatch '+base)
+    return record
+
+
+def external_run_findings(records, setup_errors=None):
+    """Whole-run EXT judgment: query/compile transports, pinned source, four ordered FILE ok rows, no ERROR."""
+    findings = []
+    setup_errors = [] if setup_errors is None else setup_errors
+    def setup(reason):
+        findings.append(reason)
+        setup_errors.append(reason)
+    if type(records) is not list or not records or any(type(r) is not dict or type(r.get('record')) is not dict for r in records):
+        setup('vo_relevance malformed records')
+        return findings
+    queries,compiles,runs = [],[],[]
+    for capture in records:
+        argv = capture['record'].get('argv')
+        if type(argv) is not list or not argv or any(type(a) is not str or not a for a in argv):
+            setup('vo_relevance malformed argv')
+            return findings
+        tool = Path(argv[0]).name
+        if tool=='ocamlfind' and argv[1:3]==['query','rocq-runtime.checklib']:
+            queries.append(capture)
+        elif tool=='ocamlfind' and len(argv)>1 and argv[1]=='ocamlopt':
+            compiles.append(capture)
+        elif Path(argv[0]).name=='vo_relevance':
+            runs.append(capture)
+    if len(queries)!=1 or len(compiles)!=1 or len(runs)!=1:
+        setup('vo_relevance requires one query, one compile and one run capture')
+        return findings
+    query,compile,run = queries[0],compiles[0],runs[0]
+    for name,capture in (('query',query),('compile',compile)):
+        code = capture['record'].get('exit')
+        if type(code) is not int or code!=0:
+            setup('vo_relevance '+name+' setup failure exit '+str(code))
+    if setup_errors:
+        return findings
+    compiled_argv = compile['record']['argv']
+    if '-o' not in compiled_argv or compiled_argv.index('-o')+1>=len(compiled_argv):
+        setup('vo_relevance compile missing -o output')
+        return findings
+    executable = compiled_argv[compiled_argv.index('-o')+1]
+    try:
+        compiled_reader = _native_output_bytes(compile,Path(executable).name,'vo_relevance compile')
+        sources = [path for path in compile.get('inputs',{}) if Path(path).name=='vo_relevance.ml']
+        if not sources:
+            raise RecordError('vo_relevance compile missing source input')
+        for path in sources:
+            _,digest = _native_input_bytes(compile,path,'vo_relevance compile')
+            if digest!=VO_RELEVANCE_SOURCE_SHA256:
+                findings.append('vo_relevance source sha256 mismatch '+path)
+        run_sources = [path for path in run.get('inputs',{}) if Path(path).name=='vo_relevance.ml']
+        if not run_sources:
+            findings.append('vo_relevance run missing source input')
+        for path in run_sources:
+            _,digest = _native_input_bytes(run,path,'vo_relevance run')
+            if digest!=VO_RELEVANCE_SOURCE_SHA256:
+                findings.append('vo_relevance run source sha256 mismatch '+path)
+        run_argv = run['record']['argv']
+        if run_argv[0]!=executable or len(run_argv)!=1+len(VO_FILES):
+            findings.append('vo_relevance run argv/file count mismatch')
+        else:
+            reader_bytes,_ = _native_input_bytes(run,executable,'vo_relevance run')
+            if reader_bytes!=compiled_reader:
+                findings.append('vo_relevance generated reader hash mismatch')
+            for argument,suffix in zip(run_argv[1:],VO_FILES):
+                if not argument.endswith('/'+suffix):
+                    findings.append('vo_relevance input order/suffix mismatch '+suffix)
+                _native_input_bytes(run,argument,'vo_relevance run')
+    except RecordError as exc:
+        findings.append(exc.reason)
+    code = run['record'].get('exit')
+    if type(code) is not int or code in (126,127) or code<0:
+        setup('vo_relevance run setup exit '+str(code))
+    elif code!=0:
+        findings.append('vo_relevance run exit '+str(code))
+    stdout = _text(run['stdout'],'vo_relevance stdout')
+    stderr = _text(run['stderr'],'vo_relevance stderr')
+    if stderr or any(line.startswith('ERROR') for line in stderr.splitlines()):
+        findings.append('vo_relevance stderr/ERROR present')
+    seen = []
+    for line in stdout.splitlines():
+        cols = line.split('\t')
+        if cols[0]=='FILE':
+            if len(cols)!=5 or cols[-2:]!=['0','ok']:
+                findings.append('support-ext-refuse '+line)
+            seen.append(cols[1] if len(cols)>=2 else '')
+        elif cols[0]=='PACKET':
+            if len(cols)!=14 or cols[-1]!='ok':
+                findings.append('support-ext-error '+line)
+        else:
+            findings.append('support-ext-error '+line)
+    expected_paths = run['record']['argv'][1:]
+    if len(seen)!=len(VO_FILES) or any(not path.endswith('/'+suffix) for path,suffix in zip(seen,VO_FILES)):
+        findings.append('vo_relevance FILE row population/order mismatch')
+    elif len(expected_paths)==len(VO_FILES) and seen!=expected_paths:
+        findings.append('vo_relevance FILE row path mismatch')
+    return findings
+
+
+def _install_manifest_check(capture, path, expected_sha256, binaries, label):
+    raw,digest = _native_input_bytes(capture,path,label)
+    if digest!=expected_sha256:
+        raise RecordError(label+' install manifest sha256 mismatch')
+    doc = _json(raw,label)
+    if (type(doc) is not dict or set(doc)!={'schema_version','root','files'} or
+            type(doc['schema_version']) is not int or doc['schema_version']!=1 or
+            type(doc['root']) is not str or not doc['root'].startswith('/') or '\0' in doc['root'] or
+            type(doc['files']) is not dict or not doc['files']):
+        raise RecordError(label+' malformed install manifest')
+    for rel,entry in doc['files'].items():
+        _full_suite_path(rel)
+        if type(entry) is not dict or entry.get('kind') not in ('file','symlink'):
+            raise RecordError(label+' malformed install entry '+rel)
+        if entry['kind']=='file':
+            if (set(entry)!={'kind','bytes','sha256'} or type(entry['bytes']) is not int or entry['bytes']<0 or
+                    not _identity_type_ok('source_sha256',entry['sha256'])):
+                raise RecordError(label+' malformed install file '+rel)
+        elif set(entry)!={'kind','target'} or type(entry['target']) is not str or not entry['target']:
+            raise RecordError(label+' malformed install symlink '+rel)
+    for name,want in binaries.items():
+        entry = doc['files'].get('bin/'+name)
+        if type(entry) is not dict or entry.get('kind')!='file' or entry.get('sha256')!=want:
+            raise RecordError(label+' install binary mismatch '+name)
+    return doc
+
+
+def grade_composition_findings(row, capture, role=None, setup_errors=None):
+    """Authenticate that GRADE/ROW's REVERTED tree is TESTED plus the committed row unfix.patch."""
+    findings = []
+    setup_errors = [] if setup_errors is None else setup_errors
+    def setup(reason):
+        findings.append(reason)
+        setup_errors.append(reason)
+    if row not in manifest('forge'):
+        setup('grade composition unknown row '+str(row))
+        return findings
+    if type(capture) is not dict or type(capture.get('record')) is not dict or type(capture.get('inputs')) is not dict:
+        setup('grade composition malformed capture '+row)
+        return findings
+    try:
+        matches = [path for path in capture['inputs'] if Path(path).name=='grade-composition.json']
+        if len(matches)!=1:
+            raise RecordError('grade composition missing/duplicate provenance '+row)
+        doc = _json(_native_input_bytes(capture,matches[0],'grade composition')[0],'grade-composition.json')
+        if type(doc) is not dict or set(doc)!=GRADE_COMPOSITION_FIELDS:
+            raise RecordError('grade composition malformed fields '+row)
+        if type(doc['schema_version']) is not int or doc['schema_version']!=1:
+            raise RecordError('grade composition schema_version '+row)
+        if doc['row']!=row:
+            raise RecordError('grade composition row mismatch '+row)
+        for field in ('patch_sha256','tested_install_sha256','reverted_install_sha256'):
+            if not _identity_type_ok('source_sha256',doc[field]):
+                raise RecordError('grade composition '+field+' '+row)
+        for field in ('patch_input','source_manifest_input','tested_build_identity_record',
+                      'reverted_build_identity_record','tested_install_manifest','reverted_install_manifest',
+                      'patch_apply_capture','reverted_build_capture'):
+            if type(doc[field]) is not str or not doc[field].startswith('/') or '\0' in doc[field]:
+                raise RecordError('grade composition '+field+' '+row)
+        patch_bytes,patch_digest = _native_input_bytes(capture,doc['patch_input'],'grade patch')
+        if patch_digest!=doc['patch_sha256'] or not patch_bytes:
+            raise RecordError('grade composition patch_sha256 mismatch '+row)
+        source_doc = _json(_native_input_bytes(capture,doc['source_manifest_input'],'grade source manifest')[0],
+                           'grade source manifest')
+        _full_suite_manifest(source_doc,'source')
+        normal = capture.get('bindings',{})
+        phase = role if role in ('baseline','candidate') else ('candidate' if 'C' in normal else 'baseline')
+        tested_raw,tested_digest = _native_input_bytes(capture,doc['tested_build_identity_record'],'grade tested identity')
+        tested = _json(tested_raw,'tested build identity')
+        if type(tested) is not dict or not _same(tested,normal):
+            raise RecordError('grade composition tested identity mismatch '+row)
+        if identity_findings(phase,tested,normal):
+            raise RecordError('grade composition invalid tested identity '+row)
+        commit = normal['B' if phase=='baseline' else 'C']
+        tree = normal['B_tree' if phase=='baseline' else 'C_tree']
+        if (source_doc['commit']!=commit or source_doc['tree']!=tree or
+                source_doc['archive']['sha256']!=normal['source_sha256']):
+            raise RecordError('grade composition source manifest identity mismatch '+row)
+        patch_rel = 'dev/ci/forge/'+row+'/unfix.patch'
+        patch_entry = source_doc['files'].get(patch_rel)
+        if type(patch_entry) is not dict or patch_entry.get('sha256')!=doc['patch_sha256']:
+            raise RecordError('grade composition patch not committed at tested source '+row)
+        reverted_raw,_ = _native_input_bytes(capture,doc['reverted_build_identity_record'],'grade reverted identity')
+        reverted = _json(reverted_raw,'reverted build identity')
+        if (type(reverted) is not dict or set(reverted)!=set(normal)|GRADE_REVERTED_EXTRA or
+                reverted['patch_sha256']!=doc['patch_sha256'] or
+                reverted['tested_build_identity_sha256']!=tested_digest or
+                reverted['install_tree_sha256']!=doc['reverted_install_sha256'] or
+                type(reverted['job_uid']) is not str or not reverted['job_uid']):
+            raise RecordError('grade composition reverted identity binding '+row)
+        reverted_core = {k:v for k,v in reverted.items() if k not in GRADE_REVERTED_EXTRA}
+        expected_reverted = dict(normal,binary_sha256=reverted.get('binary_sha256'))
+        if identity_findings(phase,reverted_core,expected_reverted):
+            raise RecordError('grade composition reverted base identity mismatch '+row)
+        if _same(reverted['binary_sha256'],normal['binary_sha256']) or doc['reverted_install_sha256']==doc['tested_install_sha256']:
+            raise RecordError('grade composition reverted equals tested '+row)
+        tested_tree = _install_manifest_check(capture,doc['tested_install_manifest'],doc['tested_install_sha256'],
+                                              normal['binary_sha256'],'grade tested')
+        reverted_tree = _install_manifest_check(capture,doc['reverted_install_manifest'],doc['reverted_install_sha256'],
+                                                reverted['binary_sha256'],'grade reverted')
+        if tested_tree['root']==reverted_tree['root']:
+            raise RecordError('grade composition identical install roots '+row)
+        argv = capture['record'].get('argv',[])
+        if (len(argv)!=5 or Path(argv[0]).name!='bash' or argv[1]!='dev/ci/forge-check.sh' or
+                argv[2]!='dev/ci/forge/'+row or argv[3]!=reverted_tree['root'] or argv[4]!=tested_tree['root']):
+            raise RecordError('grade composition outer forge-check argv mismatch '+row)
+        for stage_field in ('patch_apply_capture','reverted_build_capture'):
+            stage = _native_input_record(capture,doc[stage_field],'grade '+stage_field)
+            if stage['exit']!=0:
+                setup('grade composition '+stage_field+' setup exit '+str(stage['exit'])+' '+row)
+            if doc['patch_sha256'] not in stage['inputs'].values() and stage_field=='patch_apply_capture':
+                raise RecordError('grade composition apply capture unbound patch '+row)
+        stdout = _text(capture['stdout'],'grade stdout')
+        if 'the reverted coqc did not compile' in stdout or 'cannot copy Control.v and Forge.v' in stdout:
+            setup('grade composition reverted compile setup failure '+row)
+    except RecordError as exc:
+        findings.append(exc.reason)
+    return findings
+
+
+def _support_summary_section(text, title):
+    lines,collecting,found = [],False,False
+    header = '* '+title
+    for line in text.splitlines():
+        if line.startswith(header):
+            collecting,found = True,True
+            lines.append(line)
+        elif collecting and line.startswith('* '):
+            break
+        elif collecting:
+            lines.append(line)
+    return found,lines
+
+
+def native_support_projection(records, role='candidate', scripts=None):
+    """Project native support Make/report/log/invocation transports into validate_support_runs facts."""
+    if role not in ('baseline','candidate') or type(records) is not list or not records:
+        raise RecordError('support native malformed records')
+    selected = tuple(manifest('support-scripts')) if scripts is None else tuple(scripts)
+    if not selected or any(script not in manifest('support-scripts') for script in selected):
+        raise RecordError('support native unknown script selection')
+    roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
+    by_script = {script:[row for row in roster if row['script']==script] for script in selected}
+    makes,reports,logs,declared = [],[],{},{}
+    for capture in records:
+        if type(capture) is not dict or type(capture.get('record')) is not dict:
+            raise RecordError('support native malformed capture')
+        record = capture['record']
+        code = record.get('exit')
+        if type(code) is not int or code<0 or code in (124,126,127):
+            raise RecordError('support native setup tool/signal exit '+str(code))
+        if record.get('inputs')!=record.get('inputs_after'):
+            raise RecordError('support native changed pre/post inputs')
+        for path in record.get('inputs',{}):
+            _native_input_bytes(capture,path,'support native')
+        argv = record.get('argv',[])
+        if type(argv) is not list or not argv or any(type(a) is not str or not a for a in argv):
+            raise RecordError('support native malformed argv')
+        tool = Path(argv[0]).name
+        if tool in ('make','gmake') and 'report' in argv[1:]:
+            reports.append(capture)
+        elif tool in ('make','gmake') and any(a.startswith('misc/rocqchk_') and a.endswith('.log') for a in argv[1:]):
+            makes.append(capture)
+        elif tool=='cat' and len(argv)==2 and Path(argv[1]).name.endswith('.log'):
+            name = Path(argv[1]).name.removesuffix('.log')
+            if name in logs:
+                raise RecordError('support native duplicate log capture '+name)
+            logs[name] = capture
+        else:
+            case_inputs = [p for p in capture.get('inputs',{}) if Path(p).name=='support-case.json']
+            if len(case_inputs)!=1:
+                raise RecordError('support native missing/duplicate support-case.json')
+            raw_in,digest = _native_input_bytes(capture,case_inputs[0],'support case')
+            raw_out = _native_output_bytes(capture,'support-case.json','support case')
+            if raw_in!=raw_out or sha256(raw_out)!=digest:
+                raise RecordError('support native unbound support-case.json')
+            decl = _json(raw_in,'support-case.json')
+            if (type(decl) is not dict or set(decl)!={'key','phase'} or
+                    type(decl['key']) is not str or decl['phase'] not in ('compiler','checker')):
+                raise RecordError('support native malformed declaration')
+            if _producer(argv)!=decl['phase']:
+                raise RecordError('support native phase/argv mismatch '+decl['key'])
+            pair = (decl['key'],decl['phase'])
+            if pair in declared:
+                raise RecordError('support native duplicate invocation '+decl['key']+'/'+decl['phase'])
+            declared[pair] = capture
+    if len(makes)!=1 or len(reports)!=1:
+        raise RecordError('support native requires one make and one report capture')
+    make,report = makes[0],reports[0]
+    revision = make.get('bindings',{}).get('B' if role=='baseline' else 'C')
+    script_rows,assertions,twins,used_pairs = [],[],[],set()
+    for script in selected:
+        if script not in logs:
+            raise RecordError('support native missing log capture '+script)
+        log_capture = logs[script]
+        log_raw = _native_output_bytes(log_capture,'stdout.txt','support log '+script)
+        make_log = _native_output_bytes(make,script+'.log','support make log '+script)
+        if log_raw!=make_log:
+            raise RecordError('support native log mismatch '+script)
+        log_text = _text(log_raw,script+'.log')
+        if '==========> TESTING misc/'+script+'.sh <==========' not in log_text:
+            raise RecordError('support native wrong script log '+script)
+        script_rows.append(dict(id=script,log_state='present' if log_raw else 'empty',
+                                success=not support_script_findings(script,log_text)))
+        root = 'retention/'+script+'/'
+        tsv_lines = _text(_native_output_bytes(make,root+'records.tsv','support retention '+script),'records.tsv').splitlines()
+        if not tsv_lines or tuple(tsv_lines[0].split('\t'))!=SUPPORT_TSV_HEADER:
+            raise RecordError('support native malformed records.tsv header '+script)
+        summary_lines = _text(_native_output_bytes(make,root+'summary.txt','support retention '+script),'summary.txt').splitlines()
+        summary = {}
+        for line in summary_lines:
+            parts = line.split('\t')
+            if len(parts)!=2 or parts[0] in summary:
+                raise RecordError('support native malformed summary.txt '+script)
+            summary[parts[0]] = parts[1]
+        if tuple(summary)!=SUPPORT_SUMMARY_KEYS or summary['script']!=script:
+            raise RecordError('support native summary.txt fields '+script)
+        _native_output_bytes(make,root+'fixtures.sha256','support retention '+script)
+        tsv_rows,counts = {},collections.Counter()
+        for index,line in enumerate(tsv_lines[1:],1):
+            cols = line.split('\t')
+            if len(cols)!=len(SUPPORT_TSV_HEADER):
+                raise RecordError('support native malformed records.tsv row '+script)
+            ordinal,row_script,case_id,kind,exit_str,log_rel,argv_rel,verdict_rel = cols
+            if ordinal!=str(index) or row_script!=script or not re.fullmatch(r'-?[0-9]+',exit_str):
+                raise RecordError('support native invalid records.tsv column '+script)
+            if kind not in SUPPORT_SUMMARY_KEYS[2:-1]:
+                raise RecordError('support native unknown kind '+kind)
+            rc = int(exit_str)
+            if rc<0 or rc in (124,126,127):
+                raise RecordError('support native setup exit in records.tsv '+script+'/'+case_id)
+            counts[kind] += 1
+            rec_prefix = root+'records/'+ordinal+'/'
+            state = _text(_native_output_bytes(make,rec_prefix+'log-state.txt','support retention'),'log-state.txt').strip()
+            if state not in ('present','absent') or (state=='present')==(log_rel=='-'):
+                raise RecordError('support native contradictory log-state '+script+'/'+case_id)
+            raw_case = _native_output_bytes(make,root+log_rel,'support raw log') if state=='present' else b''
+            if _text(_native_output_bytes(make,rec_prefix+'exit.txt','support exit'),'exit.txt').strip()!=exit_str:
+                raise RecordError('support native contradictory exit.txt '+script+'/'+case_id)
+            _native_output_bytes(make,rec_prefix+'cwd.txt','support cwd')
+            if argv_rel!='-':
+                _native_output_bytes(make,root+argv_rel,'support argv.nul')
+            if kind=='honest-twin':
+                twins.append(dict(id=case_id,status='ok' if rc==0 else 'fail',checker_runs=0))
+                continue
+            if case_id in tsv_rows:
+                raise RecordError('support native duplicate records.tsv case '+script+'/'+case_id)
+            tsv_rows[case_id] = dict(kind=kind,exit=rc,raw=raw_case,argv_rel=argv_rel,log_state=state)
+        if summary['total']!=str(sum(counts.values())) or any(summary[k]!=str(counts[k]) for k in SUPPORT_SUMMARY_KEYS[2:-1]):
+            raise RecordError('support native summary.txt count mismatch '+script)
+        want_ids = [row['id'] for row in by_script[script]]
+        if set(tsv_rows)!=set(want_ids):
+            raise RecordError('support native records.tsv population mismatch '+script)
+        for row in by_script[script]:
+            case_id,expected,kind = row['id'],row['expected'],row['kind']
+            entry = tsv_rows[case_id]
+            if entry['kind']!=kind:
+                raise RecordError('support native kind mismatch '+script+'/'+case_id)
+            key = 'SUPPORT/'+script+'/'+case_id
+            fixed = kind=='fixed-log policy assertion'
+            honest = script=='rocqchk_private_include' and case_id.startswith('honest/')
+            need = () if fixed else (('compiler','checker') if honest else ('checker',))
+            case_records = []
+            for phase in need:
+                pair = (key,phase)
+                if pair not in declared:
+                    raise RecordError('support native missing invocation '+key+'/'+phase)
+                used_pairs.add(pair)
+                case_records.append(declared[pair])
+            if fixed and entry['argv_rel']!='-':
+                raise RecordError('support native fixed-log carries argv '+key)
+            if not fixed:
+                checker = declared[(key,'checker')]
+                if checker['record']['exit']!=entry['exit']:
+                    raise RecordError('support native exit mismatch '+key)
+            raw_text = _text(entry['raw'],key)
+            observed,ok = None,False
+            if script=='rocqchk_name_parts':
+                case_re = re.compile(r'^CASE '+re.escape(case_id)+r' observed=(\S+) exit=(-?\d+) verdict=(present|absent) .*\n  row=(\S+) blocks=\d+$',re.M)
+                cases = case_re.findall(log_text)
+                results = re.findall(r'^RESULT '+re.escape(case_id)+r' (ok|MISMATCH:.*)$',log_text,re.M)
+                if len(cases)==1 and len(results)==1:
+                    reading,case_rc,_,rule = cases[0]
+                    result_val = 'ok' if results[0]=='ok' else results[0]
+                    observed = dict(reading=reading,rule=rule,result=result_val,occurrences=1)
+                    ok = int(case_rc)==entry['exit'] and result_val=='ok' and _same(observed,expected)
+            elif honest:
+                findings = honest_include_findings(key,case_id.removeprefix('honest/'),case_records,log_text,expected)
+                observed = dict(exit=entry['exit'],fixture_compiles=declared[(key,'compiler')]['record']['exit']==0,occurrences=1)
+                ok = not findings and _same(observed,expected)
+            elif script=='rocqchk_private_include':
+                target = case_id.removeprefix('target/')
+                matches = re.findall(r'^case '+re.escape(target)+r': (accepted|refused: .*)$',log_text,re.M)
+                outcome = 'accept' if entry['exit']==0 else 'refuse'
+                pattern = expected.get('diagnostic_regex')
+                matched = pattern is None or (re.search(pattern,raw_text) is not None and
+                                              len(matches)==1 and re.search(pattern,matches[0]) is not None)
+                observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=len(matches))
+                ok = len(matches)==1 and matched and _same(observed,expected)
+            elif script=='rocqchk_alias_label':
+                outcome = 'accept' if entry['exit']==0 else 'refuse'
+                pattern = expected.get('diagnostic_regex')
+                matched = pattern is None or re.search(pattern,raw_text) is not None
+                observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=1)
+                ok = matched and _same(observed,expected)
+            elif script=='rocqchk_name_library':
+                findings = name_library_probe_findings(key,case_id,[log_capture]+case_records,log_text,expected)
+                observed = dict(result='PASS-REFUSED' if not findings else 'FAIL',
+                                exit='nonzero' if entry['exit']!=0 else 'zero',
+                                forged_raw_ib_line=any('raw line yes' in f for f in findings),
+                                message=expected['message'] if not findings else '',occurrences=1)
+                ok = not findings and _same(observed,expected)
+            elif script=='rocqchk_admitted_summary':
+                found_unsafe,unsafe_lines = _support_summary_section(raw_text,'Constants/Inductives relying on unsafe (co)fixpoints')
+                found_admit,admit_lines = _support_summary_section(raw_text,'Libraries admitted without checking')
+                found_idx,idx_lines = _support_summary_section(raw_text,'Inductives relying on indices not mattering')
+                actual = {}
+                if 'unsafe_fixpoints' in expected['assertions']:
+                    if any('unsafe (co)fixpoints: <none>' in line for line in unsafe_lines):
+                        actual['unsafe_fixpoints'] = '<none>'
+                    else:
+                        actual['unsafe_fixpoints'] = [line[4:] for line in unsafe_lines if line.startswith('    ')]
+                if 'admitted_libraries' in expected['assertions']:
+                    actual['admitted_libraries'] = [line[4:] for line in admit_lines if line.startswith('    ')]
+                if 'admitted_libraries_section' in expected['assertions']:
+                    actual['admitted_libraries_section'] = found_admit
+                if 'indices_not_mattering' in expected['assertions']:
+                    actual['indices_not_mattering'] = [line[4:] for line in idx_lines if line.startswith('    ')]
+                observed = dict(exit=entry['exit'],assertions=actual,occurrences=1)
+                ok = entry['exit']==expected['exit'] and _same(observed,expected)
+            assertions.append(dict(script=script,id=case_id,kind=kind,status='ok' if ok else 'fail',
+                                   checker_runs=0 if fixed else 1,observed=observed))
+    extra = {pair for pair in declared if pair[0].split('/')[1] in selected and not pair[0].split('/',2)[2].startswith('TWIN')} - used_pairs
+    if extra:
+        raise RecordError('support native extra invocation '+repr(sorted(extra)[0]))
+    return dict(revision=revision,make_exit=make['record']['exit'],report_exit=report['record']['exit'],
+                scripts=script_rows,assertions=assertions,cached_twins=twins)
+
+
 
 
 def support_script_findings(script, text):
@@ -6260,7 +6785,9 @@ def bundle_identities(header):
     if scope not in populations:
         raise RecordError('unknown collection scope '+str(scope))
     identities = header.get('identities')
-    if not isinstance(identities,dict) or set(identities)!=populations[scope]:
+    reference_only = candidate_reference_layout(header)
+    population = populations[scope] | ({'baseline'} if reference_only else set())
+    if not isinstance(identities,dict) or set(identities)!=population:
         raise RecordError('contradictory phase identity population for '+scope)
     for role in ('baseline','candidate'):
         if role not in identities:
@@ -6278,10 +6805,11 @@ def bundle_identities(header):
             raise RecordError('no reviewed inventory for ocaml '+identities[role]['ocaml'])
         if identities[role]['image']!=PRIMARY_IMAGE:
             raise RecordError('binding '+role+' image')
-    if scope=='pair':
+    if scope=='pair' or reference_only:
         for field in COMMON_RUN_FIELDS:
             if identities['baseline'][field]!=identities['candidate'][field]:
                 raise RecordError('binding common '+field)
+    if scope=='pair':
         mutants = identities['mutants']
         if not isinstance(mutants,dict):
             raise RecordError('missing mutant identities')
@@ -6403,7 +6931,8 @@ def capture_purposes(header, bindings=None):
         for phase,used in used_profiles.items():
             if used!=set(identities[phase]['build_profiles']):
                 raise RecordError('build profile population '+phase)
-    if set(header.get('executions',{}))!=set(roles):
+    execution_roles = set(roles) | ({'baseline'} if candidate_reference_layout(header) else set())
+    if set(header.get('executions',{}))!=execution_roles:
         raise RecordError('contradictory execution role population')
     if header['scope']=='pair':
         runs = header.get('mutant_runs',{})
@@ -6575,6 +7104,7 @@ def load_bundle(path, check_name):
             _profile_inputs(captures[name],purpose,independent)
     if header.get('collection_contract')==COLLECTION_CONTRACT:
         _authenticate_build_profiles(header,captures)
+        authenticate_candidate_references(header,captures)
     else:
         for role in ('baseline','candidate'):
             if role in identities:
@@ -7531,6 +8061,14 @@ def collect_bundle(header, captures, blobs):
             if set(node)!={'capture','parser','pointer'} or node['capture'] not in captures:
                 raise RecordError('malformed capture reference '+repr(node))
             used.add(node['capture'])
+            if node['parser']=='support-native':
+                role = 'baseline' if captures[node['capture']].get('purpose')=='baseline' else 'candidate'
+                ids = header.get('support_captures',{}).get(role,[])
+                if not ids or node['capture'] not in ids:
+                    raise RecordError('support-native capture missing from support_captures '+node['capture'])
+                used.update(ids)
+                projected = native_support_projection([captures[i] for i in ids],role)
+                return copy.deepcopy(_pointer(projected,node['pointer']))
             return copy.deepcopy(_pointer(_capture_value(captures[node['capture']],node['parser']),node['pointer']))
         if set(node)=={'concat'}:
             parts = [resolve(part) for part in node['concat']]
@@ -8222,6 +8760,87 @@ def crafted_reference_keys():
                 if row['issue']=='BET-2483' and row['source_predicate'].get('symbol')=='judge_h2')
     return keys
 
+def candidate_reference_layout(header):
+    """The bounded candidate-only exception. Pair's full-role grammar is unchanged."""
+    if header.get('scope')!='candidate':
+        return False
+    identities = header.get('identities',{})
+    executions = header.get('executions',{})
+    has_baseline = type(identities) is dict and 'baseline' in identities
+    if not has_baseline and not (type(executions) is dict and 'baseline' in executions):
+        return False
+    def require(ok, reason):
+        if not ok:
+            raise RecordError('candidate B reference '+reason)
+    require(header.get('collection_contract')==COLLECTION_CONTRACT,'requires v2 collection')
+    require(type(identities) is dict and set(identities)=={'candidate','baseline'},'identity population')
+    baseline = identities['baseline']
+    require(type(baseline) is dict and set(baseline)==set(CAPTURE_FIELDS['baseline'])|{'build_profiles'},
+            'independent baseline identity fields')
+    errors = identity_findings('baseline',{k:v for k,v in baseline.items() if k!='build_profiles'},baseline)
+    require(not errors,'malformed baseline identity '+('; '.join(errors)))
+    require(baseline.get('B')==B and baseline.get('B_tree')==BT,'baseline source identity')
+    profiles = baseline['build_profiles']
+    require(type(profiles) is dict and set(profiles)=={'focused-developer'},'baseline build profile population')
+    entry = profiles['focused-developer']
+    require(type(entry) is dict and entry.get('build_identity_record')=='baseline-build','baseline build selector')
+    require(entry.get('binary_sha256')==baseline['binary_sha256'],'baseline binary identity')
+    require('mutant_runs' not in header,'mutant fields forbidden')
+    require(type(header.get('stages')) is dict and set(header['stages'])=={'candidate'},
+            'full baseline profile/stages forbidden')
+    require(type(header.get('support_captures',{})) is dict and
+            set(header.get('support_captures',{}))<={'candidate'},'baseline support profile forbidden')
+    require(type(executions) is dict and set(executions)=={'candidate','baseline'},'execution role population')
+    references,heads = executions['baseline'],executions['candidate']
+    keys = crafted_reference_keys()
+    require(type(references) is dict and set(references)==keys,'baseline execution key population')
+    require(type(heads) is dict,'candidate execution map')
+    ids = set()
+    for key in sorted(keys):
+        ref,head = references[key],heads.get(key)
+        require(type(ref) is list and len(ref)==1 and type(ref[0]) is str and bool(ref[0]),
+                'missing/duplicate baseline execution '+key)
+        require(type(head) is list and len(head)==2 and type(head[0]) is str and bool(head[0]) and
+                head[0]!=ref[0] and head[1]==ref[0],'ordered native/reference execution '+key)
+        require(ref[0] not in ids and ref[0]!='baseline-build','duplicate baseline capture '+key)
+        ids.add(ref[0])
+    for key,selected in heads.items():
+        if key not in keys and type(selected) is list:
+            require(not ids.intersection(selected),'reference on another key '+key)
+    for identifier in sorted(ids|{'baseline-build'}):
+        descriptor = header.get('records',{}).get(identifier)
+        paths = header.get('input_paths',{}).get(identifier)
+        require(type(descriptor) is dict and type(paths) is dict and bool(paths),'missing import '+identifier)
+        binding = descriptor.get('bindings')
+        require(binding in header.get('files',{}) and binding in paths.values(),'missing imported identity '+identifier)
+    return True
+
+
+def authenticate_candidate_references(header, captures):
+    """All seven imported B inputs must be the exact authenticated post-build bytes."""
+    if not candidate_reference_layout(header):
+        return
+    references = {ids[0] for ids in header['executions']['baseline'].values()}
+    unexpected = {identifier for identifier,capture in captures.items()
+                  if capture.get('purpose','').startswith('baseline')} - references - {'baseline-build'}
+    if unexpected:
+        raise RecordError('candidate B reference extra baseline capture '+sorted(unexpected)[0])
+    build = captures.get('baseline-build',{})
+    measured = build.get('outputs',{}).get('build-identity.json')
+    if type(measured) is not bytes:
+        raise RecordError('candidate B reference missing imported post-build identity')
+    for identifier in sorted(references):
+        capture = captures.get(identifier,{})
+        paths = [path for path in capture.get('inputs',{}) if Path(path).name=='build-identity.json']
+        if len(paths)!=1:
+            raise RecordError('candidate B reference missing/duplicate build identity '+identifier)
+        path = paths[0]
+        if (capture['inputs'][path]!=measured or
+                capture.get('record',{}).get('inputs',{}).get(path)!=sha256(measured) or
+                capture.get('record',{}).get('exit')!=0):
+            raise RecordError('candidate B reference different/changed/failed B build '+identifier)
+
+
 
 def crafted_reference_phase(header, bindings, key, identifier, role):
     """Reuse an existing B capture ID, never a relabelled candidate record or a second copy of its bytes."""
@@ -8233,7 +8852,8 @@ def crafted_reference_phase(header, bindings, key, identifier, role):
     baseline_shape = type(observed) is dict and observed.get('B')==B and 'C' not in observed and 'H' not in observed
     if identifier not in baseline_ids and not baseline_shape:
         return role
-    if (key not in crafted_reference_keys() or header.get('scope')!='pair' or
+    reference_scope = header.get('scope')=='pair' or candidate_reference_layout(header)
+    if (key not in crafted_reference_keys() or not reference_scope or
             'baseline' not in header.get('identities',{}) or identifier not in baseline.get(key,[])):
         raise RecordError('unapproved/missing matching B reference capture '+key+' '+identifier)
     expected = header['identities']['baseline']
@@ -9502,22 +10122,45 @@ def _raw_row(key, records, cache=None, role=None):
         held,accepted = cache[text]
         return held[case]==1 and accepted, 'compare held assertion '+case
     if suite=='GRADE':
+        if len(records)!=1:
+            raise RecordError('grade requires one outer forge-check capture '+case)
+        setup_errors = []
+        composition = grade_composition_findings(case,records[0],role,setup_errors=setup_errors)
+        if setup_errors:
+            cache[('row-setup',key)] = '; '.join(setup_errors)
+            return False,'; '.join(composition)
         parsed = parse_forge_rows(text)
-        return case in parsed and not forge_row_findings(case,parsed[case]), 'forge four assertions '+case
+        findings = composition + (['missing forge row '+case] if case not in parsed else forge_row_findings(case,parsed[case]))
+        return not findings, '; '.join(findings) if findings else 'forge four assertions '+case
     if suite=='PY':
         return parse_judges_methods(text).count(case)==1 and bool(re.search(r'^OK$',text,re.M)), 'Python method '+case
     if suite=='LAZY':
         matches = re.findall(r'^LAZY '+re.escape(case)+r' (ok|FAIL)(?:\s|$)',text,re.M)
         return matches==['ok'], 'lazy target row '+case
     if suite=='EXT':
+        if ('ext-run',tuple(id(r) for r in records)) not in cache:
+            setup_errors = []
+            cache[('ext-run',tuple(id(r) for r in records))] = (external_run_findings(records,setup_errors=setup_errors),setup_errors)
+        findings,setup_errors = cache[('ext-run',tuple(id(r) for r in records))]
+        if setup_errors:
+            cache[('row-setup',key)] = '; '.join(setup_errors)
         lines = [l.split('\t') for l in text.splitlines() if l.startswith('FILE\t')]
         found = [r for r in lines if len(r)==5 and r[1].endswith('/'+case)]
-        return len(found)==1 and found[0][-2:]==['0','ok'], 'vo_relevance FILE '+case
+        ok = not findings and len(found)==1 and found[0][-2:]==['0','ok']
+        return ok, ('; '.join(findings) if findings else 'vo_relevance FILE '+case)
     if suite=='VOTOUR':
         return ('Corrupted file' not in text and 'Fatal Error' not in text and
                 bool(re.search(r'object|block|field',text,re.I)) and all(r['record']['exit']==0 for r in records)), 'guided display'
     if suite=='SUPPORT':
         script,case_id = case.split('/',1)
+        if ('native-support',role) in cache:
+            projected = cache[('native-support',role)]
+            entry = next((r for r in projected['assertions'] if r['script']==script and r['id']==case_id),None)
+            return (entry is not None and entry['status']=='ok'), 'native support '+case
+        if any(Path(r['record']['argv'][0]).name in ('make','gmake') and 'retention/'+script+'/records.tsv' in r.get('outputs',{}) for r in records):
+            projected = native_support_projection(records,role,scripts=(script,))
+            entry = next((r for r in projected['assertions'] if r['script']==script and r['id']==case_id),None)
+            return (entry is not None and entry['status']=='ok'), 'native support '+case
         row = next(r for r in _source_json('audited-reaching-map/misc-support-roster.json')['rows']
                    if r['script']==script and r['id']==case_id)
         expected = row['expected']
@@ -9613,6 +10256,9 @@ def collect_execution_profile(header, captures, role):
             stages.append(dict(name='build '+name,status='ok' if build['record']['exit']==0 else 'setup',
                                reason=_text(build['stderr'],name).strip()))
     rows,behavior_captures,cache = [],set(),{}
+    support_ids = header.get('support_captures',{}).get(role,[])
+    if support_ids and any('retention/rocqchk_name_parts/records.tsv' in captures[i].get('outputs',{}) for i in support_ids if i in captures):
+        cache[('native-support',role)] = native_support_projection([required_capture(i) for i in support_ids],role)
     for row in required:
         ids = mapping[row['key']]
         records = [required_capture(identifier) for identifier in ids]
@@ -9632,7 +10278,7 @@ def collect_execution_profile(header, captures, role):
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
             passed,reason = _raw_row(row['key'],records,cache,role)
-            setup_error = cache.get(('measurement-setup',row['key']))
+            setup_error = cache.get(('measurement-setup',row['key'])) or cache.get(('row-setup',row['key']))
             if setup_error:
                 stages.append(dict(name='execution '+row['key'],status='setup',reason=setup_error))
         outputs = [dict(capture=identifier,output=captures[identifier]['output'],
@@ -10695,6 +11341,8 @@ def main(argv=None):
         expected = _bundle_expected(header)
         if header['scope'] not in (args.role,'pair'):
             raise RecordError('binding R1 role '+args.role)
+        if args.role=='candidate':
+            candidate_reference_layout(header)
         if args.head!=(B if args.role=='baseline' else header['identities']['candidate']['H']):
             raise RecordError('binding head')
         facts = collect_bundle(header,captures,blobs)
