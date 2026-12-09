@@ -538,8 +538,16 @@ let rec explain_exn = function
     NameRefusal.explain_bad_constant cst why
 
   | CheckWorkers.CheckError (job, e) ->
-    explain_exn e ++ fnl () ++
-    hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    (* A refusal's block holds the constant's name as the refusal holds a
+       piece of a file: through [CheckNames.text], and on one line, with no
+       break hint before it. *)
+    let doing = match job with
+      | CheckWorkers.Proof c when MarshalScan.is_load_refusal e ->
+        str ("while checking the opaque proof of " ^ CheckNames.text (Constant.to_string c) ^ ".")
+      | CheckWorkers.Proof _ | CheckWorkers.Table _ ->
+        hov 0 (str "while " ++ CheckWorkers.pr_doing job ++ str ".")
+    in
+    explain_exn e ++ fnl () ++ doing
 
   | CheckWorkers.WorkerFailed (pid, status, batch) ->
     let status = match status with

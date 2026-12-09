@@ -815,6 +815,21 @@ and on a validated library
 
    Fatal Error: User error: Corrupted file "<file>"
 
+``rocqchk`` also refuses a ``.vo`` file whose structure it cannot read: a
+table of segments without a ``summary``, ``library`` or ``opaques`` entry, a
+segment name whose declared length is negative or longer than the runtime's
+longest string, a negative segment position, a summary of the wrong shape, a
+value that fails validation, libraries whose dependencies form a cycle or name
+a dependency by the empty path, and an opaque proof whose index is outside its
+table or whose table no loaded library holds. It ends with exit code 1 and the
+error ``Corrupted file "<file>": library <library>, segment <segment>:
+<reason>. Try to rebuild it.``, at every ``-j``, also when the opaque proof is
+read by ``-statement-report``, ``-compare`` or ``-o``. Each text that it
+prints from a ``.vo`` file in such an error is escaped, and a text longer
+than 1024 bytes is cut to its first 1024, followed by ``[... <length>
+bytes]``. The OCaml version that the error for an incompatible ``.vo`` file
+prints is escaped the same way, and cut to its first 64 bytes.
+
 When ``-j`` checks opaque proofs in worker processes, ``rocqchk`` does not
 rebuild a library's opaque proofs when it reads the library: it scans them
 as above, builds nothing from them, and records the range of bytes it read
@@ -840,6 +855,18 @@ a scan admits a segment, ``opaques`` lines that say which process parsed,
 scanned or read each table of opaque proofs, and the lines
 ``challenge load begin`` and ``challenge load end`` around the reading of
 the challenge libraries of ``-compare``.
+
+The checker's library module ``Analyze``, which tools other than
+``rocqchk`` can use to read one marshalled value, reads it with the scan of
+a library that ``rocqchk`` validates. Its functor ``Analyze.Make``, and
+``Analyze.parse_channel`` on a channel that is not a regular file whose end
+it can measure and then put back (such as a pipe), first read the value's
+marshal frame, the header and the data bytes it declares, and refuse the
+frame when the value does not take exactly those bytes: a declared data
+length shorter or longer than the value. This changes what they accept:
+earlier versions ignored the declared data length there.
+``Analyze.parse_string``, ``Analyze.parse_channel`` on such a regular file,
+and ``rocqchk``'s reads of a library that it validates still ignore it.
 
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and

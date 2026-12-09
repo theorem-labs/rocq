@@ -245,7 +245,8 @@ type layer = {
 
 type state = {
   env : Environ.env;
-  access : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  access : Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm;
+  (* the body of an opaque constant, given the constant and its handle *)
   library : DirPath.t -> bool;
   (* whether a library is one the answer cannot write, by where its file came
      from: its sealed modules are never walked whole *)
@@ -964,6 +965,8 @@ let delta_targets st user canonical =
     | Some t, _ | None, Some t -> [t]
     | None, None -> []
 
+let reported_as_axiom e = CErrors.noncritical e && not (MarshalScan.is_load_refusal e)
+
 let constant_node st view kn =
   match lookup_constant st view kn with
   | None -> unresolved
@@ -985,9 +988,9 @@ let constant_node st view kn =
     let body, axiom = match cb.const_body with
       | Def c -> [declaration_view, c], false
       | OpaqueDef o ->
-        (match (test_unreadable_opaque kn; st.access o) with
+        (match (test_unreadable_opaque kn; st.access kn o) with
          | c, _ -> [declaration_view, c], false
-         | exception e when CErrors.noncritical e && not (MarshalScan.is_load_refusal e) ->
+         | exception e when reported_as_axiom e ->
            Feedback.msg_warning
              Pp.(str "Statement report: the opaque body of " ++ str (Constant.to_string kn)
                  ++ str " could not be read, so it is reported as an axiom: " ++ CErrors.print e);

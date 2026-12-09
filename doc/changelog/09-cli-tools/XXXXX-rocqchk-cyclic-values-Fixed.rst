@@ -41,6 +41,13 @@
   opaque proof ends the run with exit code 1, where such an error was a
   warning; a proof that the file does not store still gives a warning.
   ``-d checker-scan`` prints the loader's ``intern``, ``scan``,
-  ``opaques`` and ``challenge load`` lines
+  ``opaques`` and ``challenge load`` lines. The checker library's
+  ``Analyze.Make``, and ``Analyze.parse_channel`` on a channel that is not a
+  regular file whose end it can measure and then put back (such as a pipe),
+  now refuse a marshal frame whose declared data length is shorter or longer
+  than the value it holds, which they accepted before: a change of what they
+  accept. ``Analyze.parse_string``, ``Analyze.parse_channel`` on such a
+  regular file, and ``rocqchk``'s reads of a library that it validates still
+  ignore that length
   (`#XXXXX <https://github.com/rocq-prover/rocq/pull/XXXXX>`_,
   by Sami Jawhar).

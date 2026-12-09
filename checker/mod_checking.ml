@@ -138,8 +138,11 @@ let empty_state = {
   st_retro = (Mindmap_env.empty, Cmap_env.empty);
 }
 
-let indirect_accessor : (Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ref =
-  ref (fun _ -> assert false)
+(* The body of an opaque constant of a loaded library: [CheckLibrary] sets it.
+   It takes the constant whose body it reads, which a refusal of the body's
+   handle names. *)
+let indirect_accessor : (Constant.t -> Opaqueproof.opaque -> Opaqueproof.opaque_proofterm) ref =
+  ref (fun _ _ -> assert false)
 
 let set_indirect_accessor f = indirect_accessor := f
 
@@ -379,7 +382,7 @@ let check_constant_declaration env st kn cb =
      worker. *)
   let cook o =
     CheckWorkers.note_cook ();
-    let c, u = !indirect_accessor o in
+    let c, u = !indirect_accessor kn o in
     let env = match u, cb.const_universes with
       | Opaqueproof.PrivateMonomorphic (), Monomorphic -> env
       | Opaqueproof.PrivatePolymorphic local, Polymorphic _ ->
@@ -1026,7 +1029,7 @@ and collect_signature_opaques env opac sign mp res opacify = match sign with
         | OpaqueDef o ->
           (* A cook in this process, counted as [cook] counts its own. *)
           CheckWorkers.note_cook ();
-          register_opacified_constant env opac kn (fst (!indirect_accessor o))
+          register_opacified_constant env opac kn (fst (!indirect_accessor kn o))
         | Undef _ | Primitive _ | Symbol _ -> opac
       in
       Environ.add_constant kn cb env, opac

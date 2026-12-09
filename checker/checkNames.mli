@@ -34,9 +34,20 @@ val valid_mbid : MBId.t -> bool
 val valid_kername : KerName.t -> bool
 (** Every component of the name that [KerName.to_string] prints. *)
 
+val text_bound : int
+(** 1,024: the number of bytes of a text read from a [.vo] file that an error
+    message prints, past which it is cut (the bound for a name, a chain or a
+    piece of a reason). *)
+
 val quote : string -> string
 (** A refused name in an error message: between double quotes, with
-    [String.escaped]. *)
+    [String.escaped], and cut after [text_bound] bytes
+    ([System.bounded_quote]). *)
+
+val text : string -> string
+(** [System.bounded_text ~escape:true text_bound]: the form of a piece of a
+    [.vo] file in a loader refusal ([MarshalScan.Load_refused]), so that the
+    refusal holds only printable ASCII apart from the file's path. *)
 
 val quote_kn : KerName.t -> string
 (** A kernel name quoted, [KerName.to_string] through [quote]. *)

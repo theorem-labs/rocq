@@ -265,7 +265,7 @@ let parse_frame ctx read_byte i =
   let chunk_size = 65536 in
   let buf = ScanPool.take ScanPool.chunk_pool chunk_size in
   Bytes.blit header 0 buf 0 hlen;
-  let first_len = Int.min chunk_size len in
+  let first_len = min chunk_size len in
   read buf ~pos:hlen ~len:(first_len - hlen);
   let rec collect left chunks =
     if Int.equal left 0 then List.rev chunks
@@ -273,7 +273,7 @@ let parse_frame ctx read_byte i =
       (* Obtain a byte before allocating another chunk. A huge declaration
          with a short source allocates only for bytes actually reached. *)
       let first = Char.chr (read_byte i) in
-      let n = Int.min chunk_size left in
+      let n = min chunk_size left in
       let chunk = Bytes.create n in
       Bytes.set chunk 0 first;
       read chunk ~pos:1 ~len:(n - 1);

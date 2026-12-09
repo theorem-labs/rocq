@@ -125,6 +125,17 @@ val error_corrupted : string -> string -> 'a
 
 val check_caml_version : caml:string -> file:string -> unit
 
+(** [bounded_text ~escape n s] is [s] when it has at most [n] bytes, escaped
+    by [String.escaped] when [escape]. A longer [s] gives its first [n] bytes
+    escaped, then [" [... <length of s> bytes]"]. For text read from a file,
+    whose length and bytes nothing bounds. *)
+val bounded_text : escape:bool -> int -> string -> string
+
+(** [bounded_quote n s] is [s] escaped between double quotes when it has at
+    most [n] bytes. A longer [s] gives its first [n] bytes escaped between
+    double quotes, then [" [... <length of s> bytes]"]. *)
+val bounded_quote : int -> string -> string
+
 (** {6 Time stamps.} *)
 
 type time
