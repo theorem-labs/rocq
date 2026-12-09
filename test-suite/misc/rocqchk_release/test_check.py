@@ -246,6 +246,17 @@ The interface of check.py that these tests fix (one owner function per rule):
       word-size or tag-limit field, so a claim of one is an unexpected identity field.
       These identity checks do not measure native word size or tag limit; native profile enforcement is a
       separate required check.
+  Plan v40 native collection contracts:
+  k1/k2/k3 retain schema_version 1 and require collection_contract bet2522-release-v2, with closed
+      collection/phase/profile fields. Historical raw-record identity tests retain their original grammar.
+  identities.<phase>.build_profiles selects actual focused-developer, complete-suite-developer or
+      release-install builds. Entries contain exactly recipe_source, runtime_identity, build_identity_record
+      and nonempty binary_sha256. Common source/test/image/tree/parents come only from that phase.
+      Setup bindings contain no future binary map; the measured post-build record and native stages must agree.
+  full_suite_run, when present, is exactly {record,receipt,inventory}; each immutable descriptor is exactly
+      {ref,sha256}. Baseline-only collections claim none. Full-suite semantic validation is a separate owner.
+  v2 input_paths is {capture_id:{original_path:retained_path}}. Each capture owns an exact input index;
+      profile Jobs may use identical /w paths with different bytes. Flat v1 indexes cannot select v2 evidence.
 """
 import ast
 import collections
@@ -399,6 +410,10 @@ PARENT_LABELS = (
     "R5 negative control", "R7 row", "R7 new defects", "R11")
 V60_LABELS = PARENT_LABELS[:20] + ("R1 carried",)
 COMMON_FAILURE_ROWS = ("missing-file", "empty-output", "silent-zero", "skipped-one", "skipped-all", "short-count")
+PROFILE_FAILURE_ROWS = ("profile-missing", "profile-wrong-recipe", "profile-wrong-binary", "profile-label-spoofed",
+                        "profile-release-fallback", "profile-source-mismatch")
+COLLECTION_FAILURE_ROWS = ("collection-contract-missing", "collection-contract-wrong", "collection-contract-label-only")
+NATIVE_COLLECTION_FAILURE_ROWS = PROFILE_FAILURE_ROWS + COLLECTION_FAILURE_ROWS
 CONSUMER_BASE = "ed21d78baba285a7770229b1fab704dce92d250a"
 # Consumer-owned v1: BET-2533 comments 62829456-5b48-43b9-b781-863c280a370e (seven keys)
 # and 3d3dd642-875d-400c-8a94-18f81f0f9e4e (the exact Boolean-valued absence object).
@@ -1713,6 +1728,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                            "tests_generation", "image", "ocaml")}
         build = {k: identity[k] for k in ("B", "B_tree", "source_sha256", "tests_sha256", "tests_generation",
                                           "image", "ocaml")}
+        identity["build_profiles"] = {}  # Historical failed setup qualifies no measured profile.
         (root / "inputs").mkdir()
         data = (json.dumps(build, sort_keys=True) + "\n").encode()
         (root / "inputs" / "identity.json").write_bytes(data)
@@ -1720,11 +1736,12 @@ class ReleaseCheckTests(unittest.TestCase):
                        {"/original/identity.json": sha256(data)})
         names = ("stage/record.json", "stage/argv.json", "stage/stdout.txt", "stage/stderr.txt",
                  "stage/status.txt", "inputs/identity.json")
-        header = {"schema_version": 1, "check": "k1", "B": B, "B_tree": BT, "scope": "baseline",
+        header = {"schema_version": 1, "collection_contract": "bet2522-release-v2",
+                  "check": "k1", "B": B, "B_tree": BT, "scope": "baseline",
                   "identities": {"baseline": identity}, "expected": {}, "evidence": {},
                   "records": {"stage": {"path": "stage", "kind": "execution", "bindings": "inputs/identity.json",
                                         "output": "stdout.txt"}},
-                  "input_paths": {"/original/identity.json": "inputs/identity.json"},
+                  "input_paths": {"stage": {"/original/identity.json": "inputs/identity.json"}},
                   "files": {name: {"bytes": len((root / name).read_bytes()),
                                    "sha256": sha256((root / name).read_bytes())} for name in names},
                   "stages": {"baseline": {stage: "stage" for stage in
@@ -1826,6 +1843,429 @@ class ReleaseCheckTests(unittest.TestCase):
                     proc = self.run_production(check_py, *argv)
                     self.assertEqual((proc.returncode, proc.stdout), (2, "READ ERROR " + reason + "\n"), proc.stderr)
 
+    def build_profile_bundle(self, check_name="k1", role="candidate", profiles=None):
+        """INERT schema-1 transports for the profile boundary, never a complete release PASS.
+
+        The commands and attached runtime records have the kit v4 writer's shapes. Binary bytes, source
+        identities and receipts are explicitly inert; only load/authentication and intended refusals are tested.
+        """
+        profiles = (("focused-developer",) if role == "baseline" else
+                    ("focused-developer", "complete-suite-developer", "release-install")) if profiles is None else profiles
+        root = self.tmpdir()
+        phase = "release" if check_name in ("k2", "k3") else role
+        common = self.k1_bindings()
+        fields = ("B", "B_tree", "source_sha256", "tests_sha256", "tests_generation", "image", "ocaml")
+        if role != "baseline":
+            fields += ("H", "C", "C_tree", "C_parents")
+        identity = {field: copy.deepcopy(common[field]) for field in fields}
+        if check_name == "k3":
+            identity.update(M="3" * 40, A="4" * 40, tag="bet/inert-profile")
+        identity["binary_sha256"] = copy.deepcopy(common["binary_sha256"])
+        identity["build_profiles"] = {}
+        header = dict(schema_version=1, collection_contract="bet2522-release-v2", check=check_name,
+                      B=B, B_tree=BT, scope=phase, identities={phase: identity}, expected={}, evidence={},
+                      records={}, files={}, input_paths={}, executions={}, stages={})
+        recipes = {
+            "focused-developer": ("tb_recipe", "tb_ounit", "tb_build", "_build/install/default"),
+            "complete-suite-developer": ("tb_recipe_full", "tb_full_suite_deps", "tb_build_full", "_build/install/default"),
+            "release-install": ("tb_recipe_release", None, "tb_build_release", "release-prefix")}
+        runtime = dict(PRIMARY_RUNTIME)
+        source = dict(commit=common["B"] if role == "baseline" else common["C"],
+                      tree=common["B_tree"] if role == "baseline" else common["C_tree"],
+                      archive={"sha256": common["source_sha256"]})
+        if role != "baseline":
+            source["parents"] = common["C_parents"]
+        shared = {}
+        for name, document in (("source.json", source), ("tests.json", {"archive": {"sha256": common["tests_sha256"]}}),
+                               ("tests-pin.json", {"generation": common["tests_generation"]})):
+            target = root / "inputs" / name
+            target.parent.mkdir(exist_ok=True)
+            target.write_text(json.dumps(document))
+            shared["/w/input/" + name] = target
+
+        def attachment(directory, name, data):
+            path = directory / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            record_path = directory / "record.json"
+            record = json.loads(record_path.read_text())
+            record["files"][name] = dict(path=str(path), bytes=len(data), sha256=sha256(data))
+            record_path.write_text(json.dumps(record))
+
+        def capture(identifier, bindings, argv):
+            filename = "build-identity.json" if "binary_sha256" in bindings else "build-input.json"
+            binding = "inputs/" + identifier + "/" + filename
+            path = root / binding
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(bindings))
+            original = "/w/out/" + filename
+            inputs = {original: sha256(path.read_bytes())}
+            header["input_paths"][identifier] = {original: binding}
+            for source, target in shared.items():
+                inputs[source] = sha256(target.read_bytes())
+                header["input_paths"][identifier][source] = target.relative_to(root).as_posix()
+            if "build_profile" in bindings:
+                request_path = path.parent / "request.json"
+                request_path.write_text(json.dumps(dict(mode="baseline" if role == "baseline" else "candidate",
+                    commit=bindings["B"] if role == "baseline" else bindings["C"],
+                    build_profile=bindings["build_profile"], recipe_source=bindings["recipe_source"])))
+                request_original = "/w/input/request.json"
+                inputs[request_original] = sha256(request_path.read_bytes())
+                header["input_paths"][identifier][request_original] = request_path.relative_to(root).as_posix()
+            directory = self.transport(root / identifier, b"INERT native output\n", argv=argv, inputs=inputs)
+            header["records"][identifier] = dict(path=identifier, kind="execution", bindings=binding, output="stdout.txt")
+            return directory
+
+        for profile in profiles:
+            recipe, setup, build, prefix = recipes[profile]
+            source = dict(path="kit/treebuild.sh", sha256=sha256(b"INERT kit recipe source"),
+                          recipe=recipe, setup=setup, build=build, install_prefix=prefix)
+            binary = {name: sha256(("INERT " + profile + "/" + name).encode()) for name in ("rocq", "rocqchk")}
+            if profile == "complete-suite-developer":
+                binary["timelog2html"] = sha256(b"INERT complete-suite libexec")
+            entry = dict(recipe_source=source, runtime_identity=runtime, build_identity_record="build-" + profile,
+                         binary_sha256=binary)
+            identity["build_profiles"][profile] = entry
+            pre = {field: copy.deepcopy(identity[field]) for field in fields}
+            pre.update(build_profile=profile, recipe_source=source, runtime_identity=runtime, build_jobs=2)
+            directory = capture(entry["build_identity_record"], pre,
+                                ["bash", "-c", '. "$1/treebuild.sh"; ' + build + ' "$W/out/build.log"', "treebuild", "/kit"])
+            post = dict(pre, binary_sha256=binary)
+            attachment(directory, "build-identity.json", json.dumps(post).encode())
+            measured = {key: value for key, value in runtime.items() if key != "id"}
+            attachment(directory, "runtime.json", json.dumps(measured).encode())
+            probe = dict(schema_version=1, **{key: runtime[key] for key in
+                         ("ocaml", "word_size", "last_non_constant_constructor_tag")})
+            for name, stdout, argv in (
+                    ("runtime-command", b"version: 4.14.2\nword_size: 64\n", ["ocamlfind", "ocamlopt", "-config"]),
+                    ("runtime-compile", b"", ["ocamlfind", "ocamlopt", "-o", "/w/out/runtime-probe.exe",
+                                              "/w/out/runtime-probe.ml"]),
+                    ("runtime-run", json.dumps(probe).encode(), ["/w/out/runtime-probe.exe"])):
+                nested = self.transport(root / (profile + "-" + name), stdout, argv=argv,
+                                        inputs={source: sha256(target.read_bytes()) for source, target in shared.items()})
+                for path in nested.iterdir():
+                    attachment(directory, name + "/" + path.name, path.read_bytes())
+            if phase != "release":
+                run = "run-" + profile
+                capture(run, post, ["/w/" + prefix + "/bin/rocqchk", "-norec", "T.X"])
+                key = ("original2469/STD-rss-p-j1" if profile == "release-install" else
+                       "UNIT/UT1" if profile == "focused-developer" else "crafted/H2-load-j1")
+                header["executions"].setdefault(role, {})[key] = [run]
+        if phase != "release":
+            header["stages"] = {role: {name: "build-" + profiles[0] for name in
+                                      ("tool", "job", "module", "compile", "forge", "readback", "reference")}}
+        if "complete-suite-developer" in profiles:
+            entry = identity["build_profiles"]["complete-suite-developer"]
+            bindings = {field: copy.deepcopy(identity[field]) for field in fields}
+            bindings.update(build_profile="complete-suite-developer", recipe_source=entry["recipe_source"],
+                            runtime_identity=runtime, binary_sha256=entry["binary_sha256"], build_jobs=2)
+            capture("whole-suite", bindings,
+                    ["make", "-j", "2", "-C", "test-suite", "all", "TIMED=", "PRINT_LOGS=1", "DISABLED_SUBSYSTEMS="])
+            header["full_suite_run"] = dict(record="whole-suite",
+                receipt=dict(ref="dispatch://BET-2522/artifact/inert-suite-receipt@v1", sha256=sha256(b"INERT receipt")),
+                inventory=dict(ref="gs://inert/suite-inventory.json#17", sha256=sha256(b"INERT inventory")))
+        if check_name == "k3":
+            release = {field: identity[field] for field in ("B", "B_tree", "H", "C", "C_tree", "C_parents", "M", "tag")}
+            capture("api-create", release, ["gh", "api", "repos/inert/git/commits"])
+            header["raw"] = {"api_create": "api-create"}
+        for descriptor in header["records"].values():
+            for path in (root / descriptor["path"]).rglob("*"):
+                if path.is_file():
+                    header["files"][path.relative_to(root).as_posix()] = {}
+        for paths in header["input_paths"].values():
+            for name in paths.values():
+                header["files"][name] = {}
+        header["files"] = {name: dict(bytes=len((root / name).read_bytes()), sha256=sha256((root / name).read_bytes()))
+                           for name in header["files"]}
+        path = root / (check_name + ".json")
+        path.write_text(json.dumps(header))
+        return path, header
+
+    def test_build_profile_identity(self):
+        check = self.check()
+        path, header = self.build_profile_bundle()
+        loaded, captures, blobs = check.load_bundle(path, "k1")
+        profiles = loaded["identities"]["candidate"]["build_profiles"]
+        self.assertEqual(set(profiles), {"focused-developer", "complete-suite-developer", "release-install"})
+        for name, entry in profiles.items():
+            post = json.loads(captures[entry["build_identity_record"]]["outputs"]["build-identity.json"])
+            self.assertEqual((post["build_profile"], post["recipe_source"], post["runtime_identity"], post["binary_sha256"]),
+                             (name, entry["recipe_source"], entry["runtime_identity"], entry["binary_sha256"]))
+            self.assertNotIn("binary_sha256", captures[entry["build_identity_record"]]["bindings"])
+            phase = loaded["identities"]["candidate"]
+            expected = check._profile_expectation(phase, "candidate", name)
+            setup = check._profile_expectation(phase, "candidate-build", name)
+            capture = captures[entry["build_identity_record"]]
+            self.assertEqual(check.identity_findings("candidate", post, expected), [])
+            self.assertEqual(check.identity_findings("candidate-build", capture["bindings"], setup), [])
+            self.assertIsNone(check._build_measurement(capture, "candidate", expected))
+            facts = self.inert_r1("candidate")
+            facts["bindings"] = post
+            expected_report = dict(self.k1_expected(), roles={"candidate": phase})
+            code, report = check.r1_report(facts, expected_report)
+            self.assertEqual(code, 0, report)
+            self.assertEqual(check.r1_stdout_problems(report, "candidate", expected_report), [])
+        controls = PROFILE_FAILURE_ROWS
+        needles = ("profile", "recipe", "binary_sha256", "profile", "binary_sha256", "source_sha256")
+        for command in ("k1", "k2", "k3"):
+            source, _ = self.build_profile_bundle(command)
+            for case, needle in zip(controls, needles):
+                with self.subTest(command=command, control=case):
+                    self.assertIn(case, check._known_cases(command))
+                    destination = self.tmpdir()
+                    target = check._prepare_control_copy(command, case, source, destination)
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output):
+                        code = check.main([command, "--bundle", str(target)])
+                    self.assertEqual(code, 2, output.getvalue())
+                    self.assertIn(needle, output.getvalue())
+                    self.assertNotIn("PASS", output.getvalue())
+        causes = {"unknown": "unknown build profile", "empty-binary": "binary_sha256",
+                  "nonhex-binary": "binary_sha256", "entry-source": "fields", "record-missing": "build_identity_record",
+                  "record-duplicate": "build_identity_record", "other-profile-binary": "binary_sha256",
+                  "wrong-record-hash": "build-identity.json", "future-setup-binary": "unexpected binary_sha256",
+                  "wrong-row-profile": "frozen row profile", "historical-label-only": "recipe_source"}
+        for state, cause in causes.items():
+            path, header = self.build_profile_bundle()
+            entry = header["identities"]["candidate"]["build_profiles"]["release-install"]
+            directory = path.parent / entry["build_identity_record"]
+            with self.subTest(state=state):
+                if state == "unknown":
+                    header["identities"]["candidate"]["build_profiles"]["unknown"] = entry
+                elif state == "empty-binary":
+                    entry["binary_sha256"] = {}
+                elif state == "nonhex-binary":
+                    entry["binary_sha256"]["rocqchk"] = "x" * 64
+                elif state == "entry-source":
+                    entry["source_sha256"] = "0" * 64
+                elif state == "record-missing":
+                    entry["build_identity_record"] = "absent"
+                elif state == "record-duplicate":
+                    entry["build_identity_record"] = "build-focused-developer"
+                elif state == "other-profile-binary":
+                    entry["binary_sha256"] = header["identities"]["candidate"]["build_profiles"]["complete-suite-developer"]["binary_sha256"]
+                elif state == "wrong-record-hash":
+                    # Deliberately do not refresh the authenticated post-build sidecar hash.
+                    (directory / "build-identity.json").write_bytes(b"{}")
+                elif state == "future-setup-binary":
+                    binding = path.parent / header["records"][entry["build_identity_record"]]["bindings"]
+                    pre = json.loads(binding.read_text())
+                    pre["binary_sha256"] = entry["binary_sha256"]
+                    binding.write_text(json.dumps(pre))
+                elif state == "wrong-row-profile":
+                    header["executions"]["candidate"]["original2469/STD-rss-p-j1"] = ["run-focused-developer"]
+                else:
+                    binding = path.parent / header["records"][entry["build_identity_record"]]["bindings"]
+                    pre = json.loads(binding.read_text())
+                    for field in ("recipe_source", "runtime_identity"):
+                        del pre[field]
+                    binding.write_text(json.dumps(pre))
+                if state != "wrong-record-hash":
+                    check._refresh_copy(path.parent, header, path)
+                with self.assertRaises(check.RecordError) as error:
+                    check.load_bundle(path, "k1")
+                self.assertIn(cause, error.exception.reason)
+                self.assertNotIn("baseline defect", error.exception.reason)
+        for field, values in (("runtime_identity", (None, {}, [], dict(PRIMARY_RUNTIME, word_size=True),
+                                                   dict(PRIMARY_RUNTIME, word_size=63), dict(PRIMARY_RUNTIME, word_size=65),
+                                                   dict(PRIMARY_RUNTIME, last_non_constant_constructor_tag=244),
+                                                   dict(PRIMARY_RUNTIME, last_non_constant_constructor_tag=246))),
+                              ("recipe_source", (None, {}, [], "tb_build_release")),
+                              ("build_identity_record", (None, "", [], True)),
+                              ("binary_sha256", (None, "", [], {}, {"rocqchk": True}, {"rocqchk": "A" * 64},
+                                                 {"rocqchk": "a" * 63}, {"rocqchk": "a" * 65}))):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    path, header = self.build_profile_bundle()
+                    header["identities"]["candidate"]["build_profiles"]["release-install"][field] = value
+                    check._save_json(path, header)
+                    with self.assertRaises(check.RecordError):
+                        check.load_bundle(path, "k1")
+        for field in ("recipe_source", "runtime_identity", "build_identity_record", "binary_sha256"):
+            with self.subTest(field=field, state="absent"):
+                path, header = self.build_profile_bundle()
+                del header["identities"]["candidate"]["build_profiles"]["release-install"][field]
+                check._save_json(path, header)
+                with self.assertRaisesRegex(check.RecordError, "build profile.*fields"):
+                    check.load_bundle(path, "k1")
+        for state in ("empty", "unreadable", "duplicate", "native-runtime-mismatch", "native-runtime-source"):
+            with self.subTest(post_build=state):
+                path, header = self.build_profile_bundle()
+                directory = path.parent / "build-release-install"
+                if state == "native-runtime-mismatch":
+                    self.rewrite_stream(directory / "runtime-run", "stdout.txt",
+                                        b'{"schema_version":1,"ocaml":"4.14.2","word_size":32,'
+                                        b'"last_non_constant_constructor_tag":245}')
+                    cause = "native runtime probe"
+                elif state == "native-runtime-source":
+                    record_path = directory / "runtime-run" / "record.json"
+                    native = json.loads(record_path.read_text())
+                    native["inputs"]["/w/input/source.json"] = "0" * 64
+                    native["inputs_after"] = dict(native["inputs"])
+                    record_path.write_text(json.dumps(native))
+                    cause = "runtime source.json"
+                else:
+                    post = directory / "build-identity.json"
+                    if state == "empty":
+                        post.write_bytes(b"")
+                        cause = "empty"
+                    elif state == "unreadable":
+                        post.write_bytes(b"\xff")
+                        cause = "unreadable"
+                    else:
+                        post.write_bytes(post.read_bytes()[:-1] + b',"build_profile":"release-install"}')
+                        cause = "duplicate"
+                check._refresh_copy(path.parent, header, path)
+                with self.assertRaises(check.RecordError) as error:
+                    check.load_bundle(path, "k1")
+                self.assertIn(cause, error.exception.reason)
+        path, header = self.build_profile_bundle(role="baseline")
+        stage = header["stages"]["baseline"]["compile"]
+        self.set_exit(path.parent / stage, 1)
+        check._refresh_copy(path.parent, header, path)
+        # A failed build cannot authenticate binaries or become a red-before defect.
+        with self.assertRaisesRegex(check.RecordError, "setup.*build|build.*setup"):
+            check.load_bundle(path, "k1")
+
+    def test_capture_input_paths(self):
+        check = self.check()
+        path, header = self.build_profile_bundle()
+        loaded, captures, blobs = check.load_bundle(path, "k1")
+        original = "/w/out/build-input.json"
+        builds = ["build-focused-developer", "build-complete-suite-developer", "build-release-install"]
+        retained = [loaded["input_paths"][identifier][original] for identifier in builds]
+        self.assertEqual(len(set(retained)), 3)
+        raw = [captures[identifier]["inputs"][original] for identifier in builds]
+        self.assertEqual(len(set(raw)), 3)
+        for identifier, content in zip(builds, raw):
+            self.assertEqual(json.loads(content), captures[identifier]["bindings"])
+            self.assertEqual(sha256(content), captures[identifier]["record"]["inputs"][original])
+        for state in ("missing-capture-entry", "foreign-input", "hash-mismatch", "unknown-capture", "flat-v1",
+                      "missing-input", "extra-input"):
+            with self.subTest(input_paths=state):
+                path, header = self.build_profile_bundle()
+                identifier = builds[-1]
+                paths = header["input_paths"][identifier]
+                if state == "missing-capture-entry":
+                    del header["input_paths"][identifier]
+                elif state == "foreign-input":
+                    paths[original] = header["input_paths"][builds[0]][original]
+                elif state == "hash-mismatch":
+                    (path.parent / paths[original]).write_bytes(b"INERT changed bytes")
+                elif state == "unknown-capture":
+                    header["input_paths"]["absent"] = dict(paths)
+                elif state == "flat-v1":
+                    header["input_paths"] = {source: target for entry in header["input_paths"].values()
+                                             for source, target in entry.items()}
+                elif state == "missing-input":
+                    del paths[original]
+                else:
+                    paths["/w/out/not-captured.json"] = paths[original]
+                check._save_json(path, header)
+                with self.assertRaises(check.RecordError) as error:
+                    check.load_bundle(path, "k1")
+                self.assertIn("file identity" if state == "hash-mismatch" else "input", error.exception.reason)
+        path, header = self.build_profile_bundle()
+        original = "build-release-install"
+        saved = (path.parent / original / "record.json").read_bytes()
+        clone = check._clone_recipe(path.parent, header, {"capture": original, "parser": "bindings", "pointer": ""})
+        identifier = clone["capture"]
+        cloned = json.loads((path.parent / header["records"][identifier]["path"] / "record.json").read_text())
+        source = json.loads(saved)
+        self.assertEqual(cloned["inputs"], source["inputs"])
+        self.assertEqual(set(header["input_paths"][identifier]), set(source["inputs"]))
+        self.assertNotEqual(header["input_paths"][identifier]["/w/out/build-input.json"],
+                            header["input_paths"][original]["/w/out/build-input.json"])
+        self.assertIn(header["records"][identifier]["path"] + "/runtime-run/record.json", header["files"])
+        self.assertEqual((path.parent / original / "record.json").read_bytes(), saved)
+
+    def test_collection_contract(self):
+        check = self.check()
+        controls = COLLECTION_FAILURE_ROWS
+        for command in ("k1", "k2", "k3"):
+            source, _ = self.build_profile_bundle(command)
+            check.load_bundle(source, command)  # Positive grammar control, not a complete release validation.
+            for case in controls:
+                with self.subTest(command=command, control=case):
+                    self.assertIn(case, check._known_cases(command))
+                    target = check._prepare_control_copy(command, case, source, self.tmpdir())
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output):
+                        code = check.main([command, "--bundle", str(target)])
+                    self.assertEqual(code, 2, output.getvalue())
+                    self.assertIn("collection_contract", output.getvalue())
+                    self.assertNotIn("PASS", output.getvalue())
+                    with self.assertRaises(check.RecordError):
+                        check.load_bundle(target, command)
+                    altered = json.loads(target.read_text())
+                    with self.assertRaisesRegex(check.RecordError, "collection_contract"):
+                        check.collect_bundle(altered, {}, {})
+            for value in (None, "", True, 1, [], {}, "bet2522-release-v1"):
+                with self.subTest(command=command, contract=value):
+                    path, header = self.build_profile_bundle(command)
+                    header["collection_contract"] = value
+                    check._save_json(path, header)
+                    with self.assertRaisesRegex(check.RecordError, "collection_contract"):
+                        check.load_bundle(path, command)
+            path, header = self.build_profile_bundle(command)
+            header["input_paths"] = {source: target for entry in header["input_paths"].values()
+                                     for source, target in entry.items()}
+            check._save_json(path, header)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                status = check.main([command, "--bundle", str(path)])
+            self.assertEqual(status, 2, output.getvalue())
+            self.assertIn("collection_contract", output.getvalue())
+        for value in (None, [], "", True, {}):
+            with self.subTest(full_suite_run=value):
+                path, header = self.build_profile_bundle()
+                header["full_suite_run"] = value
+                check._save_json(path, header)
+                with self.assertRaisesRegex(check.RecordError, "full_suite_run"):
+                    check.load_bundle(path, "k1")
+        for state in ("unknown-field", "extra-suite-key", "missing-receipt", "missing-inventory", "wrong-record",
+                      "wrong-descriptor-type", "descriptor-extra", "descriptor-no-hash", "descriptor-floating",
+                      "descriptor-empty", "descriptor-nonhex", "baseline-only", "missing-suite-metadata"):
+            with self.subTest(state=state):
+                path, header = self.build_profile_bundle(role="baseline" if state == "baseline-only" else "candidate")
+                if state == "unknown-field":
+                    header["placement_emissions"] = {}
+                elif state == "baseline-only":
+                    header["full_suite_run"] = {"record": "build-focused-developer", "receipt": {}, "inventory": {}}
+                elif state == "missing-suite-metadata":
+                    del header["full_suite_run"]
+                else:
+                    suite = header["full_suite_run"]
+                    if state == "extra-suite-key":
+                        suite["tester_result_id"] = "future"
+                    elif state.startswith("missing-"):
+                        del suite[state.removeprefix("missing-")]
+                    elif state == "wrong-record":
+                        suite["record"] = []
+                    elif state == "wrong-descriptor-type":
+                        suite["receipt"] = []
+                    elif state == "descriptor-extra":
+                        suite["receipt"]["authenticated"] = True
+                    elif state == "descriptor-no-hash":
+                        del suite["inventory"]["sha256"]
+                    elif state == "descriptor-floating":
+                        suite["receipt"]["ref"] = "dispatch://BET-2522/artifact/inert-suite-receipt"
+                    elif state == "descriptor-empty":
+                        suite["receipt"] = {}
+                    elif state == "descriptor-nonhex":
+                        suite["receipt"]["sha256"] = "g" * 64
+                check._save_json(path, header)
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    status = check.main(["k1", "--bundle", str(path)])
+                self.assertEqual(status, 2, output.getvalue())
+                self.assertIn("collection" if state == "unknown-field" else "full_suite_run", output.getvalue())
+        path, header = self.build_profile_bundle()
+        raw = path.read_text()
+        path.write_text(raw.rstrip()[:-1] + ',"collection_contract":"bet2522-release-v2"}')
+        with self.assertRaisesRegex(check.RecordError, "duplicate.*collection_contract"):
+            check.load_bundle(path, "k1")
+
     def test_runtime_profile_binding(self):
         """A native run binds to the independently frozen image and compiler, not to a copied string, a correct
         profile label or the baseline and candidate agreeing with each other."""
@@ -1871,13 +2311,11 @@ class ReleaseCheckTests(unittest.TestCase):
                     with self.assertRaisesRegex(check.RecordError, "^malformed %s identity unexpected %s$" % (role, field)):
                         check.bundle_identities(header(role, **{role: altered}))
 
-        raw_run = self.x1_dir(self.tmpdir()) / "run"
         for label, image in (("wrong-image", wrong_images["near-miss"]), ("frozen-image", frozen)):
             with self.subTest(row="real-cli", image=label):
-                document = json.loads((raw_run / "record.json").read_text())
-                document.update(B=B, B_tree=BT, scope="baseline", check="k1",
-                                identities={"baseline": dict(copy.deepcopy(baseline), image=image)})
-                path = self.tmpdir() / ("INERT-%s.json" % label)
+                path = self.minimal_baseline_bundle() / "k1.json"
+                document = json.loads(path.read_text())
+                document["identities"]["baseline"]["image"] = image
                 path.write_text(json.dumps(document))
                 proc = self.run_check("k1", "--bundle", path)
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
@@ -2809,15 +3247,11 @@ class ReleaseCheckTests(unittest.TestCase):
                 check.bundle_identities(altered)
         # An authentic transport is not a successful release bundle. These deliberately
         # malformed metadata plants must stop at the live identity boundary, not count rows.
-        raw_run = self.x1_dir(self.tmpdir()) / "run"
         for field, value in (("source_sha256", False), ("binary_sha256", {}), ("tests_generation", "0")):
             with self.subTest(raw_cli_binding=field):
-                document = json.loads((raw_run / "record.json").read_text())
-                identity = copy.deepcopy(b_identity)
-                identity[field] = value
-                document.update(B=B, B_tree=BT, scope="baseline", check="k1",
-                                identities={"baseline":identity})
-                path = self.tmpdir() / "INERT-negative-metadata.json"
+                path = self.minimal_baseline_bundle() / "k1.json"
+                document = json.loads(path.read_text())
+                document["identities"]["baseline"][field] = value
                 path.write_text(json.dumps(document))
                 proc = self.run_check("k1", "--bundle", path)
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
@@ -2832,8 +3266,9 @@ class ReleaseCheckTests(unittest.TestCase):
                        "missing-unit-summary", "wrong-source", "wrong-tests", "wrong-runtime",
                        "setup-failure") + SUPPORT_CONTROLS
     # Permanent tests exercise the same post-reader core; P3 repeats every mutation on strict real bundles.
-    RECORD_STATE_ROWS = {"k1": K1_FAILURE_ROWS, "k2": K2_FAILURE_ROWS,
-                         "k3": K3_FAILURE_ROWS, "k4": delivery_controls(False)}
+    RECORD_STATE_ROWS = {"k1": K1_FAILURE_ROWS + NATIVE_COLLECTION_FAILURE_ROWS,
+                         "k2": K2_FAILURE_ROWS + NATIVE_COLLECTION_FAILURE_ROWS,
+                         "k3": K3_FAILURE_ROWS + NATIVE_COLLECTION_FAILURE_ROWS, "k4": delivery_controls(False)}
     # check -> [(manifest name, N, independent source roster or historical capture)].
     COUNT_ROWS = {"k1": [(name, n, name) for name, n in (
         ("behavior", 137), ("cyclic-strict", 136), ("unit-marshalScan", 10), ("diff", 1), ("python-judges", 14),
@@ -2892,6 +3327,21 @@ class ReleaseCheckTests(unittest.TestCase):
         check = self.check()
 
         for name, rows in self.RECORD_STATE_ROWS.items():
+            native = [case for case in rows if case in NATIVE_COLLECTION_FAILURE_ROWS]
+            if native:
+                source, _ = self.build_profile_bundle(name)
+                causes = dict(zip(NATIVE_COLLECTION_FAILURE_ROWS, ("profile", "recipe", "binary_sha256", "profile",
+                    "binary_sha256", "source_sha256", "collection_contract", "collection_contract", "collection_contract")))
+                for case in native:
+                    with self.subTest(check=name, native_collection=case):
+                        self.assertIn(case, check._known_cases(name))
+                        target = check._prepare_control_copy(name, case, source, self.tmpdir())
+                        output = io.StringIO()
+                        with contextlib.redirect_stdout(output):
+                            status = check.main([name, "--bundle", str(target)])
+                        self.assertEqual(status, 2, output.getvalue())
+                        self.assertIn(causes[case], output.getvalue())
+            rows = [case for case in rows if case not in NATIVE_COLLECTION_FAILURE_ROWS]
             if name != "k1":
                 raw_cases = set(COMMON_FAILURE_ROWS) - {"short-count"}
                 for row in rows:
@@ -3041,9 +3491,10 @@ class ReleaseCheckTests(unittest.TestCase):
             record["inputs"] = record["inputs_after"] = {"/original/identity.json": "0" * 64}
             (copyroot / "run" / "record.json").write_text(json.dumps(record))
             files = ("run/record.json", "run/stdout.txt", "run/stderr.txt", "inputs/identity.json")
-            header = {"records": {"run": {"path": "run", "kind": "tool", "bindings": "inputs/identity.json",
+            header = {"collection_contract": "bet2522-release-v2",
+                      "records": {"run": {"path": "run", "kind": "tool", "bindings": "inputs/identity.json",
                                           "output": "stdout.txt"}},
-                      "input_paths": {"/original/identity.json": "inputs/identity.json"},
+                      "input_paths": {"run": {"/original/identity.json": "inputs/identity.json"}},
                       "files": {path: {"bytes": 0, "sha256": "0" * 64} for path in files}}
             return copyroot, header
         with self.subTest(reader="mutation-copy-rebinds-by-streaming"):
@@ -3133,9 +3584,10 @@ class ReleaseCheckTests(unittest.TestCase):
                 before = {"unit":{"make_exit":0, "summary":check.capture_leaf(capture, "unit-summary"),
                                   "cases":check.capture_leaf(capture, "unit")}}
                 # This in-memory isolated recipe is deliberately NOT a CLI bundle.
-                header = {"records":{"unit":{"path":"mutated", "kind":"execution", "output":"stdout.txt",
+                header = {"collection_contract":"bet2522-release-v2",
+                          "records":{"unit":{"path":"mutated", "kind":"execution", "output":"stdout.txt",
                                              "bindings":"identity.json"}},
-                          "input_paths":{str(identity):"identity.json"},
+                          "input_paths":{"unit":{str(identity):"identity.json"}},
                           "evidence":{"unit":{
                               "cases":{"capture":"unit", "parser":"unit", "pointer":""},
                               "summary":{"capture":"unit", "parser":"unit-summary", "pointer":""},
@@ -6570,7 +7022,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_consumer_nested_json_read_error(self):
         check, files, _ = self.consumer_seal9_packet()
-        deep_json = b"[" * 1200 + b"0" + b"]" * 1200
+        deep_json = b"[" * 100000 + b"0" + b"]" * 100000
         with self.assertRaisesRegex(check.RecordError, "^malformed seal.json: ") as error:
             check._json(deep_json, "seal.json")
         self.assertIsInstance(error.exception.__cause__, RecursionError)

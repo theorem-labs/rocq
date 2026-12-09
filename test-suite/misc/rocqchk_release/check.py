@@ -36,6 +36,7 @@ tag limit; native profile enforcement is a separate required check.
 
 One wire format (paths below are relative to the bundle, never '..'):
   schema_version: 1; check: k1|k2|k3|k4
+  collection_contract: bet2522-release-v2 (required for k1/k2/k3, including R1)
   B, B_tree: the fixed baseline identities
   scope: baseline|candidate|pair|release
   identities: purpose-specific independent expectations:
@@ -44,6 +45,13 @@ One wire format (paths below are relative to the bundle, never '..'):
     mutants: {name: H,C,C_tree,C_parents,source_sha256,tests_sha256,tests_generation,
               image,ocaml,mutant,patch_sha256,binary_sha256}, using that patched build's measurements
     release: B,B_tree,H,C,C_tree,C_parents; k3 also M,A,tag
+    Each actual phase additionally declares build_profiles: {approved_profile:
+      {recipe_source,runtime_identity,build_identity_record,binary_sha256}}.
+    Common source/test/image/tree/parents remain phase fields. Profile entries never override them.
+    A profile's build_identity_record selects its authenticated post-build capture, not a future input hash.
+  full_suite_run: {record,receipt,inventory} when C's complete suite is captured.
+    record selects its capture; receipt/inventory are exactly {ref,sha256}, with an immutable
+    Dispatch @vN or generation-pinned gs://...#N reference. Baseline collections claim no C suite.
   expected: independent semantic bindings; include_optional is a Boolean for
     candidate/release scopes, optional_port is separately bound when included.
     k3's expected.I is an independently supplied promoted-image result binding,
@@ -54,7 +62,9 @@ One wire format (paths below are relative to the bundle, never '..'):
   records: {capture_id: {path: directory, kind: execution|reader|tool,
                          bindings: identity_input_file, output: selected_output_name}}
   files: {retained_relative_path: {bytes: integer, sha256: lower_hex}}
-  input_paths: {original_captured_input_path: retained_relative_path}
+  input_paths: {capture_id: {original_captured_input_path: retained_relative_path}}
+    Each v2 capture resolves only its own exact input index. Different profile Jobs may retain
+    different bytes at the same original /w path; neither raw records nor identities are rewritten.
   evidence: nested objects/lists of native projections (collect_bundle).
 
 A baseline scope contains ONLY identities.baseline. Candidate contains ONLY
@@ -71,6 +81,9 @@ build-identity.json. The same identity_findings policy checks that output and
 the later assertion inputs against the independently expected measured build.
 Publisher api_create inputs omit future A/I; later publisher reads bind A, and
 the returned production data is compared with independently expected I.
+Profiled kit-v4 inputs also bind build_profile, recipe_source and the measured runtime_identity.
+The actual build command and its attached native runtime records must agree; a label is not a build.
+Historical raw records keep their original identity grammar and cannot qualify as new profiled runs.
 
 Record transport: record.json plus argv.json/stdout.txt/stderr.txt/status.txt;
 every extra native log/JUnit sidecar is in that record's files map. Streams are
@@ -759,7 +772,8 @@ def read_record(path, kind):
     if any(name not in record['files'] for name in required_streams):
         raise RecordError('partial required streams '+str(meta))
     for name,spec in record['files'].items():
-        if not isinstance(name,str) or Path(name).name!=name:
+        if (not isinstance(name,str) or not name or Path(name).is_absolute() or
+                any(part in ('','.', '..') for part in name.split('/'))):
             raise RecordError('malformed stream name '+str(name))
         if not isinstance(spec,dict) or set(spec) != {'path','bytes','sha256'}:
             raise RecordError('partial ' + str(meta) + ' ' + name)
@@ -1080,6 +1094,36 @@ CAPTURE_FIELDS = {
 }
 BINDING_CONTROLS = {'source_sha256':'wrong-source','tests_sha256':'wrong-tests','tests_generation':'wrong-tests',
                     'ocaml':'wrong-runtime','image':'wrong-runtime','binary_sha256':'wrong-runtime'}
+BUILD_PROFILES = {
+    'focused-developer': ('tb_recipe','tb_ounit','tb_build','_build/install/default'),
+    'complete-suite-developer': ('tb_recipe_full','tb_full_suite_deps','tb_build_full','_build/install/default'),
+    'release-install': ('tb_recipe_release',None,'tb_build_release','release-prefix')}
+PROFILE_FIELDS = ('build_profile','recipe_source','runtime_identity')
+PROFILE_CONTROLS = ('profile-missing','profile-wrong-recipe','profile-wrong-binary','profile-label-spoofed',
+                    'profile-release-fallback','profile-source-mismatch')
+COLLECTION_CONTROLS = ('collection-contract-missing','collection-contract-wrong','collection-contract-label-only')
+
+
+def _recipe_source_ok(value, profile):
+    if type(value) is not dict or set(value)!={'path','sha256','recipe','setup','build','install_prefix'}:
+        return False
+    if profile not in BUILD_PROFILES:
+        return False
+    recipe,setup,build,prefix = BUILD_PROFILES[profile]
+    return (value['path']=='kit/treebuild.sh' and _identity_type_ok('source_sha256',value['sha256']) and
+            _same([value['recipe'],value['setup'],value['build'],value['install_prefix']],[recipe,setup,build,prefix]))
+
+
+def _runtime_identity_ok(value):
+    return _same(value,dict(id='ocaml-4.14.2-64-tag245',image=PRIMARY_IMAGE,ocaml='4.14.2',
+                            word_size=64,last_non_constant_constructor_tag=245))
+
+
+def _capture_fields(purpose, expected):
+    fields = CAPTURE_FIELDS[purpose]
+    if 'build_profile' in expected:
+        fields += PROFILE_FIELDS
+    return fields
 
 
 def _identity_type_ok(field, value):
@@ -1104,6 +1148,12 @@ def _identity_type_ok(field, value):
         return type(value) is str and value in MUTANT_BINDINGS
     if field=='tag':
         return type(value) is str and re.fullmatch(r'bet/[A-Za-z0-9._/-]+',value) is not None
+    if field=='build_profile':
+        return type(value) is str and value in BUILD_PROFILES
+    if field=='recipe_source':
+        return any(_recipe_source_ok(value,profile) for profile in BUILD_PROFILES)
+    if field=='runtime_identity':
+        return _runtime_identity_ok(value)
     raise ValueError('unknown identity field '+field)
 
 
@@ -1120,7 +1170,12 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
     ``exact`` additionally refuses observed identities outside the purpose, such
     as a baseline record that claims the future candidate head.
     """
-    fields = CAPTURE_FIELDS[purpose]
+    if isinstance(expected,dict) and 'build_profiles' in expected and expected['build_profiles']:
+        profile = observed.get('build_profile') if isinstance(observed,dict) else None
+        if not _identity_type_ok('build_profile',profile):
+            return ['build_profile']
+        expected = _profile_expectation(expected,purpose,profile)
+    fields = _capture_fields(purpose,expected) if isinstance(expected,dict) else CAPTURE_FIELDS[purpose]
     if not isinstance(expected,dict):
         raise RecordError('malformed independent expectation '+purpose)
     for field in fields:
@@ -1128,7 +1183,20 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
             raise RecordError('malformed independent expectation '+field)
     if not isinstance(observed,dict):
         return list(fields)
-    findings = ['unexpected '+k for k in sorted(set(observed)-set(fields))] if exact else []
+    optional = set()
+    if 'build_profile' in expected:
+        optional.add('build_jobs')
+        if expected['build_profile']=='complete-suite-developer' and not purpose.endswith('-build'):
+            optional.add('dependency_manifest')
+    findings = ['unexpected '+k for k in sorted(set(observed)-set(fields)-optional)] if exact else []
+    if 'build_jobs' in observed and 'build_jobs' in optional:
+        if type(observed['build_jobs']) is not int or observed['build_jobs']<1:
+            findings.append('build_jobs')
+        elif 'build_jobs' in expected and observed['build_jobs']!=expected['build_jobs']:
+            findings.append('build_jobs')
+    if 'dependency_manifest' in observed and 'dependency_manifest' in optional:
+        if type(observed['dependency_manifest']) is not dict or not observed['dependency_manifest']:
+            findings.append('dependency_manifest')
     for field in fields:
         value = observed.get(field)
         if field=='binary_sha256' and _identity_type_ok(field,value):
@@ -1137,6 +1205,8 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
                 findings.append('binary_sha256')
         elif not _identity_type_ok(field,value) or not _same(value,expected[field]):
             findings.append(field)
+    if 'build_profile' in expected and not _recipe_source_ok(observed.get('recipe_source'),expected['build_profile']):
+        findings.append('recipe_source')
     if argv is not None:
         programs = [Path(arg).name for arg in argv if isinstance(arg,str)]
         if (purpose.endswith('-build') and any(p in ('rocqchk','rocq','coqc') for p in programs)):
@@ -1244,7 +1314,9 @@ def validate_baseline_pair(baseline, candidate, expected):
 
 def r1_stdout_problems(text, role, expected):
     rows = r1_required(role)
-    bindings = {k:role_expectation(expected,role)[k] for k in CAPTURE_FIELDS[role]}
+    # Stdout exposes source/count/row identity, not per-profile binary proof. Native collection owns that proof.
+    text_expected = {key:value for key,value in role_expectation(expected,role).items() if key!='build_profiles'}
+    bindings = {key:text_expected[key] for key in CAPTURE_FIELDS[role]}
     facts = dict(role=role,bindings=bindings,stages=[],rows=[dict(r,status='ok',reason='') for r in rows])
     lines = text.splitlines()
     for line in lines:
@@ -1253,7 +1325,7 @@ def r1_stdout_problems(text, role, expected):
             for row in facts['rows']:
                 if row['key']==m[1] and row['path']==m[2]:
                     row.update(status='fail',reason=m[3])
-    _,canonical = r1_report(facts,expected)
+    _,canonical = r1_report(facts,text_expected)
     return [] if canonical==text else ['R4 map: R1 stdout row/count/identity mismatch: '+text]
 
 
@@ -3850,6 +3922,103 @@ CAPTURE_FIELDS['candidate-build'] = tuple(k for k in CAPTURE_FIELDS['candidate']
 PRIMARY_IMAGE = 'sha256:2106f3c76138bce327972a9941cf35aae1c7ab138bc1e86790bcdf66904f75c5'
 
 
+COLLECTION_CONTRACT = 'bet2522-release-v2'
+COLLECTION_FIELDS = frozenset(('schema_version','collection_contract','check','B','B_tree','scope','identities',
+    'expected','records','files','input_paths','evidence','stages','executions','support_captures','mutant_runs',
+    'raw','consumer_runs','full_suite_run'))
+
+
+def _capture_input_paths(header, identifier):
+    """Resolve one capture's relocated inputs; only historical/k4 collections retain the flat grammar."""
+    paths = header.get('input_paths')
+    if type(paths) is not dict:
+        raise RecordError('missing input_paths')
+    if header.get('collection_contract')==COLLECTION_CONTRACT:
+        paths = paths.get(identifier)
+        if type(paths) is not dict:
+            raise RecordError('collection_contract missing capture input_paths '+str(identifier))
+    if any(type(original) is not str or not original or type(relative) is not str or not relative
+           for original,relative in paths.items()):
+        raise RecordError('collection_contract malformed capture input_paths '+str(identifier))
+    return paths
+
+
+def collection_metadata(header):
+    """The closed v2 collection grammar; the marker supplies no observed evidence."""
+    if header.get('check') not in ('k1','k2','k3'):
+        return
+    if type(header.get('collection_contract')) is not str or header['collection_contract']!=COLLECTION_CONTRACT:
+        raise RecordError('missing/wrong collection_contract '+COLLECTION_CONTRACT)
+    unknown = set(header)-COLLECTION_FIELDS
+    if unknown:
+        raise RecordError('unknown collection field '+sorted(unknown)[0])
+    identities = header.get('identities')
+    if type(identities) is not dict or not identities:
+        raise RecordError('collection_contract missing phase grammar')
+    for phase,identity in identities.items():
+        if phase=='mutants':
+            continue
+        if type(identity) is not dict or type(identity.get('build_profiles')) is not dict:
+            raise RecordError('collection_contract missing '+phase+' build_profiles grammar')
+    paths,records = header.get('input_paths'),header.get('records')
+    if type(paths) is not dict or type(records) is not dict or set(paths)!=set(records):
+        raise RecordError('collection_contract input_paths capture population mismatch')
+    for identifier in records:
+        _capture_input_paths(header,identifier)
+    if 'full_suite_run' not in header:
+        return
+    suite = header['full_suite_run']
+    if header.get('scope')=='baseline':
+        raise RecordError('full_suite_run forbidden on baseline-only collection')
+    if type(suite) is not dict or set(suite)!={'record','receipt','inventory'}:
+        raise RecordError('malformed full_suite_run fields')
+    if type(suite['record']) is not str or not suite['record'] or suite['record'] not in header.get('records',{}):
+        raise RecordError('malformed full_suite_run record selector')
+    for name in ('receipt','inventory'):
+        descriptor = suite[name]
+        if (type(descriptor) is not dict or set(descriptor)!={'ref','sha256'} or
+                not _identity_type_ok('source_sha256',descriptor.get('sha256')) or
+                type(descriptor.get('ref')) is not str or not re.fullmatch(
+                    r'(?:dispatch://BET-[1-9][0-9]*/artifact/[A-Za-z0-9._-]+@v[1-9][0-9]*|'
+                    r'gs://[^/#\s]+/[^#\s]+#[1-9][0-9]*)',descriptor['ref'])):
+            raise RecordError('malformed full_suite_run '+name+' immutable descriptor')
+
+
+def _phase_profiles(identity, phase):
+    profiles = identity.get('build_profiles')
+    if type(profiles) is not dict:
+        raise RecordError('collection_contract missing '+phase+' build_profiles grammar')
+    records = set()
+    for name,entry in profiles.items():
+        if name not in BUILD_PROFILES:
+            raise RecordError('unknown build profile '+str(name))
+        if type(entry) is not dict or set(entry)!={'recipe_source','runtime_identity','build_identity_record','binary_sha256'}:
+            raise RecordError('malformed build profile '+name+' fields')
+        if not _recipe_source_ok(entry['recipe_source'],name):
+            raise RecordError('build profile '+name+' recipe_source')
+        if not _runtime_identity_ok(entry['runtime_identity']):
+            raise RecordError('build profile '+name+' runtime_identity')
+        if not _identity_type_ok('binary_sha256',entry['binary_sha256']):
+            raise RecordError('build profile '+name+' binary_sha256')
+        selector = entry['build_identity_record']
+        if type(selector) is not str or not selector or selector in records:
+            raise RecordError('build profile '+name+' missing/duplicate build_identity_record')
+        records.add(selector)
+    return profiles
+
+
+def _profile_expectation(identity, purpose, profile):
+    """Resolve common identities only from the phase, and binaries only from this actual profile."""
+    entry = identity.get('build_profiles',{}).get(profile)
+    if entry is None:
+        raise RecordError('missing build profile '+str(profile))
+    expected = {key:identity[key] for key in CAPTURE_FIELDS[purpose] if key!='binary_sha256'}
+    expected.update(build_profile=profile,recipe_source=entry['recipe_source'],runtime_identity=entry['runtime_identity'])
+    if 'binary_sha256' in CAPTURE_FIELDS[purpose]:
+        expected['binary_sha256']=entry['binary_sha256']
+    return expected
+
+
 def bundle_identities(header):
     """Validate the independent phase-specific request, not captured observations."""
     for key,value in (('B',B),('B_tree',BT)):
@@ -3868,7 +4037,11 @@ def bundle_identities(header):
     for role in ('baseline','candidate'):
         if role not in identities:
             continue
-        errors = identity_findings(role,identities[role],identities[role])
+        identity = identities[role]
+        if header.get('collection_contract')==COLLECTION_CONTRACT:
+            _phase_profiles(identity,role)
+            identity = {key:value for key,value in identity.items() if key!='build_profiles'}
+        errors = identity_findings(role,identity,identity)
         if errors:
             raise RecordError('malformed '+role+' identity '+errors[0])
         if identities[role]['B']!=B or identities[role]['B_tree']!=BT:
@@ -3899,7 +4072,23 @@ def bundle_identities(header):
                 raise RecordError('binding '+name+' '+errors[0])
     if scope=='release':
         purpose = 'publication-read' if header.get('check')=='k3' else 'release-read'
-        errors = identity_findings(purpose,identities['release'],identities['release'])
+        identity = identities['release']
+        if header.get('collection_contract')==COLLECTION_CONTRACT:
+            profiles = _phase_profiles(identity,'release')
+            allowed = set(CAPTURE_FIELDS[purpose])|{'build_profiles'}
+            if profiles:
+                allowed.update(('source_sha256','binary_sha256')+COMMON_RUN_FIELDS)
+                for field in ('source_sha256',)+COMMON_RUN_FIELDS:
+                    if not _identity_type_ok(field,identity.get(field)):
+                        raise RecordError('malformed release identity '+field)
+                if 'binary_sha256' in identity and not _identity_type_ok('binary_sha256',identity['binary_sha256']):
+                    raise RecordError('malformed release identity binary_sha256')
+                if identity['image']!=PRIMARY_IMAGE or identity['ocaml']!='4.14.2':
+                    raise RecordError('binding release runtime')
+            if set(identity)-allowed:
+                raise RecordError('malformed release identity unexpected '+sorted(set(identity)-allowed)[0])
+            identity = {key:identity[key] for key in CAPTURE_FIELDS[purpose]}
+        errors = identity_findings(purpose,identity,identity)
         if errors:
             raise RecordError('malformed release identity '+errors[0])
         if identities['release']['B']!=B or identities['release']['B_tree']!=BT:
@@ -3907,15 +4096,35 @@ def bundle_identities(header):
     return identities
 
 
-def capture_purposes(header):
+def capture_purposes(header, bindings=None):
     """Derive purpose from the actual execution/stage maps, not a descriptor exemption."""
     identities = bundle_identities(header)
     roles = ('baseline','candidate') if header['scope']=='pair' else (header['scope'],) if header['scope']!='release' else ()
     assigned = {}
+    bindings = bindings or {}
+    profiled = header.get('collection_contract')==COLLECTION_CONTRACT
+    used_profiles = {phase:set() for phase in identities if phase!='mutants'}
+
+    def run_identity(phase, identifier, purpose, allowed=None):
+        identity = identities[phase]
+        observed = bindings.get(identifier,{})
+        profile = observed.get('build_profile') if type(observed) is dict else None
+        if not profiled:
+            return identity
+        # Only an unused historical setup capture may retain its original grammar. It qualifies no profile.
+        if profile is None and purpose.endswith('-build') and not identity['build_profiles']:
+            return identity
+        if not _identity_type_ok('build_profile',profile):
+            raise RecordError('missing/unknown build profile '+str(identifier))
+        if allowed is not None and profile not in allowed:
+            raise RecordError('build profile '+str(identifier)+' contradicts frozen row profile '+repr(allowed))
+        used_profiles[phase].add(profile)
+        return _profile_expectation(identity,purpose,profile)
+
     def add(identifier,purpose,expected):
         if not isinstance(identifier,str) or identifier not in header['records']:
             raise RecordError('missing capture '+str(identifier))
-        expected = {k:expected[k] for k in CAPTURE_FIELDS[purpose]}
+        expected = {k:expected[k] for k in _capture_fields(purpose,expected)}
         if identifier in assigned:
             old_purpose,old_expected = assigned[identifier]
             if old_purpose==purpose and old_expected==expected:
@@ -3932,17 +4141,39 @@ def capture_purposes(header):
         stages = header.get('stages',{}).get(role)
         if not isinstance(executions,dict) or not isinstance(stages,dict):
             raise RecordError('missing '+role+' executions/stages')
+        source_rows = {row['key']:row for row in expanded_roster(role)} if profiled and executions else {}
         for key,ids in executions.items():
             if not isinstance(ids,list) or not ids or len(ids)!=len(set(ids)):
                 raise RecordError('partial execution '+key)
             for identifier in ids:
-                add(identifier,role,identities[role])
+                allowed = source_rows[key]['allowed_build_profiles'] if key in source_rows else None
+                add(identifier,role,run_identity(role,identifier,role,allowed))
         if set(stages)!=set(RUN_STAGES):
             raise RecordError('missing '+role+' stage population')
         for identifier in stages.values():
-            add(identifier,role+'-build',identities[role])
+            add(identifier,role+'-build',run_identity(role,identifier,role+'-build'))
         for identifier in header.get('support_captures',{}).get(role,[]):
-            add(identifier,role,identities[role])
+            add(identifier,role,run_identity(role,identifier,role,('focused-developer','complete-suite-developer')))
+    if profiled:
+        for phase,identity in identities.items():
+            if phase=='mutants':
+                continue
+            purpose = 'baseline' if phase=='baseline' else 'candidate'
+            for profile,entry in identity['build_profiles'].items():
+                identifier = entry['build_identity_record']
+                actual = bindings.get(identifier,{})
+                if type(actual) is not dict or actual.get('build_profile')!=profile:
+                    raise RecordError('build profile '+profile+' missing/misbound build_identity_record')
+                # The native command must establish a build, not an unused header label.
+                add(identifier,purpose+'-build',run_identity(phase,identifier,purpose+'-build'))
+        suite = header.get('full_suite_run')
+        if suite:
+            phase = 'candidate' if 'candidate' in identities else 'release'
+            identifier = suite['record']
+            add(identifier,'candidate',run_identity(phase,identifier,'candidate',('complete-suite-developer',)))
+        for phase,used in used_profiles.items():
+            if used!=set(identities[phase]['build_profiles']):
+                raise RecordError('build profile population '+phase)
     if set(header.get('executions',{}))!=set(roles):
         raise RecordError('contradictory execution role population')
     if header['scope']=='pair':
@@ -3961,6 +4192,15 @@ def capture_purposes(header):
         raise RecordError('mutants are not part of '+header['scope']+' collection')
     if header.get('check')=='k3' and header['scope']=='release':
         add(header.get('raw',{}).get('api_create'),'publication-create',identities['release'])
+    if profiled:
+        for identifier,observed in bindings.items():
+            if identifier in assigned or type(observed) is not dict or 'build_profile' not in observed:
+                continue
+            phase = ('candidate' if 'candidate' in identities else 'release') if 'C' in observed else 'baseline'
+            if phase not in identities:
+                raise RecordError('build profile capture in wrong phase '+identifier)
+            purpose = 'baseline' if phase=='baseline' else 'candidate'
+            add(identifier,purpose,run_identity(phase,identifier,purpose))
     if header['scope'] in ('pair','release'):
         identity = identities['candidate'] if header['scope']=='pair' else identities['release']
         purpose = 'publication-read' if header.get('check')=='k3' else 'release-read'
@@ -4045,16 +4285,25 @@ def load_bundle(path, check_name):
         raise RecordError('unknown version bundle')
     if header.get('check')!=check_name:
         raise RecordError('contradictory check '+str(header.get('check')))
+    collection_metadata(header)
     identities = bundle_identities(header)
     for key in ('files','records','input_paths','expected','evidence'):
         if not isinstance(header.get(key),dict) or (key in ('files','records','input_paths') and not header[key]):
             raise RecordError('missing '+key)
     if 'facts' in header or any(k in header for k in ('H','C','C_tree','source_sha256','binary_sha256')):
         raise RecordError('unknown draft wire format: identities must be phase-specific')
-    purposes = capture_purposes(header)
     root = path.parent
     blobs = CaptureBytes({name:_digest_file(_relative(root,name),spec) for name,spec in header['files'].items()},
                          {name:spec['sha256'] for name,spec in header['files'].items()})
+    bindings = {}
+    for name,descriptor in header['records'].items():
+        if type(descriptor) is not dict or set(descriptor)!={'path','kind','bindings','output'}:
+            raise RecordError('malformed capture descriptor '+name)
+        binding = descriptor['bindings']
+        if type(binding) is not str or binding not in blobs:
+            raise RecordError('missing pre-command identity input '+name)
+        bindings[name]=_json(blobs[binding],binding)
+    purposes = capture_purposes(header,bindings)
     captures,used_dirs = {},set()
     for name,descriptor in header['records'].items():
         if not isinstance(descriptor,dict) or set(descriptor)!={'path','kind','bindings','output'}:
@@ -4070,14 +4319,17 @@ def load_bundle(path, check_name):
         for sidecar in record['files']:
             if str((directory/sidecar).relative_to(root)) not in blobs:
                 raise RecordError('partial output '+name+' '+sidecar)
+        paths = _capture_input_paths(header,name)
+        if header.get('collection_contract')==COLLECTION_CONTRACT and set(paths)!=set(record['inputs']):
+            raise RecordError('contradictory capture input_paths '+name)
         for original,digest in record['inputs'].items():
-            relative = header['input_paths'].get(original)
+            relative = paths.get(original)
             if relative not in blobs or header['files'][relative]['sha256']!=digest:
                 raise RecordError('contradictory or missing input '+name+' '+original)
         binding_path = descriptor['bindings']
-        if binding_path not in blobs or binding_path not in [header['input_paths'].get(p) for p in record['inputs']]:
+        if binding_path not in blobs or binding_path not in [paths.get(p) for p in record['inputs']]:
             raise RecordError('missing pre-command identity input '+name)
-        observed = _json(blobs[binding_path],binding_path)
+        observed = bindings[name]
         purpose,independent = purposes[name]
         errors = identity_findings(purpose,observed,independent,argv=record['argv'])
         if errors:
@@ -4089,10 +4341,15 @@ def load_bundle(path, check_name):
                                {n:spec['sha256'] for n,spec in record['files'].items()})
         captures[name]=dict(record=record,stdout=outputs[output],stderr=outputs['stderr.txt'],
             directory=directory,bindings=observed,outputs=outputs,output=output,purpose=purpose,
-            inputs=CaptureBytes({p:_relative(root,header['input_paths'][p]) for p in record['inputs']},record['inputs']))
-    for role in ('baseline','candidate'):
-        if role in identities:
-            _build_measurement(captures[header['stages'][role]['compile']],role,identities[role])
+            inputs=CaptureBytes({p:_relative(root,paths[p]) for p in record['inputs']},record['inputs']))
+        if 'build_profile' in independent:
+            _profile_inputs(captures[name],purpose,independent)
+    if header.get('collection_contract')==COLLECTION_CONTRACT:
+        _authenticate_build_profiles(header,captures)
+    else:
+        for role in ('baseline','candidate'):
+            if role in identities:
+                _build_measurement(captures[header['stages'][role]['compile']],role,identities[role])
     if header['scope']=='pair':
         for name,run in header['mutant_runs'].items():
             _build_measurement(captures[run['stages']['build']],'mutant-assertion',identities['mutants'][name])
@@ -4106,9 +4363,155 @@ def _build_measurement(capture, purpose, expected):
     raw = capture['outputs'].get('build-identity.json')
     if raw is None:
         raise RecordError('missing post-build measurement build-identity.json')
-    errors = identity_findings(purpose,_json(raw,'build-identity.json'),expected)
+    measured = _json(raw,'build-identity.json')
+    errors = identity_findings(purpose,measured,expected)
     if errors:
         raise RecordError('binding post-build measurement '+errors[0])
+    if 'build_profile' in expected:
+        profile = expected['build_profile']
+        argv = capture['record']['argv']
+        command = expected['recipe_source']['build']+' "$W/out/build.log"'
+        prefix = '. "$1/treebuild.sh"; '
+        budget = 'if [ -n "${TB_NJOBS:-}" ]; then tb_cpu_budget || exit 2; fi; '
+        if (len(argv)!=5 or Path(argv[0]).name!='bash' or argv[1]!='-c' or argv[3]!='treebuild' or
+                argv[2] not in (prefix+command,prefix+budget+command)):
+            raise RecordError('build profile '+profile+' actual recipe/command mismatch')
+        if 'build_jobs' in capture['bindings'] and not _same(capture['bindings']['build_jobs'],measured.get('build_jobs')):
+            raise RecordError('binding post-build measurement build_jobs')
+        if 'dependency_manifest' in measured:
+            raw = capture['outputs'].get('dependency-manifest.json')
+            if raw is None or not _same(_json(raw,'dependency-manifest.json'),measured['dependency_manifest']):
+                raise RecordError('binding post-build dependency_manifest')
+        _profile_runtime(capture,expected)
+
+
+def _profile_inputs(capture, purpose, expected):
+    """Read kit request/recorder sidecars without turning their labels into observations."""
+    for path in capture['inputs']:
+        name = Path(path).name
+        if name not in ('build-input.json','build-identity.json','request.json','source.json','tests.json','tests-pin.json'):
+            continue
+        raw = capture['inputs'][path]
+        if name in ('build-input.json','build-identity.json'):
+            if purpose.endswith('-build') and name=='build-identity.json':
+                raise RecordError('build setup cannot consume future build-identity.json')
+            errors = identity_findings(purpose,_json(raw,name),expected)
+            if errors:
+                raise RecordError('build profile input '+name+' '+errors[0])
+        elif name=='request.json':
+            request = _json(raw,name)
+            if type(request) is not dict:
+                raise RecordError('malformed build profile request')
+            for field in ('build_profile','recipe_source'):
+                if not _same(request.get(field),expected[field]):
+                    raise RecordError('build profile request '+field)
+            commit = expected['B'] if purpose.startswith('baseline') else expected['C']
+            if request.get('commit')!=commit:
+                raise RecordError('build profile request source commit')
+        elif name in ('source.json','tests.json','tests-pin.json'):
+            document = _json(raw,name)
+            if type(document) is not dict:
+                raise RecordError('malformed build profile input '+name)
+            if name=='tests-pin.json':
+                if document.get('generation')!=expected['tests_generation']:
+                    raise RecordError('build profile tests_generation')
+            else:
+                field = 'source_sha256' if name=='source.json' else 'tests_sha256'
+                archive = document.get('archive')
+                if type(archive) is not dict or archive.get('sha256')!=expected[field]:
+                    raise RecordError('build profile input '+field)
+                if name=='source.json':
+                    baseline = purpose.startswith('baseline')
+                    for key,value in (('commit',expected['B' if baseline else 'C']),
+                                      ('tree',expected['B_tree' if baseline else 'C_tree'])):
+                        if document.get(key)!=value:
+                            raise RecordError('build profile input source '+key)
+                    if not baseline and not _same(document.get('parents'),expected['C_parents']):
+                        raise RecordError('build profile input source parents')
+
+
+def _profile_runtime(capture, expected):
+    """Read the kit's attached native compiler configuration and compiled-probe records."""
+    outputs = capture['outputs']
+    raw = outputs.get('runtime.json')
+    if raw is None:
+        raise RecordError('build profile missing native runtime.json')
+    measured = _json(raw,'runtime.json')
+    runtime = expected['runtime_identity']
+    if type(measured) is not dict or set(measured)!=set(runtime)-{'id'}:
+        raise RecordError('build profile malformed native runtime')
+    image = measured.get('image')
+    if type(image) is not str or image.rsplit('@',1)[-1]!=runtime['image']:
+        raise RecordError('build profile native runtime image')
+    for field in ('ocaml','word_size','last_non_constant_constructor_tag'):
+        if not _same(measured.get(field),runtime[field]):
+            raise RecordError('build profile native runtime '+field)
+    records = {}
+    source_hashes = {}
+    for source in ('source.json','tests.json','tests-pin.json'):
+        matches = [digest for path,digest in capture['record']['inputs'].items() if Path(path).name==source]
+        if len(matches)!=1:
+            raise RecordError('build profile missing/duplicate runtime '+source)
+        source_hashes[source]=matches[0]
+    for name in ('runtime-command','runtime-compile','runtime-run'):
+        required = [name+'/'+leaf for leaf in ('record.json','argv.json','stdout.txt','stderr.txt','status.txt')]
+        if any(leaf not in outputs for leaf in required):
+            raise RecordError('build profile missing native '+name)
+        record = read_record(capture['directory']/name,'execution')
+        if record['exit']!=0:
+            raise RecordError('setup build profile '+name)
+        for source,digest in source_hashes.items():
+            matches = [value for path,value in record['inputs'].items() if Path(path).name==source]
+            if matches!=[digest]:
+                raise RecordError('build profile native runtime '+source+' source binding')
+        if any(Path(path).name=='build-identity.json' for path in record['inputs']):
+            raise RecordError('setup native runtime consumes future build-identity.json')
+        records[name]=record
+    if records['runtime-command']['argv']!=['ocamlfind','ocamlopt','-config']:
+        raise RecordError('build profile runtime configuration command')
+    config = {}
+    for line in _text(outputs['runtime-command/stdout.txt'],'runtime configuration').splitlines():
+        key,separator,value = line.partition(': ')
+        if not separator or not key or key in config:
+            raise RecordError('build profile malformed runtime configuration')
+        config[key]=value
+    if config.get('version')!=runtime['ocaml'] or config.get('word_size')!=str(runtime['word_size']):
+        raise RecordError('build profile runtime configuration mismatch')
+    compiled,ran = records['runtime-compile']['argv'],records['runtime-run']['argv']
+    if (len(compiled)!=5 or compiled[:3]!=['ocamlfind','ocamlopt','-o'] or
+            Path(compiled[3]).name!='runtime-probe.exe' or Path(compiled[4]).name!='runtime-probe.ml'):
+        raise RecordError('build profile runtime compile command')
+    if ran!=[compiled[3]]:
+        raise RecordError('build profile runtime probe command')
+    probe = _json(outputs['runtime-run/stdout.txt'],'runtime probe')
+    want = dict(schema_version=1,**{key:runtime[key] for key in ('ocaml','word_size','last_non_constant_constructor_tag')})
+    if not _same(probe,want):
+        raise RecordError('build profile native runtime probe mismatch')
+
+
+def _authenticate_build_profiles(header, captures):
+    """Authenticate each used build separately, including release-install; no primary-binary fallback."""
+    for phase,identity in header['identities'].items():
+        if phase=='mutants':
+            continue
+        purpose = 'baseline' if phase=='baseline' else 'candidate'
+        for profile,entry in identity['build_profiles'].items():
+            identifier = entry['build_identity_record']
+            build = captures[identifier]
+            expected = _profile_expectation(identity,purpose,profile)
+            consumed = any(capture['purpose']==purpose and capture['bindings'].get('build_profile')==profile and
+                           capture['bindings'].get('source_sha256')==identity['source_sha256']
+                           for capture in captures.values())
+            if build['record']['exit']!=0 and consumed:
+                raise RecordError('setup build profile '+phase+'/'+profile)
+            _build_measurement(build,purpose,expected)
+    complete = any(capture['purpose']=='candidate' and Path(capture['record']['argv'][0]).name=='make' and
+                   'all' in capture['record']['argv'] and
+                   ('test-suite' in capture['record']['argv'] or Path(capture['record']['cwd']).name=='test-suite')
+                   for capture in captures.values())
+    if complete and 'full_suite_run' not in header:
+        raise RecordError('missing full_suite_run metadata for native complete suite')
+
 
 
 def _pointer(value, pointer):
@@ -4127,6 +4530,7 @@ def _pointer(value, pointer):
 
 def capture_from_record(path, output='stdout.txt', input_paths=None):
     """Authenticate one raw transport for a native leaf predicate, not a release pass."""
+    # input_paths is this record's original -> local-file index, not a collection-wide input_paths object.
     directory = Path(path)
     record = read_record(directory,'execution')
     if output not in record['files']:
@@ -4261,9 +4665,9 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
             record['argv']=kept+['--input',original_path]
             capture.setdefault('input_files',{})[original_path]=target
             if 'bundle_context' in capture:
-                root,header=capture['bundle_context']
+                root,header,identifier=capture['bundle_context']
                 relative=str(target.relative_to(root))
-                header['input_paths'][original_path]=relative
+                _capture_input_paths(header,identifier)[original_path]=relative
                 header['files'][relative]={}
         _save_json(target,wanted)
         raw=_bytes(target)
@@ -4690,8 +5094,9 @@ def collect_bundle(header, captures, blobs):
     parser: record, pointer: /exit} reads its retained exit, not an invented 0.
     Runtime per-case facts must additionally satisfy authenticate_executions.
     """
-    retained = {rel for capture in captures.values() for original in capture['record']['inputs']
-                if (rel := header['input_paths'].get(original)) is not None}
+    collection_metadata(header)
+    retained = {rel for identifier,capture in captures.items() for original in capture['record']['inputs']
+                if (rel := _capture_input_paths(header,identifier).get(original)) is not None}
     for descriptor in header['records'].values():
         for name in ('stdout.txt','stderr.txt','argv.json','status.txt','record.json'):
             retained.add(str(Path(descriptor['path'])/name))
@@ -4739,7 +5144,7 @@ def collect_bundle(header, captures, blobs):
         if isinstance(node,list):
             return set().union(*(referenced(v) for v in node)) if node else set()
         return {node} if isinstance(node,str) and node in captures else set()
-    for field in ('raw','executions','stages','support_captures','mutant_runs','consumer_runs'):
+    for field in ('raw','executions','stages','support_captures','mutant_runs','consumer_runs','identities','full_suite_run'):
         used.update(referenced(header.get(field,{})))
     if used!=set(captures):
         raise RecordError('unexpected/unconsumed capture IDs '+repr(sorted(set(captures)-used)))
@@ -5120,6 +5525,12 @@ def collect_execution_profile(header, captures, role):
     stages = [dict(name=name,status='ok' if captures[identifier]['record']['exit']==0 else 'setup',
                    reason=_text(captures[identifier]['stderr'],name).strip())
               for name,identifier in header['stages'][role].items()]
+    for name,entry in header.get('identities',{}).get(role,{}).get('build_profiles',{}).items():
+        identifier = entry['build_identity_record']
+        if identifier not in header['stages'][role].values():
+            build = captures[identifier]
+            stages.append(dict(name='build '+name,status='ok' if build['record']['exit']==0 else 'setup',
+                               reason=_text(build['stderr'],name).strip()))
     rows,behavior_captures,compare_cache = [],set(),{}
     for row in required:
         ids = mapping[row['key']]
@@ -5144,6 +5555,10 @@ def authenticate_executions(header, captures, facts):
     """Collect phase-correct roles and authenticate every required mutant assertion."""
     roles = ('baseline','candidate') if header['scope']=='pair' else (header['scope'],)
     facts['profiles']={role:collect_execution_profile(header,captures,role) for role in roles}
+    for role,profile in facts['profiles'].items():
+        errors = identity_findings(role,profile['bindings'],header['identities'][role])
+        if errors:
+            raise RecordError('collected '+role+' binding '+errors[0])
     selected = 'candidate' if 'candidate' in roles else 'baseline'
     facts['bindings']=copy.deepcopy(facts['profiles'][selected]['bindings'])
     if header['scope']!='pair':
@@ -5527,6 +5942,8 @@ def validate_bundle(path, check_name):
 
 def _known_cases(check_name):
     common = set(COMMON_FAILURES)
+    if check_name in ('k1','k2','k3'):
+        common.update(PROFILE_CONTROLS+COLLECTION_CONTROLS)
     if check_name=='k1':
         return common | set(SUPPORT_CONTROLS) | {'unmapped-path','duplicate-case','substituted-case',
             'failed-unit-with-zero-make-exit','missing-unit-summary','wrong-source','wrong-tests','wrong-runtime','setup-failure'}
@@ -5605,14 +6022,15 @@ def _replace_pointer(value, parts, replacement):
 def _mutable_capture(root, header, identifier):
     descriptor = header['records'][identifier]
     capture = capture_from_record(_relative(root,descriptor['path']),descriptor['output'])
-    capture['input_files']={p:_relative(root,header['input_paths'][p]) for p in capture['record']['inputs']}
+    paths = _capture_input_paths(header,identifier)
+    capture['input_files']={p:_relative(root,paths[p]) for p in capture['record']['inputs']}
     capture['inputs']=CaptureBytes(capture['input_files'],capture['record']['inputs'])
-    matching = [p for p in capture['record']['inputs'] if header['input_paths'][p]==descriptor['bindings']]
+    matching = [p for p in capture['record']['inputs'] if paths[p]==descriptor['bindings']]
     if len(matching)!=1:
         raise RecordError('missing writable identity input '+identifier)
     capture['binding_file']=matching[0]
     capture['bindings']=_json(capture['inputs'][matching[0]])
-    capture['bundle_context']=(root,header)
+    capture['bundle_context']=(root,header,identifier)
     return capture
 
 
@@ -5641,22 +6059,26 @@ def _clone_recipe(root, header, node):
                 fresh_binding=str(Path(descriptor['path'])/'identity-input.json')
                 shutil.copyfile(_relative(root,binding),_relative(root,fresh_binding))
                 record = _json(_bytes(destination/'record.json'))
-                previous = [p for p in record['inputs'] if header['input_paths'][p]==binding]
+                paths = _capture_input_paths(header,old)
+                previous = [p for p in record['inputs'] if paths[p]==binding]
                 if len(previous)!=1:
                     raise RecordError('clone lacks its captured identity')
-                digest = record['inputs'].pop(previous[0])
-                record['inputs_after'].pop(previous[0])
-                fresh_absolute = str(_relative(root,fresh_binding))
-                record['inputs'][fresh_absolute]=digest
-                record['inputs_after'][fresh_absolute]=digest
-                header['input_paths'][fresh_absolute]=fresh_binding
+                if header.get('collection_contract')==COLLECTION_CONTRACT:
+                    header['input_paths'][new]=dict(paths)
+                    header['input_paths'][new][previous[0]]=fresh_binding
+                else:
+                    digest = record['inputs'].pop(previous[0])
+                    record['inputs_after'].pop(previous[0])
+                    fresh_absolute = str(_relative(root,fresh_binding))
+                    record['inputs'][fresh_absolute]=digest
+                    record['inputs_after'][fresh_absolute]=digest
+                    header['input_paths'][fresh_absolute]=fresh_binding
                 descriptor['bindings']=fresh_binding
                 _save_json(destination/'record.json',record)
                 header['records'][new]=descriptor
-                for path in destination.iterdir():
+                for path in destination.rglob('*'):
                     if path.is_file():
-                        raw=_bytes(path)
-                        header['files'][str(path.relative_to(root))]=dict(bytes=len(raw),sha256=sha256(raw))
+                        header['files'][str(path.relative_to(root))]=_file_identity(path)
                 cloned[old]=new
             result['capture']=cloned[old]
         return result
@@ -5772,14 +6194,14 @@ def _plant_captured_facts(root, header, before, after):
 
 def _refresh_copy(root, header, bundle):
     """Rebind the private copy's record and file identities, hashing each retained file in streams."""
-    for descriptor in header['records'].values():
+    for identifier,descriptor in header['records'].items():
         directory = _relative(root,descriptor['path'])
         path = directory/'record.json'
         if not path.is_file():
             continue
         record = _json(_bytes(path))
         for original in record['inputs']:
-            relative = header['input_paths'][original]
+            relative = _capture_input_paths(header,identifier)[original]
             record['inputs'][original]=_file_identity(_relative(root,relative))['sha256']
         record['inputs_after']=dict(record['inputs'])
         for name in record['files']:
@@ -5825,6 +6247,58 @@ def run_validator(argv, destination, inputs=()):
     return code
 
 
+def _plant_collection_control(root, header, case):
+    """Plant the native contract/profile faults in the existing mutation copy, never normalized facts."""
+    if case=='collection-contract-missing':
+        del header['collection_contract']
+        return
+    if case=='collection-contract-wrong':
+        header['collection_contract']='bet2522-release-v1'
+        return
+    if case=='collection-contract-label-only':
+        for phase,identity in header['identities'].items():
+            if phase!='mutants':
+                identity.pop('build_profiles',None)
+        return
+    phase = next((phase for phase in ('candidate','release','baseline')
+                  if header['identities'].get(phase,{}).get('build_profiles')),None)
+    if phase is None:
+        raise RecordError('control requires an actual build profile '+case)
+    profiles = header['identities'][phase]['build_profiles']
+    profile = 'release-install' if 'release-install' in profiles else next(iter(profiles))
+    entry = profiles[profile]
+    if case=='profile-missing':
+        del profiles[profile]
+        return
+    if case=='profile-release-fallback':
+        if 'release-install' not in profiles:
+            raise RecordError('control requires actual release-install profile')
+        developer = next((name for name in ('focused-developer','complete-suite-developer') if name in profiles),None)
+        if developer is None:
+            raise RecordError('control requires actual developer profile')
+        profiles['release-install']['binary_sha256']=copy.deepcopy(profiles[developer]['binary_sha256'])
+        return
+    capture = _mutable_capture(root,header,entry['build_identity_record'])
+    if case=='profile-wrong-recipe':
+        old = entry['recipe_source']['build']
+        other = 'tb_build' if old!='tb_build' else 'tb_build_release'
+        capture['record']['argv'][2]=capture['record']['argv'][2].replace(old+' ',other+' ',1)
+    else:
+        path = capture['directory']/'build-identity.json'
+        post = _json(_bytes(path),'build-identity.json')
+        if case=='profile-wrong-binary':
+            name = next(iter(post['binary_sha256']))
+            post['binary_sha256'][name]=sha256(('wrong '+post['binary_sha256'][name]).encode())
+        elif case=='profile-label-spoofed':
+            post['build_profile']='focused-developer' if profile!='focused-developer' else 'release-install'
+        elif case=='profile-source-mismatch':
+            post['source_sha256']=sha256(('wrong '+post['source_sha256']).encode())
+        else:
+            raise RecordError('unknown native collection control '+case)
+        _save_json(path,post)
+    _write_capture(capture)
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -5835,6 +6309,13 @@ def _prepare_control_copy(check_name, case, source, destination):
         path = _relative(copyroot,name)
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(_relative(source.parent,name),path)
+    if case in PROFILE_CONTROLS+COLLECTION_CONTROLS:
+        _plant_collection_control(copyroot,header,case)
+        if case in COLLECTION_CONTROLS:
+            _save_json(target,header)
+        else:
+            _refresh_copy(copyroot,header,target)
+        return target
     before = collect_bundle(header,captures,blobs)
     if case in set(COMMON_FAILURES)-{'short-count'}:
         if check_name=='k1':
