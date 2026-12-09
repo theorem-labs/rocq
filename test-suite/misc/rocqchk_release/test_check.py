@@ -268,6 +268,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 import xml.etree.ElementTree as ET
+import zlib
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -1992,6 +1993,41 @@ class ReleaseCheckTests(unittest.TestCase):
                           ("H-c4-depval-o-j1", "exit 0")):
             with self.subTest(capture=case):
                 self.assert_verdict(check, "u", self.o_outcome(case), "fail", cls)
+
+    def test_unsupported_crafted_behavior_is_read_error(self):
+        check = self.check()
+        required = next(row for row in check.r1_required("baseline")
+                        if row["kind"] == "behavior" and row["key"].startswith("crafted/"))
+        key = required["key"]
+        header = {"scope": "baseline", "executions": {"baseline": {key: ["crafted"]}},
+                  "stages": {"baseline": {}}}
+        capture = {"record": {"argv": ["inert-checker"], "exit": 0}, "stdout": b"", "stderr": b"",
+                   "inputs": {"release-case.json": json.dumps({"key": key}).encode()}}
+        captures = {"crafted": capture}
+        records = self.tmpdir()
+        (records / "k1.json").write_text("{}")
+        with mock.patch.object(check, "r1_required", return_value=[required]):
+            with self.assertRaises(check.RecordError) as error:
+                check.collect_execution_profile(header, captures, "baseline")
+            self.assertEqual(str(error.exception), "unsupported behavior key " + key)
+            output = io.StringIO()
+            with mock.patch.object(check, "load_bundle", return_value=(header, captures, {})), \
+                    mock.patch.object(check, "_bundle_expected", return_value={}), \
+                    mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
+                                      check.collect_execution_profile(h, c, "baseline")), \
+                    contextlib.redirect_stdout(output):
+                self.assertEqual(check.main(["r1", "--records", str(records), "--role", "baseline", "--head", B]), 2)
+            self.assertEqual(output.getvalue(), "READ ERROR unsupported behavior key " + key + "\n")
+
+    def test_cli_read_error_exceptions(self):
+        check, records = self.check(), self.tmpdir()
+        for exception in (RuntimeError, RecursionError, zlib.error, AssertionError, StopIteration):
+            output = io.StringIO()
+            with self.subTest(exception=exception.__name__), \
+                    mock.patch.object(check, "collect_profile", side_effect=exception("inert read failure")), \
+                    contextlib.redirect_stdout(output):
+                self.assertEqual(check.main(["r1", "--records", str(records), "--role", "baseline", "--head", B]), 2)
+            self.assertEqual(output.getvalue(), "READ ERROR inert read failure\n")
 
     def test_setup_failure_is_not_a_defect(self):
         root = self.tmpdir()
@@ -4541,6 +4577,26 @@ class ReleaseCheckTests(unittest.TestCase):
             current = current[key]
         return current
 
+    def assert_allowance_predicate(self, name, operands, value):
+        self.assertEqual(set(operands), {"allowance", "started", "now", "result"})
+        self.assertIs(type(operands["allowance"]), int)
+        self.assertIs(type(operands["result"]), int)
+        self.assertIsInstance(operands["started"], (int, float))
+        self.assertNotIsInstance(operands["started"], bool)
+        self.assertIsInstance(operands["now"], (int, float))
+        self.assertNotIsInstance(operands["now"], bool)
+        self.assertTrue(math.isfinite(operands["started"]) and math.isfinite(operands["now"]))
+        self.assertGreaterEqual(operands["now"], operands["started"])
+        self.assertEqual(operands["result"], operands["allowance"] - math.ceil(operands["now"] - operands["started"]))
+        self.assertIs(type(value), int)
+        self.assertEqual(value, operands["result"])
+        if name == "remaining_whole_seconds_of_300":
+            self.assertEqual(operands["allowance"], 300)
+            self.assertTrue(1 <= value <= 300)
+        else:
+            self.assertEqual(name, "positive_whole_seconds_remaining_in_the_callers_allowance")
+            self.assertGreaterEqual(value, 1)
+
     def consumer_e_observations(self, definition, source, stage):
         """Instantiate source-only typed fields and verify payload-root operand context."""
         self.assertIn(stage, ("before", "after"))
@@ -4576,24 +4632,7 @@ class ReleaseCheckTests(unittest.TestCase):
         for _path, name, operand_pointer, witness in context_uses:
             self.assertTrue(operand_pointer.startswith("/observations/"), operand_pointer)
             operands = self._json_pointer(payload, operand_pointer)
-            self.assertEqual(set(operands), {"allowance", "started", "now", "result"})
-            self.assertIs(type(operands["allowance"]), int)
-            self.assertIs(type(operands["result"]), int)
-            self.assertIsInstance(operands["started"], (int, float))
-            self.assertNotIsInstance(operands["started"], bool)
-            self.assertIsInstance(operands["now"], (int, float))
-            self.assertNotIsInstance(operands["now"], bool)
-            self.assertTrue(math.isfinite(operands["started"]) and math.isfinite(operands["now"]))
-            self.assertGreaterEqual(operands["now"], operands["started"])
-            self.assertEqual(operands["result"], operands["allowance"] - math.ceil(operands["now"] - operands["started"]))
-            self.assertIs(type(witness), int)
-            self.assertEqual(witness, operands["result"])
-            if name == "remaining_whole_seconds_of_300":
-                self.assertEqual(operands["allowance"], 300)
-                self.assertTrue(1 <= witness <= 300)
-            else:
-                self.assertEqual(name, "positive_whole_seconds_remaining_in_the_callers_allowance")
-                self.assertGreaterEqual(witness, 1)
+            self.assert_allowance_predicate(name, operands, witness)
         return observations
 
     def consumer_group_binaries(self):
@@ -4922,6 +4961,211 @@ class ReleaseCheckTests(unittest.TestCase):
         with self.subTest(non_E="no-template-waiver"):
             with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
                 check._consumer_changed(row, binding, BoundaryResolver(), BoundaryReader())
+
+    def test_consumer_nested_typed_assertion_population(self):
+        """Typed nested objects supply values but cannot add an ordinary AFTER assertion."""
+        check = self.check()
+        q_text = "INERT authenticated refusal"
+
+        class SymbolResolver:
+            table = {"Q": [{"text": q_text}]}
+
+        class SymbolReader:
+            SYMBOLS = ("Q",)
+
+        source = {"report": {"fatal_error": "Q"}}
+        for case, before_extra, after_extra in (
+                ("emitted-change", {"extra": 0}, {"extra": 1}),
+                ("emitted-after-only", {}, {"extra": 1}),
+                ("before-only-source", {"before_only": 0}, {"before_only": 1})):
+            row = {"section": "E", "node": "inert/test_nested.py::test_report", "case": case,
+                   "observations": {"before": copy.deepcopy(source), "after": copy.deepcopy(source)}}
+            if case == "before-only-source":
+                row["observations"]["before"]["report"]["before_only"] = 0
+            binding = {"changed": True, "fields": [
+                {"name": "report", "before": dict(before_extra, fatal_error=q_text),
+                 "after": dict(after_extra, fatal_error=q_text)}]}
+            with self.subTest(case=case):
+                self.assertFalse(check._consumer_changed(row, binding, SymbolResolver(), SymbolReader()))
+        for stage in ("before", "after"):
+            binding = {"changed": False, "fields": [
+                {"name": "report", "before": {"fatal_error": q_text}, "after": {"fatal_error": q_text}}]}
+            binding["fields"][0][stage] = {"extra": 1}
+            row = {"section": "E", "node": "inert/test_nested.py::test_report", "case": "missing-asserted-key",
+                   "observations": {"before": copy.deepcopy(source), "after": copy.deepcopy(source)}}
+            with self.subTest(missing=stage), self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                check._consumer_changed(row, binding, SymbolResolver(), SymbolReader())
+
+        nested = {"report": {"nested": {"fatal_error": "Q"}, "items": [{"fatal_error": "Q"}]}}
+        row = {"section": "E", "node": "inert/test_nested.py::test_report", "case": "recursive-population",
+               "observations": {"before": copy.deepcopy(nested), "after": copy.deepcopy(nested)}}
+        field = {"name": "report"}
+        for index, stage in enumerate(("before", "after")):
+            field[stage] = {"nested": {"fatal_error": q_text, "extra": index},
+                            "items": [{"fatal_error": q_text, "extra": index}]}
+        binding = {"changed": True, "fields": [field]}
+        self.assertFalse(check._consumer_changed(row, binding, SymbolResolver(), SymbolReader()))
+
+    def test_consumer_prose_dict_distinct_typed_keys(self):
+        """Prose description dicts bind whole typed values; literal leaves still require overlap."""
+        check = self.check()
+        source = {"ending": "(L, cpu_time)", "vm_off_unfinished": "no",
+                  "raw_parser": "ran true; ...", "post_host": "ran true; ..."}
+
+        class ProseReader:
+            def classify(self, section, path, value):
+                return {"ending": "compound", "vm_off_unfinished": "prose",
+                        "raw_parser": "compound", "post_host": "prose"}.get(path[-1], "literal"), "INERT source leaf"
+
+        for typed_changed, other_changed in ((False, False), (False, True), (True, False), (True, True)):
+            changed = typed_changed or other_changed
+            row = {"section": "B", "node": "grading-tools/tests/test_compare.py::test_bet2522_scanner_refusal_preserves_comparator_ending",
+                   "case": "CP-table-cpu-table-worker-1-none-true-0-vm_on",
+                   "observations": {
+                       "before": {"comparator_ending": copy.deepcopy(source), "value": 0},
+                       "after": {"comparator_ending": copy.deepcopy(source), "value": int(other_changed)}}}
+            binding = {"changed": False, "fields": [{
+                "name": "comparator_ending", "before": {"verdict_present": False, "no_verdict": True},
+                "after": {"verdict_present": typed_changed, "no_verdict": not typed_changed}}]}
+            for stage in ("before", "after"):
+                with self.subTest(typed_changed=typed_changed, other_changed=other_changed, stage=stage):
+                    self.assertIs(check._consumer_asserted_projection(source, binding["fields"][0][stage]),
+                                  binding["fields"][0][stage])
+                    self.assertTrue(check._consumer_source_overlap(
+                        source, source, binding["fields"][0][stage], row, ProseReader(), None, stage,
+                        {"observations": row["observations"][stage]}, ("comparator_ending",)))
+            with self.subTest(typed_changed=typed_changed, other_changed=other_changed):
+                self.assertIs(check._consumer_changed(row, binding, reader=ProseReader()), changed)
+            for stage in ("before", "after"):
+                altered = copy.deepcopy(row)
+                altered["observations"][stage]["comparator_ending"]["literal"] = "exact"
+                with self.subTest(typed_changed=typed_changed, other_changed=other_changed, missing_literal=stage), \
+                        self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                    check._consumer_changed(altered, binding, reader=ProseReader())
+
+    def test_consumer_list_source_overlap(self):
+        check = self.check()
+        row = {"section": "E", "node": "inert/test_lists.py::test_errors", "case": "symbol-list",
+               "observations": {"before": {"errors": ["Q"]}, "after": {"errors": ["P"]}}}
+
+        class SymbolResolver:
+            table = {"Q": [{"text": "INERT Q"}], "P": [{"text": "INERT P"}]}
+
+        class SymbolReader:
+            SYMBOLS = ("Q", "P")
+
+        binding = {"changed": False, "fields": [{"name": "errors", "before": ["INERT Q"], "after": ["INERT P"]}]}
+        self.assertTrue(check._consumer_changed(row, binding, SymbolResolver(), SymbolReader()))
+        for label, value in (("wrong-symbol", ["INERT Q"]), ("short", []), ("long", ["INERT P", "extra"])):
+            altered = copy.deepcopy(binding)
+            altered["fields"][0]["after"] = value
+            with self.subTest(list_binding=label), self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                check._consumer_changed(row, altered, SymbolResolver(), SymbolReader())
+        self.assertFalse(check._consumer_source_overlap(
+            ["Q"], [], ["INERT Q"], row, SymbolReader(), SymbolResolver(), "before", {}))
+
+        predicate = {"predicate": "non_negative_finite_number"}
+        paths = []
+
+        class ListReader:
+            def classify(self, section, path, value):
+                paths.append(path)
+                return ("prose" if " " in value else "literal"), "INERT list leaf"
+
+            def compare(self, expected, observed, payload):
+                if expected != predicate or type(observed) is not int or observed < 0:
+                    yield (), "predicate_not_satisfied", expected, observed
+
+        raw = [predicate, "reviewed source prose"]
+        row = dict(row, section="N", case="predicate-list",
+                   observations={"before": {"errors": raw}, "after": {"errors": raw}})
+        binding = {"changed": True, "fields": [{"name": "errors", "before": [0, "bound prose"],
+                                               "after": [0, "other prose"]}]}
+        self.assertTrue(check._consumer_changed(row, binding, reader=ListReader()))
+        self.assertIn(("errors", 1), paths)
+        binding["fields"][0]["after"][0] = -1
+        with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+            check._consumer_changed(row, binding, reader=ListReader())
+        self.assertTrue(check._consumer_source_overlap(
+            ["E"], [1, 2], [1, 2], row, ListReader(), None, "before", {}))
+        self.assertFalse(check._consumer_source_overlap(
+            ["E"], [1, 2], [1], row, ListReader(), None, "before", {}))
+
+    def test_consumer_resolved_symbol_key_pointer(self):
+        check, calls = self.check(), []
+
+        class KeyResolver:
+            def key(self, name, row, path, stage):
+                calls.append((name, path, stage))
+                return "bound-tag" if name == "TAG" else name
+
+            def value(self, value, row, stage, path=()):
+                if type(value) is dict:
+                    return {self.key(name, row, path, stage): self.value(child, row, stage, path + (name,))
+                            for name, child in value.items()}
+                if type(value) is list:
+                    return [self.value(child, row, stage, path + (index,)) for index, child in enumerate(value)]
+                return value
+
+        row = {"section": "G", "node": "inert/test_keys.py::test_tag", "case": "symbol-key",
+               "observations": {"before": {"TAG": {"rows": [{"value": 0}]}},
+                                "after": {"TAG": {"rows": [{"value": 1}]}}}}
+        binding = {"changed": False, "fields": [
+            {"name": "value", "pointer": "/bound-tag/rows/0/value", "before": 0, "after": 1}]}
+        self.assertTrue(check._consumer_changed(row, binding, KeyResolver()))
+        self.assertIn(("rows", ("TAG",), "BEFORE"), calls)
+        binding["fields"][0]["after"] = 2
+        with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+            check._consumer_changed(row, binding, KeyResolver())
+
+    def test_consumer_whole_projection_nested_pointers(self):
+        check = self.check()
+        row = {"section": "E", "node": "inert/test_projection.py::test_nested", "case": "prose-pointers",
+               "observations": {"before": "reviewed BEFORE projection", "after": "reviewed AFTER projection"}}
+        binding = {"part": "engine", "changed": False, "fields": [
+            {"name": "value", "pointer": "/observations/left/value", "before": 0, "after": 1},
+            {"name": "value", "pointer": "/observations/right/value", "before": 0, "after": 0}]}
+        self.assertTrue(check._consumer_changed(row, binding))
+        binding["fields"][0]["after"] = 0
+        self.assertFalse(check._consumer_changed(row, binding))
+
+    def test_consumer_pinned_source_errors(self):
+        check = self.check()
+        predicate = {"predicate": "non_negative_finite_number"}
+        for operation in ("value", "classify", "compare-overlap", "compare-classification"):
+            for exception in (AssertionError, KeyError, ValueError, TypeError):
+                row = {"section": "N", "node": "inert/test_source.py::test_error", "case": operation,
+                       "observations": {"before": {"value": 0}, "after": {"value": 0}}}
+                binding = None
+
+                class FailingResolver:
+                    def value(self, value, row, stage):
+                        if operation == "value":
+                            raise exception("inert resolver failure")
+                        return copy.deepcopy(value)
+
+                class FailingReader:
+                    def classify(self, section, path, value):
+                        raise exception("inert classify failure")
+
+                    def compare(self, expected, observed, payload):
+                        yield from ()
+                        raise exception("inert compare failure")
+
+                if operation == "classify":
+                    row["observations"] = {stage: {"value": "unreviewed source prose"} for stage in ("before", "after")}
+                    binding = {"changed": False, "fields": [
+                        {"name": "value", "before": "bound prose", "after": "bound prose"}]}
+                elif operation.startswith("compare"):
+                    row["observations"]["before"]["value"] = predicate
+                    if operation == "compare-overlap":
+                        row["observations"]["after"]["value"] = predicate
+                        binding = {"changed": False, "fields": [{"name": "value", "before": 0, "after": 0}]}
+                with self.subTest(operation=operation, exception=exception.__name__), \
+                        self.assertRaises(check.RecordError) as error:
+                    check._consumer_changed(row, binding, FailingResolver(), FailingReader())
+                self.assertIn(row["node"] + "[" + operation + "]", str(error.exception))
+                self.assertIsInstance(error.exception.__cause__, exception)
 
     def test_consumer_change_classification(self):
         """Ordinary AFTER assertions determine status; every stage still checks its complete values."""
@@ -5474,26 +5718,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                 value = payload["observations"]
                                 for step in path:
                                     value = value[step]
-                                self.assertEqual(set(operands), {"allowance", "started", "now", "result"})
-                                self.assertIs(type(operands["allowance"]), int)
-                                self.assertIs(type(operands["result"]), int)
-                                self.assertIsInstance(operands["started"], (int, float))
-                                self.assertNotIsInstance(operands["started"], bool)
-                                self.assertIsInstance(operands["now"], (int, float))
-                                self.assertNotIsInstance(operands["now"], bool)
-                                self.assertTrue(math.isfinite(operands["started"]) and math.isfinite(operands["now"]))
-                                self.assertGreaterEqual(operands["now"], operands["started"])
-                                self.assertEqual(operands["result"],
-                                                 operands["allowance"] - math.ceil(operands["now"] - operands["started"]))
-                                self.assertIs(type(value), int)
-                                self.assertEqual(value, operands["result"])
-                                if expected["predicate"] == "remaining_whole_seconds_of_300":
-                                    self.assertEqual(operands["allowance"], 300)
-                                    self.assertTrue(1 <= value <= 300)
-                                else:
-                                    self.assertEqual(expected["predicate"],
-                                                     "positive_whole_seconds_remaining_in_the_callers_allowance")
-                                    self.assertGreaterEqual(value, 1)
+                                self.assert_allowance_predicate(expected["predicate"], operands, value)
                             return
                         for key, child in expected.items():
                             walk_operands(child, path + (key,))
@@ -6296,6 +6521,113 @@ class ReleaseCheckTests(unittest.TestCase):
                                                   packet_sha256=sha256(raw),packet_bytes=len(raw),**kwargs)
 
         return check,files,run_packet
+
+    def consumer_test_archive(self, members):
+        """Build small synthetic archive inputs, never release execution evidence."""
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w") as archive:
+            for name, raw in members.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(raw)
+                archive.addfile(member, io.BytesIO(raw))
+        return gzip.compress(stream.getvalue(), mtime=0)
+
+    def assert_consumer_packet_read_error(self, check, raw):
+        """Both public entry points must preserve a report on a read/setup failure."""
+        root = self.tmpdir()
+        packet = root / "packet.tgz"
+        packet.write_bytes(raw)
+        direct = check.validate_consumer_packet(
+            packet, "inert-rosters", "inert-supplement", "inert-bundle", profile="seal9",
+            packet_sha256=sha256(raw), packet_bytes=len(raw), out_dir=root / "direct")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = check.main(["consumer-packet", "--packet", str(packet), "--rosters", "inert-rosters",
+                               "--supplement", "inert-supplement", "--bundle", "inert-bundle", "--profile", "seal9",
+                               "--packet-sha256", sha256(raw), "--packet-bytes", str(len(raw)), "--out", str(root / "cli")])
+        self.assertEqual(code, 2)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report, direct)
+        self.assertEqual(report["exit_code"], 2)
+        findings = report["findings"] + report["baseline"]["findings"] + report["repair"]["findings"]
+        self.assertTrue(any(finding.startswith("READ ERROR ") for finding in findings), findings)
+        for entry in ("direct", "cli"):
+            self.assertEqual(json.loads((root / entry / "consumer-packet-report.json").read_text()), report)
+        return report
+
+    def test_consumer_corrupt_deflate_read_error(self):
+        check, _, _ = self.consumer_seal9_packet()
+        member = tarfile.TarInfo("seal.json")
+        member.size = 65536
+        compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        prefix = compressor.compress(member.tobuf() + b"x" * 32768) + compressor.flush(zlib.Z_FULL_FLUSH)
+        # Corruption while skipping this member's remaining payload must not escape TarFile.next as zlib.error.
+        raw = b"\x1f\x8b\x08\x00" + b"\x00" * 6 + prefix + b"\x07"
+        with self.assertRaisesRegex(check.RecordError, "^unreadable tarball ") as error:
+            check._consumer_archive(raw, "inert-corrupt", select=lambda name: True)
+        self.assertIsInstance(error.exception.__cause__, zlib.error)
+        self.assert_consumer_packet_read_error(check, raw)
+
+    def test_consumer_nested_json_read_error(self):
+        check, files, _ = self.consumer_seal9_packet()
+        deep_json = b"[" * 1200 + b"0" + b"]" * 1200
+        with self.assertRaisesRegex(check.RecordError, "^malformed seal.json: ") as error:
+            check._json(deep_json, "seal.json")
+        self.assertIsInstance(error.exception.__cause__, RecursionError)
+        report = self.assert_consumer_packet_read_error(check, self.consumer_test_archive(dict(files, **{"seal.json": deep_json})))
+        self.assertIn("malformed seal.json", report["findings"][0])
+
+    def test_consumer_classify_error_packet_report(self):
+        check, files, _ = self.consumer_seal9_packet()
+        row = {"section": "N", "node": "inert/test_classify.py::test_literal", "case": "classify-error",
+               "observations": {stage: {"value": "unreviewed literal"} for stage in ("before", "after")}}
+        binding = {"changed": False, "fields": [{"name": "value", "before": "bound literal", "after": "bound literal"}]}
+
+        class ClassifyReader:
+            def classify(self, section, path, value):
+                raise AssertionError("inert unreviewed literal")
+
+        def resolve(*args):
+            return check._consumer_changed(row, binding, reader=ClassifyReader())
+
+        with self.assertRaises(check.RecordError) as error:
+            resolve()
+        self.assertIn(row["node"] + "[" + row["case"] + "]", str(error.exception))
+        with mock.patch.object(check, "_consumer_resolve", side_effect=resolve):
+            self.assert_consumer_packet_read_error(check, self.consumer_test_archive(files))
+
+    def test_consumer_packet_read_error_boundaries(self):
+        check, files, _ = self.consumer_seal9_packet()
+        raw = self.consumer_test_archive(files)
+        for boundary in ("authenticate_consumer_authorities", "_consumer_packet_stage"):
+            for exception in (RuntimeError, RecursionError, zlib.error, AssertionError, StopIteration):
+                with self.subTest(boundary=boundary, exception=exception.__name__), \
+                        mock.patch.object(check, boundary, side_effect=exception("inert boundary failure")):
+                    self.assert_consumer_packet_read_error(check, raw)
+
+    def test_consumer_archive_decompressed_caps(self):
+        check = self.check()
+        self.assertEqual(check.CONSUMER_ARCHIVE_MEMBER_CAP, 64 * 1024 * 1024)
+        self.assertEqual(check.CONSUMER_ARCHIVE_TOTAL_CAP, 256 * 1024 * 1024)
+        # Reduce the same production limits for small synthetic boundary inputs.
+        with mock.patch.object(check, "CONSUMER_ARCHIVE_MEMBER_CAP", 64), \
+                mock.patch.object(check, "CONSUMER_ARCHIVE_TOTAL_CAP", 128):
+            accepted = {"one": b"x" * 64, "two": b"y" * 64}
+            self.assertEqual(check._consumer_archive(self.consumer_test_archive(accepted), "inert-exact",
+                                                    select=lambda name: True), accepted)
+            with self.assertRaisesRegex(check.RecordError, "^oversize tar member inert-member: one$"):
+                check._consumer_archive(self.consumer_test_archive({"one": b"x" * 65}), "inert-member",
+                                        select=lambda name: True)
+            with self.assertRaisesRegex(check.RecordError, "^oversize selected tar members inert-total$"):
+                check._consumer_archive(self.consumer_test_archive(dict(accepted, three=b"z")), "inert-total",
+                                        select=lambda name: True)
+            with self.assertRaisesRegex(check.RecordError, "^oversize tar member inert-pinned: one$"):
+                raw = b"x" * 65
+                check._consumer_archive(self.consumer_test_archive({"one": raw}), "inert-pinned",
+                                        pins={"one": (len(raw), sha256(raw))})
+            selected = dict(accepted, ignored=b"z" * 129)
+            self.assertEqual(check._consumer_archive(self.consumer_test_archive(selected), "inert-selected",
+                                                    select=lambda name: name != "ignored"), accepted)
 
     def test_consumer_seal9_profile_packet(self):
         check,files,run_packet = self.consumer_seal9_packet()

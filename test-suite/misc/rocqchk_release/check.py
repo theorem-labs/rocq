@@ -143,6 +143,7 @@ import tempfile
 from datetime import datetime, timezone
 from types import MappingProxyType
 import xml.etree.ElementTree as ET
+import zlib
 
 B = 'a21277fb70e55ae59fa6df524377bce8befcedb1'
 BT = 'f8fd3e66140972109d3083500d2733966f8e3bb1'
@@ -154,6 +155,8 @@ CONSUMER_BEFORE_BASE = '7d3ebc4d11e4f551fee378bb125e94700820f347'
 CONSUMER_AFTER_HEAD = '274af5bd3188081ce2ec94e523947500c876f033'
 CONSUMER_PACKET_BYTES = 2639096
 CONSUMER_PACKET_SHA256 = 'dc727ff8bf97aad5160accfe57f307c4738f4cd39f721b8652b822434ed2b2ca'
+CONSUMER_ARCHIVE_MEMBER_CAP = 64 * 1024 * 1024
+CONSUMER_ARCHIVE_TOTAL_CAP = 256 * 1024 * 1024
 CONSUMER_OVERLAY_SHA256 = '3c675603a6dba2c35a81fea42e21f60a09cd6382d2d355bd8bd2ef65e3049439'
 CONSUMER_PLAN_SHA256 = 'c17fbb638aebe0816e46bab66818203cba32cc3f2afa58a428733287495b2c0d'
 
@@ -221,18 +224,11 @@ CONSUMER_PROFILES = _consumer_profile_pins({
   'stage_dirs':{'baseline':'final-before-seal8/collected/','repair':'final-after-seal8/collected/'},
   'before_base':CONSUMER_BEFORE_BASE, 'after_head':CONSUMER_AFTER_HEAD,
   'packet_bytes':CONSUMER_PACKET_BYTES, 'packet_sha256':CONSUMER_PACKET_SHA256,
-  'overlay':{'tar':{'sha256':CONSUMER_OVERLAY_SHA256},'manifest':None},
-  'plan_version':23, 'plan_sha256':CONSUMER_PLAN_SHA256,
-  'harness_sha256':None, 'harness_file_map_sha256':None,
   'seal_checker':'seal8', 'binary_provenance':'stage-commit'},
  'seal9':{
   'stage_dirs':{'baseline':'final-before-seal9/collected/','repair':'final-after-seal9/collected/'},
   'before_base':CONSUMER_SEAL9['before_base'], 'after_head':CONSUMER_SEAL9['consumer_head'],
   'packet_bytes':2278291, 'packet_sha256':'1209a2878967886787d93b417c7449a92b8c2f61eb0ddefcea394dc4c5059fd9',
-  'overlay':CONSUMER_SEAL9['overlay'],
-  'plan_version':CONSUMER_SEAL9['plan_version'], 'plan_sha256':CONSUMER_SEAL9['plan_sha256'],
-  'harness_sha256':CONSUMER_SEAL9['harness_sha256'],
-  'harness_file_map_sha256':CONSUMER_SEAL9['harness_file_map_sha256'],
   'seal_checker':'seal9', 'binary_provenance':'reviewed-build-source', 'seal':CONSUMER_SEAL9,
   'after_build_records':{
    'oracle_main':{
@@ -438,6 +434,11 @@ class RecordError(Exception):
         super().__init__(reason)
 
 
+READ_ERRORS = (RecordError,OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,
+               RuntimeError,zlib.error,StopIteration,AssertionError,ImportError,SystemExit,
+               subprocess.SubprocessError)
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -474,7 +475,7 @@ def _json(data, label='JSON'):
     try:
         return json.loads(text, object_pairs_hook=_pairs,
                           parse_constant=lambda v: (_ for _ in ()).throw(ValueError(v)))
-    except (ValueError, TypeError) as exc:
+    except (ValueError,TypeError,RecursionError) as exc:
         raise RecordError('malformed ' + str(label) + ': ' + str(exc)) from exc
 
 
@@ -2121,16 +2122,23 @@ def _consumer_archive(raw, label, pins=None, select=None):
                     chosen.append((name,originals[name]))
             else:
                 chosen = [(name,m) for name,m in names.items() if m.isfile() and select(name)]
+            total = 0
             for name,member in chosen:
                 with archive.extractfile(member) as stream:
-                    data = stream.read()
+                    cap = min(CONSUMER_ARCHIVE_MEMBER_CAP,CONSUMER_ARCHIVE_TOTAL_CAP-total)
+                    data = stream.read(cap+1)
+                if len(data)>CONSUMER_ARCHIVE_MEMBER_CAP:
+                    raise RecordError('oversize tar member '+label+': '+name)
+                total += len(data)
+                if total>CONSUMER_ARCHIVE_TOTAL_CAP:
+                    raise RecordError('oversize selected tar members '+label)
                 if not data:
                     raise RecordError('empty tar member '+label+': '+name)
                 if pins is not None:
                     _consumer_digest(data,*pins[name],label+'/'+name)
                 result[name] = data
             return result
-    except (tarfile.TarError,OSError,EOFError) as exc:
+    except (tarfile.TarError,OSError,EOFError,zlib.error) as exc:
         raise RecordError('unreadable tarball '+label+': '+str(exc)) from exc
 
 
@@ -2503,6 +2511,50 @@ def _consumer_source_at(value, path):
     return value
 
 
+@contextlib.contextmanager
+def _consumer_source_errors(row):
+    """Give pinned reader and resolver failures the same row-bound read-error contract."""
+    try:
+        yield
+    except (AssertionError,KeyError,ValueError,TypeError) as exc:
+        cid = str(row.get('node','?'))+'['+str(row.get('case','?'))+']'
+        raise RecordError('consumer source error '+cid+': '+str(exc)) from exc
+
+
+def _consumer_raw_source_at(value, path, row, resolver, stage):
+    """Follow a resolved pointer through raw source keys, retaining raw resolver prefixes."""
+    if row.get('section')=='E' or resolver is None or not hasattr(resolver,'key'):
+        return _consumer_source_at(value,path)
+    prefix = ()
+    for token in path:
+        if _same(value,{'$absent':True}):
+            return value
+        if type(value) is dict:
+            with _consumer_source_errors(row):
+                names = [name for name in value if resolver.key(name,row,prefix,stage.upper())==token]
+            if len(names)!=1:
+                return _CONSUMER_MISSING
+            key = names[0]
+        elif (type(value) is list and type(token) is str and
+              re.fullmatch(r'0|[1-9][0-9]*',token) and int(token)<len(value)):
+            key = int(token)
+        else:
+            return _CONSUMER_MISSING
+        value = value[key]
+        prefix += (key,)
+    return value
+
+
+def _consumer_asserted_projection(source, bound):
+    """Project asserted dict keys, preserving whole typed bindings for prose descriptions."""
+    if (type(source) is dict and source and '$absent' not in source and
+        not _consumer_predicate_use(source) and type(bound) is dict and source.keys()<=bound.keys()):
+        return {key:_consumer_asserted_projection(child,bound[key]) for key,child in source.items()}
+    if type(source) is list and type(bound) is list and len(source)==len(bound):
+        return [_consumer_asserted_projection(child,value) for child,value in zip(source,bound)]
+    return bound
+
+
 def _consumer_source_overlap(raw, resolved, bound, row, reader, resolver, stage, payload, path=()):
     """Compare source assertions; E binds literal keys and authenticated templates without context selection."""
     engine = row.get('section')=='E'
@@ -2531,24 +2583,33 @@ def _consumer_source_overlap(raw, resolved, bound, row, reader, resolver, stage,
                         return True
         return False
     if not engine and reader is not None and type(raw) is str:
-        if reader.classify(row['section'],path,raw)[0] in ('prose','compound'):
-            return True
+        with _consumer_source_errors(row):
+            if reader.classify(row['section'],path,raw)[0] in ('prose','compound'):
+                return True
     if not engine and _consumer_predicate_use(raw) and not _same(resolved,bound):
         if reader is None:
             raise RecordError('unresolved consumer predicate source '+row['case'])
-        return not list(reader.compare(resolved,bound,payload))
+        with _consumer_source_errors(row):
+            return not list(reader.compare(resolved,bound,payload))
     if type(raw) is dict and raw and '$absent' not in raw and not _consumer_predicate_use(raw):
         if type(resolved) is not dict or type(bound) is not dict:
             return False
         for name,child in raw.items():
-            key = (resolver.key(name,row,path,stage.upper())
-                   if not engine and resolver is not None and hasattr(resolver,'key') else name)
+            with _consumer_source_errors(row):
+                key = (resolver.key(name,row,path,stage.upper())
+                       if not engine and resolver is not None and hasattr(resolver,'key') else name)
             if key not in resolved:
                 raise RecordError('ambiguous consumer source key '+row['case']+' '+name)
             if not _consumer_source_overlap(child,resolved[key],bound.get(key,_CONSUMER_MISSING),
                                              row,reader,resolver,stage,payload,path+(name,)):
                 return False
         return True
+    if type(raw) is list:
+        if not engine and raw==['E']:
+            return _same(resolved,bound)
+        return (type(resolved) is list and type(bound) is list and len(raw)==len(resolved)==len(bound) and
+                all(_consumer_source_overlap(child,value,binding,row,reader,resolver,stage,payload,path+(index,))
+                    for index,(child,value,binding) in enumerate(zip(raw,resolved,bound))))
     return _same(resolved,bound)
 
 
@@ -2587,13 +2648,20 @@ def _consumer_changed(row, typed=None, resolver=None, reader=None):
             if type(raw) is not str or not raw or not fields or declaration is not _CONSUMER_MISSING:
                 raise RecordError('unresolved consumer '+stage+' assertions '+cid)
             # A whole-projection prose binding uses the table's actual fields, never the prose or its flag.
-            ordinary[stage] = {field['name']:field[stage] for field in fields}
+            ordinary[stage] = {}
+            for field in fields:
+                path = _consumer_field_path(typed,field)
+                parent = ordinary[stage]
+                for key in path[:-1]:
+                    parent = parent.setdefault(key,{})
+                parent[path[-1]] = copy.deepcopy(field[stage])
             raw_stages[stage] = ordinary[stage]
             continue
         if not raw:
             raise RecordError('empty consumer '+stage+' assertions '+cid)
-        resolved = (resolver.value(raw,row,stage=stage.upper())
-                    if row.get('section')!='E' and resolver is not None else raw)
+        with _consumer_source_errors(row):
+            resolved = (resolver.value(raw,row,stage=stage.upper())
+                        if row.get('section')!='E' and resolver is not None else raw)
         if type(resolved) is not dict or not resolved:
             raise RecordError('unresolved consumer '+stage+' assertions '+cid)
         raw_stages[stage] = resolved
@@ -2603,14 +2671,14 @@ def _consumer_changed(row, typed=None, resolver=None, reader=None):
             have = _consumer_source_at(resolved,path)
             if have is _CONSUMER_MISSING:
                 continue  # An emitted-only typed field creates no ordinary assertion.
-            original = _consumer_source_at(raw,path)
+            original = _consumer_raw_source_at(raw,path,row,resolver,stage)
             if original is _CONSUMER_MISSING:
                 raise RecordError('ambiguous consumer source binding '+cid+' '+stage+' '+field['name'])
             if not _consumer_source_overlap(original,have,field[stage],row,reader,resolver,stage,
                                             {'observations':resolved},path):
                 raise RecordError('consumer source conflict '+cid+' '+stage+' '+field['name'])
             if not _same(_consumer_source_at(ordinary[stage],path[:-1]),{'$absent':True}):
-                _replace_pointer(ordinary[stage],path,field[stage])
+                _replace_pointer(ordinary[stage],path,_consumer_asserted_projection(have,field[stage]))
 
     def contains_predicate(value):
         if type(value) is dict:
@@ -2654,7 +2722,8 @@ def _consumer_changed(row, typed=None, resolver=None, reader=None):
             if type(literal) in (dict,list) and not _same(literal,{'$absent':True}):
                 return unresolved(path,'predicate subtree')
             source_stage = 'after' if before_predicate else 'before'
-            differences = list(reader.compare(predicate,literal,{'observations':ordinary[source_stage]}))
+            with _consumer_source_errors(row):
+                differences = list(reader.compare(predicate,literal,{'observations':ordinary[source_stage]}))
             if after_predicate or differences:
                 return bool(differences)
             return unresolved(path,'predicate assertions')
@@ -2875,12 +2944,11 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
             try:
                 report[stage] = _consumer_packet_stage(authorities,population,stage,commit,binaries,
                                                       seal['harness_sha256'],producer_sha,stage_files[stage])
-            except (RecordError,OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,
-                    RuntimeError,StopIteration,AssertionError,ImportError,SystemExit) as exc:
+            except READ_ERRORS as exc:
                 report[stage]['findings'].append('READ ERROR '+str(exc))
         read_error = any(f.startswith('READ ERROR ') for s in stage_dirs for f in report[s]['findings'])
         report['exit_code'] = 2 if read_error else (0 if all(report[s]['verdict']=='PASS' for s in stage_dirs) else 1)
-    except (RecordError,OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,AssertionError,ImportError) as exc:
+    except READ_ERRORS as exc:
         report['findings'].append('READ ERROR '+str(exc))
     if out_dir is not None:
         try:
@@ -5008,6 +5076,7 @@ def _raw_row(key, records, compare_cache=None):
     if suite in ('FIXTURE','GUARD','BUG'):
         findings=target_run_findings(key,records)
         return not findings, '; '.join(findings) if findings else 'compile/check '+case
+    # crafted/* and original2469/* are read by the later crafted/original slices.
     raise RecordError('unknown R1 suite '+suite)
 
 
@@ -5024,7 +5093,9 @@ def behavior_execution(key, capture):
     if name in manifest('behavior-cyclic'):
         population = 'S1-S15'
     else:
-        coordinate = next(r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==name)
+        coordinate = next((r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==name),None)
+        if coordinate is None:
+            raise RecordError('unsupported behavior key '+key)
         group,selection = coordinate['group'],coordinate['selection']
         population = group
         if group=='o':
@@ -5890,7 +5961,7 @@ def main(argv=None):
         status,text = r1_report(profile,expected)
         print(text,end='')
         return status
-    except (RecordError,OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+    except READ_ERRORS as exc:
         print('READ ERROR '+(exc.reason if isinstance(exc,RecordError) else str(exc)))
         return 2
 
