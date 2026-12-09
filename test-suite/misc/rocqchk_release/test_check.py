@@ -2727,14 +2727,31 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(check.validate_crafted_h1_targets("crafted/H1-lazyopaque-stock", records, role),
                                  ["own log missing/duplicate " + own])
 
+    def cli_setup_output(self, check, command, role, head, header, captures):
+        """Run the actual r1/k1 CLI gate on a mocked k1 bundle whose profile is the focused native collector's.
+
+        Asserts the READ ERROR exit 2 and returns stdout. This is not a complete authenticated release
+        bundle or a release-pass fixture.
+        """
+        records = self.tmpdir()
+        (records / "k1.json").write_text("{}")
+        argv = (["r1", "--records", str(records), "--role", role, "--head", head] if command == "r1" else
+                ["k1", "--bundle", str(records / "k1.json")])
+        output = io.StringIO()
+        with mock.patch.object(check, "load_bundle", return_value=(header, captures, {})), \
+                mock.patch.object(check, "_bundle_expected", return_value={}), \
+                mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
+                                  {"profiles": {role: check.collect_execution_profile(h, c, role)}}), \
+                contextlib.redirect_stdout(output):
+            self.assertEqual(check.main(argv), 2)
+        return output.getvalue()
+
     def test_crafted_h1_setup_is_read_error(self):
         check = self.check()
         key = "crafted/H1-votour"
         required = next(row for row in check.r1_required("baseline") if row["key"] == key)
         path = dict(check.h1_target_groups("BET-2483"))["H1-votour"][0]
         header = {"scope": "baseline", "executions": {"baseline": {key: ["h1"]}}, "stages": {"baseline": {}}}
-        records = self.tmpdir()
-        (records / "k1.json").write_text("{}")
         for fault in ("none", "missing-tool", "missing-own-log", "predicate"):
             directory = self.transport(self.tmpdir() / "h1", ("ok " + key + "\n").encode(),
                                        exit_code=127 if fault == "missing-tool" else 0, argv=["make", path])
@@ -2764,14 +2781,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(reasons, [expected_reason])
                 expected = "READ ERROR setup execution " + key + ": " + expected_reason + "\n"
                 self.assertEqual(check.r1_report(profile, {}), (2, expected))
-                output = io.StringIO()
-                with mock.patch.object(check, "load_bundle", return_value=(header, captures, {})), \
-                        mock.patch.object(check, "_bundle_expected", return_value={}), \
-                        mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
-                                          {"profiles": {"baseline": check.collect_execution_profile(h, c, "baseline")}}), \
-                        contextlib.redirect_stdout(output):
-                    self.assertEqual(check.main(["r1", "--records", str(records), "--role", "baseline", "--head", B]), 2)
-                self.assertEqual(output.getvalue(), expected)
+                self.assertEqual(self.cli_setup_output(check, "r1", "baseline", B, header, captures), expected)
 
     def test_h1_target_bindings(self):
         check = self.check()
@@ -3543,25 +3553,15 @@ class ReleaseCheckTests(unittest.TestCase):
                         self.assertEqual(check.r1_report(profile, {}), (2, expected))
                         # Same focused native collector and actual CLI setup gates as other setup regressions.
                         # This is not a complete authenticated release bundle or a release-pass fixture.
-                        records = self.tmpdir()
-                        (records / "k1.json").write_text("{}")
                         for command in ("r1", "k1"):
                             cli_header = dict(header, scope="pair" if command == "k1" else "candidate")
-                            output = io.StringIO()
-                            argv = (["r1", "--records", str(records), "--role", "candidate",
-                                     "--head", baseline[0]["bindings"]["H"]] if command == "r1" else
-                                    ["k1", "--bundle", str(records / "k1.json")])
-                            with mock.patch.object(check, "load_bundle", return_value=(cli_header, captures, {})), \
-                                    mock.patch.object(check, "_bundle_expected", return_value={}), \
-                                    mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
-                                        {"profiles": {"candidate": check.collect_execution_profile(h, c, "candidate")}}), \
-                                    contextlib.redirect_stdout(output):
-                                self.assertEqual(check.main(argv), 2)
+                            output = self.cli_setup_output(check, command, "candidate", baseline[0]["bindings"]["H"],
+                                                           cli_header, captures)
                             cli_expected = expected if command == "r1" else expected.replace(
                                 "setup execution ", "setup candidate execution ", 1)
-                            self.assertEqual(output.getvalue(), cli_expected)
-                            self.assertNotIn("FAIL ", output.getvalue())
-                            self.assertNotIn("PASS", output.getvalue())
+                            self.assertEqual(output, cli_expected)
+                            self.assertNotIn("FAIL ", output)
+                            self.assertNotIn("PASS", output)
 
     def test_composition_applicability(self):
         check = self.check()
@@ -3943,28 +3943,28 @@ class ReleaseCheckTests(unittest.TestCase):
                         check._full_suite_sources(export, retained, observed)
 
     def test_full_suite_rule_composition(self):
+        """Behavior of the composed rules, not their private call order: a later rule's finding is reported,
+        an earlier rule's read error stops the later rules, malformed evidence inside a rule stays a finding,
+        and a composition bug is never reported as malformed evidence."""
         check = self.check()
-        rules = ("_full_suite_documents", "_full_suite_build", "_full_suite_configuration", "_full_suite_inventory",
-                 "_full_suite_targets", "_full_suite_omissions", "_full_suite_completion", "_full_suite_judgment")
-        for name in rules:
-            self.assertTrue(callable(getattr(check, name, None)), "missing focused rule " + name)
         facts, expected = self.full_suite_inputs()
-        calls = []
-        with contextlib.ExitStack() as patches:
-            for name in rules:
-                original = getattr(check, name)
-                def visit(state, name=name, original=original):
-                    calls.append(name)
-                    return original(state)
-                patches.enter_context(mock.patch.object(check, name, side_effect=visit))
-            self.assertEqual(check.validate_full_suite(facts, expected), [])
-        self.assertEqual(calls, list(rules))
+        self.assertEqual(check.validate_full_suite(facts, expected), [])
         receipt = json.loads(facts["full_suite"]["receipt_raw"])
+        receipt["job"]["state"] = "Running"
+        late, late_want = copy.deepcopy(facts), copy.deepcopy(expected)
+        self.full_suite_rebind(late, late_want, receipt, json.loads(late["full_suite"]["inventory_raw"]))
+        self.named_findings(check.validate_full_suite(late, late_want), "full-suite-job-incomplete")
         receipt["build"]["installed_targets"] = None
-        self.full_suite_rebind(facts, expected, receipt, json.loads(facts["full_suite"]["inventory_raw"]))
-        with mock.patch.object(check, "_full_suite_configuration") as later:
-            self.named_findings(check.validate_full_suite(facts, expected), "installed targets")
-            later.assert_not_called()
+        self.full_suite_rebind(late, late_want, receipt, json.loads(late["full_suite"]["inventory_raw"]))
+        findings = check.validate_full_suite(late, late_want)
+        self.named_findings(findings, "installed targets")
+        self.assertFalse([finding for finding in findings if "job-incomplete" in finding], findings)
+        malformed = copy.deepcopy(facts)
+        malformed["full_suite"]["bindings"] = []
+        self.assertIn("full-suite malformed required evidence", check.validate_full_suite(malformed, expected))
+        with mock.patch.object(check, "_full_suite_build", return_value=None):
+            with self.assertRaises(TypeError):
+                check.validate_full_suite(facts, expected)
 
     def test_full_suite_receipt_field_types(self):
         check = self.check()
@@ -4493,22 +4493,6 @@ class ReleaseCheckTests(unittest.TestCase):
                 altered["full_suite"][document] = value
                 with self.subTest(document=document, value=value):
                     self.assertTrue(check.validate_full_suite(altered, expected))
-        for field in ("schema_version", "kind", "status", "source_export", "build", "configuration", "commands",
-                      "completions", "omissions", "job", "report", "fresh_outputs", "run_id", "build_jobs"):
-            for state in ("absent", "empty", "wrong-type"):
-                altered, want = copy.deepcopy(facts), copy.deepcopy(expected)
-                receipt = json.loads(altered["full_suite"]["receipt_raw"])
-                if state == "absent":
-                    receipt.pop(field)
-                else:
-                    receipt[field] = "" if state == "empty" else 1 if field == "fresh_outputs" else True
-                # Preserve judgment bindings here: malformed evidence must fail, not the test fixture builder.
-                raw = json.dumps(receipt).encode()
-                altered["full_suite"]["receipt_raw"] = raw
-                altered["full_suite"]["receipt"]["sha256"] = sha256(raw)
-                want["whole_suite_receipt"] = copy.deepcopy(altered["full_suite"]["receipt"])
-                with self.subTest(field=field, state=state):
-                    self.assertTrue(check.validate_full_suite(altered, want))
         # Native receipt bytes exclude their later judgment. A new tester receipt needs a new exact-hash review.
         transitioned, want = copy.deepcopy(facts), copy.deepcopy(expected)
         receipt = json.loads(transitioned["full_suite"]["receipt_raw"])
@@ -5578,8 +5562,6 @@ class ReleaseCheckTests(unittest.TestCase):
         key = required["key"]
         header = {"scope": "baseline", "executions": {"baseline": {key: ["crafted"]}},
                   "stages": {"baseline": {}}}
-        records = self.tmpdir()
-        (records / "k1.json").write_text("{}")
         # Crafted rows now have a native reader; a printed ok line is not its execution evidence.
         for argv, reason in ((["inert-checker"], "unsupported crafted native producer"),
                              (["bash", "misc/rocqchk_crafted.sh"], "missing/duplicate crafted native summary.json")):
@@ -5598,14 +5580,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                  ("setup", {key: "not run"}, []))
                 expected = "READ ERROR setup execution " + key + ": " + reason + "\n"
                 self.assertEqual(check.r1_report(profile, {}), (2, expected))
-                output = io.StringIO()
-                with mock.patch.object(check, "load_bundle", return_value=(header, captures, {})), \
-                        mock.patch.object(check, "_bundle_expected", return_value={}), \
-                        mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
-                                          {"profiles": {"baseline": check.collect_execution_profile(h, c, "baseline")}}), \
-                        contextlib.redirect_stdout(output):
-                    self.assertEqual(check.main(["r1", "--records", str(records), "--role", "baseline", "--head", B]), 2)
-                self.assertEqual(output.getvalue(), expected)
+                self.assertEqual(self.cli_setup_output(check, "r1", "baseline", B, header, captures), expected)
                 for missing in (("output",), ("bindings",), ("stdout",), ("stderr",), ("record",),
                                 ("record", "argv"), ("record", "exit"), ("record", "files"),
                                 ("record", "files", "stdout.txt"), ("record", "files", "stdout.txt", "sha256")):
@@ -14765,6 +14740,30 @@ class ReleaseCheckTests(unittest.TestCase):
         pair["scope"] = "pair"
         self.assertEqual(check.crafted_reference_phase(pair, bindings, key, reference, "candidate"), "baseline")
 
+    def test_candidate_reference_requested_never_raises(self):
+        """Only bundle_identities validates the B reference layout; later callers ask a cheap question."""
+        check = self.check()
+        header, bindings = self.reader_reference_header(check)
+        self.assertIs(check.candidate_reference_requested(header), True)
+        states = (
+            ("pair", lambda h: h.update(scope="pair"), False),
+            ("no-reference", lambda h: (h["identities"].pop("baseline"), h["executions"].pop("baseline")), False),
+            ("identities-only", lambda h: h["executions"].pop("baseline"), True),
+            ("executions-only", lambda h: h["identities"].pop("baseline"), True),
+            ("identities-wrong-type", lambda h: h.update(identities=[]), True),
+            ("executions-wrong-type", lambda h: h.update(executions=[]), True),
+            ("both-wrong-type", lambda h: h.update(identities=[], executions="baseline"), False),
+            ("invalid-layout", lambda h: h["executions"]["baseline"].clear(), True),
+        )
+        for state, mutate, requested in states:
+            with self.subTest(state=state):
+                changed = copy.deepcopy(header)
+                mutate(changed)
+                self.assertIs(check.candidate_reference_requested(changed), requested)
+        with mock.patch.object(check, "candidate_reference_layout", side_effect=AssertionError("layout revalidated")):
+            for key, ids in header["executions"]["baseline"].items():
+                self.assertEqual(check.crafted_reference_phase(header, bindings, key, ids[0], "candidate"), "baseline")
+
     def test_candidate_reference_exact_build_input(self):
         check = self.check()
         header, bindings = self.reader_reference_header(check)
@@ -14774,6 +14773,8 @@ class ReleaseCheckTests(unittest.TestCase):
             captures[ids[0]] = self.reader_capture(["INERT-reference"],
                 inputs={"/w/out/build-identity.json": measured})
         check.authenticate_candidate_references(header, captures)
+        with mock.patch.object(check, "candidate_reference_layout", side_effect=AssertionError("layout revalidated")):
+            check.authenticate_candidate_references(header, captures)
         first = next(iter(header["executions"]["baseline"].values()))[0]
         for state in ("absent", "duplicate", "different-build", "tampered"):
             with self.subTest(state=state):
@@ -15044,6 +15045,64 @@ class ReleaseCheckTests(unittest.TestCase):
                 with self.subTest(script=script, state=state):
                     result = check.native_support_projection(changed, "candidate", scripts=(script,))
                     self.assertTrue(any(row["status"] == "fail" for row in result["assertions"]))
+
+    def reader_support_layout(self, check):
+        """INERT whole-run support layout: one Make capture retains all five scripts, as support_producer.run attaches it."""
+        captures, executions, required = {}, {}, []
+        make = None
+        for script in SUPPORT_SCRIPTS:
+            records, roster = self.reader_support_records(check, script)
+            made, reported, logged = records[:3]
+            if make is None:
+                make = copy.deepcopy(made)
+                make["record"]["argv"] = (["make", "-j1"] + [arg for name in SUPPORT_SCRIPTS for arg in
+                                          ("-W", "misc/" + name + ".sh")] + ["misc/" + name + ".log" for name in SUPPORT_SCRIPTS])
+                captures["support-report"] = reported
+            else:
+                make["outputs"].update({name: data for name, data in made["outputs"].items()
+                                        if name not in ("stdout.txt", "stderr.txt")})
+            captures["support-log-" + script] = logged
+            for number, invocation in enumerate(records[3:]):
+                captures["support-case-%s-%d" % (script, number)] = invocation
+            for row in roster:
+                key = "SUPPORT/" + script + "/" + row["id"]
+                executions[key] = ["support-log-" + script]
+                required.append(dict(key=key, path="test-suite/misc/" + script + ".sh", kind="regression"))
+        self.reader_rehash(make)
+        captures["support-make"] = make
+        header = dict(scope="candidate", identities={"candidate": self.k1_bindings()},
+                      executions={"candidate": executions}, stages={"candidate": {}},
+                      support_captures={"candidate": sorted(captures)})
+        return header, captures, required
+
+    def test_native_support_partial_layout_is_read_error(self):
+        check = self.check()
+        header, captures, required = self.reader_support_layout(check)
+        with self.subTest(layout="complete"), mock.patch.object(check, "r1_required", return_value=required):
+            profile = check.collect_execution_profile(header, captures, "candidate")
+            self.assertEqual(check.profile_verdict(profile)["status"], "pass")
+            self.assertEqual({row["status"] for row in profile["rows"]}, {"ok"})
+        partial = copy.deepcopy(captures)
+        make = partial["support-make"]
+        make["outputs"] = {name: data for name, data in make["outputs"].items()
+                           if not name.startswith("retention/rocqchk_name_parts/")}
+        self.reader_rehash(make)
+        records = self.tmpdir()
+        (records / "k1.json").write_text("{}")
+        output = io.StringIO()
+        with self.subTest(layout="name-parts-retention-absent"), \
+                mock.patch.object(check, "r1_required", return_value=required), \
+                mock.patch.object(check, "load_bundle", return_value=(header, partial, {})), \
+                mock.patch.object(check, "_bundle_expected", return_value={}), \
+                mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
+                    {"profiles": {"candidate": check.collect_execution_profile(h, c, "candidate")}}), \
+                contextlib.redirect_stdout(output):
+            self.assertEqual(check.main(["r1", "--records", str(records), "--role", "candidate",
+                                         "--head", header["identities"]["candidate"]["H"]]), 2)
+            self.assertTrue(output.getvalue().startswith("READ ERROR "), output.getvalue())
+            self.assertIn("retention/rocqchk_name_parts/records.tsv", output.getvalue())
+            self.assertNotIn("FAIL ", output.getvalue())
+            self.assertNotIn("PASS", output.getvalue())
 
     def reader_grade_capture(self, check):
         row, patch = "rocqchk-alias-label", b"INERT committed patch\n"

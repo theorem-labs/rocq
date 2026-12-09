@@ -139,7 +139,7 @@ EXT keys share one whole-run judgment with the query and compile captures.
 
 GRADE outer captures consume one grade-composition.json input (schema 1).
 Its exact fields and the reverted identity/install manifest grammar are listed
-beside grade_composition_findings. All record/manifest/capture selectors there
+directly above grade_composition_findings. All record/manifest/capture selectors there
 are original absolute pre-command input paths, not new collection-header keys.
 TESTED's identity is the role's ordinary identity; REVERTED is its separately
 built patched composition. Failed patch/build/forgery compilation is setup.
@@ -1483,8 +1483,8 @@ def _full_suite_sources(export, retained, receipt, seek_paths=None):
     return source['files'],unit_sources
 
 
-def _full_suite_documents(state):
-    suite,expected,findings = state.suite,state.expected,state.findings
+def _full_suite_documents(suite, expected, findings):
+    """Authenticate the selected receipt/inventory documents. Returns (receipt, inventory, export)."""
     _full_suite_object(suite,('receipt','inventory','receipt_raw','inventory_raw','record','bindings',
                              'stdout','stderr','logs','retained'), 'required receipt')
     if _same(suite['receipt'],expected.get('implementer_receipt')):
@@ -1535,11 +1535,11 @@ def _full_suite_documents(state):
             export['C']!=receipt['C'] or export['tree']!=receipt['C_tree'] or
             not _same(export['parents'],receipt['C_parents'])):
         findings.append('full-suite-source-archive')
-    state.receipt,state.inventory,state.export = receipt,inventory,export
+    return receipt,inventory,export
 
 
-def _full_suite_build(state):
-    suite,receipt,expected,findings = state.suite,state.receipt,state.expected,state.findings
+def _full_suite_build(suite, receipt, expected, findings):
+    """Bind the complete-suite build to its independent profile. Returns (main targets, run binding)."""
     profile = expected.get('full_suite_profile')
     if type(profile) is not dict:
         raise RecordError('full-suite missing independent complete-suite-developer profile')
@@ -1571,11 +1571,11 @@ def _full_suite_build(state):
             tool['target']!='_build/default/dev/bench/rocqtimelog2html.exe' or
             tool['sha256']!=binaries.get('timelog2html')):
         findings.append('full-suite-wrong-binary timelog2html resolution')
-    state.main,state.binding = main,binding
+    return main,binding
 
 
-def _full_suite_configuration(state):
-    receipt,inventory,findings = state.receipt,state.inventory,state.findings
+def _full_suite_configuration(receipt, inventory, main, findings):
+    """Check the inherited Make configuration and C selection. Returns (config, variables, subsystems)."""
     config = _full_suite_object(receipt['configuration'],
         ('MAKEFLAGS','generated','rocq','effective_flags','libraries'),'configuration')
     if (type(config['MAKEFLAGS']) is not str or
@@ -1618,25 +1618,28 @@ def _full_suite_configuration(state):
     subsystems = list(dict.fromkeys(vsubsystems+['misc','ide','ide','coqchk','output-coqchk','coqwc',
         'coq-makefile','precomputed-time-tests','tools']+variables['UNIT_TESTS']))
     if (list(dict.fromkeys(variables['VSUBSYSTEMS']))!=vsubsystems or
-            list(dict.fromkeys(variables['SUBSYSTEMS']))!=subsystems or variables['MAIN_TARGETS']!=state.main):
+            list(dict.fromkeys(variables['SUBSYSTEMS']))!=subsystems or variables['MAIN_TARGETS']!=main):
         findings.append('full-suite-partial-selection C resolved subsystems')
-    state.config,state.variables,state.subsystems = config,variables,subsystems
+    return config,variables,subsystems
 
 
-def _full_suite_inventory(state):
-    suite,receipt,inventory,export,findings = state.suite,state.receipt,state.inventory,state.export,state.findings
+def _full_suite_inventory(facts, expected, suite, receipt, inventory, export, config, variables, findings):
+    """Authenticate retained sources and the resolved target inventory.
+
+    Returns (retained, source_files, unit_sources, selected, entries).
+    """
     retained = suite['retained']
     if not isinstance(retained,dict):
         raise RecordError('full-suite missing retained Make/source/config evidence')
-    for descriptor in (inventory['source_rules'],inventory['resolved_make'],state.config['generated'],state.config['rocq'],
+    for descriptor in (inventory['source_rules'],inventory['resolved_make'],config['generated'],config['rocq'],
                        export['extraction_manifest']):
         if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
             findings.append('full-suite missing retained source/config/Make evidence')
     # These namings come from the authenticated C archive's bytes, not from the recipe's source-check row.
     seek_paths = set()
     source_files,unit_sources = _full_suite_sources(export,retained,receipt,seek_paths=seek_paths)
-    findings += validate_seek_seam_exclusion({'seek_seam':{'paths':sorted(seek_paths)}},state.expected)
-    row = state.facts.get('seek_seam')
+    findings += validate_seek_seam_exclusion({'seek_seam':{'paths':sorted(seek_paths)}},expected)
+    row = facts.get('seek_seam')
     if type(row) is dict and type(row.get('paths')) is list and all(type(p) is str for p in row['paths']):
         declared = {p for p in row['paths'] if not p.startswith('test-suite/')}
         findings += ['seek-seam-source-row-missing '+p for p in sorted(seek_paths-declared)]
@@ -1644,7 +1647,7 @@ def _full_suite_inventory(state):
     if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
         findings.append('full-suite-source-archive C Make rules mismatch')
     resolved = retained.get(inventory['resolved_make'].get('sha256'))
-    selected = _full_suite_make_targets(resolved,state.variables)
+    selected = _full_suite_make_targets(resolved,variables)
     targets = inventory['targets']
     problems,entries = _ordered_source_rows('full-suite target',targets,
         [row.get('target') for row in targets] if type(targets) is list else [],('target',))
@@ -1653,8 +1656,7 @@ def _full_suite_inventory(state):
         findings.append('full-suite-empty-inventory')
     if {key for key,_ in entries}!=set(selected):
         findings.append('full-suite-partial-selection resolved target inventory mismatch')
-    state.retained,state.source_files,state.unit_sources = retained,source_files,unit_sources
-    state.selected,state.entries = selected,entries
+    return retained,source_files,unit_sources,selected,entries
 
 
 def _full_suite_failed(text):
@@ -1708,10 +1710,10 @@ def _full_suite_unit(source, text, sources):
     return False
 
 
-def _full_suite_targets(state):
-    suite,receipt,findings = state.suite,state.receipt,state.findings
+def _full_suite_targets(suite, receipt, entries, subsystems, source_files, selected, unit_sources, findings):
+    """Judge each selected target's completion and logs. Returns (by_target, stdout, outputs)."""
     completions = receipt['completions']
-    problems,completed = _ordered_source_rows('full-suite completion',completions,[key for key,_ in state.entries],('target',))
+    problems,completed = _ordered_source_rows('full-suite completion',completions,[key for key,_ in entries],('target',))
     findings += problems
     by_target = dict(completed)
     stdout,stderr = (_text(suite[field],'full-suite '+field) for field in ('stdout','stderr'))
@@ -1729,20 +1731,20 @@ def _full_suite_targets(state):
         outputs = {sha256(raw):raw for raw in logs.values() if type(raw) is bytes}
     if _full_suite_failed(stdout+'\n'+stderr):
         findings.append('full-suite-hidden-failure')
-    for key,target in state.entries:
+    for key,target in entries:
         _full_suite_object(target,('target','source','subsystem','kind','checker'),'target')
         source = target['source']
         primary = (source.removesuffix('/run.sh')+'.log' if target['kind']=='run' else
                    source.removesuffix('.sh')+'.log' if target['kind']=='sh' else source+'.log')
         extension = {'v':'.v','sh':'.sh','fake':'.fake','unit':'.ml','run':'/run.sh'}.get(target['kind'])
         if (type(source) is not str or source.startswith('/') or '..' in source.split('/') or
-                target['subsystem'] not in state.subsystems or not source.startswith(target['subsystem']+'/') or
+                target['subsystem'] not in subsystems or not source.startswith(target['subsystem']+'/') or
                 extension is None or not source.endswith(extension) or key!=primary or
                 (target['kind']=='unit' and (not source.startswith('unit-tests/') or '/src/' in source))):
             findings.append('full-suite malformed selected target '+key)
-        if 'test-suite/'+source not in state.source_files:
+        if 'test-suite/'+source not in source_files:
             findings.append('full-suite-source-archive selected source missing '+source)
-        if target['checker']!=state.selected.get(key):
+        if target['checker']!=selected.get(key):
             findings.append('full-suite-missing-checker-stage inventory '+key)
         completion = by_target.get(key)
         if completion is None:
@@ -1765,13 +1767,13 @@ def _full_suite_targets(state):
             command_source = source.removesuffix('/run.sh') if target['kind']=='run' else source
             if (marker,command_source) not in stages:
                 findings.append('full-suite missing '+stage+' command stage '+key)
-            if target['kind']=='unit' and stage=='primary' and not _full_suite_unit(source,text,state.unit_sources):
+            if target['kind']=='unit' and stage=='primary' and not _full_suite_unit(source,text,unit_sources):
                 findings.append('full-suite-unit-failure '+key)
-    state.by_target,state.stdout,state.outputs = by_target,stdout,outputs
+    return by_target,stdout,outputs
 
 
-def _full_suite_omissions(state):
-    receipt,config,variables,findings = state.receipt,state.config,state.variables,state.findings
+def _full_suite_omissions(receipt, config, variables, source_files, retained, by_target, findings):
+    """Each omission must be an exact C conditional branch whose prerequisite is observed absent."""
     omissions = receipt['omissions']
     if type(omissions) is not list:
         raise RecordError('full-suite malformed omissions')
@@ -1787,8 +1789,8 @@ def _full_suite_omissions(state):
                 not _identity_type_ok('source_sha256',branch['sha256']) or
                 type(branch['expression']) is not str or not branch['expression']):
             findings.append('full-suite-unexplained-omission')
-        file = state.source_files.get(branch['path'],{})
-        lines = _text(state.retained.get(branch['sha256'],b''),'full-suite omission branch').splitlines()
+        file = source_files.get(branch['path'],{})
+        lines = _text(retained.get(branch['sha256'],b''),'full-suite omission branch').splitlines()
         if (file.get('sha256')!=branch['sha256'] or not 1<=branch['line']<=len(lines) or
                 branch['expression'] not in lines[branch['line']-1]):
             findings.append('full-suite-unexplained-omission exact C branch mismatch')
@@ -1800,7 +1802,7 @@ def _full_suite_omissions(state):
                 observed.get('ocaml',receipt['ocaml'])!=receipt['ocaml']):
             findings.append('full-suite-unexplained-omission observed prerequisite/configuration mismatch')
         omitted = _full_suite_strings(omission['targets'],'omitted targets')
-        if set(omitted)&set(state.by_target):
+        if set(omitted)&set(by_target):
             findings.append('full-suite omitted target claimed as executed')
         conditions.append(omission['condition'])
     if (len(conditions)!=len(set(conditions)) or
@@ -1808,10 +1810,10 @@ def _full_suite_omissions(state):
         findings.append('full-suite-unexplained-omission conditional selection')
 
 
-def _full_suite_completion(state):
-    suite,receipt,outputs,findings = state.suite,state.receipt,state.outputs,state.findings
+def _full_suite_completion(suite, receipt, binding, outputs, stdout, retained, findings):
+    """Bind the native commands, full report and terminal Job state to this run."""
     jobs = receipt['build_jobs']
-    if type(jobs) is not int or not 1<=jobs<=16 or state.binding.get('build_jobs')!=jobs:
+    if type(jobs) is not int or not 1<=jobs<=16 or binding.get('build_jobs')!=jobs:
         findings.append('full-suite malformed build CPU budget')
     commands = receipt['commands']
     argv = (['ocamlfind','query','ounit2','yojson','camlzip'],['make','world','DUNEOPT=-j '+str(jobs)],
@@ -1832,7 +1834,7 @@ def _full_suite_completion(state):
         findings.append('full-suite actual command/status/raw streams mismatch')
     report = _full_suite_object(receipt['report'],('completed','summary'),'report')
     summary = _full_suite_output(report['summary'],outputs,'full report')
-    if report['completed'] is not True or 'NO FAILURES' not in state.stdout.splitlines() or _full_suite_failed(summary):
+    if report['completed'] is not True or 'NO FAILURES' not in stdout.splitlines() or _full_suite_failed(summary):
         findings.append('full-suite-truncated-output or failed report')
     job = _full_suite_object(receipt['job'],('uid','name','image','manifest','state'),'Job')
     if (job['state']!='Complete' or type(job['uid']) is not str or not job['uid'] or
@@ -1840,9 +1842,9 @@ def _full_suite_completion(state):
             job['image']!=receipt['image'] or not _immutable_descriptor(job['manifest'])):
         findings.append('full-suite-job-incomplete')
     manifest = job['manifest']
-    if not _immutable_descriptor(manifest) or manifest['sha256'] not in state.retained:
+    if not _immutable_descriptor(manifest) or manifest['sha256'] not in retained:
         raise RecordError('full-suite-job-incomplete missing native Job manifest')
-    native_job = _json(state.retained[manifest['sha256']],'full-suite Job manifest')
+    native_job = _json(retained[manifest['sha256']],'full-suite Job manifest')
     status = native_job.get('status',{})
     containers = native_job.get('spec',{}).get('template',{}).get('spec',{}).get('containers')
     if (native_job.get('kind')!='Job' or
@@ -1861,29 +1863,38 @@ def _full_suite_completion(state):
         findings.append('full-suite-job-incomplete native terminal state/UID/image')
 
 
-def _full_suite_judgment(state):
-    judgment = state.facts.get('composition_applicability',{})
-    binding = {field:state.receipt[field] for field in FULL_SUITE_JUDGMENT}
+def _full_suite_judgment(facts, receipt, findings):
+    judgment = facts.get('composition_applicability',{})
+    binding = {field:receipt[field] for field in FULL_SUITE_JUDGMENT}
     if type(judgment) is not dict or not _same(judgment.get('full_suite'),binding):
-        state.findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
+        findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
 
 
 def validate_full_suite(facts, expected):
-    """Compose the exact-C rules in record/build/selection/target/omission/completion/judgment order."""
+    """Compose the exact-C rules in record/build/selection/target/omission/completion/judgment order.
+
+    Each rule reads only its parameters and returns what later rules need. Malformed evidence inside a
+    rule ends the composition with that rule's finding. An error raised by this composer itself, such
+    as a wrong argument list or return shape, is a coding bug, not evidence, and propagates.
+    """
     if type(facts) is not dict or type(expected) is not dict:
         return ['full-suite malformed facts/expectations']
     findings = []
-    state = SimpleNamespace(facts=facts,expected=expected,suite=facts.get('full_suite'),findings=findings)
+    suite = facts.get('full_suite')
     try:
-        _full_suite_documents(state)
-        _full_suite_build(state)
-        _full_suite_configuration(state)
-        _full_suite_inventory(state)
-        _full_suite_targets(state)
-        _full_suite_omissions(state)
-        _full_suite_completion(state)
-        _full_suite_judgment(state)
+        receipt,inventory,export = _full_suite_documents(suite,expected,findings)
+        main,binding = _full_suite_build(suite,receipt,expected,findings)
+        config,variables,subsystems = _full_suite_configuration(receipt,inventory,main,findings)
+        retained,source_files,unit_sources,selected,entries = _full_suite_inventory(
+            facts,expected,suite,receipt,inventory,export,config,variables,findings)
+        by_target,stdout,outputs = _full_suite_targets(
+            suite,receipt,entries,subsystems,source_files,selected,unit_sources,findings)
+        _full_suite_omissions(receipt,config,variables,source_files,retained,by_target,findings)
+        _full_suite_completion(suite,receipt,binding,outputs,stdout,retained,findings)
+        _full_suite_judgment(facts,receipt,findings)
     except (RecordError,TypeError,ValueError,KeyError,AttributeError,IndexError) as exc:
+        if exc.__traceback__.tb_next is None:
+            raise
         findings.append(exc.reason if isinstance(exc,RecordError) else 'full-suite malformed required evidence')
     findings += validate_composition_applicability(facts,expected)
     return findings
@@ -2543,26 +2554,6 @@ def vo_relevance_verdict(x1_dir):
         findings.append('vo_relevance exit/stderr ' + str(record['exit']))
     findings += protocol_findings
     return ('fail' if findings else 'pass'),findings
-VO_RELEVANCE_SOURCE_SHA256 = 'ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0'
-SUPPORT_TSV_HEADER = ('ordinal','script','id','kind','exit','log','argv','verdict_file')
-SUPPORT_SUMMARY_KEYS = ('script','total','fixed-log policy assertion','checker target assertion',
-                        'honest checker setup/control','honest-twin','exit')
-# GRADE reverted-composition wire format (pre-command hashed input grade-composition.json):
-#   schema_version: 1; row: one of the 9 dev/ci/forge/<ROW> names
-#   patch_sha256: 64-hex SHA-256 of dev/ci/forge/<ROW>/unfix.patch at the tested source
-#   patch_input, source_manifest_input, tested_build_identity_record, reverted_build_identity_record,
-#   tested_install_manifest, reverted_install_manifest: original absolute pre-command input paths
-#   tested_install_sha256, reverted_install_sha256: 64-hex SHA-256 of those install manifests
-#   patch_apply_capture, reverted_build_capture: original absolute capture directories whose five
-#     recorder files (record.json,argv.json,stdout.txt,stderr.txt,status.txt) are pre-command inputs
-# Install manifest: {schema_version:1, root:absolute path, files:{relative:{kind:'file',bytes,sha256}|{kind:'symlink',target}}}.
-# Reverted build identity: role's normal identity fields (with its own distinct binary_sha256) plus
-#   patch_sha256, tested_build_identity_sha256, install_tree_sha256, job_uid.
-GRADE_COMPOSITION_FIELDS = frozenset(('schema_version','row','patch_sha256','patch_input','source_manifest_input',
-    'tested_build_identity_record','reverted_build_identity_record','tested_install_manifest',
-    'reverted_install_manifest','tested_install_sha256','reverted_install_sha256',
-    'patch_apply_capture','reverted_build_capture'))
-GRADE_REVERTED_EXTRA = frozenset(('patch_sha256','tested_build_identity_sha256','install_tree_sha256','job_uid'))
 
 
 def _native_input_bytes(capture, path, label):
@@ -2612,13 +2603,29 @@ def _native_input_record(capture, directory, label):
     return record
 
 
+def _setup_channel(setup_errors=None, findings=None):
+    """The one 'setup, not defect' channel of a native judgment: returns (setup_errors, setup).
+
+    setup_errors is the caller's list, or a fresh one. setup(reason) appends the reason to it and, when
+    findings is given, to findings as well, then returns the reason. A helper called without findings
+    only marks the reason as setup; its caller decides where the returned reason is listed.
+    """
+    errors = [] if setup_errors is None else setup_errors
+    def setup(reason):
+        if findings is not None:
+            findings.append(reason)
+        errors.append(reason)
+        return reason
+    return errors,setup
+
+
+VO_RELEVANCE_SOURCE_SHA256 = 'ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0'
+
+
 def external_run_findings(records, setup_errors=None):
     """Whole-run EXT judgment: query/compile transports, pinned source, four ordered FILE ok rows, no ERROR."""
     findings = []
-    setup_errors = [] if setup_errors is None else setup_errors
-    def setup(reason):
-        findings.append(reason)
-        setup_errors.append(reason)
+    setup_errors,setup = _setup_channel(setup_errors,findings)
     if type(records) is not list or not records or any(type(r) is not dict or type(r.get('record')) is not dict for r in records):
         setup('vo_relevance malformed records')
         return findings
@@ -2723,13 +2730,28 @@ def _install_manifest_check(capture, path, expected_sha256, binaries, label):
     return doc
 
 
+# GRADE reverted-composition wire format (pre-command hashed input grade-composition.json):
+#   schema_version: 1; row: one of the 9 dev/ci/forge/<ROW> names
+#   patch_sha256: 64-hex SHA-256 of dev/ci/forge/<ROW>/unfix.patch at the tested source
+#   patch_input, source_manifest_input, tested_build_identity_record, reverted_build_identity_record,
+#   tested_install_manifest, reverted_install_manifest: original absolute pre-command input paths
+#   tested_install_sha256, reverted_install_sha256: 64-hex SHA-256 of those install manifests
+#   patch_apply_capture, reverted_build_capture: original absolute capture directories whose five
+#     recorder files (record.json,argv.json,stdout.txt,stderr.txt,status.txt) are pre-command inputs
+# Install manifest: {schema_version:1, root:absolute path, files:{relative:{kind:'file',bytes,sha256}|{kind:'symlink',target}}}.
+# Reverted build identity: role's normal identity fields (with its own distinct binary_sha256) plus
+#   patch_sha256, tested_build_identity_sha256, install_tree_sha256, job_uid.
+GRADE_COMPOSITION_FIELDS = frozenset(('schema_version','row','patch_sha256','patch_input','source_manifest_input',
+    'tested_build_identity_record','reverted_build_identity_record','tested_install_manifest',
+    'reverted_install_manifest','tested_install_sha256','reverted_install_sha256',
+    'patch_apply_capture','reverted_build_capture'))
+GRADE_REVERTED_EXTRA = frozenset(('patch_sha256','tested_build_identity_sha256','install_tree_sha256','job_uid'))
+
+
 def grade_composition_findings(row, capture, role=None, setup_errors=None):
     """Authenticate GRADE/ROW's patch/apply/build/install composition; authentication errors are setup."""
     findings = []
-    setup_errors = [] if setup_errors is None else setup_errors
-    def setup(reason):
-        findings.append(reason)
-        setup_errors.append(reason)
+    _,setup = _setup_channel(setup_errors,findings)
     if row not in manifest('forge'):
         setup('grade composition unknown row '+str(row))
         return findings
@@ -2854,15 +2876,8 @@ def _support_summary_section(text, title):
     return found,lines
 
 
-def native_support_projection(records, role='candidate', scripts=None):
-    """Project native support Make/report/log/invocation transports into validate_support_runs facts."""
-    if role not in ('baseline','candidate') or type(records) is not list or not records:
-        raise RecordError('support native malformed records')
-    selected = tuple(manifest('support-scripts')) if scripts is None else tuple(scripts)
-    if not selected or any(script not in manifest('support-scripts') for script in selected):
-        raise RecordError('support native unknown script selection')
-    roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
-    by_script = {script:[row for row in roster if row['script']==script] for script in selected}
+def _support_classify(records):
+    """Sort one role's authenticated support transports: (Make, report, {script: log}, {(key,phase): invocation})."""
     makes,reports,logs,declared = [],[],{},{}
     for capture in records:
         if type(capture) is not dict or type(capture.get('record')) is not dict:
@@ -2908,7 +2923,170 @@ def native_support_projection(records, role='candidate', scripts=None):
             declared[pair] = capture
     if len(makes)!=1 or len(reports)!=1:
         raise RecordError('support native requires one make and one report capture')
-    make,report = makes[0],reports[0]
+    return makes[0],reports[0],logs,declared
+
+
+# The native shell retention grammar of misc/rocqchk_names/lib.sh (records.tsv, summary.txt).
+SUPPORT_KINDS = ('fixed-log policy assertion','checker target assertion','honest checker setup/control','honest-twin')
+SUPPORT_TSV_HEADER = ('ordinal','script','id','kind','exit','log','argv','verdict_file')
+SUPPORT_SUMMARY_KEYS = ('script','total')+SUPPORT_KINDS+('exit',)
+
+
+def _support_retention(make, script):
+    """One script's retained records.tsv, summary.txt and per-record sidecars in the support Make capture.
+
+    Returns ({case id: retained row}, honest twins). Twins stay separate and are never projected as assertions.
+    """
+    root = 'retention/'+script+'/'
+    tsv_lines = _text(_native_output_bytes(make,root+'records.tsv','support retention '+script),'records.tsv').splitlines()
+    if not tsv_lines or tuple(tsv_lines[0].split('\t'))!=SUPPORT_TSV_HEADER:
+        raise RecordError('support native malformed records.tsv header '+script)
+    summary_lines = _text(_native_output_bytes(make,root+'summary.txt','support retention '+script),'summary.txt').splitlines()
+    summary = {}
+    for line in summary_lines:
+        parts = line.split('\t')
+        if len(parts)!=2 or parts[0] in summary:
+            raise RecordError('support native malformed summary.txt '+script)
+        summary[parts[0]] = parts[1]
+    if tuple(summary)!=SUPPORT_SUMMARY_KEYS or summary['script']!=script:
+        raise RecordError('support native summary.txt fields '+script)
+    _native_output_bytes(make,root+'fixtures.sha256','support retention '+script)
+    tsv_rows,twins,counts = {},[],collections.Counter()
+    for index,line in enumerate(tsv_lines[1:],1):
+        cols = line.split('\t')
+        if len(cols)!=len(SUPPORT_TSV_HEADER):
+            raise RecordError('support native malformed records.tsv row '+script)
+        ordinal,row_script,case_id,kind,exit_str,log_rel,argv_rel,verdict_rel = cols
+        if ordinal!=str(index) or row_script!=script or not re.fullmatch(r'-?[0-9]+',exit_str):
+            raise RecordError('support native invalid records.tsv column '+script)
+        if kind not in SUPPORT_KINDS:
+            raise RecordError('support native unknown kind '+kind)
+        rc = int(exit_str)
+        if rc<0 or rc in (124,126,127):
+            raise RecordError('support native setup exit in records.tsv '+script+'/'+case_id)
+        counts[kind] += 1
+        rec_prefix = root+'records/'+ordinal+'/'
+        state = _text(_native_output_bytes(make,rec_prefix+'log-state.txt','support retention'),'log-state.txt').strip()
+        if state not in ('present','absent') or (state=='present')==(log_rel=='-'):
+            raise RecordError('support native contradictory log-state '+script+'/'+case_id)
+        raw_case = _native_output_bytes(make,root+log_rel,'support raw log') if state=='present' else b''
+        if _text(_native_output_bytes(make,rec_prefix+'exit.txt','support exit'),'exit.txt').strip()!=exit_str:
+            raise RecordError('support native contradictory exit.txt '+script+'/'+case_id)
+        _native_output_bytes(make,rec_prefix+'cwd.txt','support cwd')
+        if argv_rel!='-':
+            _native_output_bytes(make,root+argv_rel,'support argv.nul')
+        if kind=='honest-twin':
+            twins.append(dict(id=case_id,status='ok' if rc==0 else 'fail',checker_runs=0))
+            continue
+        if case_id in tsv_rows:
+            raise RecordError('support native duplicate records.tsv case '+script+'/'+case_id)
+        tsv_rows[case_id] = dict(kind=kind,exit=rc,raw=raw_case,argv_rel=argv_rel,log_state=state)
+    if summary['total']!=str(sum(counts.values())) or any(summary[k]!=str(counts[k]) for k in SUPPORT_KINDS):
+        raise RecordError('support native summary.txt count mismatch '+script)
+    return tsv_rows,twins
+
+
+def _support_observation(script, row, entry, log_text, log_capture, declared, used_pairs):
+    """One frozen roster assertion from its retained row, complete script log and declared invocations."""
+    case_id,expected,kind = row['id'],row['expected'],row['kind']
+    if entry['kind']!=kind:
+        raise RecordError('support native kind mismatch '+script+'/'+case_id)
+    key = 'SUPPORT/'+script+'/'+case_id
+    fixed = kind=='fixed-log policy assertion'
+    honest = script=='rocqchk_private_include' and case_id.startswith('honest/')
+    need = () if fixed else (('compiler','checker') if honest else ('checker',))
+    case_records = []
+    for phase in need:
+        pair = (key,phase)
+        if pair not in declared:
+            raise RecordError('support native missing invocation '+key+'/'+phase)
+        used_pairs.add(pair)
+        case_records.append(declared[pair])
+    if fixed and entry['argv_rel']!='-':
+        raise RecordError('support native fixed-log carries argv '+key)
+    if not fixed:
+        checker = declared[(key,'checker')]
+        if checker['record']['exit']!=entry['exit']:
+            raise RecordError('support native exit mismatch '+key)
+    raw_text = _text(entry['raw'],key)
+    observed,ok = None,False
+    if script=='rocqchk_name_parts':
+        case_re = re.compile(r'^CASE '+re.escape(case_id)+r' observed=(\S+) exit=(-?\d+) verdict=(present|absent) .*\n  row=(\S+) blocks=\d+$',re.M)
+        cases = case_re.findall(log_text)
+        results = re.findall(r'^RESULT '+re.escape(case_id)+r' (ok|MISMATCH:.*)$',log_text,re.M)
+        if len(cases)==1 and len(results)==1:
+            reading,case_rc,_,rule = cases[0]
+            result_val = 'ok' if results[0]=='ok' else results[0]
+            observed = dict(reading=reading,rule=rule,result=result_val,occurrences=1)
+            ok = int(case_rc)==entry['exit'] and result_val=='ok' and _same(observed,expected)
+    elif honest:
+        findings = honest_include_findings(key,case_id.removeprefix('honest/'),case_records,log_text,expected)
+        observed = dict(exit=entry['exit'],fixture_compiles=declared[(key,'compiler')]['record']['exit']==0,occurrences=1)
+        ok = not findings and _same(observed,expected)
+    elif script=='rocqchk_private_include':
+        target = case_id.removeprefix('target/')
+        matches = re.findall(r'^case '+re.escape(target)+r': (accepted|refused: .*)$',log_text,re.M)
+        outcome = 'accept' if entry['exit']==0 else 'refuse'
+        pattern = expected.get('diagnostic_regex')
+        matched = pattern is None or (re.search(pattern,raw_text) is not None and
+                                      len(matches)==1 and re.search(pattern,matches[0]) is not None)
+        observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=len(matches))
+        ok = len(matches)==1 and matched and _same(observed,expected)
+    elif script=='rocqchk_alias_label':
+        outcome = 'accept' if entry['exit']==0 else 'refuse'
+        pattern = expected.get('diagnostic_regex')
+        matched = pattern is None or re.search(pattern,raw_text) is not None
+        observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=1)
+        ok = matched and _same(observed,expected)
+    elif script=='rocqchk_name_library':
+        findings = name_library_probe_findings(key,case_id,[log_capture]+case_records,log_text,expected)
+        observed = dict(result='PASS-REFUSED' if not findings else 'FAIL',
+                        exit='nonzero' if entry['exit']!=0 else 'zero',
+                        forged_raw_ib_line=any('raw line yes' in f for f in findings),
+                        message=expected['message'] if not findings else '',occurrences=1)
+        ok = not findings and _same(observed,expected)
+    elif script=='rocqchk_admitted_summary':
+        found_unsafe,unsafe_lines = _support_summary_section(raw_text,'Constants/Inductives relying on unsafe (co)fixpoints')
+        found_admit,admit_lines = _support_summary_section(raw_text,'Libraries admitted without checking')
+        found_idx,idx_lines = _support_summary_section(raw_text,'Inductives relying on indices not mattering')
+        actual = {}
+        if 'unsafe_fixpoints' in expected['assertions']:
+            if any('unsafe (co)fixpoints: <none>' in line for line in unsafe_lines):
+                actual['unsafe_fixpoints'] = '<none>'
+            else:
+                actual['unsafe_fixpoints'] = [line[4:] for line in unsafe_lines if line.startswith('    ')]
+        if 'admitted_libraries' in expected['assertions']:
+            actual['admitted_libraries'] = [line[4:] for line in admit_lines if line.startswith('    ')]
+        if 'admitted_libraries_section' in expected['assertions']:
+            actual['admitted_libraries_section'] = found_admit
+        if 'indices_not_mattering' in expected['assertions']:
+            actual['indices_not_mattering'] = [line[4:] for line in idx_lines if line.startswith('    ')]
+        observed = dict(exit=entry['exit'],assertions=actual,occurrences=1)
+        ok = entry['exit']==expected['exit'] and _same(observed,expected)
+    return dict(script=script,id=case_id,kind=kind,status='ok' if ok else 'fail',
+                checker_runs=0 if fixed else 1,observed=observed)
+
+
+def _support_declared_script(key):
+    """The <script> part of a declared SUPPORT/<script>/<coordinate> invocation key."""
+    return key.split('/')[1]
+
+
+def _support_declared_coordinate(key):
+    """The <coordinate> part of a declared SUPPORT/<script>/<coordinate> invocation key."""
+    return key.split('/',2)[2]
+
+
+def native_support_projection(records, role='candidate', scripts=None):
+    """Project native support Make/report/log/invocation transports into validate_support_runs facts."""
+    if role not in ('baseline','candidate') or type(records) is not list or not records:
+        raise RecordError('support native malformed records')
+    selected = tuple(manifest('support-scripts')) if scripts is None else tuple(scripts)
+    if not selected or any(script not in manifest('support-scripts') for script in selected):
+        raise RecordError('support native unknown script selection')
+    roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
+    by_script = {script:[row for row in roster if row['script']==script] for script in selected}
+    make,report,logs,declared = _support_classify(records)
     revision = make.get('bindings',{}).get('B' if role=='baseline' else 'C')
     script_rows,assertions,twins,used_pairs = [],[],[],set()
     for script in selected:
@@ -2924,139 +3102,40 @@ def native_support_projection(records, role='candidate', scripts=None):
             raise RecordError('support native wrong script log '+script)
         script_rows.append(dict(id=script,log_state='present' if log_raw else 'empty',
                                 success=not support_script_findings(script,log_text)))
-        root = 'retention/'+script+'/'
-        tsv_lines = _text(_native_output_bytes(make,root+'records.tsv','support retention '+script),'records.tsv').splitlines()
-        if not tsv_lines or tuple(tsv_lines[0].split('\t'))!=SUPPORT_TSV_HEADER:
-            raise RecordError('support native malformed records.tsv header '+script)
-        summary_lines = _text(_native_output_bytes(make,root+'summary.txt','support retention '+script),'summary.txt').splitlines()
-        summary = {}
-        for line in summary_lines:
-            parts = line.split('\t')
-            if len(parts)!=2 or parts[0] in summary:
-                raise RecordError('support native malformed summary.txt '+script)
-            summary[parts[0]] = parts[1]
-        if tuple(summary)!=SUPPORT_SUMMARY_KEYS or summary['script']!=script:
-            raise RecordError('support native summary.txt fields '+script)
-        _native_output_bytes(make,root+'fixtures.sha256','support retention '+script)
-        tsv_rows,counts = {},collections.Counter()
-        for index,line in enumerate(tsv_lines[1:],1):
-            cols = line.split('\t')
-            if len(cols)!=len(SUPPORT_TSV_HEADER):
-                raise RecordError('support native malformed records.tsv row '+script)
-            ordinal,row_script,case_id,kind,exit_str,log_rel,argv_rel,verdict_rel = cols
-            if ordinal!=str(index) or row_script!=script or not re.fullmatch(r'-?[0-9]+',exit_str):
-                raise RecordError('support native invalid records.tsv column '+script)
-            if kind not in SUPPORT_SUMMARY_KEYS[2:-1]:
-                raise RecordError('support native unknown kind '+kind)
-            rc = int(exit_str)
-            if rc<0 or rc in (124,126,127):
-                raise RecordError('support native setup exit in records.tsv '+script+'/'+case_id)
-            counts[kind] += 1
-            rec_prefix = root+'records/'+ordinal+'/'
-            state = _text(_native_output_bytes(make,rec_prefix+'log-state.txt','support retention'),'log-state.txt').strip()
-            if state not in ('present','absent') or (state=='present')==(log_rel=='-'):
-                raise RecordError('support native contradictory log-state '+script+'/'+case_id)
-            raw_case = _native_output_bytes(make,root+log_rel,'support raw log') if state=='present' else b''
-            if _text(_native_output_bytes(make,rec_prefix+'exit.txt','support exit'),'exit.txt').strip()!=exit_str:
-                raise RecordError('support native contradictory exit.txt '+script+'/'+case_id)
-            _native_output_bytes(make,rec_prefix+'cwd.txt','support cwd')
-            if argv_rel!='-':
-                _native_output_bytes(make,root+argv_rel,'support argv.nul')
-            if kind=='honest-twin':
-                twins.append(dict(id=case_id,status='ok' if rc==0 else 'fail',checker_runs=0))
-                continue
-            if case_id in tsv_rows:
-                raise RecordError('support native duplicate records.tsv case '+script+'/'+case_id)
-            tsv_rows[case_id] = dict(kind=kind,exit=rc,raw=raw_case,argv_rel=argv_rel,log_state=state)
-        if summary['total']!=str(sum(counts.values())) or any(summary[k]!=str(counts[k]) for k in SUPPORT_SUMMARY_KEYS[2:-1]):
-            raise RecordError('support native summary.txt count mismatch '+script)
+        tsv_rows,script_twins = _support_retention(make,script)
+        twins += script_twins
         want_ids = [row['id'] for row in by_script[script]]
         if set(tsv_rows)!=set(want_ids):
             raise RecordError('support native records.tsv population mismatch '+script)
         for row in by_script[script]:
-            case_id,expected,kind = row['id'],row['expected'],row['kind']
-            entry = tsv_rows[case_id]
-            if entry['kind']!=kind:
-                raise RecordError('support native kind mismatch '+script+'/'+case_id)
-            key = 'SUPPORT/'+script+'/'+case_id
-            fixed = kind=='fixed-log policy assertion'
-            honest = script=='rocqchk_private_include' and case_id.startswith('honest/')
-            need = () if fixed else (('compiler','checker') if honest else ('checker',))
-            case_records = []
-            for phase in need:
-                pair = (key,phase)
-                if pair not in declared:
-                    raise RecordError('support native missing invocation '+key+'/'+phase)
-                used_pairs.add(pair)
-                case_records.append(declared[pair])
-            if fixed and entry['argv_rel']!='-':
-                raise RecordError('support native fixed-log carries argv '+key)
-            if not fixed:
-                checker = declared[(key,'checker')]
-                if checker['record']['exit']!=entry['exit']:
-                    raise RecordError('support native exit mismatch '+key)
-            raw_text = _text(entry['raw'],key)
-            observed,ok = None,False
-            if script=='rocqchk_name_parts':
-                case_re = re.compile(r'^CASE '+re.escape(case_id)+r' observed=(\S+) exit=(-?\d+) verdict=(present|absent) .*\n  row=(\S+) blocks=\d+$',re.M)
-                cases = case_re.findall(log_text)
-                results = re.findall(r'^RESULT '+re.escape(case_id)+r' (ok|MISMATCH:.*)$',log_text,re.M)
-                if len(cases)==1 and len(results)==1:
-                    reading,case_rc,_,rule = cases[0]
-                    result_val = 'ok' if results[0]=='ok' else results[0]
-                    observed = dict(reading=reading,rule=rule,result=result_val,occurrences=1)
-                    ok = int(case_rc)==entry['exit'] and result_val=='ok' and _same(observed,expected)
-            elif honest:
-                findings = honest_include_findings(key,case_id.removeprefix('honest/'),case_records,log_text,expected)
-                observed = dict(exit=entry['exit'],fixture_compiles=declared[(key,'compiler')]['record']['exit']==0,occurrences=1)
-                ok = not findings and _same(observed,expected)
-            elif script=='rocqchk_private_include':
-                target = case_id.removeprefix('target/')
-                matches = re.findall(r'^case '+re.escape(target)+r': (accepted|refused: .*)$',log_text,re.M)
-                outcome = 'accept' if entry['exit']==0 else 'refuse'
-                pattern = expected.get('diagnostic_regex')
-                matched = pattern is None or (re.search(pattern,raw_text) is not None and
-                                              len(matches)==1 and re.search(pattern,matches[0]) is not None)
-                observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=len(matches))
-                ok = len(matches)==1 and matched and _same(observed,expected)
-            elif script=='rocqchk_alias_label':
-                outcome = 'accept' if entry['exit']==0 else 'refuse'
-                pattern = expected.get('diagnostic_regex')
-                matched = pattern is None or re.search(pattern,raw_text) is not None
-                observed = dict(outcome=outcome,diagnostic_regex=pattern if matched else None,occurrences=1)
-                ok = matched and _same(observed,expected)
-            elif script=='rocqchk_name_library':
-                findings = name_library_probe_findings(key,case_id,[log_capture]+case_records,log_text,expected)
-                observed = dict(result='PASS-REFUSED' if not findings else 'FAIL',
-                                exit='nonzero' if entry['exit']!=0 else 'zero',
-                                forged_raw_ib_line=any('raw line yes' in f for f in findings),
-                                message=expected['message'] if not findings else '',occurrences=1)
-                ok = not findings and _same(observed,expected)
-            elif script=='rocqchk_admitted_summary':
-                found_unsafe,unsafe_lines = _support_summary_section(raw_text,'Constants/Inductives relying on unsafe (co)fixpoints')
-                found_admit,admit_lines = _support_summary_section(raw_text,'Libraries admitted without checking')
-                found_idx,idx_lines = _support_summary_section(raw_text,'Inductives relying on indices not mattering')
-                actual = {}
-                if 'unsafe_fixpoints' in expected['assertions']:
-                    if any('unsafe (co)fixpoints: <none>' in line for line in unsafe_lines):
-                        actual['unsafe_fixpoints'] = '<none>'
-                    else:
-                        actual['unsafe_fixpoints'] = [line[4:] for line in unsafe_lines if line.startswith('    ')]
-                if 'admitted_libraries' in expected['assertions']:
-                    actual['admitted_libraries'] = [line[4:] for line in admit_lines if line.startswith('    ')]
-                if 'admitted_libraries_section' in expected['assertions']:
-                    actual['admitted_libraries_section'] = found_admit
-                if 'indices_not_mattering' in expected['assertions']:
-                    actual['indices_not_mattering'] = [line[4:] for line in idx_lines if line.startswith('    ')]
-                observed = dict(exit=entry['exit'],assertions=actual,occurrences=1)
-                ok = entry['exit']==expected['exit'] and _same(observed,expected)
-            assertions.append(dict(script=script,id=case_id,kind=kind,status='ok' if ok else 'fail',
-                                   checker_runs=0 if fixed else 1,observed=observed))
-    extra = {pair for pair in declared if pair[0].split('/')[1] in selected and not pair[0].split('/',2)[2].startswith('TWIN')} - used_pairs
+            assertions.append(_support_observation(script,row,tsv_rows[row['id']],log_text,log_capture,
+                                                   declared,used_pairs))
+    extra = {pair for pair in declared if _support_declared_script(pair[0]) in selected and
+             not _support_declared_coordinate(pair[0]).startswith('TWIN')} - used_pairs
     if extra:
         raise RecordError('support native extra invocation '+repr(sorted(extra)[0]))
     return dict(revision=revision,make_exit=make['record']['exit'],report_exit=report['record']['exit'],
                 scripts=script_rows,assertions=assertions,cached_twins=twins)
+
+
+def _native_support_layout(captures):
+    """The one native-support layout predicate: a Make capture retains any support script's records.tsv.
+
+    support_producer.py attaches every script's retention to its one Make capture, so a partial or misplaced
+    layout is projected (and refused there), never judged by the normalized per-row fallback.
+    """
+    return any(type(capture) is dict and type(capture.get('record')) is dict and
+               type(capture['record'].get('argv')) is list and capture['record']['argv'] and
+               Path(capture['record']['argv'][0]).name in ('make','gmake') and
+               any('retention/'+script+'/records.tsv' in capture.get('outputs',{})
+                   for script in manifest('support-scripts'))
+               for capture in captures)
+
+
+def _native_support_verdict(projected, script, case_id):
+    """The one projected-row lookup: (passed, reason) of SUPPORT/<script>/<case_id>."""
+    entry = next((r for r in projected['assertions'] if r['script']==script and r['id']==case_id),None)
+    return (entry is not None and entry['status']=='ok'), 'native support '+script+'/'+case_id
 
 
 
@@ -7445,7 +7524,7 @@ def capture_purposes(header, bindings=None):
         for phase,used in used_profiles.items():
             if used!=set(identities[phase]['build_profiles']):
                 raise RecordError('build profile population '+phase)
-    execution_roles = set(roles) | ({'baseline'} if candidate_reference_layout(header) else set())
+    execution_roles = set(roles) | ({'baseline'} if candidate_reference_requested(header) else set())
     if set(header.get('executions',{}))!=execution_roles:
         raise RecordError('contradictory execution role population')
     if header['scope']=='pair':
@@ -8548,6 +8627,19 @@ def authenticate_notice_captures(header, captures, facts):
                 seen.add(identifier)
 
 
+def _capture_references(node, identifiers):
+    """The capture IDs a header subtree names: each string leaf that is one of identifiers.
+
+    collect_bundle's consumed-capture check and the notice-judgment control both use this walk, so they
+    agree on what still references a capture. Dictionary keys are recipe names, never references.
+    """
+    if isinstance(node,dict):
+        return set().union(*(_capture_references(value,identifiers) for value in node.values()))
+    if isinstance(node,list):
+        return set().union(*(_capture_references(value,identifiers) for value in node))
+    return {node} if isinstance(node,str) and node in identifiers else set()
+
+
 def collect_bundle(header, captures, blobs):
     """Resolve a capture graph without accepting literal observed facts.
 
@@ -8616,14 +8708,8 @@ def collect_bundle(header, captures, blobs):
             return [{'id':key} for key in keys] if node['manifest'].endswith('-items') else keys
         return {key:resolve(value) for key,value in node.items()}
     facts = resolve(header['evidence'])
-    def referenced(node):
-        if isinstance(node,dict):
-            return set().union(*(referenced(v) for v in node.values())) if node else set()
-        if isinstance(node,list):
-            return set().union(*(referenced(v) for v in node)) if node else set()
-        return {node} if isinstance(node,str) and node in captures else set()
     for field in ('raw','executions','stages','support_captures','mutant_runs','consumer_runs','identities','full_suite_run'):
-        used.update(referenced(header.get(field,{})))
+        used.update(_capture_references(header.get(field,{}),captures))
     if used!=set(captures):
         raise RecordError('unexpected/unconsumed capture IDs '+repr(sorted(set(captures)-used)))
     if header['check']=='k1':
@@ -9279,15 +9365,29 @@ def crafted_reference_keys():
                 if row['issue']=='BET-2483' and row['source_predicate'].get('symbol')=='judge_h2')
     return keys
 
-def candidate_reference_layout(header):
-    """The bounded candidate-only exception. Pair's full-role grammar is unchanged."""
+
+def candidate_reference_requested(header):
+    """Whether a candidate collection carries B reference data. A cheap test that never raises.
+
+    bundle_identities, which every bundle reader runs first, validates that layout once with
+    candidate_reference_layout. Later callers only ask whether it is present.
+    """
     if header.get('scope')!='candidate':
+        return False
+    identities,executions = header.get('identities',{}),header.get('executions',{})
+    return ((type(identities) is dict and 'baseline' in identities) or
+            (type(executions) is dict and 'baseline' in executions))
+
+
+def candidate_reference_layout(header):
+    """Validate the bounded candidate-only exception; False when the collection does not request it.
+
+    Raises RecordError on any deviation. Only bundle_identities calls it. Pair's full-role grammar is unchanged.
+    """
+    if not candidate_reference_requested(header):
         return False
     identities = header.get('identities',{})
     executions = header.get('executions',{})
-    has_baseline = type(identities) is dict and 'baseline' in identities
-    if not has_baseline and not (type(executions) is dict and 'baseline' in executions):
-        return False
     def require(ok, reason):
         if not ok:
             raise RecordError('candidate B reference '+reason)
@@ -9339,7 +9439,7 @@ def candidate_reference_layout(header):
 
 def authenticate_candidate_references(header, captures):
     """All seven imported B inputs must be the exact authenticated post-build bytes."""
-    if not candidate_reference_layout(header):
+    if not candidate_reference_requested(header):
         return
     references = {ids[0] for ids in header['executions']['baseline'].values()}
     unexpected = {identifier for identifier,capture in captures.items()
@@ -9373,7 +9473,7 @@ def crafted_reference_phase(header, bindings, key, identifier, role):
     baseline_shape = type(observed) is dict and observed.get('B')==B and 'C' not in observed and 'H' not in observed
     if identifier not in baseline_ids and not baseline_shape:
         return role
-    reference_scope = header.get('scope')=='pair' or candidate_reference_layout(header)
+    reference_scope = header.get('scope')=='pair' or candidate_reference_requested(header)
     if (key not in crafted_reference_keys() or not reference_scope or
             'baseline' not in header.get('identities',{}) or identifier not in baseline.get(key,[])):
         raise RecordError('unapproved/missing matching B reference capture '+key+' '+identifier)
@@ -9519,20 +9619,18 @@ def _effective_argv(record):
 
 def _own_log_capture(path, records, role, setup_errors=None):
     """Resolve an exact logical path, or record.attach's basename bound to that exact make/script target."""
-    setup_errors = [] if setup_errors is None else setup_errors
-    def setup(reason):
-        setup_errors.append(reason)
-        return reason
+    # as_setup only marks a reason as setup and returns it; this function lists it in its own returned problems.
+    _,as_setup = _setup_channel(setup_errors)
     if type(records) is not list or role not in ('baseline','candidate'):
-        return None,[setup('own log malformed stage/records '+path)]
+        return None,[as_setup('own log malformed stage/records '+path)]
     found = []
     for capture in records:
         if type(capture) is not dict or type(capture.get('record')) is not dict:
-            return None,[setup('own log malformed execution '+path)]
+            return None,[as_setup('own log malformed execution '+path)]
         if (type(capture.get('outputs')) not in (dict,CaptureBytes) or
                 type(capture['record'].get('argv')) is not list or
                 any(type(arg) is not str or not arg for arg in capture['record']['argv'])):
-            return None,[setup('own log malformed argv/sidecars '+path)]
+            return None,[as_setup('own log malformed argv/sidecars '+path)]
         record = capture['record']
         argv = _effective_argv(record)
         target = path.replace('.stock.log','.log')
@@ -9545,21 +9643,21 @@ def _own_log_capture(path, records, role, setup_errors=None):
             if name in capture.get('outputs',{}) and (name==path or invoked):
                 found.append((capture,name,invoked))
     if len(found)!=1:
-        return None,[setup('own log missing/duplicate '+path)]
+        return None,[as_setup('own log missing/duplicate '+path)]
     capture,name,invoked = found[0]
     problems = []
     if not invoked:
-        problems.append(setup('own log execution target '+path))
+        problems.append(as_setup('own log execution target '+path))
     if capture.get('purpose')!=role:
-        problems.append(setup('own log wrong stage '+path))
+        problems.append(as_setup('own log wrong stage '+path))
     code = capture['record'].get('exit')
     if type(code) is not int or code!=0:
-        problems.append(setup('own log unsuccessful execution '+path))
+        problems.append(as_setup('own log unsuccessful execution '+path))
     raw = capture['outputs'][name]
     if type(raw) is not bytes:
-        return None,problems+[setup('own log unreadable '+path)]
+        return None,problems+[as_setup('own log unreadable '+path)]
     if not raw:
-        return None,problems+[setup('own log empty '+path)]
+        return None,problems+[as_setup('own log empty '+path)]
     lines = raw.decode('utf-8','replace').splitlines()
     if MISC_SUCCESS not in lines or MISC_FAILURE in lines:
         problems.append('own log missing SUCCESS or FAILURE present '+path)
@@ -9593,16 +9691,13 @@ def _baseline_lazyopaque_findings(capture):
 
 
 def validate_crafted_h1_targets(key, records, role, setup_errors=None):
-    setup_errors = [] if setup_errors is None else setup_errors
+    problems = []
+    setup_errors,setup = _setup_channel(setup_errors,problems)
     rows = {row['key']:row for row in expanded_roster(role) if row['key'].startswith('crafted/H1-')}
     if key not in rows:
-        reason = 'unknown crafted H1 key '+key
-        setup_errors.append(reason)
-        return [reason]
-    row,problems = rows[key],[]
-    def setup(reason):
-        problems.append(reason)
-        setup_errors.append(reason)
+        setup('unknown crafted H1 key '+key)
+        return problems
+    row = rows[key]
     source = next(r for r in original_assertion_targets() if r['issue']=='BET-2483' and
                   'crafted/'+r['case_id']==key)['source_predicate']
     if not _same(row['target_logs'],source['target_logs']) or not _same(
@@ -9616,9 +9711,8 @@ def validate_crafted_h1_targets(key, records, role, setup_errors=None):
         if capture is None:
             continue
         if role=='baseline' and key in ('crafted/H1-lazyopaque','crafted/H1-lazyopaque-stock'):
-            errors = _baseline_lazyopaque_findings(capture)
-            problems += errors
-            setup_errors += errors
+            for reason in _baseline_lazyopaque_findings(capture):
+                setup(reason)
         if key=='crafted/H1-compare':
             raw = capture['outputs'].get(logical_path,capture['outputs'].get(Path(logical_path).name,b''))
             accepted,reason = compare_verdict(raw.decode('utf-8','replace'))
@@ -9638,9 +9732,8 @@ def validate_crafted_h1_targets(key, records, role, setup_errors=None):
                 setup('crafted H1 missing complete stock/B reference comparison '+key)
             else:
                 ref = references[0]
-                errors = _baseline_lazyopaque_findings(ref)
-                problems += errors
-                setup_errors += errors
+                for reason in _baseline_lazyopaque_findings(ref):
+                    setup(reason)
                 _,errors = _own_log_capture(stock['native_make_target'],[ref],'baseline',setup_errors)
                 problems += errors
                 raw = capture.get('inputs',{}).get(assignments[0])
@@ -10018,8 +10111,9 @@ def validate_h2_scanner_census(key, records, role='candidate', setup_errors=None
             problems.append('h2-census-helper-mismatch')
         return problems
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
-        if setup_errors is not None and isinstance(exc,MeasurementSetupError):
-            setup_errors.append(exc.reason)
+        if isinstance(exc,MeasurementSetupError):
+            _,as_setup = _setup_channel(setup_errors)
+            as_setup(exc.reason)
         return ['h2-census-not-run '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -10054,8 +10148,9 @@ def validate_std_rss(key, records, role='candidate', judgment=None, setup_errors
                             wrapper_directories=[run[3] for run in runs])
         return ['std-rss-over-ceiling median '+str(median)+' > '+str(STD_RSS_CEILINGS[row])] if median>STD_RSS_CEILINGS[row] else []
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
-        if setup_errors is not None and isinstance(exc,MeasurementSetupError):
-            setup_errors.append(exc.reason)
+        if isinstance(exc,MeasurementSetupError):
+            _,as_setup = _setup_channel(setup_errors)
+            as_setup(exc.reason)
         return ['std-rss-invalid-value not run: '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -10208,10 +10303,7 @@ def _crafted_h2_run(key, capture, reference):
 def crafted_h2_findings(key, records, role, setup_errors=None):
     """B supplies one real reference. C compares complete outputs after native invocation/fixture setup."""
     problems = []
-    setup_errors = [] if setup_errors is None else setup_errors
-    def setup(reason):
-        problems.append(reason)
-        setup_errors.append(reason)
+    setup_errors,setup = _setup_channel(setup_errors,problems)
     if (role not in ('baseline','candidate') or type(key) is not str or
             not re.fullmatch(r'crafted/H2-(load|check|norec)-j(1|16)',key) or
             type(records) is not list or any(type(r) is not dict or type(r.get('record')) is not dict for r in records)):
@@ -10601,13 +10693,16 @@ def crafted_execution(key, records, role, cache=None):
         return 'setup',[exc.reason if isinstance(exc,RecordError) else 'unreadable crafted native row '+cid+': '+str(exc)]
 
 
-def _raw_row(key, records, cache=None, role=None):
+def _raw_row(key, records, cache=None, role=None, setup_errors=None):
     """One regression row from its actual captures.
 
     One collection caches both native cyclic judgments and each comparison text's held-key Counter/verdict.
     Shared evidence supplies several assertions without rerunning a process or reparsing its native result.
+    setup_errors is the row's one setup channel: it receives each reason that makes this row setup
+    (exit 2), never a defect.
     """
     cache = {} if cache is None else cache
+    setup_errors,setup = _setup_channel(setup_errors)
     role = role or (records[0].get('purpose') if records else None) or 'candidate'
     if key.startswith('crafted/'):
         status,problems = crafted_execution(key,records,role,cache)
@@ -10616,15 +10711,12 @@ def _raw_row(key, records, cache=None, role=None):
         problems = misc_log_findings(key,records,role)
         return not problems,'; '.join(problems)
     if key.startswith('original2469/'):
-        setup_errors = []
         if key.startswith('original2469/H2-corpus-'):
             problems = validate_h2_scanner_census(key,records,role,setup_errors=setup_errors)
         else:
             judgment = {}
             problems = validate_std_rss(key,records,role,judgment,setup_errors=setup_errors)
             cache[('measurement',key)] = judgment
-        if setup_errors:
-            cache[('measurement-setup',key)] = '; '.join(setup_errors)
         return not problems,'; '.join(problems)
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
@@ -10655,10 +10747,9 @@ def _raw_row(key, records, cache=None, role=None):
     if suite=='GRADE':
         if len(records)!=1:
             raise RecordError('grade requires one outer forge-check capture '+case)
-        setup_errors = []
+        before = len(setup_errors)
         composition = grade_composition_findings(case,records[0],role,setup_errors=setup_errors)
-        if setup_errors:
-            cache[('row-setup',key)] = '; '.join(setup_errors)
+        if len(setup_errors)>before:
             return False,'; '.join(composition)
         parsed = parse_forge_rows(text)
         findings = composition + (['missing forge row '+case] if case not in parsed else forge_row_findings(case,parsed[case]))
@@ -10671,11 +10762,11 @@ def _raw_row(key, records, cache=None, role=None):
     if suite=='EXT':
         cache_key = ('ext-run',tuple(id(r) for r in records))
         if cache_key not in cache:
-            setup_errors = []
-            cache[cache_key] = (external_run_findings(records,setup_errors=setup_errors),setup_errors)
-        findings,setup_errors = cache[cache_key]
-        if setup_errors:
-            cache[('row-setup',key)] = '; '.join(setup_errors)
+            run_setup = []
+            cache[cache_key] = (external_run_findings(records,setup_errors=run_setup),run_setup)
+        findings,run_setup = cache[cache_key]
+        for reason in run_setup:
+            setup(reason)
         # A clean whole run has already passed vo_relevance_rows and all four ordered FILE judgments.
         ok = not findings and case in VO_FILES
         return ok, ('; '.join(findings) if findings else 'vo_relevance FILE '+case)
@@ -10684,14 +10775,11 @@ def _raw_row(key, records, cache=None, role=None):
                 bool(re.search(r'object|block|field',text,re.I)) and all(r['record']['exit']==0 for r in records)), 'guided display'
     if suite=='SUPPORT':
         script,case_id = case.split('/',1)
-        if ('native-support',role) in cache:
-            projected = cache[('native-support',role)]
-            entry = next((r for r in projected['assertions'] if r['script']==script and r['id']==case_id),None)
-            return (entry is not None and entry['status']=='ok'), 'native support '+case
-        if any(Path(r['record']['argv'][0]).name in ('make','gmake') and 'retention/'+script+'/records.tsv' in r.get('outputs',{}) for r in records):
+        projected = cache.get(('native-support',role))
+        if projected is None and _native_support_layout(records):
             projected = native_support_projection(records,role,scripts=(script,))
-            entry = next((r for r in projected['assertions'] if r['script']==script and r['id']==case_id),None)
-            return (entry is not None and entry['status']=='ok'), 'native support '+case
+        if projected is not None:
+            return _native_support_verdict(projected,script,case_id)
         row = next(r for r in _source_json('audited-reaching-map/misc-support-roster.json')['rows']
                    if r['script']==script and r['id']==case_id)
         expected = row['expected']
@@ -10788,7 +10876,7 @@ def collect_execution_profile(header, captures, role):
                                reason=_text(build['stderr'],name).strip()))
     rows,behavior_captures,cache = [],set(),{}
     support_ids = header.get('support_captures',{}).get(role,[])
-    if support_ids and any('retention/rocqchk_name_parts/records.tsv' in captures[i].get('outputs',{}) for i in support_ids if i in captures):
+    if _native_support_layout([captures[i] for i in support_ids if i in captures]):
         cache[('native-support',role)] = native_support_projection([required_capture(i) for i in support_ids],role)
     for row in required:
         ids = mapping[row['key']]
@@ -10808,10 +10896,10 @@ def collect_execution_profile(header, captures, role):
         else:
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
-            passed,reason = _raw_row(row['key'],records,cache,role)
-            setup_error = cache.get(('measurement-setup',row['key'])) or cache.get(('row-setup',row['key']))
-            if setup_error:
-                stages.append(dict(name='execution '+row['key'],status='setup',reason=setup_error))
+            row_setup = []
+            passed,reason = _raw_row(row['key'],records,cache,role,setup_errors=row_setup)
+            if row_setup:
+                stages.append(dict(name='execution '+row['key'],status='setup',reason='; '.join(row_setup)))
         outputs = [dict(capture=identifier,output=captures[identifier]['output'],
                         sha256=captures[identifier]['record']['files'][captures[identifier]['output']]['sha256'])
                    for identifier in ids]
@@ -11707,14 +11795,9 @@ def _plant_parent_reader_control(root, header, case):
 def _remove_notice_judgment(header, child):
     """Remove that child's judgment selector and only captures no longer referenced anywhere in the graph."""
     removed = header['evidence']['reconciliation'][child].pop('semantic_check')
-    def references(node):
-        if type(node) is dict:
-            return set().union(*(references(value) for value in node.values())) if node else set()
-        if type(node) is list:
-            return set().union(*(references(value) for value in node)) if node else set()
-        return {node} if type(node) is str and node in header['records'] else set()
     remaining = {key:value for key,value in header.items() if key not in ('records','input_paths','files')}
-    for identifier in references(removed)-references(remaining):
+    records = header['records']
+    for identifier in _capture_references(removed,records)-_capture_references(remaining,records):
         del header['records'][identifier]
         del header['input_paths'][identifier]
 
@@ -11879,8 +11962,6 @@ def main(argv=None):
         expected = _bundle_expected(header)
         if header['scope'] not in (args.role,'pair'):
             raise RecordError('binding R1 role '+args.role)
-        if args.role=='candidate':
-            candidate_reference_layout(header)
         if args.head!=(B if args.role=='baseline' else header['identities']['candidate']['H']):
             raise RecordError('binding head')
         facts = collect_bundle(header,captures,blobs)
