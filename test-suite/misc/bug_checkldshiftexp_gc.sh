@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Exercise CHECKLDSHIFTEXP allocations with a small minor heap. Use a runtime
-# containing the GC-root fix. From the repository root after building it:
+# Regression test for CHECKLDSHIFTEXP GC-root safety under a small minor heap.
+# From the repository root after building Rocq:
 # BIN="$PWD/_build/install/default/bin" bash test-suite/misc/bug_checkldshiftexp_gc.sh
 #
 # Each evaluation allocates 64 * 1024 * 8 = 524,288 ldshiftexp results, retaining

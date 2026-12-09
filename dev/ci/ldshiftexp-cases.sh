@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Surface the portable ldshiftexp cases from the test-suite Makefile logs.
-# Run from the repository root; judge can also inspect a saved log directory.
+# Run from the repository root; judge inspects a test-suite tree holding its logs and prerequisite/*.v.
 # Usage: ldshiftexp-cases.sh list | judge <cases|existing> DIR |
 #        ldshiftexp-cases.sh run <cases|existing> [DIR]
 set -u
