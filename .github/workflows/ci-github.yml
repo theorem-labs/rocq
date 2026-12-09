@@ -57,5 +57,8 @@ jobs:
       - name: 🧱 Build Rocq
         run: opam exec -- make world
 
+      - name: Report ldshiftexp case completion
+        run: opam exec -- bash dev/ci/ldshiftexp-cases.sh run cases
+
       - name: 🐛 Test Rocq
         run: opam exec -- make -j 4 -C test-suite TIMED=1 DISABLED_SUBSYSTEMS='${{ matrix.test_disabled }}'
