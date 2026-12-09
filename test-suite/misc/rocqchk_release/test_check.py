@@ -144,10 +144,13 @@ The interface of check.py that these tests fix (one owner function per rule):
       (merged-then-edited/3), "diagnostic" (not-carried/1, conflicted/1) or "operational" with native-* findings.
       The pinned envelope is exactly repo rocq, revision "<member> @ <member[:12]>", notes, one check naming
       target_name and commit target, and problems present as []. Exit 3 is never positive.
-      native_carriage_capture(capture, member, target, target_name) -> (classification, findings, text, exit) reads a
-      retained capture's stdout and out-of-band record exit through that same owner. authenticate_native_carriage
-      (raw, captures, facts, expected) binds the 37 B/C parent reports, H's own report (raw port_report, through
-      authenticate_port_carriage) and optional separate F/G probes (raw original_probes) to normalized
+      native_carriage_capture(capture, member, target, target_name) -> (classification, findings, text, exit) requires
+      the canonical knives release --repo rocq --series 9.2 members TARGET --carries MEMBER --json command.
+      Its absolute argv[0] is the same path record.inputs and inputs_after measure at the frozen knives digest;
+      a binary_sha256 label or another input named knives cannot replace that measurement. Only the actual
+      stdout.txt may supply the report. native_carriage_verdict still owns native JSON/spelling/status.
+      authenticate_native_carriage(raw, captures, facts, expected) binds the 37 B/C parent reports, H's own report
+      (raw port_report, through authenticate_port_carriage) and optional separate F/G probes (raw original_probes) to
       carriage.{baseline,candidate}.reports, new_ports [{member, text, exit}] and original_probes [{member, text, exit}].
       A normalized H positive without its authenticated raw report is new-port-raw-missing.
   k2 normalized item shapes (plan v40 k2 items 1-4, 8, 9; strict synthetic INERT records, no captured H/C exists):
@@ -179,6 +182,8 @@ The interface of check.py that these tests fix (one owner function per rule):
       provenance_owners_sha256 (the authenticated --provenance-owner-sessions input digest), not a path.
       parent_reader_identity_findings(name, facts) is its one pin rule: v60 bet790_reads.py for k1/k2/k4/k5,
       v61 bet790_reads_r3_v61.py for k3 with the pinned owner input distinct from ledger --owner-sessions.
+      reader_invocation_index(argv) accepts only SCRIPT, python3 SCRIPT and prlimit --as=2147483648
+      python3 SCRIPT; the "reader" parser digests exactly that invoked path under record cwd.
   validate_parent_reader_runs(facts, expected) -> findings; exact k1-k5 roster, per-reader pins and bindings.
   consumer_keys(proposed_roster, existing_roster, supplement_roster=None) -> {"proposed": [key], "existing": [key]}.
       A key is node/function + "[" + the frozen source-roster case id + "]", not an invented pytest
@@ -219,9 +224,12 @@ The interface of check.py that these tests fix (one owner function per rule):
   validate_original_issue_reconciliation(facts, expected) -> findings over reconciliation {BET-2469: receipt,
       BET-2483: receipt}; reconciliation_notice_findings(child, receipt, expected) is the per-child owner. A
       receipt holds comment (the native Dispatch API response, including author and mentions), body_sha256,
-      comment_sha256, original_pr, port_pr, publication (record.py argv/exit/inputs of the completion
-      command), image_observation {sha256, status, digest, built_from, authoritative_branch} and
+      comment_sha256, original_pr, port_pr, publication (record.py argv/cwd/exit/stdout/inputs of the
+      completion command), image_observation {sha256, status, digest, built_from, authoritative_branch} and
       semantic_check. Each finding reads '<code> <child>: <detail>'. _rebind_notice is the plant helper.
+      notice_publication_findings(child, publication, comment) binds `dispatch comment --issue CHILD` or
+      `dispatch edit-comment --comment ID`, its one body argument and returned comment ID. Native parsers
+      "notice-judgment" (author from /comment/author, never the body block) and "notice-publication" feed it.
   delivery_snapshot(text, row_bindings) -> [{row_id, defect_cell_id, fix_cell_id, primary, cells}],
       cells maps the canonical seven column names to their exact untrimmed contents.
   delivery_row_findings(rows) -> findings; counts and identities, markers and protected cells of the exact
@@ -315,10 +323,13 @@ The interface of check.py that these tests fix (one owner function per rule):
       cannot be supplied as evidence. Empty successful checker logs remain legal with bound CHECK stage proof.
   full_suite_inputs/full_suite_native_bundle construct strict synthetic declared-record examples because the
       complete-C inventory, whole-suite receipt and its producer do not yet exist. They claim no release PASS.
+      Their synthetic source/tests manifests carry computed Git commit/tree/blob proofs and native-format tar
+      archives; aggregate k1/k2 helpers bind focused literal heads to those proofs, while focused tests keep them.
       test_full_suite_native_controls uses the same native mutation inverse as the k1 CLI, not a new input mode.
       S_impl stays historical; a distinct S_acc requires a newly bound independent exact-hash judgment.
 """
 import ast
+import base64
 import collections
 import contextlib
 import copy
@@ -937,7 +948,8 @@ class ReleaseCheckTests(unittest.TestCase):
                 "image": PRIMARY_RUNTIME["image"], "ocaml": PRIMARY_RUNTIME["ocaml"]}
 
     def k1_expected(self):
-        return dict(self.full_suite_inputs()[1], rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1])
+        return self.full_suite_core_inputs({}, dict(self.composition_inputs()[1],
+            rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1]))[1]
 
     def r1_source_prefix(self, role):
         """Independent pre-expansion suite derivation; cross-check the catalog's preserved identity prefix."""
@@ -1005,17 +1017,16 @@ class ReleaseCheckTests(unittest.TestCase):
     def inert_k1(self):
         rosters = self.k1_rosters()
         original, _ = self.original_inputs()
-        full_suite, _ = self.full_suite_inputs()
         baseline, candidate = self.inert_r1("baseline"), original["profiles"]["candidate"]
         baseline["rows"][0].update(status="fail", reason="behavior assertion")
-        return {"description": "INERT k1 core input; not a measured bundle or CLI schema",
+        data = {"description": "INERT k1 core input; not a measured bundle or CLI schema",
                 "bindings": copy.deepcopy(candidate["bindings"]), "profiles": {"baseline": baseline, "candidate": candidate},
                 "inventories": copy.deepcopy(rosters),
                 "support": {"baseline": self.inert_support(B), "candidate": self.inert_support("2" * 40)},
                 "unit": {"make_exit": 0, "summary": True,
                          "cases": [{"id": key, "status": "succeeded"} for key in rosters["unit-marshalScan"]]},
-                "source_map": self.source_map_inputs()[0], "original_assertions": original["original_assertions"],
-                **full_suite}
+                "source_map": self.source_map_inputs()[0], "original_assertions": original["original_assertions"]}
+        return self.full_suite_core_inputs(data, {})[0]
 
     def k1_control(self, check, case, facts, expected, owner="validate_evidence_facts"):
         """Pin each pure plant's single deciding change and require the production predicate to name it."""
@@ -2305,14 +2316,105 @@ class ReleaseCheckTests(unittest.TestCase):
             ref["inputs"]["/neutral/reference/rocqchk"] = binary
             ref["bindings"]["binary_sha256"]["rocqchk"] = sha256(binary)
             records[0]["record"]["argv"] = ["env", "ROCQCHK_STOCK=/neutral/reference/rocqchk"] + records[0]["record"]["argv"]
+            records[0]["inputs"]["/neutral/reference/rocqchk"] = binary
             records[0]["inputs"]["/neutral/test-suite/misc/rocqchk_lazyopaque.sh"] = (
                 TEST_SUITE / "misc/rocqchk_lazyopaque.sh").read_bytes()
             records.append(ref)
         return records
 
-    def crafted_native_capture(self, check, role):
+    def crafted_h2_capture(self, check, mode, jobs, role="baseline"):
+        """Complete neutral census/selection and retained fixture inputs; no checker executes."""
+        capture = self.own_log_capture(check, "neutral.log", role)
+        libraries = [dict(name="Stdlib." + name, file=self.measurement_file(n), sha256=sha256(b"neutral object"))
+                     for n, name in enumerate(("Neutral", "Other"))]
+        if mode != "check":
+            libraries += [dict(name="Corelib.N%d" % n, file=self.measurement_file(n), sha256=sha256(b"neutral object"))
+                          for n in range(2, 1199)]
+        libraries.sort(key=lambda library: library["name"])
+        helper = "/neutral/client0/Client0.vo" if mode == "load" else None
+        corpus = dict(image=PRIMARY_RUNTIME["image"], load_path=["-coqlib", "/neutral/corpus"],
+                      libraries=libraries, helper_file=helper)
+        binary = ("neutral %s executable; never run\n" % role).encode()
+        executable = "/neutral/%s/bin/rocqchk" % role
+        capture["bindings"].update(image=PRIMARY_RUNTIME["image"], binary_sha256={"rocqchk": sha256(binary)})
+        capture["inputs"] = {executable: binary, "/neutral/h2-census.tsv": self.measurement_census(),
+                             "/neutral/corpus.json": json.dumps(corpus).encode()}
+        capture["inputs"].update({library["file"]: b"neutral object" for library in libraries})
+        argv = [executable, "-silent", "-o", "-bytecode-compiler", "yes"] + corpus["load_path"] + ["-j", str(jobs)]
+        if mode == "load":
+            argv += ["-R", "/neutral/client0", "T"] + [arg for lib in libraries for arg in ("-admit", lib["name"])]
+            argv += ["-norec", "T.Client0"]
+            capture["inputs"][helper] = b"neutral compiled helper; never decoded\n"
+            capture["inputs"][helper.removesuffix(".vo") + ".v"] = b"Definition use := Prop.\n"
+        else:
+            argv += ["-worker-budget", "20"] + [arg for lib in libraries for arg in ("-norec", lib["name"])]
+        capture["record"]["argv"] = argv
+        capture["stdout"] = b"complete neutral output\n"
+        return capture
+
+    def test_crafted_h2_invocations(self):
+        check = self.measurement_module()
+        for mode in ("load", "check", "norec"):
+            for jobs in (1, 16):
+                key = "crafted/H2-%s-j%d" % (mode, jobs)
+                base = self.crafted_h2_capture(check, mode, jobs)
+                head = self.crafted_h2_capture(check, mode, jobs, "candidate")
+                self.assertEqual(check.crafted_h2_findings(key, [base, head], "candidate"), [])
+                for fault in ("selection-omitted", "matching-reduced-corpus", "wrong-mode", "wrong-image",
+                              "missing-census", "missing-corpus-member", "changed-helper", "wrong-binary"):
+                    altered = copy.deepcopy([base, head])
+                    for capture in altered:
+                        corpus = json.loads(capture["inputs"]["/neutral/corpus.json"])
+                        if fault in ("selection-omitted", "matching-reduced-corpus"):
+                            library = corpus["libraries"][0]
+                            option = "-admit" if mode == "load" else "-norec"
+                            at = capture["record"]["argv"].index(library["name"])
+                            self.assertEqual(capture["record"]["argv"][at - 1], option)
+                            del capture["record"]["argv"][at - 1:at + 1]
+                            if fault == "matching-reduced-corpus":
+                                corpus["libraries"].pop(0)
+                                capture["inputs"].pop(library["file"])
+                        elif fault == "wrong-mode":
+                            other = "norec" if mode != "norec" else "check"
+                            replacement = self.crafted_h2_capture(check, other, jobs, capture["purpose"])
+                            capture.update(replacement)
+                            continue
+                        elif fault == "wrong-image":
+                            corpus["image"] = capture["bindings"]["image"] = "sha256:" + "0" * 64
+                        elif fault == "missing-census":
+                            capture["inputs"].pop("/neutral/h2-census.tsv")
+                        elif fault == "missing-corpus-member":
+                            capture["inputs"].pop(corpus["libraries"][0]["file"])
+                        elif fault == "changed-helper":
+                            if mode == "load":
+                                capture["inputs"][corpus["helper_file"]] = b"different neutral helper\n"
+                            else:
+                                capture["record"]["argv"][-1] = "Neutral.Unselected"
+                        else:
+                            capture["inputs"][capture["record"]["argv"][0]] = b"different neutral executable\n"
+                        capture["inputs"]["/neutral/corpus.json"] = json.dumps(corpus).encode()
+                    # Keep both selections valid; change only one side's retained helper bytes.
+                    if fault == "changed-helper" and mode == "load":
+                        altered[1] = head
+                    with self.subTest(mode=mode, jobs=jobs, fault=fault):
+                        self.assertTrue(check.crafted_h2_findings(key, altered, "candidate"))
+                same_source = copy.deepcopy(head)
+                same_source["bindings"]["C"] = B
+                with self.subTest(control="crafted-b-self-comparison", key=key):
+                    self.assertIsNot(base, same_source)
+                    self.assertEqual(check.crafted_h2_findings(key, [base, same_source], "candidate"),
+                                     ["crafted H2 self comparison " + key])
+                for fault in ("missing-record", "missing-tool", "unreadable-output"):
+                    altered = copy.deepcopy(base)
+                    if fault == "missing-tool":
+                        altered["record"]["exit"] = 127
+                    elif fault == "unreadable-output":
+                        altered["stdout"] = None
+                    records = [] if fault == "missing-record" else [altered]
+                    self.assertEqual(check.crafted_execution(key, records, "baseline")[0], "setup")
+
+    def crafted_native_capture(self, check, role, cid="O1-empty-j1"):
         """Strict synthetic native sidecars. Only one inert row is marked complete; nothing executes."""
-        cid = "O1-empty-j1"
         root = "out/crafted/"
         capture = self.own_log_capture(check, "misc/rocqchk_crafted.log", role, exit=2)
         capture["directory"] = self.tmpdir()
@@ -2328,18 +2430,51 @@ class ReleaseCheckTests(unittest.TestCase):
                        counts=dict(setup_errors=426, behavior_failures=0, regression_failures=0, ok=1, skipped=0))
         with check._crafted_oracle() as native:
             source = next(r for r in native.read_cases(str(TEST_SUITE / "misc/rocqchk_crafted/cases.tsv")) if r["id"] == cid)
-        expand = lambda text: re.sub(r"@TREE:([^@]+)@", r"/neutral/trees/\1", text.replace("@RC@", "/neutral/bin/rocqchk"))
+        expand = lambda text: re.sub(r"@TREE:([^@]+)@", r"/neutral/trees/\1",
+            text.replace("@RC@", "/neutral/bin/rocqchk").replace("@REPRO@", "/neutral/repro/out"))
         argv = ["timeout", "--foreground", "60"] + expand(source["template"]).split()
-        data = (expand(source["expect"]["last"]) + "\n").encode()
+        lines = source["expect"].get("context", []) + [source["expect"]["last"]]
+        data = ("\n".join(expand(line) for line in lines) + "\n").encode()
         values = {"summary.json": (json.dumps(summary) + "\n").encode(), "profile.txt": (profile + "\n").encode(),
                   "trees.log": b"neutral fixture setup log\n",
                   "runs.tsv": (cid + "\t1\t0.100\t-\t" + " ".join(argv[3:]) + "\n").encode(),
                   cid + ".out": data, cid + ".argv.json": json.dumps(argv).encode(),
                   cid + ".status.json": json.dumps(dict(pid=23, exit=1, seconds=0.1, address_space_kib=None,
                                                         stack_kib=8192, timeout_seconds=60)).encode(),
-                  cid + ".exit": b"1\n", cid + ".cwd": b"/neutral/cases/O1-empty-j1\n"}
+                  cid + ".exit": b"1\n", cid + ".cwd": ("/neutral/cases/" + cid + "\n").encode()}
         capture["outputs"].update({root + name: value for name, value in values.items()})
         return capture
+
+    def test_crafted_reproducer_context(self):
+        check = self.check()
+        cid = "V1-sumlib-norec-j1"
+        capture = self.crafted_native_capture(check, "candidate", cid)
+        output = "out/crafted/" + cid + ".out"
+        self.assertIn(b"/neutral/repro/out/inputs/honest/X.v", capture["outputs"][output])
+        self.assertEqual(check.crafted_execution("crafted/" + cid, [capture], "candidate"), ("pass", []))
+        altered = copy.deepcopy(capture)
+        altered["outputs"][output] = altered["outputs"][output].replace(b"/repro/out/", b"/repro/")
+        status, reasons = check.crafted_execution("crafted/" + cid, [altered], "candidate")
+        self.assertEqual(status, "fail")
+        self.assertTrue(any("Context:" in reason and "dump" in reason for reason in reasons))
+
+    def test_crafted_stock_candidate_input(self):
+        check = self.check()
+        key, path = "crafted/H1-lazyopaque-stock", "/neutral/reference/rocqchk"
+        records = self.crafted_h1_records(check, "H1-lazyopaque-stock", ["misc/rocqchk_lazyopaque.stock.log"], "candidate")
+        self.assertEqual(check.validate_crafted_h1_targets(key, records, "candidate"), [])
+        for argv_occurrence in (False, True):
+            altered = copy.deepcopy(records)
+            altered[0]["inputs"][path] = b"different neutral candidate-path bytes\n"
+            if argv_occurrence:
+                altered[1]["record"]["argv"].append(path)
+            with self.subTest(reference_argv_occurrence=argv_occurrence):
+                self.assertEqual(check.validate_crafted_h1_targets(key, altered, "candidate"),
+                                 ["crafted H1 wrong ROCQCHK_STOCK binary " + key])
+        altered = copy.deepcopy(records)
+        altered[0]["inputs"].pop(path)
+        self.assertEqual(check.validate_crafted_h1_targets(key, altered, "candidate"),
+                         ["crafted H1 missing ROCQCHK_STOCK input " + key])
 
     def test_baseline_crafted_common_oracle(self):
         check = self.check()
@@ -2445,24 +2580,14 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertTrue(check.crafted_unit_findings(uid, "\n".join(changed), 0))
             self.assertTrue(check.crafted_unit_findings(uid, text.replace("81 successes", "80 successes"), 0))
             self.assertTrue(check.crafted_unit_findings(uid, text, 1))
+        check = self.measurement_module()
         for mode in ("load", "check", "norec"):
             for jobs in (1, 16):
                 for role in ("baseline", "candidate"):
                     key = "crafted/H2-%s-j%d" % (mode, jobs)
-                    ref = self.own_log_capture(check, "neutral.log", "baseline")
-                    ref["stdout"] = b"complete neutral output\n"
-                    ref["inputs"]["/neutral/corpus/Neutral.vo"] = b"neutral inert fixture\n"
-                    ref["record"]["argv"] = ["rocqchk", "-silent", "-o", "-bytecode-compiler", "yes", "-j", str(jobs)]
-                    if mode == "load":
-                        ref["record"]["argv"] += ["-admit", "Neutral", "-norec", "T.Client0"]
-                    else:
-                        ref["record"]["argv"] += ["-worker-budget", "20", "-norec", "Neutral"]
-                    head = copy.deepcopy(ref)
-                    head["purpose"] = "candidate"
-                    head["bindings"]["C"] = "1" * 40
+                    ref = self.crafted_h2_capture(check, mode, jobs)
+                    head = self.crafted_h2_capture(check, mode, jobs, "candidate")
                     self.assertEqual(check.crafted_h2_findings(key, [ref] if role == "baseline" else [ref, head], role), [])
-                    with self.subTest(control="crafted-b-self-comparison", role=role, key=key):
-                        self.assertTrue(check.crafted_h2_findings(key, [ref, ref], role))
                     for value in (b"", b"different\n"):
                         altered = copy.deepcopy(head)
                         altered["stdout"] = value
@@ -2563,9 +2688,60 @@ class ReleaseCheckTests(unittest.TestCase):
                     altered = records[:-1] if delta == -1 else records + [copy.deepcopy(records[-1])]
                     self.assertTrue(check.validate_crafted_h1_targets("crafted/" + cid, altered, role))
         for role in ("baseline", "candidate"):
-            records = [self.own_log_capture(check, "misc/rocqchk_lazyopaque.log", role)]
+            records = self.crafted_h1_records(check, "H1-lazyopaque-stock", ["misc/rocqchk_lazyopaque.stock.log"], role)
+            self.assertEqual(check.validate_crafted_h1_targets("crafted/H1-lazyopaque-stock", records, role), [])
+            own = "misc/rocqchk_lazyopaque.log" if role == "baseline" else "misc/rocqchk_lazyopaque.stock.log"
+            substitute = "misc/rocqchk_lazyopaque.stock.log" if role == "baseline" else "misc/rocqchk_lazyopaque.log"
+            records[0]["outputs"][substitute] = records[0]["outputs"].pop(own)
             with self.subTest(control="crafted-h1-stock-substituted", role=role):
-                self.assertTrue(check.validate_crafted_h1_targets("crafted/H1-lazyopaque-stock", records, role))
+                self.assertEqual(check.validate_crafted_h1_targets("crafted/H1-lazyopaque-stock", records, role),
+                                 ["own log missing/duplicate " + own])
+
+    def test_crafted_h1_setup_is_read_error(self):
+        check = self.check()
+        key = "crafted/H1-votour"
+        required = next(row for row in check.r1_required("baseline") if row["key"] == key)
+        path = dict(check.h1_target_groups("BET-2483"))["H1-votour"][0]
+        header = {"scope": "baseline", "executions": {"baseline": {key: ["h1"]}}, "stages": {"baseline": {}}}
+        records = self.tmpdir()
+        (records / "k1.json").write_text("{}")
+        for fault in ("none", "missing-tool", "missing-own-log", "predicate"):
+            directory = self.transport(self.tmpdir() / "h1", ("ok " + key + "\n").encode(),
+                                       exit_code=127 if fault == "missing-tool" else 0, argv=["make", path])
+            if fault != "missing-own-log":
+                raw = b"not a SUCCESS marker\n" if fault == "predicate" else b"==========> SUCCESS <==========\n"
+                log = directory / path
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_bytes(raw)
+                record = json.loads((directory / "record.json").read_bytes())
+                record["files"][path] = dict(path=str(log), bytes=len(raw), sha256=sha256(raw))
+                (directory / "record.json").write_text(json.dumps(record))
+            capture = check.capture_from_record(directory)
+            capture.update(purpose="baseline", bindings={field: value for field, value in self.k1_bindings().items()
+                                                         if field in check.CAPTURE_FIELDS["baseline"]})
+            captures = {"h1": capture}
+            with self.subTest(fault=fault), mock.patch.object(check, "r1_required", return_value=[required]):
+                status, reasons = check.crafted_execution(key, [capture], "baseline")
+                self.assertEqual(status, "pass" if fault == "none" else "fail" if fault == "predicate" else "setup")
+                profile = check.collect_execution_profile(header, captures, "baseline")
+                verdict = check.profile_verdict(profile)
+                self.assertEqual(verdict["status"], status)
+                self.assertEqual(verdict["defect_rows"], [])
+                if fault not in ("missing-tool", "missing-own-log"):
+                    continue
+                expected_reason = ("own log unsuccessful execution " if fault == "missing-tool" else
+                                   "own log missing/duplicate ") + path
+                self.assertEqual(reasons, [expected_reason])
+                expected = "READ ERROR setup execution " + key + ": " + expected_reason + "\n"
+                self.assertEqual(check.r1_report(profile, {}), (2, expected))
+                output = io.StringIO()
+                with mock.patch.object(check, "load_bundle", return_value=(header, captures, {})), \
+                        mock.patch.object(check, "_bundle_expected", return_value={}), \
+                        mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
+                                          {"profiles": {"baseline": check.collect_execution_profile(h, c, "baseline")}}), \
+                        contextlib.redirect_stdout(output):
+                    self.assertEqual(check.main(["r1", "--records", str(records), "--role", "baseline", "--head", B]), 2)
+                self.assertEqual(output.getvalue(), expected)
 
     def test_h1_target_bindings(self):
         check = self.check()
@@ -2909,11 +3085,15 @@ class ReleaseCheckTests(unittest.TestCase):
         result = json.loads(capture["outputs"]["result.json"])
         result.update(changes)
         capture["outputs"]["result.json"] = json.dumps(result).encode()
+        # Deliberate semantic mutations keep the complete output authenticated, like rewrite_stream().
+        output = capture["outputs"]["output.txt"]
+        capture["record"]["files"]["output.txt"].update(bytes=len(output), sha256=sha256(output))
 
     def measurement_native_control(self, check, control, key, captures):
         """The CLI inverse and real required-record reader on SYNTHETIC native leaves, not a release bundle."""
         root = self.tmpdir()
-        header = dict(records={}, input_paths={}, files={}, executions={"candidate": {key: []}})
+        header = dict(collection_contract=check.COLLECTION_CONTRACT, records={}, input_paths={}, files={},
+                      executions={"candidate": {key: []}})
         for index, capture in enumerate(captures):
             identifier = "sample-%d" % index
             shutil.copytree(capture["directory"], root / identifier)
@@ -3240,6 +3420,15 @@ class ReleaseCheckTests(unittest.TestCase):
             altered = copy.deepcopy(samples)
             altered[1]["directory"] = samples[0]["directory"] / "unused" / ".."
             self.assertTrue(check.validate_std_rss(key, altered))
+            # RSS output is binary data, not an additional text predicate. A SAME-LENGTH substitution still
+            # fails its recorded identity; the same non-UTF-8 bytes with their own identity remain valid.
+            binary_output = copy.deepcopy(samples)
+            binary_output[0]["outputs"]["output.txt"] = b"\xff" * len(samples[0]["outputs"]["output.txt"])
+            findings = check.validate_std_rss(key, binary_output)
+            self.assertTrue(findings)
+            self.assertIn("whole-output identity", "; ".join(findings))
+            self.measurement_result(binary_output[0], output_bytes=len(binary_output[0]["outputs"]["output.txt"]))
+            self.assertEqual(check.validate_std_rss(key, binary_output), [])
             for name in ("result.json", "measurement.json", "output.txt", "job.json"):
                 for raw in (None, b"", b"\xff", b"{}", b'{"exit":0,"exit":1}', True, []):
                     altered = copy.deepcopy(samples)
@@ -3273,6 +3462,76 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(required_record_state=state):
                 with self.assertRaises(check.RecordError):
                     check.capture_from_record(capture["directory"])
+
+    def test_measurement_child_setup_failure(self):
+        """SYNTHETIC successful wrapper transports; native child setup failures are never defect results."""
+        check = self.measurement_module()
+        cases = ("H2-corpus-j1", "H2-corpus-j16") + tuple("STD-rss-" + row for row in check.STD_RSS_CEILINGS)
+        outcomes = ((1, None, False), (126, None, True), (127, None, True), (None, "SIGKILL", True),
+                    (124, "timeout", True), (124, None, True), (0, "SIGTERM", True))
+        for case in cases:
+            key = "original2469/" + case
+            required = next(row for row in check.r1_required("candidate") if row["key"] == key)
+            baseline = [self.measurement_capture(check, case, repeat)
+                        for repeat in range(1, 2 if case.startswith("H2-") else 4)]
+            for code, sig, setup in outcomes:
+                for failed_repeat in range(len(baseline)):
+                    captures = {}
+                    for index, original in enumerate(baseline):
+                        capture = copy.deepcopy(original)
+                        if index == failed_repeat:
+                            root = self.tmpdir() / "native"
+                            shutil.copytree(original["directory"], root)
+                            result = json.loads(original["outputs"]["result.json"])
+                            result.update(exit=code, signal=sig)
+                            self.rewrite_stream(root, "result.json", json.dumps(result).encode())
+                            capture = check.capture_from_record(root, original["output"])
+                            capture.update(inputs=original["inputs"], bindings=original["bindings"], purpose="candidate")
+                            self.assertEqual(capture["record"]["exit"], 0)
+                            self.assertEqual(json.loads(capture["outputs"]["result.json"])["exit"], code)
+                        captures["sample-%d" % index] = capture
+                    header = dict(scope="candidate", identities={"candidate": baseline[0]["bindings"]},
+                                  executions={"candidate": {key: list(captures)}}, stages={"candidate": {}})
+                    with self.subTest(key=key, child_exit=code, signal=sig, repeat=failed_repeat), \
+                            mock.patch.object(check, "r1_required", return_value=[required]):
+                        profile = check.collect_execution_profile(header, captures, "candidate")
+                        verdict = check.profile_verdict(profile)
+                        if not setup:
+                            self.assertEqual(profile["stages"], [])
+                            self.assertEqual(verdict["status"], "fail")
+                            status, text = check.r1_report(profile, baseline[0]["bindings"])
+                            self.assertEqual(status, 1, text)
+                            self.assertIn("FAIL " + key, text)
+                            continue
+                        self.assertEqual(len(profile["stages"]), 1)
+                        stage = profile["stages"][0]
+                        self.assertEqual((stage["name"], stage["status"]), ("execution " + key, "setup"))
+                        self.assertIn("measurement child setup", stage["reason"])
+                        self.assertEqual((verdict["status"], verdict["rows"], verdict["defect_rows"]),
+                                         ("setup", {key: "not run"}, []))
+                        expected = "READ ERROR setup execution " + key + ": " + stage["reason"] + "\n"
+                        self.assertEqual(check.r1_report(profile, {}), (2, expected))
+                        # Same focused native collector and actual CLI setup gates as other setup regressions.
+                        # This is not a complete authenticated release bundle or a release-pass fixture.
+                        records = self.tmpdir()
+                        (records / "k1.json").write_text("{}")
+                        for command in ("r1", "k1"):
+                            cli_header = dict(header, scope="pair" if command == "k1" else "candidate")
+                            output = io.StringIO()
+                            argv = (["r1", "--records", str(records), "--role", "candidate",
+                                     "--head", baseline[0]["bindings"]["H"]] if command == "r1" else
+                                    ["k1", "--bundle", str(records / "k1.json")])
+                            with mock.patch.object(check, "load_bundle", return_value=(cli_header, captures, {})), \
+                                    mock.patch.object(check, "_bundle_expected", return_value={}), \
+                                    mock.patch.object(check, "collect_bundle", side_effect=lambda h, c, b:
+                                        {"profiles": {"candidate": check.collect_execution_profile(h, c, "candidate")}}), \
+                                    contextlib.redirect_stdout(output):
+                                self.assertEqual(check.main(argv), 2)
+                            cli_expected = expected if command == "r1" else expected.replace(
+                                "setup execution ", "setup candidate execution ", 1)
+                            self.assertEqual(output.getvalue(), cli_expected)
+                            self.assertNotIn("FAIL ", output.getvalue())
+                            self.assertNotIn("PASS", output.getvalue())
 
     def test_composition_applicability(self):
         check = self.check()
@@ -3434,6 +3693,271 @@ class ReleaseCheckTests(unittest.TestCase):
                     with self.assertRaises(check.RecordError):
                         check.authenticate_composition_applicability(metadata, {"review": capture, "suite": suite, "standing": standing}, changed)
 
+    def full_suite_source_fixture(self, targets, rules, include_optional):
+        """Real Git object proofs and deterministic native-format archives of explicitly synthetic source bytes."""
+        contents = {"test-suite/Makefile": rules}
+        for row in targets:
+            path = "test-suite/" + row["source"]
+            if row["kind"] == "unit":
+                if row["source"] in ("unit-tests/parsing/lexer_recovery.ml", "unit-tests/parsing/resumption.ml"):
+                    data = (TEST_SUITE / row["source"]).read_bytes()
+                else:
+                    data = (b"open Utest\nlet () = run_tests __FILE__ (open_log_out_ch __FILE__)\n"
+                            b' [mk_bool_test "neutral" "neutral" true]\n')
+            else:
+                data = b"(* INERT synthetic source *)\n"
+            contents[path] = data
+        contents["test-suite/neutral-link"] = b"Makefile"
+        def entries(data):
+            return {path: dict(mode="120000" if path.endswith("/neutral-link") else
+                              "100755" if path.endswith(".sh") else "100644",
+                              bytes=len(raw), sha256=sha256(raw),
+                              blob=hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest())
+                    for path, raw in data.items()}
+        def tree(files):
+            directories = {path.split("/", 1)[0] for path in files if "/" in path}
+            rows = [(name.encode() + b"/", b"40000 " + name.encode() + b"\0" + bytes.fromhex(tree({
+                        path[len(name) + 1:]: entry for path, entry in files.items() if path.startswith(name + "/")})))
+                    for name in directories]
+            rows += [(path.encode(), entry["mode"].encode() + b" " + path.encode() + b"\0" + bytes.fromhex(entry["blob"]))
+                     for path, entry in files.items() if "/" not in path]
+            body = b"".join(row for _, row in sorted(rows))
+            return hashlib.sha1(b"tree " + str(len(body)).encode() + b"\0" + body).hexdigest()
+        def commit(root, parents, message):
+            raw = (("tree " + root + "\n" + "".join("parent " + parent + "\n" for parent in parents) +
+                    "author Inert <inert@example.invalid> 0 +0000\n"
+                    "committer Inert <inert@example.invalid> 0 +0000\n\n" + message + "\n").encode())
+            return hashlib.sha1(b"commit " + str(len(raw)).encode() + b"\0" + raw).hexdigest(), base64.b64encode(raw).decode()
+        def archive(data, files):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT) as tar:
+                for path, raw in sorted(data.items()):
+                    member = tarfile.TarInfo(path)
+                    if files[path]["mode"] == "120000":
+                        member.type, member.mode, member.linkname = tarfile.SYMTYPE, 0o777, raw.decode()
+                        tar.addfile(member)
+                    else:
+                        member.mode = 0o755 if files[path]["mode"] == "100755" else 0o644
+                        member.size = len(raw)
+                        tar.addfile(member, io.BytesIO(raw))
+            return gzip.compress(stream.getvalue(), mtime=0)
+        origin = entries(dict(contents, **{"production/neutral.txt": b"INERT H production\n"}))
+        h_tree = tree(origin)
+        head, h_raw = commit(h_tree, [], "INERT test head")
+        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines() + [head] + (["e" * 40] if include_optional else [])
+        source_contents = dict(contents, **{"production/neutral.txt": b"INERT C production\n"})
+        source_files = entries(source_contents)
+        c_tree = tree(source_files)
+        candidate, c_raw = commit(c_tree, parents, "INERT composed source")
+        source_archive = archive(source_contents, source_files)
+        test_files = entries(contents)
+        tests_archive = archive(contents, test_files)
+        source = dict(schema_version=1, kind="source", commit=candidate, raw_commit=c_raw, tree=c_tree,
+                      parents=parents, files=source_files, file_count=len(source_files),
+                      archive=dict(bytes=len(source_archive), sha256=sha256(source_archive)))
+        tests = dict(schema_version=1, kind="tests", commit=head, raw_commit=h_raw, tree=h_tree, parents=[],
+                     files=test_files, file_count=len(test_files),
+                     selections=sorted({"test-suite/" + path.split("/")[1] for path in test_files}),
+                     origin={path: {field: entry[field] for field in ("mode", "blob")} for path, entry in origin.items()},
+                     archive=dict(bytes=len(tests_archive), sha256=sha256(tests_archive)))
+        return dict(source=source, tests=tests, source_archive=source_archive, tests_archive=tests_archive,
+                    contents=source_contents, identities=dict(H=head, C=candidate, C_tree=c_tree, C_parents=parents,
+                    source_sha256=sha256(source_archive), tests_sha256=sha256(tests_archive)))
+
+    def test_full_suite_native_shell_target(self):
+        check = self.check()
+        facts, expected = self.full_suite_inputs()
+        receipt, inventory = (json.loads(facts["full_suite"][name]) for name in ("receipt_raw", "inventory_raw"))
+        shell = next(row for row in inventory["targets"] if row["kind"] == "sh")
+        old = shell["target"]
+        native = shell["source"].removesuffix(".sh") + ".log"
+        shell["target"] = native
+        next(row for row in receipt["completions"] if row["target"] == old)["target"] = native
+        if old != native:
+            facts["full_suite"]["logs"][native] = facts["full_suite"]["logs"].pop(old)
+        raw = self.full_suite_make_data(inventory)
+        inventory["resolved_make"]["sha256"] = sha256(raw)
+        facts["full_suite"]["retained"][sha256(raw)] = raw
+        self.full_suite_rebind(facts, expected, receipt, inventory)
+        self.assertEqual(check.validate_full_suite(facts, expected), [])
+        shell["target"] = shell["source"] + ".log"
+        next(row for row in receipt["completions"] if row["target"] == native)["target"] = shell["target"]
+        facts["full_suite"]["logs"][shell["target"]] = facts["full_suite"]["logs"].pop(native)
+        raw = self.full_suite_make_data(inventory)
+        inventory["resolved_make"]["sha256"] = sha256(raw)
+        facts["full_suite"]["retained"][sha256(raw)] = raw
+        self.full_suite_rebind(facts, expected, receipt, inventory)
+        self.named_findings(check.validate_full_suite(facts, expected), "malformed selected target")
+
+    def test_full_suite_unit_contracts(self):
+        check = self.check()
+        facts, expected = self.full_suite_inputs()
+        self.assertEqual(check.validate_full_suite(facts, expected), [])
+        rows = {row["source"]: row for row in json.loads(facts["full_suite"]["inventory_raw"])["targets"]}
+        programs = ("unit-tests/nested/neutral.ml", "unit-tests/parsing/lexer_recovery.ml", "unit-tests/parsing/resumption.ml")
+        for source in programs:
+            self.assertIn(source, rows)
+            for fault in ("empty", "truncated", "false-result", "nonzero", "wrong-contract"):
+                altered, want = copy.deepcopy(facts), copy.deepcopy(expected)
+                receipt = json.loads(altered["full_suite"]["receipt_raw"])
+                inventory = json.loads(altered["full_suite"]["inventory_raw"])
+                target = rows[source]["target"]
+                log = altered["full_suite"]["logs"][target]
+                if fault == "empty":
+                    log = b""
+                elif fault == "truncated":
+                    log = log[:max(1, len(log) // 2)]
+                elif fault == "false-result":
+                    log = log.replace(b"TEST SUCCEEDED", b"TEST FAILED").replace(b": true", b": false").replace(b"bp: 58", b"bp: 57")
+                elif fault == "nonzero":
+                    next(row for row in receipt["completions"] if row["target"] == target)["primary"]["exit"] = 1
+                else:
+                    log = (b"split parsing test passed: true\n" if source.endswith("neutral.ml") else
+                           b"TEST SUCCEEDED: neutral\n*** Ran 1 tests, with 1 successes and 0 failures ***\n"
+                           b"==========> SUCCESS <==========\n")
+                altered["full_suite"]["logs"][target] = log
+                self.full_suite_rebind(altered, want, receipt, inventory)
+                with self.subTest(program=source, fault=fault):
+                    self.assertTrue(check.validate_full_suite(altered, want), (source, fault))
+
+    def test_full_suite_source_proof(self):
+        check = self.check()
+        facts, expected = self.full_suite_inputs()
+        receipt = json.loads(facts["full_suite"]["receipt_raw"])
+        check._full_suite_sources(receipt["source_export"], facts["full_suite"]["retained"], receipt)
+        for manifest in ("extraction_manifest", "tests_manifest"):
+            for fault in ("truncated-manifest", "wrong-raw-commit", "invalid-base64", "tree-mismatch",
+                          "archive-missing", "archive-empty", "archive-member", "archive-extra", "archive-duplicate"):
+                export, retained = copy.deepcopy(receipt["source_export"]), copy.deepcopy(facts["full_suite"]["retained"])
+                descriptor = export[manifest]
+                doc = json.loads(retained[descriptor["sha256"]])
+                observed = copy.deepcopy(receipt)
+                if fault == "truncated-manifest":
+                    path = "production/neutral.txt" if manifest == "extraction_manifest" else next(iter(doc["files"]))
+                    doc["files"].pop(path)
+                    doc["file_count"] -= 1
+                elif fault == "wrong-raw-commit":
+                    doc["raw_commit"] = base64.b64encode(base64.b64decode(doc["raw_commit"]) + b"changed").decode()
+                elif fault == "invalid-base64":
+                    doc["raw_commit"] = "!"
+                elif fault == "tree-mismatch":
+                    doc["files"][next(iter(doc["files"]))]["blob"] = "0" * 40
+                elif fault == "archive-missing":
+                    retained.pop(doc["archive"]["sha256"])
+                else:
+                    original = retained.pop(doc["archive"]["sha256"])
+                    if fault == "archive-empty":
+                        changed = b""
+                    else:
+                        out = io.BytesIO()
+                        with tarfile.open(fileobj=io.BytesIO(original), mode="r:gz") as src, \
+                                tarfile.open(fileobj=out, mode="w") as dest:
+                            members = list(src)
+                            for index, member in enumerate(members):
+                                data = src.extractfile(member).read() if member.isfile() else None
+                                if fault == "archive-member" and index == 0 and data is not None:
+                                    data = b"x" * len(data)
+                                dest.addfile(member, io.BytesIO(data) if data is not None else None)
+                            if fault == "archive-extra":
+                                extra = tarfile.TarInfo("neutral-extra")
+                                dest.addfile(extra, io.BytesIO(b""))
+                            elif fault == "archive-duplicate":
+                                member = members[0]
+                                dest.addfile(member, src.extractfile(member) if member.isfile() else None)
+                        changed = gzip.compress(out.getvalue(), mtime=0)
+                    # Bind the changed archive's actual transport identity, not a stale hash failure.
+                    doc["archive"] = dict(bytes=len(changed), sha256=sha256(changed))
+                    retained[sha256(changed)] = changed
+                    if manifest == "extraction_manifest":
+                        export["archive"]["sha256"], export["bytes"] = sha256(changed), len(changed)
+                    else:
+                        observed["tests_sha256"] = sha256(changed)
+                raw = json.dumps(doc).encode()
+                descriptor["sha256"] = sha256(raw)
+                retained[sha256(raw)] = raw
+                observed["source_sha256"] = export["archive"]["sha256"]
+                with self.subTest(manifest=manifest, fault=fault):
+                    with self.assertRaises(check.RecordError):
+                        check._full_suite_sources(export, retained, observed)
+
+    def test_full_suite_rule_composition(self):
+        check = self.check()
+        rules = ("_full_suite_documents", "_full_suite_build", "_full_suite_configuration", "_full_suite_inventory",
+                 "_full_suite_targets", "_full_suite_omissions", "_full_suite_completion", "_full_suite_judgment")
+        for name in rules:
+            self.assertTrue(callable(getattr(check, name, None)), "missing focused rule " + name)
+        facts, expected = self.full_suite_inputs()
+        calls = []
+        with contextlib.ExitStack() as patches:
+            for name in rules:
+                original = getattr(check, name)
+                def visit(state, name=name, original=original):
+                    calls.append(name)
+                    return original(state)
+                patches.enter_context(mock.patch.object(check, name, side_effect=visit))
+            self.assertEqual(check.validate_full_suite(facts, expected), [])
+        self.assertEqual(calls, list(rules))
+        receipt = json.loads(facts["full_suite"]["receipt_raw"])
+        receipt["build"]["installed_targets"] = None
+        self.full_suite_rebind(facts, expected, receipt, json.loads(facts["full_suite"]["inventory_raw"]))
+        with mock.patch.object(check, "_full_suite_configuration") as later:
+            self.named_findings(check.validate_full_suite(facts, expected), "installed targets")
+            later.assert_not_called()
+
+    def test_full_suite_receipt_field_types(self):
+        check = self.check()
+        facts, expected = self.full_suite_inputs()
+        original = json.loads(facts["full_suite"]["receipt_raw"])
+        for field in original:
+            for state in ("absent", "empty", "wrong-type", "duplicate"):
+                altered, want = copy.deepcopy(facts), copy.deepcopy(expected)
+                doc = copy.deepcopy(original)
+                if state == "absent":
+                    doc.pop(field)
+                elif state != "duplicate":
+                    doc[field] = "" if state == "empty" else 1 if field == "fresh_outputs" else True
+                raw = json.dumps(doc).encode()
+                if state == "duplicate":
+                    raw = raw[:-1] + b"," + json.dumps(field).encode() + b":" + json.dumps(doc[field]).encode() + b"}"
+                suite = altered["full_suite"]
+                suite["receipt_raw"], suite["receipt"]["sha256"] = raw, sha256(raw)
+                want["whole_suite_receipt"] = copy.deepcopy(suite["receipt"])
+                altered["composition_applicability"]["whole_suite_receipt"] = copy.deepcopy(suite["receipt"])
+                with self.subTest(field=field, state=state):
+                    findings = check.validate_full_suite(altered, want)
+                    self.assertTrue(findings, (field, state))
+                    if state == "duplicate":
+                        self.named_findings(findings, "duplicate")
+        for value in (True, False, 1, 0, "true", None, [], {}):
+            altered, want = copy.deepcopy(facts), copy.deepcopy(expected)
+            doc = copy.deepcopy(original)
+            doc["fresh_outputs"] = value
+            self.full_suite_rebind(altered, want, doc, json.loads(altered["full_suite"]["inventory_raw"]))
+            with self.subTest(fresh_outputs=value, type=type(value)):
+                self.assertEqual(not check.validate_full_suite(altered, want), value is True)
+
+    def full_suite_core_inputs(self, facts, expected):
+        """Bind complete synthetic k1/k2 inputs to the computed proof; focused fixtures retain their literal heads."""
+        suite, bindings = self.full_suite_inputs()
+        old = self.k1_bindings()
+        names = ("H", "C", "C_tree", "source_sha256", "tests_sha256")
+        identities = {old[name]: bindings[name] for name in names}
+        pattern = re.compile(r"(?<![0-9a-f])(?:" + "|".join(map(re.escape, identities)) + r")(?![0-9a-f])")
+        def bind(value):
+            if type(value) is str:
+                return pattern.sub(lambda match: identities[match[0]], value)
+            if type(value) is dict:
+                return {bind(key): bind(item) for key, item in value.items()}
+            if type(value) is list:
+                return [bind(item) for item in value]
+            if type(value) is tuple:
+                return tuple(bind(item) for item in value)
+            return value
+        facts, expected = bind(facts), bind(expected)
+        facts.update(suite)
+        expected.update(bindings)
+        return facts, expected
+
     def full_suite_rebind(self, facts, expected, receipt, inventory):
         """Seal INERT documents before their independent judgment; never a runtime receipt."""
         suite = facts["full_suite"]
@@ -3477,16 +4001,20 @@ class ReleaseCheckTests(unittest.TestCase):
                 lines.append('\t$(coqchk) > "' + row["checker"] + '"')
         return ("\n".join(lines) + "\n").encode()
 
-    def full_suite_inputs(self, include_optional=False):
+    def test_full_suite_fixed_composition(self):
+        # The removed optional-member mode must not create a 39-parent receipt.
+        with self.assertRaises(TypeError):
+            self.full_suite_inputs(True)
+        _, expected = self.full_suite_inputs()
+        self.assertEqual(len(expected["C_parents"]), 38)
+
+    def full_suite_inputs(self):
         """Strict synthetic plan-v40 receipt/inventory. No actual C inventory or native receipt exists yet.
 
         Each selected subsystem has neutral sample targets, not a claimed global test count.
         Empty successful checker logs deliberately occur in this positive input.
         """
         facts, expected = self.composition_inputs()
-        if include_optional:
-            expected["C_parents"] = expected["C_parents"] + ["e" * 40]
-            facts["composition_applicability"]["C_parents"] = copy.deepcopy(expected["C_parents"])
         def descriptor(name, data=b"INERT retained bytes"):
             return dict(ref="gs://inert/full-suite/" + name + "#17", sha256=sha256(data))
         def output(name, data):
@@ -3508,7 +4036,8 @@ class ReleaseCheckTests(unittest.TestCase):
                     "sh" if subsystem == "misc" else "fake" if subsystem == "ide" else "v")
             source = (subsystem + "/nested/neutral.ml" if kind == "unit" else
                       subsystem + "/neutral/run.sh" if kind == "run" else subsystem + "/neutral." + kind)
-            primary = source.removesuffix("/run.sh") + ".log" if kind == "run" else source + ".log"
+            primary = (source.removesuffix("/run.sh") + ".log" if kind == "run" else
+                       source.removesuffix(".sh") + ".log" if kind == "sh" else source + ".log")
             checked = subsystem in ("bugs", "ssr", "success", "failure", "stm", "modules", "ltac2", "coqchk",
                                     "output-coqchk", "primitive/neutral")
             checker = source.removesuffix(".v") + ".chk.log" if kind == "v" and checked else None
@@ -3524,6 +4053,16 @@ class ReleaseCheckTests(unittest.TestCase):
                 logs[checker] = b""
                 completion["checker"] = dict(exit=0, output=output(checker, b""))
             completions.append(completion)
+        location = b"| line_nb: 2 | bol_pos: 52 | line_nb_last: 2 | bol_pos_last: 52 | bp: 58 | ep: 59 |\n"
+        for program, log in (("lexer_recovery", b"fail lexer test passed: " + location),
+                             ("resumption", b"split parsing test passed: true\n" + (b"locs\n" + location * 5) * 10)):
+            source = "unit-tests/parsing/" + program + ".ml"
+            target = source + ".log"
+            targets.append(dict(target=target, source=source, subsystem="unit-tests", kind="unit", checker=None))
+            logs[target] = log
+            stdout.append("TEST      " + source)
+            completions.append(dict(target=target, run_id="inert-job-uid",
+                                    primary=dict(exit=0, output=output(target, log)), checker=None))
         stdout = ("\n".join(stdout) + "\nBUILDING SUMMARY FILE\nNO FAILURES\n").encode()
         logs["summary.log"] = b"INERT complete summary\n"
         config = dict(MAKEFLAGS="-j2 --jobserver-auth=3,4", generated=descriptor("test_suite_config.inc"),
@@ -3542,19 +4081,11 @@ class ReleaseCheckTests(unittest.TestCase):
         inventory["resolved_make"] = descriptor("resolved-make-data", make_data)
         rules = b"ifeq ($(bogomips),)\nifneq ($(NATIVE_COMPILER),yes)\nifneq ($(shell command -v pdflatex),)\n"
         inventory["source_rules"] = descriptor("source-make-rules", rules)
-        source_files = {}
-        for path in ["test-suite/Makefile"] + ["test-suite/" + row["source"] for row in targets]:
-            data = rules if path == "test-suite/Makefile" else b"INERT selected source\n"
-            source_files[path] = dict(mode="100644", bytes=len(data), sha256=sha256(data),
-                                     blob=hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest())
-        source_manifest = dict(schema_version=1, kind="source", commit=expected["C"], raw_commit="SU5FUlQ=",
-                               tree=expected["C_tree"], parents=expected["C_parents"], files=source_files,
-                               file_count=len(source_files), archive=dict(bytes=1, sha256=expected["source_sha256"]))
-        test_manifest = dict(source_manifest, kind="tests", commit=expected["H"],
-                             archive=dict(bytes=1, sha256=expected["tests_sha256"]), selections=["test-suite"],
-                             origin={path: {field: row[field] for field in ("mode", "blob")}
-                                     for path, row in source_files.items()})
-        source_raw, tests_raw = (json.dumps(doc, sort_keys=True).encode() for doc in (source_manifest, test_manifest))
+        material = self.full_suite_source_fixture(targets, rules, include_optional)
+        expected.update(copy.deepcopy(material["identities"]))
+        facts["composition_applicability"].update(copy.deepcopy(material["identities"]))
+        inventory.update(C=expected["C"], source_sha256=expected["source_sha256"])
+        source_raw, tests_raw = (json.dumps(material[name], sort_keys=True).encode() for name in ("source", "tests"))
         job_raw = json.dumps(dict(apiVersion="batch/v1", kind="Job",
             metadata=dict(uid="inert-job-uid", name="inert-suite-job"),
             spec=dict(template=dict(spec=dict(containers=[dict(name="suite", image=expected["image"])]))),
@@ -3563,11 +4094,13 @@ class ReleaseCheckTests(unittest.TestCase):
         suite = dict(receipt=descriptor("tester-receipt-v2"), inventory=descriptor("inventory"), record={
                          "argv": ["make", "-j", "2", "-C", "test-suite", "all", "TIMED=", "PRINT_LOGS=1",
                                   "DISABLED_SUBSYSTEMS="], "exit": 0},
-                     bindings=dict(self.k1_bindings(), C_parents=expected["C_parents"], build_profile="complete-suite-developer",
+                     bindings=dict(self.k1_bindings(), **material["identities"], build_profile="complete-suite-developer",
                                    recipe_source=profile["recipe_source"], runtime_identity=profile["runtime_identity"],
                                    binary_sha256=profile["binary_sha256"], build_jobs=2),
                      stdout=stdout, stderr=b"", logs=logs,
-                     retained={sha256(raw): raw for raw in (make_data, rules, source_raw, tests_raw, job_raw, b"INERT retained bytes")})
+                     retained={sha256(raw): raw for raw in
+                         (make_data, rules, source_raw, tests_raw, job_raw, b"INERT retained bytes",
+                          material["source_archive"], material["tests_archive"], *material["contents"].values())})
         facts["full_suite"] = suite
         commands = []
         for name, argv, data in (
@@ -3584,7 +4117,7 @@ class ReleaseCheckTests(unittest.TestCase):
                        binary_sha256=profile["binary_sha256"], build_jobs=2, run_id="inert-job-uid", fresh_outputs=True,
                        source_export=dict(C=expected["C"], tree=expected["C_tree"], parents=expected["C_parents"],
                                           archive=dict(ref="gs://inert/source.tar.gz#17", sha256=expected["source_sha256"]),
-                                          bytes=1, extraction_manifest=descriptor("extraction-manifest", source_raw),
+                                          bytes=len(material["source_archive"]), extraction_manifest=descriptor("extraction-manifest", source_raw),
                                           tests_manifest=descriptor("tests-manifest", tests_raw)),
                        build=dict(profile="complete-suite-developer", recipe_source=profile["recipe_source"],
                                   runtime_identity=profile["runtime_identity"], main_targets=main, installed_targets=main,
@@ -3712,7 +4245,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 if state == "absent":
                     receipt.pop(field)
                 else:
-                    receipt[field] = "" if state == "empty" else True
+                    receipt[field] = "" if state == "empty" else 1 if field == "fresh_outputs" else True
                 # Preserve judgment bindings here: malformed evidence must fail, not the test fixture builder.
                 raw = json.dumps(receipt).encode()
                 altered["full_suite"]["receipt_raw"] = raw
@@ -3863,7 +4396,9 @@ class ReleaseCheckTests(unittest.TestCase):
         for flags, accepted in (("", True), ("-j2 -- DISABLED_SUBSYSTEMS= PRINT_LOGS=1 TIMED=", True),
                                 ("MAIN_TARGETS=reduced", False), ("SUBSYSTEMS=misc", False),
                                 ("VSUBSYSTEMS=success", False), ("UNIT_TESTS=", False),
-                                ("DISABLED_SUBSYSTEMS=misc", False), ("-n", False), ("--question", False)):
+                                ("DISABLED_SUBSYSTEMS=misc", False), ("-n", False), ("--question", False),
+                                ("ks -j2 --jobserver-auth=3,4 -- DISABLED_SUBSYSTEMS=", True),
+                                ("n -j2", False), ("kt -j2", False), ("-- SUBSYSTEMS=misc", False)):
             altered, want = copy.deepcopy(facts), copy.deepcopy(expected)
             receipt = copy.deepcopy(receipt0)
             receipt["configuration"]["MAKEFLAGS"] = flags
@@ -3995,7 +4530,7 @@ class ReleaseCheckTests(unittest.TestCase):
             owner.assert_called_once()
         core.pop("full_suite")
         self.named_findings(check.validate_evidence_facts("k1", core, bindings), "full-suite")
-        core, bindings = self.inert_facts("k2"), self.expected_bindings()
+        core, bindings = self.full_suite_core_inputs(self.inert_facts("k2"), self.expected_bindings())
         with mock.patch.object(check, "validate_full_suite", wraps=check.validate_full_suite) as owner:
             self.assertEqual(check.validate_evidence_facts("k2", core, bindings), [])
             owner.assert_called_once()
@@ -5331,6 +5866,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_r1_runner_states(self):
         check, expected = self.check(), self.k1_expected()
+        expected["roles"] = {role: self.k1_bindings() for role in ("baseline", "candidate")}
         candidate, baseline = self.inert_r1("candidate"), self.inert_r1("baseline")
 
         def stdout(role, failed=None):
@@ -6353,6 +6889,25 @@ class ReleaseCheckTests(unittest.TestCase):
         check = self.check()
         self.assertEqual(sorted(check.HARNESS_PATHS), sorted(HARNESS_PATHS))
         self.assertEqual(check.validate_path_map(facts, expected), [])
+        # Plan v40 lines 721,756,842: the kept evidence map is the authenticated 114-path union. A map whose
+        # facts and alleged oracle agree on the 64 historical audit rows, or on 113 kept paths, is incomplete.
+        g_only = sorted(kept - set(audited_paths))
+        self.assertEqual(len(g_only), 50)
+        for path in g_only:
+            with self.subTest(row="combined-map-short", path=path):
+                altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                altered["candidate_paths"].remove(path)
+                for doc in (altered, wanted):
+                    doc["evidence"] = [r for r in doc["evidence"] if r["path"] != path]
+                self.named_findings(check.validate_path_map(altered, wanted), path)
+        with self.subTest(row="historical-64-path-map"):
+            keep = set(audited_paths) | set(HARNESS_PATHS)
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            altered["candidate_paths"] = [p for p in altered["candidate_paths"] if p in keep]
+            for doc in (altered, wanted):
+                doc["evidence"] = [r for r in doc["evidence"] if r["path"] in keep]
+            self.assertEqual(len(wanted["evidence"]), 74)
+            self.named_findings(check.validate_path_map(altered, wanted), *g_only)
         for path in facts["candidate_paths"]:
             for state in ("missing-evidence", "empty-entry", "empty-chain", "empty-required", "wrong-kind"):
                 with self.subTest(path=path, row=state):
@@ -6523,6 +7078,42 @@ class ReleaseCheckTests(unittest.TestCase):
         facts, expected = self.source_map_inputs()
         check = self.check()
         self.assertEqual(check.validate_port_hunks(facts, expected), [])
+        # Plan v40 lines 756,842: the required census is 97 kept + 2 dropped + 17 EQ inherited paths. A hunk
+        # map whose facts and alleged oracle agree on BET-2469's O..F census alone is incomplete.
+        f_only = self.fixture_json("derived/o-f-hunks.json")
+        with self.subTest(row="F-only-hunk-census"):
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            altered["paths"] = copy.deepcopy(f_only["paths"])
+            wanted["source_census"] = copy.deepcopy(f_only)
+            self.named_findings(check.validate_hunk_map(altered, wanted),
+                                "lib/objFile.ml", "checker/loadRefusal.ml", "kernel/subtyping.ml")
+        for path in ("lib/objFile.ml", "checker/loadRefusal.ml", "kernel/subtyping.ml"):
+            with self.subTest(row="combined-census-short", path=path):
+                altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                altered["paths"] = [r for r in altered["paths"] if r["path"] != path]
+                wanted["source_census"]["paths"] = [r for r in wanted["source_census"]["paths"] if r["path"] != path]
+                self.named_findings(check.validate_hunk_map(altered, wanted), path)
+        with self.subTest(row="F-only-port-correspondence"):
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            altered["hunks"] = [h for h in altered["hunks"] if not h["source"]["id"].startswith("G:")]
+            wanted["target_hunks"] = copy.deepcopy(altered["hunks"])
+            self.assertEqual(len(altered["hunks"]), sum(len(p["hunks"]) for p in f_only["paths"]))
+            review = dict(altered["review"], hunk_ids=[h["source"]["id"] for h in altered["hunks"]],
+                          target_sha256=sha256(json.dumps([h["target"] for h in altered["hunks"]],
+                                                          sort_keys=True).encode()))
+            altered["review"], wanted["review"] = review, copy.deepcopy(review)
+            self.named_findings(check.validate_port_hunks(altered, wanted),
+                                "G:lib/objFile.ml#h1", "G:checker/loadRefusal.ml#h1")
+        with self.subTest(row="dropped-hunk-ported"):
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            for hunks in (altered["hunks"], wanted["target_hunks"]):
+                for h in hunks:
+                    if h["path"] in DROPPED_PATHS:
+                        h["disposition"] = "ported"
+                        h["target"] = {"path": h["path"], "start": h["source"]["new_start"],
+                                       "count": h["source"]["new_count"], "body_sha256": "1" * 64}
+            self.named_findings(check.validate_port_hunks(altered, wanted),
+                                "G:checker/loadRefusal.ml#h1", "dropped-by-resolution")
         for i, hunk in enumerate(facts["hunks"]):
             for state in ("missing", "duplicate", "unexpected", "source-range", "source-bytes", "target-range",
                           "target-bytes", "unknown-disposition"):
@@ -6607,6 +7198,10 @@ class ReleaseCheckTests(unittest.TestCase):
         check = self.check()
         bindings = check.MUTANT_BINDINGS
         self.assertEqual({group: list(names) for group, names in check.CRAFTED_UNIT_ROWS.items()}, units)
+        self.assertTrue(callable(getattr(check, "crafted_unit_labels", None)), "missing shared unit-label derivation")
+        self.assertEqual(check.crafted_unit_labels(),
+                         [group + ":" + str(i) + ":" + name for group, names in units.items()
+                          for i, name in enumerate(names)])
         self.assertEqual(sorted(bindings), sorted(plan))
         for name, red in plan.items():
             with self.subTest(mutant=name):
@@ -6680,6 +7275,34 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(check.mutant_red_verdict("mu-w1-opaques", job, MUTANT_BASE)[0], "binding")
         kit_patches = {r["mutant"]: r["sha256"] for r in self.fixture_tsv("derived/kit-v7-mutants.tsv")}
         kit_patches.update({r["mutant"]: r["sha256"] for r in self.fixture_tsv("derived/kit-v17-mutants.tsv")})
+        # Plan v40 lines 933-969: 44 kit-v7 + 2 port + 30 kit-v17 crafted identities. Exactly one, the
+        # stock-signature consumer compile, is compile-red; the other 75 must build and fail behavior assertions.
+        plan = self.plan_mutants()
+        self.assertEqual(len(plan), 76)
+        self.assertEqual({name: sorted(row["red"]) for name, row in check.MUTANT_BINDINGS.items()},
+                         {name: sorted(red) for name, red in plan.items()})
+        self.assertEqual(collections.Counter(row["kind"] for row in check.MUTANT_BINDINGS.values()),
+                         {"runtime": 75, "compile": 1})
+
+        def red_row(name, key, kind):
+            return {"id": key, "status": "compile-failed" if kind == "compile" else "assertion-failed",
+                    "failure_kind": "type-compatibility" if kind == "compile" else "behavior-assertion",
+                    "assertion": "consumer-compile" if kind == "compile" else
+                                 "guided-display" if name == "mu-port-votour-cycles" else "behavior",
+                    "reason": "INERT labelled deciding assertion"}
+        # Earlier over-broad selections from W labels, each refused even when facts agree with them.
+        for name, wrong_key in (("mu-w1", "crafted/UT-w1:w1-index-block"), ("mu-w11", "crafted/WK-1023-j2"),
+                                ("mu-w11", "crafted/WK-1024-j2"), ("mu-w9-catchall", "crafted/T7-sumpos-hdr-rec-j1"),
+                                ("mu-w8", "crafted/S7-maxeof-sum-dep-j1")):
+            with self.subTest(row="wrongly-selected-red", mutant=name, key=wrong_key):
+                self.assertNotIn(wrong_key, plan[name])
+                required = plan[name] + [wrong_key]
+                expected = {"name": name, "head": "2" * 40, "patch_sha256": kit_patches[name], "kind": "runtime",
+                            "required_red": required}
+                facts = {"bindings": {"name": name, "head": "2" * 40, "patch_sha256": kit_patches[name]},
+                         "stages": [{"name": stage, "status": "ok"} for stage in ("setup", "apply", "build")],
+                         "results": [red_row(name, key, "runtime") for key in required]}
+                self.named_findings(check.validate_mutant_red(facts, expected), "required red/kind", name)
         for name, required in self.plan_mutants().items():
             with self.subTest(mutant=name):
                 compile_only = name == "mu-port-stock-signature"
@@ -6725,6 +7348,20 @@ class ReleaseCheckTests(unittest.TestCase):
                             else:
                                 row["status"] = state
                             self.named_findings(check.validate_mutant_red(altered, expected), key)
+                for state in ("red-short", "red-extra", "red-substituted", "wrong-kind"):
+                    with self.subTest(expected_contract=state):
+                        wrong = copy.deepcopy(expected)
+                        if state == "red-short":
+                            wrong["required_red"].pop()
+                        elif state == "red-extra":
+                            wrong["required_red"].append("INERT/unselected-case")
+                        elif state == "red-substituted":
+                            wrong["required_red"][-1] = "INERT/unselected-case"
+                        else:
+                            wrong["kind"] = "runtime" if compile_only else "compile"
+                        altered = copy.deepcopy(facts)
+                        altered["results"] = [red_row(name, key, wrong["kind"]) for key in wrong["required_red"]]
+                        self.named_findings(check.validate_mutant_red(altered, wrong), "required red/kind", name)
                 if compile_only:
                     self.assertEqual(required, ["EXT/compile", "UT10"])
                     for i, key in enumerate(required):
@@ -6737,6 +7374,106 @@ class ReleaseCheckTests(unittest.TestCase):
                     altered = copy.deepcopy(facts)
                     altered["results"][0]["assertion"] = "unrelated-startup-exit"
                     self.named_findings(check.validate_mutant_red(altered, expected), "VOTOUR/cyclic-summary")
+
+    def votour_mutant_capture(self, check, state="red"):
+        """INERT native transports/objects; no compiler, forger or guided utility executes."""
+        capture = self.inert_capture(check, "votour-mutant",
+                                     b"FAIL VOTOUR/cyclic-summary: guided summary display missing\n",
+                                     ["inert-transport", "guided-summary-assertion"], 1)
+        compiler, utility, interpreter = "/neutral/bin/rocq", "/neutral/bin/votour", "/neutral/bin/ocaml"
+        source, honest, cyclic = "/neutral/src/X.v", "/neutral/src/X.vo", "/neutral/cyclic/X.vo"
+        stdin = "/neutral/votour.stdin"
+        forger = "/neutral/test-suite/misc/rocqchk_cyclic/forge.ml"
+        helper = "/neutral/test-suite/misc/rocqchk_forge_lib.ml"
+        capture["bindings"] = {"binary_sha256": {"rocq": "3" * 64, "votour": "4" * 64}}
+        capture["inputs"] = {source: (TEST_SUITE / "misc/rocqchk_cyclic/src/X.v").read_bytes(),
+                             forger: (TEST_SUITE / "misc/rocqchk_cyclic/forge.ml").read_bytes(),
+                             helper: (TEST_SUITE / "misc/rocqchk_forge_lib.ml").read_bytes(),
+                             stdin: b"1\nx\n" if state != "wrong-segment" else b"0\nx\n"}
+        capture["record"]["inputs"] = {path: sha256(data) for path, data in capture["inputs"].items()}
+        capture["record"]["inputs"].update({compiler: "3" * 64, utility: "4" * 64, interpreter: "5" * 64})
+        capture["record"]["inputs_after"] = dict(capture["record"]["inputs"])
+        honest_bytes, cyclic_bytes = b"INERT compiled object", b"INERT m6 object"
+
+        def attach(stage, argv, text, code, inputs, produced=None):
+            prefix = "votour-" + stage
+            dest = self.transport(capture["directory"] / prefix, text, exit_code=code, argv=argv, inputs=inputs)
+            doc = json.loads((dest / "record.json").read_text())
+            order = {"compile": 0, "forge": 2, "guided": 4}[stage]
+            doc.update(cwd="/neutral/test-suite", started="2000-01-01T00:00:0%d+00:00" % order,
+                       finished="2000-01-01T00:00:0%d+00:00" % (order + 1))
+            if produced is not None:
+                (dest / "X.vo").write_bytes(produced)
+                doc["files"]["X.vo"] = {"path": str(dest / "X.vo"), "bytes": len(produced), "sha256": sha256(produced)}
+            (dest / "record.json").write_text(json.dumps(doc))
+            for path in dest.iterdir():
+                raw = path.read_bytes()
+                name = prefix + "/" + path.name
+                capture["outputs"][name] = raw
+                capture["record"]["files"][name] = {"path": str(path), "bytes": len(raw), "sha256": sha256(raw)}
+
+        inputs = capture["record"]["inputs"]
+        attach("compile", [compiler, "c", "-native-compiler", "no", "-R", "/neutral/src", "T", source],
+               b"fixture compile failed\n" if state == "fixture-compile-failed" else b"",
+               1 if state == "fixture-compile-failed" else 0, {compiler: inputs[compiler], source: inputs[source]}, honest_bytes)
+        forge_text = ("verified m6: " + cyclic +
+                      ": md_info (summary field 3, Any) is a block whose one field is the block itself\n").encode()
+        if state == "wrong-readback":
+            forge_text = b"verified m5: INERT non-cyclic fixture\n"
+        attach("forge", [interpreter, "misc/rocqchk_cyclic/forge.ml", "summary", "m6", honest, cyclic],
+               forge_text, 1 if state == "forge-failed" else 0,
+               {interpreter: inputs[interpreter], forger: inputs[forger], helper: inputs[helper],
+                honest: sha256(honest_bytes) if state != "broken-object-chain" else "0" * 64}, cyclic_bytes)
+        if state != "missing-guided":
+            prelude = (b"\nWelcome to votour !\nEnjoy your guided tour of a Rocq .vo or .vi file\n"
+                       b"Object sizes are in words (64 bits)\nInput h for help\n\n"
+                       b"File format: 1\nThe file has 2 segments, choose the one to visit:\n"
+                       b"  0: library, starting at byte 8 (size 2w)\n"
+                       b"  1: summary, starting at byte 16 (size 8w)\n# ")
+            ending = b"Fatal error: exception Coq_checklib.MarshalScan.Load_refused(_)\n"
+            code = 2
+            if state == "wrong-assertion":
+                ending, code = b"FAIL VOTOUR/cyclic-summary: unrelated startup assertion\n", 1
+            elif state == "plain-pass":
+                ending, code = b"\nDepth 0 Pos  Context \n-------------\nHere: summary (size 8w), 5 children\nGoodbye!\n", 0
+            elif state == "startup-only":
+                prelude, ending, code = prelude.split(b"File format:")[0], b"Goodbye!\n", 0
+            argv = ["bash", "-c", 'exec "$1" "$2" < "$3"', "_", utility, cyclic, stdin]
+            if state == "wrong-invocation":
+                argv[4] = "/neutral/bin/rocqchk"
+            attach("guided", argv, prelude + ending, code,
+                   {utility: inputs[utility], cyclic: sha256(cyclic_bytes), stdin: inputs[stdin]})
+        return capture
+
+    def test_votour_mutant_native_assertion(self):
+        check = self.check()
+        key = "VOTOUR/cyclic-summary"
+        # A FAIL label is not proof that fixture setup or the guided display ran.
+        for code in (0, 1):
+            raw = self.inert_capture(check, "votour-setup-label",
+                                    b"FAIL VOTOUR/cyclic-summary: fixture compile failed\n",
+                                    ["inert-transport", "setup-only"], code)
+            self.assertFalse(check.mutant_assertion_red(key, raw))
+        self.assertTrue(check.mutant_assertion_red(key, self.votour_mutant_capture(check)))
+        for state in ("fixture-compile-failed", "forge-failed", "wrong-readback", "broken-object-chain",
+                      "missing-guided", "wrong-invocation", "wrong-segment", "startup-only",
+                      "wrong-assertion", "plain-pass"):
+            with self.subTest(row=state):
+                self.assertFalse(check.mutant_assertion_red(key, self.votour_mutant_capture(check, state)))
+
+    def test_crafted_unit_roster_derivation(self):
+        check = self.check()
+        # INERT dependency control: both normal and mutant judgments derive counts/labels from one roster.
+        # Production always loads the complete authenticated seven-group/81-row fixture.
+        with mock.patch.object(check, "CRAFTED_UNIT_ROWS", {"UT-namelen": ["zero"]}):
+            passed = "TEST SUCCEEDED: UT-namelen:0:zero\n*** Ran 1 tests, with 1 successes and 0 failures ***\n"
+            failed = "TEST FAILED: UT-namelen:0:zero (INERT assertion)\n*** Ran 1 tests, with 0 successes and 1 failures ***\n"
+            self.assertEqual(check.crafted_unit_names("UT-namelen"), ["zero"])
+            self.assertEqual(check.crafted_unit_findings("UT-namelen", passed, 0), [])
+            capture = self.inert_capture(check, "derived-unit", failed.encode(), ["make", "unit-tests/lib/objFile_test.ml.log"])
+            self.assertTrue(check.mutant_assertion_red("crafted/UT-namelen:zero", capture))
+            for text in (passed.replace("Ran 1", "Ran 81"), passed.replace(":0:zero", ":1:zero")):
+                self.assertTrue(check.crafted_unit_findings("UT-namelen", text, 0))
 
     def test_mutant_native_assertions(self):
         check = self.check()
@@ -6865,7 +7602,8 @@ class ReleaseCheckTests(unittest.TestCase):
     def expected_bindings(self):
         """Independent, fixed unit-test expectations; never read from the facts under test."""
         parents = self.fixture_text("baseline-carriage/parents.txt").splitlines()
-        return {**self.full_suite_inputs()[1], "audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
+        return {**self.composition_inputs()[1], "whole_suite_receipt": self.full_suite_inputs()[1]["whole_suite_receipt"],
+                "audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
                 "C_tree": "5" * 40, "I": "sha256:" + "6" * 64,
                 "B_parents": parents, "C_parents": parents + ["1" * 40],
                 "source_paths": self.source_paths(),
@@ -6951,6 +7689,9 @@ class ReleaseCheckTests(unittest.TestCase):
             # Root R3 is the separately staged v61 run with its explicit provenance-owner input; v60 serves the rest.
             parent_readers=[{"name": "k%d" % n, "head": h, "reader_sha256": V61_SHA256 if n == 3 else V60_SHA256,
                              "exit": 0, "verdict": "PASS", "owner_session": "inert-ledger-owner",
+                             "argv": ["python3", "bet790_reads_r3_v61.py" if n == 3 else "bet790_reads.py", "k%d" % n,
+                                      "--head", h] + (["--owner-sessions", "owner-sessions.txt"] if n in (2, 3) else [])
+                                     + (["--provenance-owner-sessions", "r3-provenance-owner-sessions.txt"] if n == 3 else []),
                              **({"provenance_owners_sha256": R3_OWNERS_SHA256} if n == 3 else {})}
                             for n in range(1, 6)])
         forge = self.fixture_text("baseline-content/B/test-suite/misc/rocqchk-private-include/forge.ml")
@@ -6993,7 +7734,8 @@ class ReleaseCheckTests(unittest.TestCase):
                                 "number": number} for child, number in
                                (("BET-2469", 26), ("BET-2483", 27), ("BET-2522", 999))]}
         if name == "k2":
-            data.update(self.full_suite_inputs()[0])
+            data.update(self.composition_inputs()[0])
+            data["composition_applicability"]["whole_suite_receipt"] = self.full_suite_inputs()[1]["whole_suite_receipt"]
             # Item 8: the review binds the same immutable inputs as the independent applicability judgment.
             judgment = data["composition_applicability"]
             review.update({field: copy.deepcopy(judgment[field]) for field in (
@@ -7068,6 +7810,22 @@ class ReleaseCheckTests(unittest.TestCase):
                     "met": ("K3-carries-41c", "41c0230962e76ac0a36f998c1c023fc959ba2544", "merged-then-edited", 3),
                     "dia": ("K4-carries-f89-final", F, "conflicted", 1)}
 
+    # Plan v40's measured knives v6.1.24 binary. Unit transports below describe this measurement synthetically;
+    # they retain no downloaded executable and claim no actual knives invocation.
+    KNIVES_BINARY_SHA256 = "343e583d4af642f9af819b0311fb40824b51cf03205b114fab3e245c46765a93"
+    KNIVES_EXECUTABLE = "/neutral/tools/knives"
+
+    def inert_carriage_capture(self, check, name, stdout, argv, exit_code=0):
+        """INERT recorder envelope: an absolute knives argv plus that executable's pre/post input digest.
+
+        Production load_bundle verifies every retained input against these measured digests. This unit fixture
+        tests the reader's digest/argv join, not executable bytes or a measured release report.
+        """
+        argv = [self.KNIVES_EXECUTABLE] + list(argv[1:])
+        run = self.transport(self.tmpdir() / name, stdout, b"", exit_code, argv,
+                             inputs={self.KNIVES_EXECUTABLE: self.KNIVES_BINARY_SHA256})
+        return check.capture_from_record(run)
+
     def g_source_paths(self):
         return [row["path"] for row in self.fixture_json("derived/o-g-hunks.json")["paths"]]
 
@@ -7137,20 +7895,20 @@ class ReleaseCheckTests(unittest.TestCase):
                                                             members(name, "--verify", "--json"))
             raw[role + "_verify"] = role + "-verify"
         for parent, report in carriage["baseline"]["reports"].items():
-            captures["b-" + parent] = self.inert_capture(check, "b-" + parent, report["text"].encode(),
+            captures["b-" + parent] = self.inert_carriage_capture(check, "b-" + parent, report["text"].encode(),
                 members(BASELINE_RELEASE, "--carries", parent, "--json"), report["exit"])
             raw["baseline_reports"][parent] = "b-" + parent
         for row in carriage["candidate"]["reports"]:
-            captures["c-" + row["member"]] = self.inert_capture(check, "c-" + row["member"], row["text"].encode(),
+            captures["c-" + row["member"]] = self.inert_carriage_capture(check, "c-" + row["member"], row["text"].encode(),
                 members(INERT_RELEASE, "--carries", row["member"], "--json"), row["exit"])
             raw["candidate_reports"][row["member"]] = "c-" + row["member"]
         port = carriage["new_ports"][0]
-        captures["port"] = self.inert_capture(check, "port", port["text"].encode(),
+        captures["port"] = self.inert_carriage_capture(check, "port", port["text"].encode(),
                                               members(INERT_RELEASE, "--carries", h, "--json"), port["exit"])
         raw["port_report"] = "port"
         raw["original_probes"] = {}
         for probe in carriage["original_probes"]:
-            captures["probe-" + probe["member"]] = self.inert_capture(check, "probe-" + probe["member"],
+            captures["probe-" + probe["member"]] = self.inert_carriage_capture(check, "probe-" + probe["member"],
                 probe["text"].encode(), members(INERT_RELEASE, "--carries", probe["member"], "--json"), probe["exit"])
             raw["original_probes"][probe["member"]] = "probe-" + probe["member"]
         return raw, captures
@@ -7839,11 +8597,13 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("rehearsal-target", self.native_variant(report["text"], lambda r: r["checks"][0].update(
                     target="release/9.2/inert-rehearsal")).encode(), report["exit"])):
             with self.subTest(row="raw-" + row):
-                altered = dict(captures, **{raw["baseline_reports"][parent]: self.inert_capture(check, row, stdout, argv, status)})
+                altered = dict(captures, **{raw["baseline_reports"][parent]:
+                                           self.inert_carriage_capture(check, row, stdout, argv, status)})
                 with self.assertRaisesRegex(check.RecordError, "^parent-report-unreadable " + parent):
                     check.authenticate_native_carriage(raw, altered, facts, expected)
         with self.subTest(row="raw-unreadable-bytes"):
-            altered = dict(captures, **{raw["baseline_reports"][parent]: self.inert_capture(check, "bytes", b"\xff", argv, 3)})
+            altered = dict(captures, **{raw["baseline_reports"][parent]:
+                                       self.inert_carriage_capture(check, "bytes", b"\xff", argv, 3)})
             with self.assertRaisesRegex(check.RecordError, "unreadable"):
                 check.authenticate_native_carriage(raw, altered, facts, expected)
         for row, change, needle in (
@@ -8013,7 +8773,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.named_findings(check.validate_parent_carriage(altered, expected), needle)
         argv = ["knives", "release", "--repo", "rocq", "--series", "9.2", "members", INERT_RELEASE, "--carries", h, "--json"]
         def raw_port(text, code=0):
-            return {"port_report": "port"}, {"port": self.inert_capture(check, "port", text.encode(), argv, code)}
+            return {"port_report": "port"}, {"port": self.inert_carriage_capture(check, "port", text.encode(), argv, code)}
         def rebind(**fields):
             return self.native_variant(port["text"], lambda r: r["checks"][0].update(fields))
         raw, captures = raw_port(port["text"])
@@ -8108,7 +8868,7 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.named_findings(findings, outcome)
             with self.subTest(boundary="raw", control=control, base=base, exit=code):
                 if type(code) is int:
-                    capture = self.inert_capture(check, "raw", text.encode(), argv, code)
+                    capture = self.inert_carriage_capture(check, "raw", text.encode(), argv, code)
                     self.assertEqual(check.native_carriage_capture(capture, member, B, BASELINE_RELEASE),
                                      check.native_carriage_verdict(text, code, member, B, BASELINE_RELEASE) + (text, code))
                 else:
@@ -8129,9 +8889,10 @@ class ReleaseCheckTests(unittest.TestCase):
                 row = altered["carriage"]["candidate"]["reports"][index[parent]]
                 row.update(text=self.native_case(row["text"], base, change), exit=code)
                 findings = check.validate_parent_carriage(altered, expected)
-                if outcome in ("positive", "non-positive"):
+                if outcome in accepted:
+                    # The unchanged reviewed disposition admits both diagnostics, without making them positive.
                     self.assertEqual(findings, [])
-                elif outcome != "diagnostic":
+                else:
                     self.named_findings(findings, "unknown-carriage-shape " + parent, outcome)
             with self.subTest(boundary="new-port", control=control, base=base, exit=code):
                 altered = dict(facts, carriage=copy.deepcopy(facts["carriage"]))
@@ -8154,6 +8915,106 @@ class ReleaseCheckTests(unittest.TestCase):
                 owner.reset_mock()
                 self.assertIsNone(check.authenticate_native_carriage(raw, captures, facts, expected))
                 self.assertEqual(owner.call_count, 37 + 37 + 1 + 1)
+
+    def test_native_carriage_capture_identity(self):
+        """Native-shaped stdout is not carriage evidence without the exact measured knives invocation.
+
+        These are strict synthetic recorder input measurements, not captured executable bytes. The same raw
+        predicate protects H, both original-parent maps and the separate diagnostic probes.
+        """
+        check = self.check()
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        raw, captures = self.native_carriage_roots(check, facts, expected)
+        self.assertEqual(facts["carriage"]["tool"]["binary_sha256"], self.KNIVES_BINARY_SHA256)
+        self.assertIsNone(check.authenticate_native_carriage(raw, captures, facts, expected))
+        parent = self.NATIVE_BASES["pos"][1]
+        contexts = (
+            ("H", raw["port_report"], expected["H"], expected["C"], INERT_RELEASE),
+            ("baseline-parent", raw["baseline_reports"][parent], parent, B, BASELINE_RELEASE),
+            ("candidate-parent", raw["candidate_reports"][parent], parent, expected["C"], INERT_RELEASE),
+            ("diagnostic-probe", raw["original_probes"][F], F, expected["C"], INERT_RELEASE))
+
+        def argument(index, value):
+            return lambda capture: capture["record"]["argv"].__setitem__(index, value)
+
+        def measurement(value):
+            def change(capture):
+                for field in ("inputs", "inputs_after"):
+                    capture["record"][field][self.KNIVES_EXECUTABLE] = value
+            return change
+
+        def label_without_measurement(capture):
+            capture["bindings"] = {"binary_sha256": {"knives": self.KNIVES_BINARY_SHA256}}
+            capture["record"].update(inputs={}, inputs_after={})
+
+        controls = (
+            ("native-carriage-binary-different", measurement("0" * 64), "native-carriage-tool"),
+            ("native-carriage-binary-absent", lambda c: c["record"].update(inputs={}, inputs_after={}),
+             "native-carriage-tool"),
+            ("native-carriage-binary-mistyped", measurement({"knives": self.KNIVES_BINARY_SHA256}),
+             "native-carriage-tool"),
+            ("native-carriage-binary-changed-during-run", lambda c: c["record"]["inputs_after"].update(
+                {self.KNIVES_EXECUTABLE: "0" * 64}), "native-carriage-tool"),
+            ("native-carriage-binary-unrelated-path", lambda c: c["record"].update(
+                inputs={"/neutral/unrelated/knives": self.KNIVES_BINARY_SHA256},
+                inputs_after={"/neutral/unrelated/knives": self.KNIVES_BINARY_SHA256}), "native-carriage-tool"),
+            ("native-carriage-binary-label-only", label_without_measurement, "native-carriage-tool"),
+            ("native-carriage-command-missing", lambda c: c["record"].pop("argv"), "native-carriage-command"),
+            ("native-carriage-command-empty", lambda c: c["record"].update(argv=[]), "native-carriage-command"),
+            ("native-carriage-command-null", lambda c: c["record"].update(argv=None), "native-carriage-command"),
+            ("native-carriage-command-string", lambda c: c["record"].update(argv="knives release"),
+             "native-carriage-command"),
+            ("native-carriage-command-mistyped", argument(9, None), "native-carriage-command"),
+            ("native-carriage-command-path-search", argument(0, "knives"), "native-carriage-command"),
+            ("native-carriage-command-repo", argument(3, "neutral"), "native-carriage-command"),
+            ("native-carriage-command-series", argument(5, "9.3"), "native-carriage-command"),
+            ("native-carriage-command-target", argument(7, "release/9.2/inert-other"), "native-carriage-command"),
+            ("native-carriage-command-member", argument(9, O), "native-carriage-command"),
+            ("native-carriage-command-short-member", lambda c: c["record"]["argv"].__setitem__(
+                9, c["record"]["argv"][9][:12]), "native-carriage-command"),
+            ("native-carriage-command-missing-member", lambda c: c["record"]["argv"].pop(9), "native-carriage-command"),
+            ("native-carriage-command-extra-query", lambda c: c["record"]["argv"].extend(["--carries", O]),
+             "native-carriage-command"),
+            ("native-carriage-command-no-json", lambda c: c["record"]["argv"].pop(), "native-carriage-command"),
+            ("native-carriage-command-verify-not-carries", argument(8, "--verify"), "native-carriage-command"),
+            ("native-carriage-helper", lambda c: c["record"].update(
+                argv=["/neutral/tools/python3", "neutral_report.py"]), "native-carriage-command"),
+            ("native-carriage-helper-same-basename", argument(0, "/neutral/helper/knives"), "native-carriage-tool"),
+            ("native-carriage-selected-sidecar", lambda c: c.update(output="neutral-report.json"), "native-carriage-stdout"),
+            ("native-carriage-substituted-stdout", lambda c: c.update(stdout=c["stdout"] + b"\n"), "native-carriage-stdout"))
+        for boundary, identifier, member, target, target_name in contexts:
+            original = captures[identifier]
+            native = check.native_carriage_verdict(
+                original["stdout"].decode(), original["record"]["exit"], member, target, target_name)
+            self.assertIn(native[0], ("positive", "diagnostic"))
+            for control, change, needle in controls:
+                with self.subTest(boundary=boundary, control=control):
+                    altered = dict(original, record=copy.deepcopy(original["record"]))
+                    change(altered)
+                    # Leave every native JSON field, the normalized report and carriage.tool unchanged.
+                    cls, findings, text, code = check.native_carriage_capture(altered, member, target, target_name)
+                    self.assertEqual(check.native_carriage_verdict(text, code, member, target, target_name), native)
+                    self.assertEqual(cls, "operational", findings)
+                    self.named_findings(findings, needle)
+                    with self.assertRaisesRegex(check.RecordError, re.escape(needle)):
+                        check.authenticate_native_carriage(raw, dict(captures, **{identifier: altered}), facts, expected)
+        with self.subTest(row="measured-executable-at-another-absolute-path"):
+            # The join uses the invoked path, not one special installation directory or a basename search.
+            original = captures[raw["port_report"]]
+            alternate = dict(original, record=copy.deepcopy(original["record"]))
+            alternate["record"]["argv"][0] = "/neutral/alternate/knives"
+            for field in ("inputs", "inputs_after"):
+                alternate["record"][field]["/neutral/alternate/knives"] = alternate["record"][field].pop(
+                    self.KNIVES_EXECUTABLE)
+            self.assertEqual(check.native_carriage_capture(alternate, expected["H"], expected["C"], INERT_RELEASE)[:2],
+                             ("positive", []))
+        with self.subTest(row="unrelated-knives-input-does-not-select-the-tool"):
+            original = captures[raw["port_report"]]
+            extra = dict(original, record=copy.deepcopy(original["record"]))
+            for field in ("inputs", "inputs_after"):
+                extra["record"][field]["/neutral/unrelated/knives"] = "0" * 64
+            self.assertIsNone(check.authenticate_port_carriage(raw, dict(captures, **{raw["port_report"]: extra}),
+                                                              facts, expected))
 
     def test_native_own_lines_witnesses(self):
         check = self.check()
@@ -8240,6 +9101,139 @@ class ReleaseCheckTests(unittest.TestCase):
     def capture_run(self, rel, dest):
         prefix = rel.rstrip("/") + "/"
         return self.place(dest, {p: p[len(prefix):] for p in manifest_rows() if p.startswith(prefix)})
+
+    def native_slice_header(self, check, name):
+        """Strict synthetic release transports for native boundary tests, never observed release evidence."""
+        root, expected = self.tmpdir(), self.expected_bindings()
+        purpose = "publication-read" if name == "k3" else "release-read"
+        identity = {key: copy.deepcopy(BT if key == "B_tree" else expected["release_tag"] if key == "tag" else expected[key])
+                    for key in check.CAPTURE_FIELDS[purpose]}
+        identity["build_profiles"] = {}
+        header = dict(schema_version=1, collection_contract="bet2522-release-v2", check=name, B=B, B_tree=BT,
+                      scope="release", identities={"release": identity}, expected=expected, evidence={},
+                      raw={}, records={}, input_paths={}, files={}, executions={}, stages={})
+        return root, header
+
+    def native_slice_capture(self, check, root, header, name, stdout, argv, inputs=None, create=False):
+        """Retain each input's real test bytes and all five native transport sidecars."""
+        purpose = "publication-create" if create else "publication-read" if header["check"] == "k3" else "release-read"
+        binding = {key: header["identities"]["release"][key] for key in check.CAPTURE_FIELDS[purpose]}
+        files = dict(inputs or {})
+        files["/w/identities/" + name + ".json"] = json.dumps(binding, sort_keys=True).encode()
+        paths = {}
+        for index, (original, raw) in enumerate(files.items()):
+            relative = "inputs/" + name + "/" + str(index)
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+            paths[original] = relative
+        self.transport(root / name, stdout, argv=argv,
+                       inputs={original: sha256(raw) for original, raw in files.items()})
+        header["records"][name] = dict(path=name, kind="execution",
+            bindings=paths["/w/identities/" + name + ".json"], output="stdout.txt")
+        header["input_paths"][name] = paths
+        return {"capture": name, "parser": "json", "pointer": ""}
+
+    def finish_native_slice(self, check, root, header):
+        header["files"] = {p.relative_to(root).as_posix(): check._file_identity(p)
+                           for p in root.rglob("*") if p.is_file()}
+        path = root / (header["check"] + ".json")
+        check._save_json(path, header)
+        return path
+
+    def test_parent_reader_invoked_input(self):
+        check = self.check()
+        pinned, changed = b"INERT pinned reader bytes\n", b"INERT other reader bytes\n"
+        for invocation in (["python3", "/work/bet790_reads.py", "k1"],
+                           ["prlimit", "--as=2147483648", "python3", "/work/bet790_reads.py", "k1"],
+                           ["/work/bet790_reads.py", "k1"], ["python3", "bet790_reads.py", "k1"]):
+            with self.subTest(control="parent-reader-invoked-copy", invocation=invocation):
+                root, header = self.native_slice_header(check, "k2")
+                self.native_slice_capture(check, root, header, "reader", b"PASS\n", invocation,
+                    inputs={"/kit/bet790_reads.py": pinned, "/work/bet790_reads.py": changed})
+                record_path = root / "reader" / "record.json"
+                record = json.loads(record_path.read_text())
+                record["cwd"] = "/work"
+                record_path.write_text(json.dumps(record))
+                path = self.finish_native_slice(check, root, header)
+                _, captures, _ = check.load_bundle(path, "k2")
+                observed = check.capture_leaf(captures["reader"], "reader")
+                self.assertEqual(observed["reader_sha256"], sha256(changed))
+                self.assertNotEqual(observed["reader_sha256"], sha256(pinned))
+                # A pinned /kit input cannot authorize a different invoked /work copy.
+                with mock.patch.dict(check.PARENT_READERS, k1=("bet790_reads.py", sha256(pinned))):
+                    self.named_findings(check.parent_reader_identity_findings("k1", observed), "reader digest k1")
+        for argv in (["python3", "-c", "pass", "/kit/bet790_reads.py", "k1"],
+                     ["python3", "-m", "inert", "/kit/bet790_reads.py", "k1"],
+                     ["sh", "-c", "python3 /kit/bet790_reads.py k1"],
+                     ["env", "python3", "/kit/bet790_reads.py", "k1"]):
+            with self.subTest(unsupported=argv):
+                capture = self.inert_capture(check, "reader", b"PASS\n", argv)
+                capture["record"]["inputs"] = {"/kit/bet790_reads.py": sha256(pinned)}
+                with self.assertRaisesRegex(check.RecordError, "reader invocation"):
+                    check.capture_leaf(capture, "reader")
+        root, header = self.native_slice_header(check, "k2")
+        self.native_slice_capture(check, root, header, "reader", b"PASS\n",
+            ["python3", "/work/bet790_reads.py", "k1"], inputs={"/kit/bet790_reads.py": pinned})
+        _, captures, _ = check.load_bundle(self.finish_native_slice(check, root, header), "k2")
+        with self.assertRaisesRegex(check.RecordError, "invoked reader input"):
+            check.capture_leaf(captures["reader"], "reader")
+
+    def test_parent_reader_native_controls(self):
+        check = self.check()
+        sources = {60: b"INERT v60 reader\n", 61: b"INERT v61 reader\n"}
+        owners = b"inert-provenance-owner\n"
+        pins = {name: ("bet790_reads_r3_v61.py", sha256(sources[61])) if name == "k3" else
+                      ("bet790_reads.py", sha256(sources[60])) for name in ("k1", "k2", "k3", "k4", "k5")}
+        root, header = self.native_slice_header(check, "k2")
+        context = {"comment": {"body": '```rocq-release-slice-context\n{"owner_session":"inert-ledger-owner"}\n```'}}
+        self.native_slice_capture(check, root, header, "context", json.dumps(context).encode(),
+                                  ["dispatch", "api", "--path", "/inert/context"])
+        rows, header["raw"]["parent_readers"] = [], {}
+        for name, (filename, _) in pins.items():
+            argv = ["prlimit", "--as=2147483648", "python3", "/kit/" + filename, name,
+                    "--head", header["expected"]["H"]]
+            inputs = {"/kit/" + filename: sources[61 if name == "k3" else 60]}
+            if name in ("k2", "k3"):
+                argv += ["--owner-sessions", "/w/owner-sessions.txt"]
+                inputs["/w/owner-sessions.txt"] = b"inert-ledger-owner\n"
+            if name == "k3":
+                argv += ["--provenance-owner-sessions", "/w/provenance-owners.txt"]
+                inputs["/w/provenance-owners.txt"] = owners
+            self.native_slice_capture(check, root, header, name, b"PASS\n", argv, inputs)
+            row = {key: dict(capture=name, parser="reader", pointer="/" + key)
+                   for key in ("head", "argv", "exit", "reader_sha256", "provenance_owners_sha256")}
+            row.update(name=dict(capture=name, parser="reader-name", pointer=""),
+                       verdict=dict(capture=name, parser="reader-verdict", pointer="/verdict"),
+                       owner_session=dict(capture="context", parser="dispatch-block:rocq-release-slice-context",
+                                          pointer="/owner_session"))
+            rows.append(row)
+            header["raw"]["parent_readers"][name] = name
+        header["evidence"]["parent_readers"] = rows
+        source = self.finish_native_slice(check, root, header)
+        original = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        # This is a parent-reader-only native collection, not a full k2 carriage/consumer acceptance fixture.
+        # Only the unrelated applicability collector is omitted. Loading, input authentication, mutation
+        # preparation, recollection and the shared parent-reader rule are the real implementations.
+        with mock.patch.multiple(check, V60_SHA256=sha256(sources[60]), V61_SHA256=sha256(sources[61]),
+                                 R3_OWNERS_SHA256=sha256(owners), PARENT_READERS=pins), \
+                mock.patch.object(check, "authenticate_composition_applicability"):
+            loaded, captures, blobs = check.load_bundle(source, "k2")
+            self.assertEqual(check.validate_parent_reader_runs(check.collect_bundle(loaded, captures, blobs),
+                                                               header["expected"]), [])
+            for case in PARENT_READER_V61_CONTROLS:
+                with self.subTest(control=case):
+                    target = check._prepare_control_copy("k2", case, source, self.tmpdir())
+                    loaded, captures, blobs = check.load_bundle(target, "k2")
+                    facts = check.collect_bundle(loaded, captures, blobs)
+                    self.named_findings(check.validate_parent_reader_runs(facts, header["expected"]), case)
+                    row = next(r for r in facts["parent_readers"] if r["name"] ==
+                               ("k1" if case == "parent-reader-v61-outside-k3" else "k3"))
+                    for problem in check.parent_reader_identity_findings(row["name"], row):
+                        self.assertIn(problem, check.validate_parent_reader_runs(facts, header["expected"]))
+                    self.assertFalse((target.parent.parent / "preparation.json").exists())
+        self.assertEqual({p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()},
+                         original)
 
     def reader_facts(self, check, run):
         """Authenticate actual sidecars, then normalize observed data without writing a head receipt."""
@@ -10610,6 +11604,31 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual((report["exit_code"],report["findings"]),
                                  (2,["READ ERROR consumer seal9 seal.binary_source_binding"+("." if suffix!="keys" else " ")+suffix]))
 
+    def assert_consumer_population_bindings(self,original,run_packet,profile,controls):
+        """Mutate population fields using the calling profile test's independent expected paths."""
+        for field,value,expected_path in controls:
+            files = dict(original)
+            seal = json.loads(files["seal.json"])
+            seal["source_population"][field] = value
+            files["seal.json"] = json.dumps(seal).encode()
+            with self.subTest(profile=profile,population=field):
+                self.assertEqual(run_packet(files)["findings"],
+                                 ["READ ERROR consumer "+profile+" "+expected_path+" binding"])
+
+    def assert_consumer_overlay_bindings(self,original,run_packet,profile,expected_paths):
+        """Exercise both overlay objects, keeping expected finding paths in each profile test."""
+        for member,expected_path in expected_paths.items():
+            for kind in ("tar","manifest"):
+                for field in ("sha256","url","generation"):
+                    files = dict(original)
+                    descriptor = json.loads(files[member])
+                    descriptor["overlay"][kind][field] = "0"*64 if field=="sha256" else "changed"
+                    files[member] = json.dumps(descriptor).encode()
+                    with self.subTest(profile=profile,overlay_member=member,kind=kind,field=field):
+                        reason = expected_path.format(kind=kind,field=field)
+                        self.assertEqual(run_packet(files)["findings"],
+                                         ["READ ERROR consumer "+profile+" "+reason+" binding"])
+
     def test_consumer_seal9_descriptor_controls(self):
         check,original,run_packet = self.consumer_seal9_packet()
         seal_fields = {
@@ -10629,16 +11648,11 @@ class ReleaseCheckTests(unittest.TestCase):
                 suffix = " list" if field=="changed_harness_files_from_seal8" else " binding"
                 self.assertEqual((report["exit_code"],report["findings"]),
                                  (2,["READ ERROR consumer seal9 seal."+field+suffix]))
-        for field in ("frozen","supplement","existing_controls","separate_policy_selections"):
-            files = dict(original)
-            seal = json.loads(files["seal.json"])
-            seal["source_population"][field] = [8,8] if field=="separate_policy_selections" else 0
-            files["seal.json"] = json.dumps(seal).encode()
-            with self.subTest(population=field):
-                report = run_packet(files)
-                suffix = "[1]" if field=="separate_policy_selections" else ""
-                self.assertEqual(report["findings"],
-                                 ["READ ERROR consumer seal9 seal.source_population."+field+suffix+" binding"])
+        self.assert_consumer_population_bindings(original,run_packet,"seal9",(
+            ("frozen",0,"seal.source_population.frozen"),
+            ("supplement",0,"seal.source_population.supplement"),
+            ("existing_controls",0,"seal.source_population.existing_controls"),
+            ("separate_policy_selections",[8,8],"seal.source_population.separate_policy_selections[1]")))
         for fault in ("missing-key","extra-key"):
             files = dict(original)
             seal = json.loads(files["seal.json"])
@@ -10649,17 +11663,9 @@ class ReleaseCheckTests(unittest.TestCase):
             files["seal.json"] = json.dumps(seal).encode()
             with self.subTest(seal_keys=fault):
                 self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal9 seal keys"])
-        for member in ("seal.json","before-params.json","after-params.json"):
-            for kind in ("tar","manifest"):
-                for field in ("sha256","url","generation"):
-                    files = dict(original)
-                    descriptor = json.loads(files[member])
-                    descriptor["overlay"][kind][field] = "0"*64 if field=="sha256" else "changed"
-                    files[member] = json.dumps(descriptor).encode()
-                    with self.subTest(overlay_member=member,kind=kind,field=field):
-                        reason = ("seal.overlay."+kind+"."+field if member=="seal.json" else
-                                  member.split("-")[0]+" overlay")
-                        self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal9 "+reason+" binding"])
+        self.assert_consumer_overlay_bindings(original,run_packet,"seal9",{
+            "seal.json":"seal.overlay.{kind}.{field}",
+            "before-params.json":"before overlay","after-params.json":"after overlay"})
         for stage,field,seal_field in (("before","commit","before_base"),("before","tree","before_tree"),
                                       ("after","commit","consumer_head"),("after","tree","consumer_tree")):
             files = dict(original)
@@ -11020,15 +12026,11 @@ class ReleaseCheckTests(unittest.TestCase):
                 report = run_packet(files)
                 self.assertEqual((report["exit_code"],report["findings"]),
                                  (2,["READ ERROR consumer seal10 seal."+field+suffix]))
-        for field in ("frozen","supplement","existing_controls","separate_policy_selections"):
-            files = dict(original)
-            seal = json.loads(files["seal.json"])
-            seal["source_population"][field] = [8,8] if field=="separate_policy_selections" else 0
-            files["seal.json"] = json.dumps(seal).encode()
-            with self.subTest(population=field):
-                suffix = "[1]" if field=="separate_policy_selections" else ""
-                self.assertEqual(run_packet(files)["findings"],
-                                 ["READ ERROR consumer seal10 seal.source_population."+field+suffix+" binding"])
+        self.assert_consumer_population_bindings(original,run_packet,"seal10",(
+            ("frozen",0,"seal.source_population.frozen"),
+            ("supplement",0,"seal.source_population.supplement"),
+            ("existing_controls",0,"seal.source_population.existing_controls"),
+            ("separate_policy_selections",[8,8],"seal.source_population.separate_policy_selections[1]")))
         for fault in ("missing-key","extra-key","assertion_fix_authority","drift_authority",
                       "binary_reuse_authority","corrected_reuse_authority"):
             files = dict(original)
@@ -11040,17 +12042,9 @@ class ReleaseCheckTests(unittest.TestCase):
             files["seal.json"] = json.dumps(seal).encode()
             with self.subTest(seal_keys=fault):
                 self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal10 seal keys"])
-        for member in ("seal.json","before-params.json","after-params.json"):
-            for kind in ("tar","manifest"):
-                for field in ("sha256","url","generation"):
-                    files = dict(original)
-                    descriptor = json.loads(files[member])
-                    descriptor["overlay"][kind][field] = "0"*64 if field=="sha256" else "changed"
-                    files[member] = json.dumps(descriptor).encode()
-                    with self.subTest(overlay_member=member,kind=kind,field=field):
-                        reason = ("seal.overlay."+kind+"."+field if member=="seal.json" else
-                                  member.split("-")[0]+" overlay")
-                        self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal10 "+reason+" binding"])
+        self.assert_consumer_overlay_bindings(original,run_packet,"seal10",{
+            "seal.json":"seal.overlay.{kind}.{field}",
+            "before-params.json":"before overlay","after-params.json":"after overlay"})
         for stage,field,seal_field in (("before","commit","before_base"),("before","tree","before_tree"),
                                       ("after","commit","consumer_head"),("after","tree","consumer_tree")):
             files = dict(original)
@@ -11357,7 +12351,11 @@ class ReleaseCheckTests(unittest.TestCase):
                 "original_pr": original,
                 "port_pr": {"number": 999, "headRefOid": h, "headRefName": "legion/BET-2522",
                             "url": "https://github.com/sjawhar/rocq/pull/999"},
-                "publication": {"argv": ["dispatch", "INERT-notice-completion"], "exit": 0,
+                "publication": {"argv": ["dispatch", "edit-comment", "--comment",
+                                        "dispatch://%s/comment/%s" % (child, identifier),
+                                        "--body-file", "/w/in/notice-%s.md" % child],
+                                "cwd": "/w", "exit": 0,
+                                "stdout": "Edited comment %s on %s.\n" % (identifier, child),
                                 "inputs": {"/w/in/notice-%s.md" % child: digest,
                                            "/w/in/current-image.json": observation["sha256"]}},
                 "image_observation": copy.deepcopy(observation),
@@ -11367,6 +12365,181 @@ class ReleaseCheckTests(unittest.TestCase):
                                    "I": image, "session": "inert-k3-tester",
                                    "author": {"kind": "session", "id": "inert-k3-tester"}, "verdict": "pass"}}
         return notices
+
+    def native_notice_bundle(self, check):
+        """Synthetic complete k3 collection for notice authentication/mutation, not a captured publication.
+
+        The context block supplies the unrelated typed item fixtures. Judgments, current notices,
+        publication commands and all raw publication/preflight roots have separate native captures.
+        """
+        root, header = self.native_slice_header(check, "k3")
+        facts = self.inert_facts("k3")
+        reader = b"INERT k11 reader source\n"
+        header["expected"]["reader_sha256"] = sha256(reader)
+        facts["proposed_k11"]["reader_sha256"] = sha256(reader)
+        for side in ("before", "after"):
+            facts["publication"][side]["preflight"]["reader_sha256"] = sha256(reader)
+        context = {"comment": {"issue_key": "BET-2522", "body":
+            "```rocq-release-slice-context\n" + json.dumps(facts, sort_keys=True) + "\n```"}}
+        self.native_slice_capture(check, root, header, "context", json.dumps(context).encode(),
+                                  ["dispatch", "api", "--path", "/inert/context"])
+        header["evidence"] = {key: dict(capture="context", parser="dispatch-block:rocq-release-slice-context",
+                                       pointer="/" + key) for key in facts if key != "reconciliation"}
+        notices = {}
+        for child, notice in facts["reconciliation"].items():
+            identifier = notice["comment"]["comment"]["id"]
+            comment = self.native_slice_capture(check, root, header, "comment-" + child,
+                json.dumps(notice["comment"]).encode(), ["dispatch", "api", "--path", "/api/v1/comments/" + identifier])
+            judgment = copy.deepcopy(notice["semantic_check"])
+            author = judgment.pop("author")  # This field belongs to native /comment/author, never the body block.
+            native = {"comment": {"id": identifier + "-judgment", "issue_key": "BET-2522", "author": author,
+                "deleted_at": None, "body": "```rocq-release-notice-judgment\n" + json.dumps(judgment) + "\n```"}}
+            semantic = self.native_slice_capture(check, root, header, "judgment-" + child, json.dumps(native).encode(),
+                ["dispatch", "api", "--path", "/api/v1/comments/" + identifier + "-judgment"])
+            semantic["parser"] = "notice-judgment"
+            inputs = {"/w/in/notice-%s.md" % child: notice["comment"]["comment"]["body"].encode(),
+                      "/w/in/current-image.json": b"INERT positive current-image observation"}
+            pub = self.native_slice_capture(check, root, header, "publication-" + child,
+                notice["publication"]["stdout"].encode(), notice["publication"]["argv"], inputs=inputs)
+            pub["parser"] = "notice-publication"
+            row = {key: dict(capture="context", parser="dispatch-block:rocq-release-slice-context",
+                              pointer="/reconciliation/" + child + "/" + key) for key in notice
+                   if key not in ("comment", "semantic_check", "publication", "original_pr", "port_pr")}
+            for field in ("original_pr", "port_pr"):
+                row[field] = self.native_slice_capture(check, root, header, field + "-" + child,
+                    json.dumps(notice[field]).encode(), ["gh", "pr", "view", str(notice[field]["number"]),
+                                                         "--repo", "sjawhar/rocq", "--json", "number,headRefOid,headRefName,state"])
+            row.update(comment=comment, semantic_check=semantic, publication=pub)
+            notices[child] = row
+        header["evidence"]["reconciliation"] = notices
+        expected = header["expected"]
+        parents = expected["C_parents"]
+        values = {
+            "commit": dict(sha=expected["A"], tree={"sha": expected["C_tree"]},
+                           parents=[{"sha": parent} for parent in parents], verification={"verified": True}),
+            "tag": dict(sha="f" * 40, object={"type": "commit", "sha": expected["A"]},
+                        verification={"verified": False, "reason": "unsigned"}),
+            "tag_refs": [{"ref": "refs/tags/" + expected["release_tag"], "object": {"type": "tag", "sha": "f" * 40}}],
+            "branch": {"ref": "refs/heads/" + expected["release_branch"], "object": {"sha": expected["A"]}}}
+        for name, value in values.items():
+            self.native_slice_capture(check, root, header, name, json.dumps(value).encode(),
+                                      ["gh", "api", "repos/sjawhar/rocq/git/" + name])
+            header["raw"][name] = name
+        request = facts["publication"]["after"]["api"]["request"]
+        self.native_slice_capture(check, root, header, "api-create", json.dumps(values["commit"]).encode(),
+            ["gh", "api", "repos/sjawhar/rocq/git/commits", "--method", "POST", "--input", "/w/api-request.json"],
+            inputs={"/w/api-request.json": json.dumps(request).encode()}, create=True)
+        header["raw"]["api_create"] = "api-create"
+        self.native_slice_capture(check, root, header, "proposed", b"PASS\n",
+            ["python3", "/kit/bet790_reads.py", "k11", "--children", "children.txt", "--closed", "BET-2522",
+             "--results-file", "BET-2522=proposed.json"], inputs={"/kit/bet790_reads.py": reader})
+        header["raw"]["proposed_k11"] = "proposed"
+        return self.finish_native_slice(check, root, header), header, sha256(reader)
+
+    def test_notice_native_authority(self):
+        check = self.check()
+        path, header, pin = self.native_notice_bundle(check)
+        with mock.patch.object(check, "V60_SHA256", pin):
+            self.assertEqual(check.validate_bundle(path, "k3"), [])
+            child = "BET-2483"
+            selector = header["evidence"]["reconciliation"][child]["semantic_check"]["capture"]
+            native = check._mutable_capture(path.parent, header, selector)
+            claimed = check.capture_leaf(native, "dispatch-block:rocq-release-notice-judgment")
+            for author in ({"kind": "session", "id": "inert-merger"},
+                           {"kind": "session", "id": "inert-other-tester"}, {"kind": "user", "id": "inert-k3-tester"}, None):
+                with self.subTest(native_author=author):
+                    # Change ONLY native author metadata; the body still claims the expected tester session.
+                    check.plant_capture_leaf(native, "json", "/comment/author", author)
+                    check._refresh_copy(path.parent, header, path)
+                    self.assertEqual(check.capture_leaf(check._mutable_capture(path.parent, header, selector),
+                                                       "dispatch-block:rocq-release-notice-judgment"), claimed)
+                    self.named_findings(check.validate_bundle(path, "k3"), "reconciliation-tester " + child)
+                    native = check._mutable_capture(path.parent, header, selector)
+            check.plant_capture_leaf(native, "json", "/comment/author", {"kind": "session", "id": "inert-k3-tester"})
+            check._refresh_copy(path.parent, header, path)
+            self.assertEqual(check.validate_bundle(path, "k3"), [])
+            with self.subTest(control="claimed-author-in-judgment-body"):
+                forged = dict(claimed, author={"kind": "session", "id": "inert-k3-tester"})
+                native = check._mutable_capture(path.parent, header, selector)
+                check.plant_capture_leaf(native, "dispatch-block:rocq-release-notice-judgment", "", forged)
+                check._refresh_copy(path.parent, header, path)
+                with self.assertRaisesRegex(check.RecordError, "author is native metadata"):
+                    check.validate_bundle(path, "k3")
+                check.plant_capture_leaf(native, "dispatch-block:rocq-release-notice-judgment", "", claimed)
+                check._refresh_copy(path.parent, header, path)
+            with self.subTest(control="unrelated-dispatch-read-native-publication"):
+                selected = header["evidence"]["reconciliation"][child]["publication"]["capture"]
+                publication = check._mutable_capture(path.parent, header, selected)
+                check.plant_capture_leaf(publication, "notice-publication", "/argv",
+                                         ["dispatch", "read", "--issue", child])
+                check._refresh_copy(path.parent, header, path)
+                self.named_findings(check.validate_bundle(path, "k3"), "reconciliation-publication " + child)
+
+    def test_notice_publication_binding(self):
+        check = self.check()
+        facts, expected = self.inert_facts("k3"), self.expected_bindings()
+        child = "BET-2469"
+        notice = facts["reconciliation"][child]
+        comment = notice["comment"]["comment"]
+        for name, edit, needle in (
+                ("unrelated-dispatch-read", lambda p: p.update(argv=["dispatch", "read", "--issue", child]),
+                 "reconciliation-publication"),
+                ("wrong-comment", lambda p: p["argv"].__setitem__(3, "dispatch://BET-2469/comment/inert-other"),
+                 "reconciliation-publication"),
+                ("wrong-child", lambda p: p["argv"].__setitem__(3, "dispatch://BET-2483/comment/" + comment["id"]),
+                 "reconciliation-publication"),
+                ("unselected-body-with-same-inputs", lambda p: p["argv"].__setitem__(-1, "/w/in/other-body.md"),
+                 "reconciliation-notice-changed"),
+                ("stdin-with-no-retained-body", lambda p: p["argv"].__setitem__(-1, "-"),
+                 "reconciliation-publication"),
+                ("two-body-flags", lambda p: p["argv"].extend(["--body-file", "/w/in/notice-BET-2469.md"]),
+                 "reconciliation-publication"),
+                ("returned-other-comment", lambda p: p.update(stdout="Edited comment inert-other on BET-2469.\n"),
+                 "reconciliation-publication"),
+                ("returned-other-issue", lambda p: p.update(stdout="Edited comment %s on BET-2483.\n" % comment["id"]),
+                 "reconciliation-publication"),
+                ("no-returned-identity", lambda p: p.update(stdout="ok\n"), "reconciliation-publication")):
+            with self.subTest(publication=name):
+                altered = copy.deepcopy(facts)
+                edit(altered["reconciliation"][child]["publication"])
+                self.named_findings(check.validate_original_issue_reconciliation(altered, expected), needle + " " + child)
+        posted = copy.deepcopy(facts)
+        publication = posted["reconciliation"][child]["publication"]
+        publication.update(argv=["dispatch", "comment", "--issue", child, "--body-file", "/w/in/notice-BET-2469.md"],
+                           stdout="Posted comment %s\n" % comment["id"])
+        self.assertEqual(check.validate_original_issue_reconciliation(posted, expected), [])
+
+    def test_notice_missing_semantic_native_control(self):
+        check = self.check()
+        source, header, pin = self.native_notice_bundle(check)
+        original = source.read_bytes()
+        out = self.tmpdir() / "missing-semantic"
+        invocations = []
+        def in_process_validator(argv, destination, inputs=()):
+            # Run the real CLI and full native collector in this process, so the test-only reader pin is local.
+            # The retained envelope is a synthetic unit-test transport, not a claim of a production subprocess.
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = check.main(argv[2:])
+            self.transport(destination, output.getvalue().encode(), exit_code=code, argv=argv)
+            invocations.append((argv, code, output.getvalue()))
+            return code
+        with mock.patch.object(check, "V60_SHA256", pin), \
+                mock.patch.object(check, "run_validator", side_effect=in_process_validator):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                status = check.main(["mutate", "--check", "k3", "--case", "reconciliation-second-semantic-missing",
+                                     "--bundle", str(source), "--out", str(out)])
+        self.assertEqual([code for _, code, _ in invocations], [0, 1], output.getvalue())
+        self.assertEqual(status, 1, output.getvalue())
+        self.assertIn("reconciliation-semantic-missing BET-2483", (out / "stdout.txt").read_text())
+        self.assertNotIn("unexpected/unconsumed capture", output.getvalue())
+        self.assertFalse((out / "preparation.json").exists(), output.getvalue())
+        planted = json.loads((out / "bundle" / source.name).read_text())
+        self.assertNotIn("semantic_check", planted["evidence"]["reconciliation"]["BET-2483"])
+        self.assertNotIn("judgment-BET-2483", planted["records"])
+        self.assertNotIn("judgment-BET-2483", planted["input_paths"])
+        self.assertEqual(source.read_bytes(), original)
 
     def test_original_issue_reconciliation(self):
         check = self.check()

@@ -121,12 +121,14 @@ dispatch api --path is a native JSON reader; arbitrary facts scripts and output
 transformations are refused. k2's historical allowance is always derived from
 the immutable AUDIT_SHA256 source; caller-provided expected.audit is refused.
 k2's parent_readers record v60 k1/k2/k4/k5 and the separately staged v61 root k3, whose
---provenance-owner-sessions input must be the pinned R3_OWNERS_SHA256 bytes (reader parser).
+--provenance-owner-sessions input must be the pinned R3_OWNERS_SHA256 bytes (reader parser). The
+reader parser digests the exact invoked script path (reader_invocation_index under record cwd).
 k3's reconciliation is two child-keyed receipts, reconciliation.BET-2469 and .BET-2483, each collected
 through ordinary leaves: the native Dispatch comment response (json), its body/comment transport digests,
-the original and port gh pr records, the completion command's record (argv, exit, pre-command inputs),
-the image observation that command consumed (its retained output sha256 and parsed state) and the
-independent k3 tester judgment. reconciliation_notice_findings owns the per-child rule.
+the original and port gh pr records, the completion command's record (parser notice-publication: argv,
+cwd, exit, stdout, pre-command inputs), the image observation that command consumed (its retained output
+sha256 and parsed state) and the independent k3 tester judgment (parser notice-judgment: its author is
+the native /comment/author, never a body field). reconciliation_notice_findings owns the per-child rule.
 
 Example after the REAL recorder runs knives audit rocq --json:
   evidence.audit.report = {"capture":"audit","parser":"json","pointer":""}
@@ -174,14 +176,16 @@ Full-suite protocol (schema 1, no additional collection-header fields):
   The inventory's exact bytes must be an input of the selected make capture, frozen before execution.
   The complete receipt's exact bytes must be retained in that graph and consumed by the later judgment.
   JSON kinds are rocq-full-suite-receipt and rocq-full-suite-inventory; their closed fields live in
-  validate_full_suite. source_export retains generation-pinned C archive bytes/hash and the kit source.py
-  source/extraction and tests manifests. Every selected T member and the complete C/H test tree must agree.
+  _full_suite_documents. source_export retains generation-pinned C archive bytes/hash and the kit source.py
+  source/extraction and tests manifests. Their raw commits, Git trees, selections and retained archive members
+  are recomputed. Every selected T member and the complete C/H test tree must agree.
   Retain the generated config, Rocq config, C test-suite/Makefile and resolved Make database by immutable hash.
   The database includes root MAIN_TARGETS, final suite variable assignments, subsystem dependencies and the
   resolved recipe for every primary log. Companion obligations come from those recipes, not category counts.
   Each completion is {target,run_id,primary,checker}; each non-null stage is
   {exit,output:{ref,bytes,sha256}}. TEST/CHECK command-stage evidence and fresh per-target logs are required.
-  Successful companion logs may be empty. Utest records and their exact native summaries must all succeed.
+  Successful companion logs may be empty. The archived C source selects each unit program's contract: Utest
+  records/summaries, or a reviewed standalone parser program's exit-code-backed result log.
   Retain the three ordered command argv/status/raw-stream tuples, complete build/profile/dependency identities,
   effective MAKEFLAGS/selection, source-defined omissions and the native terminal Job manifest/UID/pinned image.
   The independent applicability block additionally has full_suite equal to the receipt's source_export, build,
@@ -191,6 +195,7 @@ Full-suite protocol (schema 1, no additional collection-header fields):
 """
 import argparse
 import ast
+import base64
 import collections
 import copy
 import contextlib
@@ -1097,34 +1102,162 @@ def _full_suite_make_targets(raw, variables):
     return found
 
 
+def _full_suite_path(path):
+    if (type(path) is not str or '\0' in path or
+            any(part in ('','.','..','.git') for part in path.split('/'))):
+        raise RecordError('full-suite-source-archive malformed extracted file path')
+    return path
+
+
+def _full_suite_tree(files, full):
+    """Recompute Git's tree object graph, including directory ordering, file modes and path conflicts."""
+    if type(files) is not dict or not files:
+        raise RecordError('full-suite-source-archive malformed file manifest')
+    nested = {}
+    for path,entry in files.items():
+        _full_suite_path(path)
+        _full_suite_object(entry,('mode','blob','bytes','sha256') if full else ('mode','blob'),'extracted file')
+        if (entry['mode'] not in ('100644','100755','120000') or not _identity_type_ok('C',entry['blob']) or
+                (full and (type(entry['bytes']) is not int or entry['bytes']<0 or
+                           not _identity_type_ok('source_sha256',entry['sha256'])))):
+            raise RecordError('full-suite-source-archive malformed extracted file')
+        node = nested
+        *parents,leaf = path.split('/')
+        for part in parents:
+            if part in node and type(node[part]) is not dict:
+                raise RecordError('full-suite-source-archive file/directory conflict')
+            node = node.setdefault(part,{})
+        if leaf in node:
+            raise RecordError('full-suite-source-archive file/directory conflict')
+        node[leaf] = (entry['mode'],entry['blob'])
+    def tree(node):
+        body = bytearray()
+        for name,value in sorted(node.items(),key=lambda item:os.fsencode(item[0])+(b'/' if type(item[1]) is dict else b'')):
+            mode,digest = ('40000',tree(value)) if type(value) is dict else value
+            body.extend(mode.encode('ascii')+b' '+os.fsencode(name)+b'\0'+bytes.fromhex(digest))
+        return hashlib.sha1(b'tree '+str(len(body)).encode('ascii')+b'\0'+body).hexdigest()
+    return tree(nested)
+
+
+def _full_suite_manifest(doc, kind):
+    fields = ('schema_version','kind','commit','raw_commit','tree','parents','files','file_count','archive')
+    _full_suite_object(doc,fields+(('selections','origin') if kind=='tests' else ()),kind+' manifest')
+    if (type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!=kind or
+            not _identity_type_ok('C',doc['commit']) or not _identity_type_ok('C_tree',doc['tree']) or
+            type(doc['parents']) is not list or any(not _identity_type_ok('C',parent) for parent in doc['parents']) or
+            type(doc['raw_commit']) is not str):
+        raise RecordError('full-suite-source-archive malformed '+kind+' manifest')
+    try:
+        raw = base64.b64decode(doc['raw_commit'],validate=True)
+        headers,separator,_ = raw.partition(b'\n\n')
+        lines = headers.split(b'\n')
+        trees = [line[5:].decode('ascii') for line in lines if line.startswith(b'tree ')]
+        parents = [line[7:].decode('ascii') for line in lines if line.startswith(b'parent ')]
+        if (not separator or not lines[0].startswith(b'tree ') or len(trees)!=1 or
+                any(not _identity_type_ok('C',oid) for oid in trees+parents)):
+            raise ValueError('commit headers')
+    except (ValueError,UnicodeError) as exc:
+        raise RecordError('full-suite-source-archive invalid raw_commit') from exc
+    commit = hashlib.sha1(b'commit '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest()
+    if commit!=doc['commit'] or trees[0]!=doc['tree'] or not _same(parents,doc['parents']):
+        raise RecordError('full-suite-source-archive raw_commit identity/tree/parents mismatch')
+    file_tree = _full_suite_tree(doc['files'],True)
+    if type(doc['file_count']) is not int or doc['file_count']!=len(doc['files']):
+        raise RecordError('full-suite-source-archive malformed file_count')
+    if kind=='tests':
+        origin_tree = _full_suite_tree(doc['origin'],False)
+        selections = _full_suite_strings(doc['selections'],'test selections')
+        chosen = set()
+        for selection in selections:
+            _full_suite_path(selection)
+            matches = {path for path in doc['origin'] if path==selection or path.startswith(selection+'/')}
+            if not selection.startswith('test-suite/') or not matches or chosen & matches:
+                raise RecordError('full-suite-source-archive missing/overlapping test selection')
+            chosen.update(matches)
+        if chosen!=set(doc['files']):
+            raise RecordError('full-suite-source-archive truncated test selection')
+        for path,entry in doc['files'].items():
+            if not _same({key:entry[key] for key in ('mode','blob')},doc['origin'][path]):
+                raise RecordError('full-suite-source-archive selected test blob mismatch')
+        file_tree = origin_tree
+    if file_tree!=doc['tree']:
+        raise RecordError('full-suite-source-archive manifest tree mismatch')
+    archive = _full_suite_object(doc['archive'],('bytes','sha256'),'source archive')
+    if type(archive['bytes']) is not int or archive['bytes']<0 or not _identity_type_ok('source_sha256',archive['sha256']):
+        raise RecordError('full-suite-source-archive malformed archive identity')
+
+
+def _full_suite_archive(doc, retained, units=False):
+    """Verify the retained native tar without extracting it or loading the source archive into memory."""
+    descriptor = doc['archive']
+    if descriptor['sha256'] not in retained:
+        raise RecordError('full-suite-source-archive missing retained archive')
+    value = dict.__getitem__(retained,descriptor['sha256'])
+    captured,seen = {},set()
+    try:
+        with contextlib.ExitStack() as stack:
+            if type(value) is bytes:
+                actual = dict(bytes=len(value),sha256=sha256(value))
+                stream = io.BytesIO(value)
+            else:
+                actual = _file_identity(value)
+                stream = stack.enter_context(open(value,'rb'))
+            if not _same(actual,descriptor):
+                raise RecordError('full-suite-source-archive archive bytes/hash mismatch')
+            with tarfile.open(fileobj=stream,mode='r|gz') as archive:
+                for member in archive:
+                    path = _full_suite_path(member.name)
+                    if path in seen or path not in doc['files']:
+                        raise RecordError('full-suite-source-archive duplicate/unexpected archive member '+path)
+                    seen.add(path)
+                    entry = doc['files'][path]
+                    collect = units and path.startswith('test-suite/unit-tests/') and path.endswith('.ml')
+                    parts = [] if collect else None
+                    if member.issym() and member.mode==0o777 and member.size==0:
+                        data,mode = os.fsencode(member.linkname),'120000'
+                        size,digest,blob = len(data),sha256(data),hashlib.sha1(
+                            b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
+                        if collect:
+                            parts.append(data)
+                    elif member.isfile() and member.mode in (0o644,0o755) and member.size==entry['bytes']:
+                        mode,size = ('100755' if member.mode==0o755 else '100644'),0
+                        digest,blob = hashlib.sha256(),hashlib.sha1(b'blob '+str(member.size).encode('ascii')+b'\0')
+                        with archive.extractfile(member) as source:
+                            for chunk in iter(lambda:source.read(1024*1024),b''):
+                                size += len(chunk)
+                                digest.update(chunk)
+                                blob.update(chunk)
+                                if collect:
+                                    parts.append(chunk)
+                        digest,blob = digest.hexdigest(),blob.hexdigest()
+                    else:
+                        raise RecordError('full-suite-source-archive invalid archive mode/size '+path)
+                    if not _same(entry,dict(mode=mode,bytes=size,sha256=digest,blob=blob)):
+                        raise RecordError('full-suite-source-archive archive member mismatch '+path)
+                    if collect:
+                        captured[path.removeprefix('test-suite/')] = b''.join(parts)
+    except (tarfile.TarError,EOFError,OSError,UnicodeError) as exc:
+        raise RecordError('full-suite-source-archive unreadable archive') from exc
+    if seen!=set(doc['files']):
+        raise RecordError('full-suite-source-archive truncated archive')
+    return captured
+
+
 def _full_suite_sources(export, retained, receipt):
-    """Read the kit source.py manifests; compare every selected T member and the complete C/H test trees."""
+    """Authenticate native source.py commit/tree proofs, archive members, and the complete C/H test trees."""
     manifests = []
     for name,kind in (('extraction_manifest','source'),('tests_manifest','tests')):
         descriptor = export[name]
         if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
             raise RecordError('full-suite-source-archive missing '+name)
         doc = _json(retained[descriptor['sha256']],'full-suite '+name)
-        fields = ('schema_version','kind','commit','raw_commit','tree','parents','files','file_count','archive')
-        _full_suite_object(doc,fields+(('selections','origin') if kind=='tests' else ()),name)
-        if (type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!=kind or
-                type(doc['files']) is not dict or not doc['files'] or
-                type(doc['file_count']) is not int or doc['file_count']!=len(doc['files'])):
-            raise RecordError('full-suite-source-archive malformed '+name)
-        for path,entry in doc['files'].items():
-            _full_suite_object(entry,('mode','blob','bytes','sha256'),'extracted file')
-            if (type(path) is not str or path.startswith('/') or '..' in path.split('/') or
-                    entry['mode'] not in ('100644','100755','120000') or
-                    not _identity_type_ok('C',entry['blob']) or not _identity_type_ok('source_sha256',entry['sha256']) or
-                    type(entry['bytes']) is not int or entry['bytes']<0):
-                raise RecordError('full-suite-source-archive malformed extracted file')
+        _full_suite_manifest(doc,kind)
         manifests.append(doc)
     source,tests = manifests
     if (source['commit']!=receipt['C'] or source['tree']!=receipt['C_tree'] or
             not _same(source['parents'],receipt['C_parents']) or
             not _same(source['archive'],dict(bytes=export['bytes'],sha256=receipt['source_sha256'])) or
-            tests['commit']!=receipt['H'] or tests['archive'].get('sha256')!=receipt['tests_sha256'] or
-            type(tests['origin']) is not dict or not tests['origin']):
+            tests['commit']!=receipt['H'] or tests['archive']['sha256']!=receipt['tests_sha256']):
         raise RecordError('full-suite-source-archive source/test export mismatch')
     def test_tree(files):
         return {path:{field:entry[field] for field in ('mode','blob')} for path,entry in files.items()
@@ -1134,310 +1267,403 @@ def _full_suite_sources(export, retained, receipt):
     for path,entry in tests['files'].items():
         if not path.startswith('test-suite/') or not _same(source['files'].get(path),entry):
             raise RecordError('full-suite-source-archive selected T member mismatch '+path)
-    return source['files']
+    unit_sources = _full_suite_archive(source,retained,units=True)
+    _full_suite_archive(tests,retained)
+    return source['files'],unit_sources
+
+
+def _full_suite_documents(state):
+    suite,expected,findings = state.suite,state.expected,state.findings
+    _full_suite_object(suite,('receipt','inventory','receipt_raw','inventory_raw','record','bindings',
+                             'stdout','stderr','logs','retained'), 'required receipt')
+    if _same(suite['receipt'],expected.get('implementer_receipt')):
+        findings.append('full-suite-implementer-receipt-substituted')
+    for field in ('receipt','inventory'):
+        if not _immutable_descriptor(suite[field]) or type(suite[field+'_raw']) is not bytes:
+            raise RecordError('full-suite missing/unreadable '+field)
+        if sha256(suite[field+'_raw'])!=suite[field]['sha256']:
+            raise RecordError('full-suite contradictory '+field+' hash')
+    if not _same(suite['receipt'],expected.get('whole_suite_receipt')):
+        findings.append('full-suite-selected-receipt-mismatch')
+    receipt = _json(suite['receipt_raw'],'full-suite receipt')
+    inventory = _json(suite['inventory_raw'],'full-suite inventory')
+    _full_suite_object(receipt,FULL_SUITE_IDENTITIES+('schema_version','kind','status','binary_sha256',
+        'build_jobs','run_id','fresh_outputs','source_export','build','configuration','inventory',
+        'completions','omissions','commands','job','report'),'receipt')
+    _full_suite_object(inventory,('schema_version','kind','C','source_sha256','config_sha256',
+        'source_rules','resolved_make','variables','targets'),'inventory')
+    for doc,kind in ((receipt,'receipt'),(inventory,'inventory')):
+        if type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!='rocq-full-suite-'+kind:
+            raise RecordError('full-suite unknown '+kind+' version/kind')
+    receipt_types = dict(status=str,binary_sha256=dict,build_jobs=int,run_id=str,fresh_outputs=bool,
+        source_export=dict,build=dict,configuration=dict,inventory=dict,completions=list,omissions=list,
+        commands=list,job=dict,report=dict)
+    for field,kind in receipt_types.items():
+        if type(receipt[field]) is not kind or (kind in (str,dict) and not receipt[field]) or (
+                field in ('completions','commands') and not receipt[field]):
+            raise RecordError('full-suite malformed receipt '+field+' type')
+    if receipt['status']!='complete' or receipt['fresh_outputs'] is not True:
+        findings.append('full-suite-job-incomplete not a fresh completed run')
+    for field in FULL_SUITE_IDENTITIES:
+        if not _identity_type_ok(field,receipt[field]) or not _same(receipt[field],expected.get(field)):
+            findings.append('full-suite binding '+field)
+    if receipt['H'] not in receipt['C_parents']:
+        findings.append('full-suite-wrong-parents H member missing')
+    if receipt['C']==receipt['H']:
+        findings.append('source-field-relabelled-h')
+    for field in ('C','source_sha256'):
+        if not _same(inventory[field],receipt[field]):
+            findings.append('full-suite inventory binding '+field)
+    if not _same(receipt['inventory'],suite['inventory']):
+        findings.append('full-suite inventory descriptor mismatch')
+    export = _full_suite_object(receipt['source_export'],
+        ('C','tree','parents','archive','bytes','extraction_manifest','tests_manifest'),'source export')
+    if (not _immutable_descriptor(export['archive']) or not export['archive']['ref'].startswith('gs://') or
+            export['archive']['sha256']!=receipt['source_sha256'] or type(export['bytes']) is not int or
+            export['bytes']<=0 or not _immutable_descriptor(export['extraction_manifest']) or
+            export['C']!=receipt['C'] or export['tree']!=receipt['C_tree'] or
+            not _same(export['parents'],receipt['C_parents'])):
+        findings.append('full-suite-source-archive')
+    state.receipt,state.inventory,state.export = receipt,inventory,export
+
+
+def _full_suite_build(state):
+    suite,receipt,expected,findings = state.suite,state.receipt,state.expected,state.findings
+    profile = expected.get('full_suite_profile')
+    if type(profile) is not dict:
+        raise RecordError('full-suite missing independent complete-suite-developer profile')
+    binaries = profile.get('binary_sha256')
+    if (not _identity_type_ok('binary_sha256',binaries) or
+            not {'rocq','rocqchk','timelog2html'}<=set(binaries) or
+            not _same(receipt['binary_sha256'],binaries)):
+        findings.append('full-suite-wrong-binary')
+    binding = suite['bindings']
+    for field in FULL_SUITE_IDENTITIES+('binary_sha256',):
+        want = binaries if field=='binary_sha256' else expected.get(field)
+        if type(binding) is not dict or not _same(binding.get(field),want):
+            findings.append('full-suite actual run binding '+field)
+    build = _full_suite_object(receipt['build'],('profile','recipe_source','runtime_identity','main_targets',
+                                               'installed_targets','timelog2html'),'build')
+    if (build['profile']!='complete-suite-developer' or binding.get('build_profile')!=build['profile'] or
+            not _recipe_source_ok(build['recipe_source'],build['profile']) or
+            not _runtime_identity_ok(build['runtime_identity'])):
+        findings.append('full-suite-reduced-build profile')
+    for field in ('recipe_source','runtime_identity'):
+        if not _same(build[field],profile.get(field)) or not _same(binding.get(field),build[field]):
+            findings.append('full-suite build '+field)
+    main = _full_suite_strings(build['main_targets'],'MAIN_TARGETS')
+    installed = _full_suite_strings(build['installed_targets'],'installed targets')
+    if not set(FULL_SUITE_MAIN)<=set(main) or set(main)!=set(installed) or len(installed)!=len(set(installed)):
+        findings.append('full-suite-reduced-build missing server/plugins/devtools install')
+    tool = _full_suite_object(build['timelog2html'],('path','target','sha256'),'timelog2html')
+    if (tool['path']!='_build/install/default/lib/rocq-devtools/timelog2html' or
+            tool['target']!='_build/default/dev/bench/rocqtimelog2html.exe' or
+            tool['sha256']!=binaries.get('timelog2html')):
+        findings.append('full-suite-wrong-binary timelog2html resolution')
+    state.main,state.binding = main,binding
+
+
+def _full_suite_configuration(state):
+    receipt,inventory,findings = state.receipt,state.inventory,state.findings
+    config = _full_suite_object(receipt['configuration'],
+        ('MAKEFLAGS','generated','rocq','effective_flags','libraries'),'configuration')
+    if (type(config['MAKEFLAGS']) is not str or
+            re.search(r'(?:^|\s)(?:MAIN_TARGETS|SUBSYSTEMS|VSUBSYSTEMS|UNIT_TESTS|INTERACTIVE|COMPLEXITY)\s*=|'
+                      r'(?:^|\s)DISABLED_SUBSYSTEMS\s*=\S+|(?:^|\s)(?:--just-print|--dry-run|--question|--touch|-[a-zA-Z]*[nqt][a-zA-Z]*)(?:\s|$)|'
+                      r'^\s*[a-zA-Z]*[nqt][a-zA-Z]*(?:\s|$)',
+                      config['MAKEFLAGS']) or type(config['effective_flags']) is not dict or
+            any(name in config['effective_flags'] for name in
+                ('MAIN_TARGETS','SUBSYSTEMS','VSUBSYSTEMS','UNIT_TESTS','INTERACTIVE','COMPLEXITY','profile'))):
+        findings.append('full-suite partial/reduced inherited Make configuration')
+    for name in ('generated','rocq'):
+        if not _immutable_descriptor(config[name]):
+            findings.append('full-suite missing configuration '+name)
+    if inventory['config_sha256']!=config['generated'].get('sha256'):
+        findings.append('full-suite configuration inventory mismatch')
+    libraries = _full_suite_object(config['libraries'],('ounit2','yojson','camlzip','zlib'),'libraries')
+    for name,library in libraries.items():
+        _full_suite_object(library,('version','path','sha256'),name+' dependency')
+        if (type(library['version']) is not str or not library['version'] or
+                type(library['path']) is not str or not library['path'] or
+                not _identity_type_ok('source_sha256',library['sha256']) or
+                (name in ('ounit2','yojson','camlzip') and
+                 library['version']!={'ounit2':'2.2.7','yojson':'2.2.2','camlzip':'1.11'}[name])):
+            findings.append('full-suite dependency '+name)
+    variables = _full_suite_object(inventory['variables'],('SUBSYSTEMS','VSUBSYSTEMS','DISABLED_SUBSYSTEMS',
+        'INTERACTIVE','UNIT_TESTS','COMPLEXITY','primitive_wildcard','MAIN_TARGETS','overrides','inherited_profiles'),
+        'resolved Make variables')
+    for name,value in variables.items():
+        if name!='overrides':
+            _full_suite_strings(value,name,empty=name in ('DISABLED_SUBSYSTEMS','COMPLEXITY','inherited_profiles'))
+    if variables['DISABLED_SUBSYSTEMS'] or variables['overrides']!={} or variables['inherited_profiles']:
+        findings.append('full-suite-disabled-subsystem selection override/profile')
+    if variables['UNIT_TESTS']!=['unit-tests'] or variables['INTERACTIVE']!=['interactive']:
+        findings.append('full-suite-unit-noop interactive/unit default changed')
+    primitive = variables['primitive_wildcard']
+    if any(not re.fullmatch(r'primitive/[^/\s]+',name) for name in primitive):
+        findings.append('full-suite invalid C primitive wildcard expansion')
+    vsubsystems = ('prerequisite success failure bugs bugs-nocoqchk output output-coqtop output-modulo-time'.split()+
+        variables['INTERACTIVE']+variables['COMPLEXITY']+['modules','stm','coqdoc','ssr']+primitive+['ltac2','coqchk'])
+    subsystems = list(dict.fromkeys(vsubsystems+['misc','ide','ide','coqchk','output-coqchk','coqwc',
+        'coq-makefile','precomputed-time-tests','tools']+variables['UNIT_TESTS']))
+    if (list(dict.fromkeys(variables['VSUBSYSTEMS']))!=vsubsystems or
+            list(dict.fromkeys(variables['SUBSYSTEMS']))!=subsystems or variables['MAIN_TARGETS']!=state.main):
+        findings.append('full-suite-partial-selection C resolved subsystems')
+    state.config,state.variables,state.subsystems = config,variables,subsystems
+
+
+def _full_suite_inventory(state):
+    suite,receipt,inventory,export,findings = state.suite,state.receipt,state.inventory,state.export,state.findings
+    retained = suite['retained']
+    if not isinstance(retained,dict):
+        raise RecordError('full-suite missing retained Make/source/config evidence')
+    for descriptor in (inventory['source_rules'],inventory['resolved_make'],state.config['generated'],state.config['rocq'],
+                       export['extraction_manifest']):
+        if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
+            findings.append('full-suite missing retained source/config/Make evidence')
+    source_files,unit_sources = _full_suite_sources(export,retained,receipt)
+    if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
+        findings.append('full-suite-source-archive C Make rules mismatch')
+    resolved = retained.get(inventory['resolved_make'].get('sha256'))
+    selected = _full_suite_make_targets(resolved,state.variables)
+    targets = inventory['targets']
+    problems,entries = _ordered_source_rows('full-suite target',targets,
+        [row.get('target') for row in targets] if type(targets) is list else [],('target',))
+    findings += problems
+    if not entries:
+        findings.append('full-suite-empty-inventory')
+    if {key for key,_ in entries}!=set(selected):
+        findings.append('full-suite-partial-selection resolved target inventory mismatch')
+    state.retained,state.source_files,state.unit_sources = retained,source_files,unit_sources
+    state.selected,state.entries = selected,entries
+
+
+def _full_suite_failed(text):
+    return re.search(r'Error!|==========> FAILURE <==========|^\s*(?:FAILED(?:\s|$)|FAILURES\s*$)|'
+                     r'TEST (?:FAILED|DID NOT SUCCEED):',text,re.M) is not None
+
+
+FULL_SUITE_LOCATION = re.compile(
+    r'\|\s*line_nb:\s*(\d+)\s*\|\s*bol_pos:\s*(\d+)\s*\|\s*line_nb_last:\s*(\d+)\s*\|'
+    r'\s*bol_pos_last:\s*(\d+)\s*\|\s*bp:\s*(\d+)\s*\|\s*ep:\s*(\d+)\s*\|')
+
+
+def _full_suite_unit(source, text, sources):
+    """Derive the result contract from the verified C program, not a producer's Utest/standalone label."""
+    code = _text(sources.get(source,b''),'full-suite unit source '+source)
+    qualified = re.search(r'\bUtest\s*\.\s*run_tests\b',code)
+    unqualified = re.search(r'\bopen\s+Utest\b',code) and re.search(r'\brun_tests\s+__FILE__\b',code)
+    if qualified or unqualified:
+        records = parse_native_unit_log(text)
+        summaries = UNIT_SUMMARY.findall(text)
+        return (bool(records) and len({label for label,_ in records})==len(records) and len(summaries)==1 and
+                all(status=='succeeded' for _,status in records) and
+                tuple(map(int,summaries[0]))==(len(records),len(records),0) and
+                '==========> SUCCESS <==========' in text)
+    if not re.search(r'\bif\s+res\s+then\s+exit\s+0\s+else\s+exit\s+1\b',code):
+        return False
+    if source=='unit-tests/parsing/lexer_recovery.ml' and 'fail lexer test passed:' in code:
+        prefix = 'fail lexer test passed:'
+        if not text.startswith(prefix):
+            return False
+        location = FULL_SUITE_LOCATION.fullmatch(text[len(prefix):].strip())
+        assertions = dict(re.findall(r'\bloc\.(line_nb|bol_pos|bp|ep)\s*=\s*(\d+)',code))
+        if location is None or set(assertions)!={'line_nb','bol_pos','bp','ep'}:
+            return False
+        observed = dict(zip(('line_nb','bol_pos','line_nb_last','bol_pos_last','bp','ep'),map(int,location.groups())))
+        return all(observed[name]==int(value) for name,value in assertions.items())
+    if source=='unit-tests/parsing/resumption.ml' and 'split parsing test passed:' in code:
+        if not re.search(r'List\.for_all\s+\(fun t -> t = reference\)\s+tests',code):
+            return False
+        cases = len(re.findall(r'\bparse_n(?:_offset)?\s+\d+',code))
+        sections = re.split(r'^locs\s*$',text,flags=re.M)
+        if cases==0 or len(sections)!=cases+1 or sections[0].strip()!='split parsing test passed: true':
+            return False
+        locations = []
+        for section in sections[1:]:
+            rows = FULL_SUITE_LOCATION.findall(section)
+            if not rows or FULL_SUITE_LOCATION.sub('',section).strip():
+                return False
+            locations.append(rows)
+        return all(rows==locations[0] for rows in locations)
+    return False
+
+
+def _full_suite_targets(state):
+    suite,receipt,findings = state.suite,state.receipt,state.findings
+    completions = receipt['completions']
+    problems,completed = _ordered_source_rows('full-suite completion',completions,[key for key,_ in state.entries],('target',))
+    findings += problems
+    by_target = dict(completed)
+    stdout,stderr = (_text(suite[field],'full-suite '+field) for field in ('stdout','stderr'))
+    if not stdout.strip():
+        findings.append('full-suite-empty-output')
+    if not re.search(r'^\s*TEST\s+\S+',stdout,re.M):
+        findings.append('full-suite-silent-zero')
+    stages = {(stage,source.removeprefix('./')) for stage,source in
+              re.findall(r'^\s*(TEST|CHECK)\s+(\S+)',stdout,re.M)}
+    logs = suite['logs']
+    if isinstance(logs,CaptureBytes):
+        paths = {digest:dict.__getitem__(logs,name) for name,digest in logs.digests.items()}
+        outputs = CaptureBytes(paths,{digest:digest for digest in paths})
+    else:
+        outputs = {sha256(raw):raw for raw in logs.values() if type(raw) is bytes}
+    if _full_suite_failed(stdout+'\n'+stderr):
+        findings.append('full-suite-hidden-failure')
+    for key,target in state.entries:
+        _full_suite_object(target,('target','source','subsystem','kind','checker'),'target')
+        source = target['source']
+        primary = (source.removesuffix('/run.sh')+'.log' if target['kind']=='run' else
+                   source.removesuffix('.sh')+'.log' if target['kind']=='sh' else source+'.log')
+        extension = {'v':'.v','sh':'.sh','fake':'.fake','unit':'.ml','run':'/run.sh'}.get(target['kind'])
+        if (type(source) is not str or source.startswith('/') or '..' in source.split('/') or
+                target['subsystem'] not in state.subsystems or not source.startswith(target['subsystem']+'/') or
+                extension is None or not source.endswith(extension) or key!=primary or
+                (target['kind']=='unit' and (not source.startswith('unit-tests/') or '/src/' in source))):
+            findings.append('full-suite malformed selected target '+key)
+        if 'test-suite/'+source not in state.source_files:
+            findings.append('full-suite-source-archive selected source missing '+source)
+        if target['checker']!=state.selected.get(key):
+            findings.append('full-suite-missing-checker-stage inventory '+key)
+        completion = by_target.get(key)
+        if completion is None:
+            continue
+        _full_suite_object(completion,('target','run_id','primary','checker'),'completion')
+        if completion['run_id']!=receipt['run_id']:
+            findings.append('full-suite-stale-logs '+key)
+        for stage,path in (('primary',key),('checker',target['checker'])):
+            if path is None:
+                if completion[stage] is not None:
+                    findings.append('full-suite unexpected checker stage '+key)
+                continue
+            outcome = _full_suite_object(completion[stage],('exit','output'),stage+' stage '+key)
+            if type(outcome['exit']) is not int or outcome['exit']!=0:
+                findings.append('full-suite-nonzero-status '+key+'/'+stage)
+            text = _full_suite_output(outcome['output'],suite['logs'],key+'/'+stage,stage=='checker',path)
+            if _full_suite_failed(text):
+                findings.append('full-suite-hidden-failure '+key+'/'+stage)
+            marker = 'CHECK' if stage=='checker' else 'TEST'
+            command_source = source.removesuffix('/run.sh') if target['kind']=='run' else source
+            if (marker,command_source) not in stages:
+                findings.append('full-suite missing '+stage+' command stage '+key)
+            if target['kind']=='unit' and stage=='primary' and not _full_suite_unit(source,text,state.unit_sources):
+                findings.append('full-suite-unit-failure '+key)
+    state.by_target,state.stdout,state.outputs = by_target,stdout,outputs
+
+
+def _full_suite_omissions(state):
+    receipt,config,variables,findings = state.receipt,state.config,state.variables,state.findings
+    omissions = receipt['omissions']
+    if type(omissions) is not list:
+        raise RecordError('full-suite malformed omissions')
+    conditions = []
+    for omission in omissions:
+        _full_suite_object(omission,('condition','branch','observed','targets','executed'),'conditional omission')
+        branch = _full_suite_object(omission['branch'],('path','line','sha256','expression'),'omission branch')
+        if (omission['condition'] not in ('complexity-bogomips','native-compiler','pdflatex') or
+                omission['executed'] is not False or type(omission['observed']) is not dict or
+                not omission['observed'] or type(branch['path']) is not str or
+                not branch['path'].startswith('test-suite/') or '..' in branch['path'].split('/') or
+                type(branch['line']) is not int or branch['line']<=0 or
+                not _identity_type_ok('source_sha256',branch['sha256']) or
+                type(branch['expression']) is not str or not branch['expression']):
+            findings.append('full-suite-unexplained-omission')
+        file = state.source_files.get(branch['path'],{})
+        lines = _text(state.retained.get(branch['sha256'],b''),'full-suite omission branch').splitlines()
+        if (file.get('sha256')!=branch['sha256'] or not 1<=branch['line']<=len(lines) or
+                branch['expression'] not in lines[branch['line']-1]):
+            findings.append('full-suite-unexplained-omission exact C branch mismatch')
+        observed = omission['observed']
+        prerequisite = {'complexity-bogomips':'bogomips','native-compiler':'native_compiler',
+                        'pdflatex':'pdflatex'}.get(omission['condition'])
+        if (observed.get('configuration_sha256')!=config['generated']['sha256'] or
+                prerequisite not in observed or not any(_same(observed[prerequisite],value) for value in (None,False,'','no')) or
+                observed.get('ocaml',receipt['ocaml'])!=receipt['ocaml']):
+            findings.append('full-suite-unexplained-omission observed prerequisite/configuration mismatch')
+        omitted = _full_suite_strings(omission['targets'],'omitted targets')
+        if set(omitted)&set(state.by_target):
+            findings.append('full-suite omitted target claimed as executed')
+        conditions.append(omission['condition'])
+    if (len(conditions)!=len(set(conditions)) or
+            bool(variables['COMPLEXITY'])==('complexity-bogomips' in conditions)):
+        findings.append('full-suite-unexplained-omission conditional selection')
+
+
+def _full_suite_completion(state):
+    suite,receipt,outputs,findings = state.suite,state.receipt,state.outputs,state.findings
+    jobs = receipt['build_jobs']
+    if type(jobs) is not int or not 1<=jobs<=16 or state.binding.get('build_jobs')!=jobs:
+        findings.append('full-suite malformed build CPU budget')
+    commands = receipt['commands']
+    argv = (['ocamlfind','query','ounit2','yojson','camlzip'],['make','world','DUNEOPT=-j '+str(jobs)],
+            ['make','-j',str(jobs),'-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS='])
+    if type(commands) is not list or len(commands)!=len(argv):
+        raise RecordError('full-suite partial native command records')
+    for index,(command,want) in enumerate(zip(commands,argv)):
+        _full_suite_object(command,('argv','exit','stdout','stderr'),'native command')
+        if not _same(command['argv'],want) or type(command['exit']) is not int or command['exit']!=0:
+            findings.append('full-suite-nonzero-status or reduced native command '+str(index))
+        for field in ('stdout','stderr'):
+            text = _full_suite_output(command[field],outputs,'command '+str(index)+'/'+field,field=='stderr')
+            if _full_suite_failed(text):
+                findings.append('full-suite-hidden-failure command '+str(index))
+    if (not _same(suite['record'].get('argv'),argv[-1]) or type(suite['record'].get('exit')) is not int or
+            suite['record']['exit']!=0 or commands[-1]['stdout']['sha256']!=sha256(suite['stdout']) or
+            commands[-1]['stderr']['sha256']!=sha256(suite['stderr'])):
+        findings.append('full-suite actual command/status/raw streams mismatch')
+    report = _full_suite_object(receipt['report'],('completed','summary'),'report')
+    summary = _full_suite_output(report['summary'],outputs,'full report')
+    if report['completed'] is not True or 'NO FAILURES' not in state.stdout.splitlines() or _full_suite_failed(summary):
+        findings.append('full-suite-truncated-output or failed report')
+    job = _full_suite_object(receipt['job'],('uid','name','image','manifest','state'),'Job')
+    if (job['state']!='Complete' or type(job['uid']) is not str or not job['uid'] or
+            receipt['run_id']!=job['uid'] or type(job['name']) is not str or not job['name'] or
+            job['image']!=receipt['image'] or not _immutable_descriptor(job['manifest'])):
+        findings.append('full-suite-job-incomplete')
+    manifest = job['manifest']
+    if not _immutable_descriptor(manifest) or manifest['sha256'] not in state.retained:
+        raise RecordError('full-suite-job-incomplete missing native Job manifest')
+    native_job = _json(state.retained[manifest['sha256']],'full-suite Job manifest')
+    status = native_job.get('status',{})
+    containers = native_job.get('spec',{}).get('template',{}).get('spec',{}).get('containers')
+    if (native_job.get('kind')!='Job' or
+            native_job.get('metadata',{}).get('uid')!=job['uid'] or
+            native_job.get('metadata',{}).get('name')!=job['name'] or
+            type(containers) is not list or not containers or
+            any(type(row) is not dict or type(row.get('image')) is not str or
+                row['image'].split('@')[-1]!=receipt['image'] for row in containers) or
+            type(status.get('succeeded')) is not int or status['succeeded']!=1 or
+            any(type(status.get(name,0)) is not int or status.get(name,0)!=0 for name in ('active','failed')) or
+            type(status.get('completionTime')) is not str or not status['completionTime'] or
+            type(status.get('conditions')) is not list or
+            sum(_same(row.get('type'),'Complete') and _same(row.get('status'),'True')
+                for row in status['conditions'])!=1 or
+            any(row.get('type')=='Failed' and row.get('status')=='True' for row in status['conditions'])):
+        findings.append('full-suite-job-incomplete native terminal state/UID/image')
+
+
+def _full_suite_judgment(state):
+    judgment = state.facts.get('composition_applicability',{})
+    binding = {field:state.receipt[field] for field in FULL_SUITE_JUDGMENT}
+    if type(judgment) is not dict or not _same(judgment.get('full_suite'),binding):
+        state.findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
 
 
 def validate_full_suite(facts, expected):
-    """The exact-C whole-suite predicate; all native bytes enter through the ordinary required-record reader.
-
-    Receipt/inventory schema 1 is closed below. The inventory is a pre-command input, the receipt a completed
-    retained output/input. Its whole-byte hash excludes the later, separately authenticated judgment.
-    Counts come only from C's resolved Make database and frozen per-target inventory, never another checkout.
-    """
+    """Compose the exact-C rules in record/build/selection/target/omission/completion/judgment order."""
     if type(facts) is not dict or type(expected) is not dict:
         return ['full-suite malformed facts/expectations']
     findings = []
+    state = SimpleNamespace(facts=facts,expected=expected,suite=facts.get('full_suite'),findings=findings)
     try:
-        suite = facts.get('full_suite')
-        _full_suite_object(suite,('receipt','inventory','receipt_raw','inventory_raw','record','bindings',
-                                 'stdout','stderr','logs','retained'), 'required receipt')
-        if _same(suite['receipt'],expected.get('implementer_receipt')):
-            findings.append('full-suite-implementer-receipt-substituted')
-        for field in ('receipt','inventory'):
-            if not _immutable_descriptor(suite[field]) or type(suite[field+'_raw']) is not bytes:
-                raise RecordError('full-suite missing/unreadable '+field)
-            if sha256(suite[field+'_raw'])!=suite[field]['sha256']:
-                raise RecordError('full-suite contradictory '+field+' hash')
-        if not _same(suite['receipt'],expected.get('whole_suite_receipt')):
-            findings.append('full-suite-selected-receipt-mismatch')
-        receipt = _json(suite['receipt_raw'],'full-suite receipt')
-        inventory = _json(suite['inventory_raw'],'full-suite inventory')
-        _full_suite_object(receipt,FULL_SUITE_IDENTITIES+('schema_version','kind','status','binary_sha256',
-            'build_jobs','run_id','fresh_outputs','source_export','build','configuration','inventory',
-            'completions','omissions','commands','job','report'),'receipt')
-        _full_suite_object(inventory,('schema_version','kind','C','source_sha256','config_sha256',
-            'source_rules','resolved_make','variables','targets'),'inventory')
-        for doc,kind in ((receipt,'receipt'),(inventory,'inventory')):
-            if type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!='rocq-full-suite-'+kind:
-                raise RecordError('full-suite unknown '+kind+' version/kind')
-        if receipt['status']!='complete' or receipt['fresh_outputs'] is not True:
-            findings.append('full-suite-job-incomplete not a fresh completed run')
-        for field in FULL_SUITE_IDENTITIES:
-            if not _identity_type_ok(field,receipt[field]) or not _same(receipt[field],expected.get(field)):
-                findings.append('full-suite binding '+field)
-        if receipt['H'] not in receipt['C_parents']:
-            findings.append('full-suite-wrong-parents H member missing')
-        if receipt['C']==receipt['H']:
-            findings.append('source-field-relabelled-h')
-        for field in ('C','source_sha256'):
-            if not _same(inventory[field],receipt[field]):
-                findings.append('full-suite inventory binding '+field)
-        if not _same(receipt['inventory'],suite['inventory']):
-            findings.append('full-suite inventory descriptor mismatch')
-        export = _full_suite_object(receipt['source_export'],
-            ('C','tree','parents','archive','bytes','extraction_manifest','tests_manifest'),'source export')
-        if (not _immutable_descriptor(export['archive']) or not export['archive']['ref'].startswith('gs://') or
-                export['archive']['sha256']!=receipt['source_sha256'] or type(export['bytes']) is not int or
-                export['bytes']<=0 or not _immutable_descriptor(export['extraction_manifest']) or
-                export['C']!=receipt['C'] or export['tree']!=receipt['C_tree'] or
-                not _same(export['parents'],receipt['C_parents'])):
-            findings.append('full-suite-source-archive')
-        profile = expected.get('full_suite_profile')
-        if type(profile) is not dict:
-            raise RecordError('full-suite missing independent complete-suite-developer profile')
-        binaries = profile.get('binary_sha256')
-        if (not _identity_type_ok('binary_sha256',binaries) or
-                not {'rocq','rocqchk','timelog2html'}<=set(binaries) or
-                not _same(receipt['binary_sha256'],binaries)):
-            findings.append('full-suite-wrong-binary')
-        binding = suite['bindings']
-        for field in FULL_SUITE_IDENTITIES+('binary_sha256',):
-            want = binaries if field=='binary_sha256' else expected.get(field)
-            if type(binding) is not dict or not _same(binding.get(field),want):
-                findings.append('full-suite actual run binding '+field)
-        build = _full_suite_object(receipt['build'],('profile','recipe_source','runtime_identity','main_targets',
-                                                   'installed_targets','timelog2html'),'build')
-        if (build['profile']!='complete-suite-developer' or binding.get('build_profile')!=build['profile'] or
-                not _recipe_source_ok(build['recipe_source'],build['profile']) or
-                not _runtime_identity_ok(build['runtime_identity'])):
-            findings.append('full-suite-reduced-build profile')
-        for field in ('recipe_source','runtime_identity'):
-            if not _same(build[field],profile.get(field)) or not _same(binding.get(field),build[field]):
-                findings.append('full-suite build '+field)
-        main = _full_suite_strings(build['main_targets'],'MAIN_TARGETS')
-        installed = _full_suite_strings(build['installed_targets'],'installed targets')
-        if not set(FULL_SUITE_MAIN)<=set(main) or set(main)!=set(installed) or len(installed)!=len(set(installed)):
-            findings.append('full-suite-reduced-build missing server/plugins/devtools install')
-        tool = _full_suite_object(build['timelog2html'],('path','target','sha256'),'timelog2html')
-        if (tool['path']!='_build/install/default/lib/rocq-devtools/timelog2html' or
-                tool['target']!='_build/default/dev/bench/rocqtimelog2html.exe' or
-                tool['sha256']!=binaries.get('timelog2html')):
-            findings.append('full-suite-wrong-binary timelog2html resolution')
-        config = _full_suite_object(receipt['configuration'],
-            ('MAKEFLAGS','generated','rocq','effective_flags','libraries'),'configuration')
-        if (type(config['MAKEFLAGS']) is not str or
-                re.search(r'(?:MAIN_TARGETS|SUBSYSTEMS|VSUBSYSTEMS|UNIT_TESTS|INTERACTIVE|COMPLEXITY)\s*=|'
-                          r'DISABLED_SUBSYSTEMS\s*=\S+|(?:^|\s)(?:--just-print|--dry-run|--question|--touch|-[a-zA-Z]*[nqt][a-zA-Z]*)(?:\s|$)',
-                          config['MAKEFLAGS']) or type(config['effective_flags']) is not dict or
-                any(name in config['effective_flags'] for name in
-                    ('MAIN_TARGETS','SUBSYSTEMS','VSUBSYSTEMS','UNIT_TESTS','INTERACTIVE','COMPLEXITY','profile'))):
-            findings.append('full-suite partial/reduced inherited Make configuration')
-        for name in ('generated','rocq'):
-            if not _immutable_descriptor(config[name]):
-                findings.append('full-suite missing configuration '+name)
-        if inventory['config_sha256']!=config['generated'].get('sha256'):
-            findings.append('full-suite configuration inventory mismatch')
-        libraries = _full_suite_object(config['libraries'],('ounit2','yojson','camlzip','zlib'),'libraries')
-        for name,library in libraries.items():
-            _full_suite_object(library,('version','path','sha256'),name+' dependency')
-            if (type(library['version']) is not str or not library['version'] or
-                    type(library['path']) is not str or not library['path'] or
-                    not _identity_type_ok('source_sha256',library['sha256']) or
-                    (name in ('ounit2','yojson','camlzip') and
-                     library['version']!={'ounit2':'2.2.7','yojson':'2.2.2','camlzip':'1.11'}[name])):
-                findings.append('full-suite dependency '+name)
-        variables = _full_suite_object(inventory['variables'],('SUBSYSTEMS','VSUBSYSTEMS','DISABLED_SUBSYSTEMS',
-            'INTERACTIVE','UNIT_TESTS','COMPLEXITY','primitive_wildcard','MAIN_TARGETS','overrides','inherited_profiles'),
-            'resolved Make variables')
-        for name,value in variables.items():
-            if name!='overrides':
-                _full_suite_strings(value,name,empty=name in ('DISABLED_SUBSYSTEMS','COMPLEXITY','inherited_profiles'))
-        if variables['DISABLED_SUBSYSTEMS'] or variables['overrides']!={} or variables['inherited_profiles']:
-            findings.append('full-suite-disabled-subsystem selection override/profile')
-        if variables['UNIT_TESTS']!=['unit-tests'] or variables['INTERACTIVE']!=['interactive']:
-            findings.append('full-suite-unit-noop interactive/unit default changed')
-        primitive = variables['primitive_wildcard']
-        if any(not re.fullmatch(r'primitive/[^/\s]+',name) for name in primitive):
-            findings.append('full-suite invalid C primitive wildcard expansion')
-        vsubsystems = ('prerequisite success failure bugs bugs-nocoqchk output output-coqtop output-modulo-time'.split()+
-            variables['INTERACTIVE']+variables['COMPLEXITY']+['modules','stm','coqdoc','ssr']+primitive+['ltac2','coqchk'])
-        subsystems = list(dict.fromkeys(vsubsystems+['misc','ide','ide','coqchk','output-coqchk','coqwc',
-            'coq-makefile','precomputed-time-tests','tools']+variables['UNIT_TESTS']))
-        if (list(dict.fromkeys(variables['VSUBSYSTEMS']))!=vsubsystems or
-                list(dict.fromkeys(variables['SUBSYSTEMS']))!=subsystems or variables['MAIN_TARGETS']!=main):
-            findings.append('full-suite-partial-selection C resolved subsystems')
-        retained = suite['retained']
-        if not isinstance(retained,dict):
-            raise RecordError('full-suite missing retained Make/source/config evidence')
-        for descriptor in (inventory['source_rules'],inventory['resolved_make'],config['generated'],config['rocq'],
-                           export['extraction_manifest']):
-            if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
-                findings.append('full-suite missing retained source/config/Make evidence')
-        source_files = _full_suite_sources(export,retained,receipt)
-        if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
-            findings.append('full-suite-source-archive C Make rules mismatch')
-        resolved = retained.get(inventory['resolved_make'].get('sha256'))
-        selected = _full_suite_make_targets(resolved,variables)
-        targets = inventory['targets']
-        problems,entries = _ordered_source_rows('full-suite target',targets,
-            [row.get('target') for row in targets] if type(targets) is list else [],('target',))
-        findings += problems
-        if not entries:
-            findings.append('full-suite-empty-inventory')
-        if {key for key,_ in entries}!=set(selected):
-            findings.append('full-suite-partial-selection resolved target inventory mismatch')
-        completions = receipt['completions']
-        problems,completed = _ordered_source_rows('full-suite completion',completions,[key for key,_ in entries],('target',))
-        findings += problems
-        by_target = dict(completed)
-        stdout,stderr = (_text(suite[field],'full-suite '+field) for field in ('stdout','stderr'))
-        if not stdout.strip():
-            findings.append('full-suite-empty-output')
-        if not re.search(r'^\s*TEST\s+\S+',stdout,re.M):
-            findings.append('full-suite-silent-zero')
-        stages = {(stage,source.removeprefix('./')) for stage,source in
-                  re.findall(r'^\s*(TEST|CHECK)\s+(\S+)',stdout,re.M)}
-        logs = suite['logs']
-        if isinstance(logs,CaptureBytes):
-            paths = {digest:dict.__getitem__(logs,name) for name,digest in logs.digests.items()}
-            outputs = CaptureBytes(paths,{digest:digest for digest in paths})
-        else:
-            outputs = {sha256(raw):raw for raw in logs.values() if type(raw) is bytes}
-        def failed(text):
-            return re.search(r'Error!|==========> FAILURE <==========|^\s*(?:FAILED(?:\s|$)|FAILURES\s*$)|'
-                             r'TEST (?:FAILED|DID NOT SUCCEED):',text,re.M) is not None
-        if failed(stdout+'\n'+stderr):
-            findings.append('full-suite-hidden-failure')
-        for key,target in entries:
-            _full_suite_object(target,('target','source','subsystem','kind','checker'),'target')
-            source = target['source']
-            primary = source.removesuffix('/run.sh')+'.log' if target['kind']=='run' else source+'.log'
-            extension = {'v':'.v','sh':'.sh','fake':'.fake','unit':'.ml','run':'/run.sh'}.get(target['kind'])
-            if (type(source) is not str or source.startswith('/') or '..' in source.split('/') or
-                    target['subsystem'] not in subsystems or not source.startswith(target['subsystem']+'/') or
-                    extension is None or not source.endswith(extension) or key!=primary or
-                    (target['kind']=='unit' and (not source.startswith('unit-tests/') or '/src/' in source))):
-                findings.append('full-suite malformed selected target '+key)
-            if 'test-suite/'+source not in source_files:
-                findings.append('full-suite-source-archive selected source missing '+source)
-            if target['checker']!=selected.get(key):
-                findings.append('full-suite-missing-checker-stage inventory '+key)
-            completion = by_target.get(key)
-            if completion is None:
-                continue
-            _full_suite_object(completion,('target','run_id','primary','checker'),'completion')
-            if completion['run_id']!=receipt['run_id']:
-                findings.append('full-suite-stale-logs '+key)
-            for stage,path in (('primary',key),('checker',target['checker'])):
-                if path is None:
-                    if completion[stage] is not None:
-                        findings.append('full-suite unexpected checker stage '+key)
-                    continue
-                outcome = _full_suite_object(completion[stage],('exit','output'),stage+' stage '+key)
-                if type(outcome['exit']) is not int or outcome['exit']!=0:
-                    findings.append('full-suite-nonzero-status '+key+'/'+stage)
-                text = _full_suite_output(outcome['output'],suite['logs'],key+'/'+stage,stage=='checker',path)
-                if failed(text):
-                    findings.append('full-suite-hidden-failure '+key+'/'+stage)
-                marker = 'CHECK' if stage=='checker' else 'TEST'
-                command_source = source.removesuffix('/run.sh') if target['kind']=='run' else source
-                if (marker,command_source) not in stages:
-                    findings.append('full-suite missing '+stage+' command stage '+key)
-                if target['kind']=='unit' and stage=='primary':
-                    records = parse_native_unit_log(text)
-                    summaries = UNIT_SUMMARY.findall(text)
-                    if (not records or len({label for label,_ in records})!=len(records) or len(summaries)!=1 or
-                            any(status!='succeeded' for _,status in records) or
-                            tuple(map(int,summaries[0]))!=(len(records),len(records),0) or
-                            '==========> SUCCESS <==========' not in text):
-                        findings.append('full-suite-unit-failure '+key)
-        omissions = receipt['omissions']
-        if type(omissions) is not list:
-            raise RecordError('full-suite malformed omissions')
-        conditions = []
-        for omission in omissions:
-            _full_suite_object(omission,('condition','branch','observed','targets','executed'),'conditional omission')
-            branch = _full_suite_object(omission['branch'],('path','line','sha256','expression'),'omission branch')
-            if (omission['condition'] not in ('complexity-bogomips','native-compiler','pdflatex') or
-                    omission['executed'] is not False or type(omission['observed']) is not dict or
-                    not omission['observed'] or type(branch['path']) is not str or
-                    not branch['path'].startswith('test-suite/') or '..' in branch['path'].split('/') or
-                    type(branch['line']) is not int or branch['line']<=0 or
-                    not _identity_type_ok('source_sha256',branch['sha256']) or
-                    type(branch['expression']) is not str or not branch['expression']):
-                findings.append('full-suite-unexplained-omission')
-            file = source_files.get(branch['path'],{})
-            lines = _text(retained.get(branch['sha256'],b''),'full-suite omission branch').splitlines()
-            if (file.get('sha256')!=branch['sha256'] or not 1<=branch['line']<=len(lines) or
-                    branch['expression'] not in lines[branch['line']-1]):
-                findings.append('full-suite-unexplained-omission exact C branch mismatch')
-            observed = omission['observed']
-            prerequisite = {'complexity-bogomips':'bogomips','native-compiler':'native_compiler',
-                            'pdflatex':'pdflatex'}.get(omission['condition'])
-            if (observed.get('configuration_sha256')!=config['generated']['sha256'] or
-                    prerequisite not in observed or not any(_same(observed[prerequisite],value) for value in (None,False,'','no')) or
-                    observed.get('ocaml',receipt['ocaml'])!=receipt['ocaml']):
-                findings.append('full-suite-unexplained-omission observed prerequisite/configuration mismatch')
-            omitted = _full_suite_strings(omission['targets'],'omitted targets')
-            if set(omitted)&set(by_target):
-                findings.append('full-suite omitted target claimed as executed')
-            conditions.append(omission['condition'])
-        if (len(conditions)!=len(set(conditions)) or
-                bool(variables['COMPLEXITY'])==('complexity-bogomips' in conditions)):
-            findings.append('full-suite-unexplained-omission conditional selection')
-        jobs = receipt['build_jobs']
-        if type(jobs) is not int or not 1<=jobs<=16 or binding.get('build_jobs')!=jobs:
-            findings.append('full-suite malformed build CPU budget')
-        commands = receipt['commands']
-        argv = (['ocamlfind','query','ounit2','yojson','camlzip'],['make','world','DUNEOPT=-j '+str(jobs)],
-                ['make','-j',str(jobs),'-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS='])
-        if type(commands) is not list or len(commands)!=len(argv):
-            raise RecordError('full-suite partial native command records')
-        for index,(command,want) in enumerate(zip(commands,argv)):
-            _full_suite_object(command,('argv','exit','stdout','stderr'),'native command')
-            if not _same(command['argv'],want) or type(command['exit']) is not int or command['exit']!=0:
-                findings.append('full-suite-nonzero-status or reduced native command '+str(index))
-            for field in ('stdout','stderr'):
-                text = _full_suite_output(command[field],outputs,'command '+str(index)+'/'+field,field=='stderr')
-                if failed(text):
-                    findings.append('full-suite-hidden-failure command '+str(index))
-        if (not _same(suite['record'].get('argv'),argv[-1]) or type(suite['record'].get('exit')) is not int or
-                suite['record']['exit']!=0 or commands[-1]['stdout']['sha256']!=sha256(suite['stdout']) or
-                commands[-1]['stderr']['sha256']!=sha256(suite['stderr'])):
-            findings.append('full-suite actual command/status/raw streams mismatch')
-        report = _full_suite_object(receipt['report'],('completed','summary'),'report')
-        summary = _full_suite_output(report['summary'],outputs,'full report')
-        if report['completed'] is not True or 'NO FAILURES' not in stdout.splitlines() or failed(summary):
-            findings.append('full-suite-truncated-output or failed report')
-        job = _full_suite_object(receipt['job'],('uid','name','image','manifest','state'),'Job')
-        if (job['state']!='Complete' or type(job['uid']) is not str or not job['uid'] or
-                receipt['run_id']!=job['uid'] or type(job['name']) is not str or not job['name'] or
-                job['image']!=receipt['image'] or not _immutable_descriptor(job['manifest'])):
-            findings.append('full-suite-job-incomplete')
-        manifest = job['manifest']
-        if not _immutable_descriptor(manifest) or manifest['sha256'] not in retained:
-            raise RecordError('full-suite-job-incomplete missing native Job manifest')
-        native_job = _json(retained[manifest['sha256']],'full-suite Job manifest')
-        status = native_job.get('status',{})
-        containers = native_job.get('spec',{}).get('template',{}).get('spec',{}).get('containers')
-        if (native_job.get('kind')!='Job' or
-                native_job.get('metadata',{}).get('uid')!=job['uid'] or
-                native_job.get('metadata',{}).get('name')!=job['name'] or
-                type(containers) is not list or not containers or
-                any(type(row) is not dict or type(row.get('image')) is not str or
-                    row['image'].split('@')[-1]!=receipt['image'] for row in containers) or
-                type(status.get('succeeded')) is not int or status['succeeded']!=1 or
-                any(type(status.get(name,0)) is not int or status.get(name,0)!=0 for name in ('active','failed')) or
-                type(status.get('completionTime')) is not str or not status['completionTime'] or
-                type(status.get('conditions')) is not list or
-                sum(_same(row.get('type'),'Complete') and _same(row.get('status'),'True')
-                    for row in status['conditions'])!=1 or
-                any(row.get('type')=='Failed' and row.get('status')=='True' for row in status['conditions'])):
-            findings.append('full-suite-job-incomplete native terminal state/UID/image')
-        judgment = facts.get('composition_applicability',{})
-        binding = {field:receipt[field] for field in FULL_SUITE_JUDGMENT}
-        if type(judgment) is not dict or not _same(judgment.get('full_suite'),binding):
-            findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
+        _full_suite_documents(state)
+        _full_suite_build(state)
+        _full_suite_configuration(state)
+        _full_suite_inventory(state)
+        _full_suite_targets(state)
+        _full_suite_omissions(state)
+        _full_suite_completion(state)
+        _full_suite_judgment(state)
     except (RecordError,TypeError,ValueError,KeyError,AttributeError,IndexError) as exc:
         findings.append(exc.reason if isinstance(exc,RecordError) else 'full-suite malformed required evidence')
     findings += validate_composition_applicability(facts,expected)
@@ -1710,6 +1936,12 @@ def _inherited_resolution():
 
 
 INHERITED_RESOLUTION = _source_constant(_inherited_resolution)
+# One authenticated source for the native unit and mutant identities (v17 r1judge.py:UNIT_ROWS).
+CRAFTED_UNIT_ROWS = _source_constant(lambda: _source_json('derived/kit-v17-unit-rows.json'))
+
+
+def crafted_unit_labels():
+    return [group+':'+str(i)+':'+name for group,names in CRAFTED_UNIT_ROWS.items() for i,name in enumerate(names)]
 
 
 def source_hunk_census():
@@ -2636,8 +2868,7 @@ def _crafted_mutants():
       'mu-refusal-twice':unit('UT-refusal','chain-1025 table-library-long reason-escape-once'),
       'mu-w12':by_path('W12'),'mu-w13':by_path('W13'),'mu-w14-worker-sys-error':by_path('W14')}
     names = [row['mutant'] for row in _tsv('derived/kit-v17-mutants.tsv')]
-    unit_rows = _source_json('derived/kit-v17-unit-rows.json')
-    known = set(cases) | {group+':'+name for group,subtests in unit_rows.items() for name in subtests}
+    known = set(cases) | {group+':'+name for group,subtests in CRAFTED_UNIT_ROWS.items() for name in subtests}
     for name,red in rows.items():
         if not red or len(red)!=len(set(red)) or any(cid not in known for cid in red):
             raise RecordError('unknown/empty/duplicate crafted mutant red selector '+name)
@@ -2710,7 +2941,8 @@ def validate_mutant_red(facts, expected):
     findings = ['binding '+f for f in ('name','head','patch_sha256') if observed.get(f)!=expected[f]]
     name = expected['name']
     contract = MUTANT_BINDINGS.get(name)
-    if contract is None or not _same(contract,dict(red=expected.get('required_red'),kind=expected.get('kind'))):
+    if (contract is None or expected.get('kind')!=contract['kind'] or
+            _map_strings(expected.get('required_red'),'expected required red',contract['red'])):
         findings.append('mutant expected required red/kind '+name)
     problems,stages = _map_rows(facts.get('stages'),'setup stages','name')
     findings += problems+_inventory('setup stages',[key for key,_ in stages],('setup','apply','build'))
@@ -2740,6 +2972,118 @@ def _mutant_assertion_text(key, capture):
     return _text(capture['stdout']+capture['stderr'],key)
 
 
+def _votour_guided_red(capture):
+    """Read attached record.py transports, not the wrapper's FAIL label.
+
+    attach_tree retains votour-{compile,forge,guided}/ with each native transport and the compile/forge X.vo.
+    The outer input index retains X.v, forge.ml, rocqchk_forge_lib.ml and the guided stdin. No header is added.
+    """
+    outputs = capture.get('outputs',{})
+
+    def native(stage):
+        prefix = 'votour-'+stage+'/'
+        record = read_record(capture['directory']/prefix,'execution')
+        if not _same(record,_json(outputs.get(prefix+'record.json',b''),'votour '+stage)):
+            raise RecordError('contradictory votour '+stage+' transport')
+        for name in ('record.json',)+tuple(record['files']):
+            raw = outputs.get(prefix+name)
+            spec = capture['record']['files'].get(prefix+name,{})
+            if type(raw) is not bytes or spec.get('bytes')!=len(raw) or spec.get('sha256')!=sha256(raw):
+                raise RecordError('missing/unbound votour '+stage+' '+name)
+            if name!='record.json' and (record['files'][name]['bytes']!=len(raw) or
+                                       record['files'][name]['sha256']!=sha256(raw)):
+                raise RecordError('contradictory votour '+stage+' '+name+' payload')
+        argv = _effective_argv(record)
+        if len(argv)>=3 and Path(argv[0]).name=='timeout' and argv[1]=='--foreground' and argv[2].isdigit():
+            argv = argv[3:]
+        return record,argv,prefix
+
+    def retained_input(record, path):
+        raw = capture.get('inputs',{}).get(path)
+        if (type(raw) is not bytes or record['inputs'].get(path)!=sha256(raw) or
+                capture['record']['inputs'].get(path)!=sha256(raw)):
+            raise RecordError('missing/unbound votour input '+path)
+        return raw
+
+    def binary(record, path, key):
+        digest = capture.get('bindings',{}).get('binary_sha256',{}).get(key)
+        return (type(digest) is str and re.fullmatch('[0-9a-f]{64}',digest) is not None and
+                record['inputs'].get(path)==digest and capture['record']['inputs'].get(path)==digest)
+
+    compile,argv,compiled_prefix = native('compile')
+    if len(argv)!=8 or Path(argv[0]).name!='rocq':
+        return False
+    source = _recorded_path(compile['cwd'],argv[-1])
+    compiler = _recorded_path(compile['cwd'],argv[0])
+    expected = [argv[0],'c','-native-compiler','no','-R',argv[5],'T',argv[-1]]
+    if (argv!=expected or _recorded_path(compile['cwd'],argv[5])!=str(Path(source).parent) or
+            Path(source).name!='X.v' or compile['exit']!=0 or not binary(compile,compiler,'rocq')):
+        return False
+    misc = Path(__file__).resolve().parent.parent
+    if retained_input(compile,source)!=_bytes(misc/'rocqchk_cyclic/src/X.v'):
+        return False
+    honest = outputs.get(compiled_prefix+'X.vo')
+    if type(honest) is not bytes or not honest:
+        return False
+    forge,argv,forged_prefix = native('forge')
+    if len(argv)!=6 or Path(argv[0]).name!='ocaml' or argv[2:4]!=['summary','m6'] or forge['exit']!=0:
+        return False
+    honest_path = _recorded_path(forge['cwd'],argv[4])
+    cyclic_path = _recorded_path(forge['cwd'],argv[5])
+    interpreter = _recorded_path(forge['cwd'],argv[0])
+    if (honest_path!=str(Path(source).with_suffix('.vo')) or cyclic_path==honest_path or
+            forge['inputs'].get(honest_path)!=sha256(honest) or
+            not forge['inputs'].get(interpreter) or
+            forge['inputs'][interpreter]!=capture['record']['inputs'].get(interpreter)):
+        return False
+    for path,local in ((_recorded_path(forge['cwd'],argv[1]),misc/'rocqchk_cyclic/forge.ml'),
+                       (_recorded_path(forge['cwd'],'misc/rocqchk_forge_lib.ml'),misc/'rocqchk_forge_lib.ml')):
+        if retained_input(forge,path)!=_bytes(local):
+            return False
+    verified = ('verified m6: '+argv[5]+
+                ': md_info (summary field 3, Any) is a block whose one field is the block itself')
+    forge_lines = _text(outputs[forged_prefix+'stdout.txt'],'votour forge').splitlines()
+    if not forge_lines or forge_lines[-1]!=verified:
+        return False
+    cyclic = outputs.get(forged_prefix+'X.vo')
+    if type(cyclic) is not bytes or not cyclic or cyclic==honest:
+        return False
+    guided,argv,prefix = native('guided')
+    if (len(argv)!=7 or Path(argv[0]).name!='bash' or argv[1:4]!=['-c','exec "$1" "$2" < "$3"','_'] or
+            Path(argv[4]).name!='votour' or guided['exit']<=0 or guided['exit'] in (124,126,127)):
+        return False
+    utility = _recorded_path(guided['cwd'],argv[4])
+    if (not binary(guided,utility,'votour') or _recorded_path(guided['cwd'],argv[5])!=cyclic_path or
+            guided['inputs'].get(cyclic_path)!=sha256(cyclic)):
+        return False
+    for before,after in ((compile,forge),(forge,guided)):
+        if datetime.fromisoformat(before['finished'].replace('Z','+00:00'))>datetime.fromisoformat(
+                after['started'].replace('Z','+00:00')):
+            return False
+    text = _text(outputs[prefix+'stdout.txt']+outputs[prefix+'stderr.txt'],'guided votour')
+    # votour.ml:444-478 prints the runtime/table before Repr.input; :305-315 prints a successful root display.
+    if (text.count('Welcome to votour !')!=1 or text.count('Object sizes are in words (64 bits)')!=1 or
+            re.search(r'^Depth 0 Pos ',text,re.M) or re.search(r'^Here: summary\b',text,re.M)):
+        return False
+    tables = re.findall(r'^The file has ([0-9]+) segments, choose the one to visit:$',text,re.M)
+    segments = re.findall(r'^  ([0-9]+): ([^,\n]+), starting at byte ([0-9]+) \(size ([0-9]+)w\)$',text,re.M)
+    if (len(tables)!=1 or int(tables[0])!=len(segments) or not segments or
+            [int(row[0]) for row in segments]!=list(range(len(segments)))):
+        return False
+    summary = [row for row in segments if row[1]=='summary']
+    if len(summary)!=1:
+        return False
+    stdin = retained_input(guided,_recorded_path(guided['cwd'],argv[6]))
+    if stdin!=(summary[0][0]+'\nx\n').encode():
+        return False
+    # The cycles-only mutant reaches the scanner through that selected summary and refuses before display.
+    # Uncaught native exceptions use Printexc; a formatted refusal retains the scanner's exact cycle reason.
+    exception = r'Fatal error: exception [A-Za-z0-9_.]*MarshalScan\.Load_refused\(_\)'
+    refusal = (r'Corrupted file "'+re.escape(cyclic_path)+r'": library \?, segment summary: '
+               r'its value holds a cycle: the item at byte [0-9]+ refers back to object [0-9]+, which contains it')
+    return bool(re.search(exception,text) or re.search(refusal,text))
+
+
 def mutant_assertion_red(key, capture, kind='runtime'):
     """A named assertion failed after native prerequisites; missing/setup/aggregate-only input is not red."""
     try:
@@ -2759,7 +3103,7 @@ def mutant_assertion_red(key, capture, kind='runtime'):
                 group,name = cid.split(':',1)
                 if name not in CRAFTED_UNIT_ROWS.get(group,()):
                     return False
-                labels = [g+':'+str(i)+':'+n for g,names in CRAFTED_UNIT_ROWS.items() for i,n in enumerate(names)]
+                labels = crafted_unit_labels()
                 rows = parse_native_unit_log(text,labels)
                 if (_inventory('crafted mutant OUnit',[label for label,_ in rows],labels) or
                         any(status not in ('succeeded','failed') for _,status in rows)):
@@ -2777,7 +3121,7 @@ def mutant_assertion_red(key, capture, kind='runtime'):
             return (parse_unit_log(text).count((key,'failed'))==1 and
                     not native_unit_findings('marshalScan_test',text,require_success=False))
         if key=='VOTOUR/cyclic-summary':
-            return 'FAIL VOTOUR/cyclic-summary' in text and 'not run' not in text
+            return _votour_guided_red(capture)
         matches = [row for row in parse_cyclic_log(text) if row[0]==key]
         return len(matches)==1 and matches[0][1]=='FAIL' and matches[0][3]!='not run'
     except (RecordError,KeyError,TypeError,ValueError,AttributeError,IndexError):
@@ -2876,11 +3220,34 @@ def native_carriage_verdict(text, exit, member, target, target_name):
 
 
 def native_carriage_capture(capture, member, target, target_name):
-    """One retained --carries capture through native_carriage_verdict: (class, findings, text, record exit)."""
+    """Authenticate the invocation before accepting its native --carries stdout.
+
+    record.py measures input files before and after execution; load_bundle authenticates their retained bytes.
+    Require an absolute knives executable path and its own unchanged measured input digest, not a binary label
+    or a hash of another file named knives. The frozen binary digest identifies the baseline's v6.1.24 build
+    for every B/C/H report and diagnostic probe. No shell, helper, PATH lookup or extra query can stand in for
+    the canonical command. The parsed spelling/status rule remains native_carriage_verdict's responsibility.
+    """
     text = _text(capture['stdout'],'native carriage stdout')
-    exit = capture['record']['exit']
+    record = capture['record']
+    exit = record['exit']
     cls,findings = native_carriage_verdict(text,exit,member,target,target_name)
-    return cls,findings,text,exit
+    argv = record.get('argv')
+    if type(argv) is not list or not argv or any(type(arg) is not str for arg in argv):
+        findings.append('native-carriage-command missing/malformed argv')
+    else:
+        executable = argv[0]
+        if (not Path(executable).is_absolute() or Path(executable).name!='knives' or
+                os.path.normpath(executable)!=executable or
+                argv[1:]!=['release','--repo','rocq','--series','9.2','members',target_name,'--carries',member,'--json']):
+            findings.append('native-carriage-command expected measured knives release --carries query')
+        before,after = record.get('inputs'),record.get('inputs_after')
+        if (type(before) is not dict or type(after) is not dict or
+                before.get(executable)!=KNIVES_SHA256 or after.get(executable)!=KNIVES_SHA256):
+            findings.append('native-carriage-tool missing/changed executable measurement '+executable)
+    if capture.get('output')!='stdout.txt' or capture.get('outputs',{}).get('stdout.txt')!=capture['stdout']:
+        findings.append('native-carriage-stdout report must be the invocation stdout.txt')
+    return ('operational' if findings else cls),findings,text,exit
 
 
 def parse_own_lines(text):
@@ -3470,6 +3837,25 @@ def _argv_value(argv, flag):
     return argv[argv.index(flag)+1]
 
 
+def reader_invocation_index(argv):
+    """Locate the executed script in the supported direct/python3/capped-python3 reader commands.
+
+    A recognized basename elsewhere in argv or the retained input list is not an invocation.
+    """
+    if type(argv) is not list or not argv or any(type(arg) is not str or not arg for arg in argv):
+        raise RecordError('unsupported reader invocation')
+    first = Path(argv[0]).name
+    if first=='prlimit':
+        if len(argv)<5 or argv[1]!='--as=2147483648' or Path(argv[2]).name not in ('python','python3'):
+            raise RecordError('unsupported reader invocation: expected capped python3 SCRIPT COMMAND')
+        index = 3
+    else:
+        index = 1 if first in ('python','python3') else 0
+    if index+1>=len(argv) or Path(argv[index]).name not in READER_FILES:
+        raise RecordError('unsupported reader invocation: expected a staged reader SCRIPT COMMAND')
+    return index
+
+
 def parent_reader_identity_findings(name, facts):
     """The one active-pin rule of a parent reader run: its staged file, digest, command and owner inputs.
 
@@ -3482,24 +3868,33 @@ def parent_reader_identity_findings(name, facts):
     filename,digest = PARENT_READERS[name]
     findings = []
     if facts.get('reader_sha256')!=digest:
-        findings.append('reader digest %s requires %s' % (name,'v61' if digest==V61_SHA256 else 'v60'))
+        code = ('parent-reader-k3-v60' if name=='k3' and facts.get('reader_sha256')==V60_SHA256 else
+                'parent-reader-v61-outside-k3' if name!='k3' and facts.get('reader_sha256')==V61_SHA256 else
+                'parent-reader')
+        findings.append('%s reader digest %s requires %s' % (code,name,'v61' if name=='k3' else 'v60'))
     argv = facts.get('argv')
-    argv = argv if type(argv) is list and all(type(arg) is str for arg in argv) else []
-    readers = [i for i,arg in enumerate(argv) if Path(arg).name in READER_FILES]
-    if len(readers)!=1 or Path(argv[readers[0]]).name!=filename:
-        findings.append('reader file %s requires %s' % (name,filename))
-    elif readers[0]+1==len(argv) or argv[readers[0]+1]!=name:
-        findings.append('reader command %s' % name)
+    try:
+        index = reader_invocation_index(argv)
+    except RecordError as exc:
+        findings.append(exc.reason)
+        argv = []
+    else:
+        if Path(argv[index]).name!=filename:
+            findings.append('reader file %s requires %s' % (name,filename))
+        if argv[index+1]!=name:
+            findings.append('reader command %s' % name)
     if name in ('k2','k3') and _argv_value(argv,'--owner-sessions') is None:
         findings.append('ledger owner-sessions missing or repeated %s' % name)
     if name=='k3':
         owners = _argv_value(argv,'--provenance-owner-sessions')
         if owners is None:
-            findings.append('provenance-owner-sessions missing or repeated k3')
+            findings.append('parent-reader-provenance-owners-missing provenance-owner-sessions missing or repeated k3')
         elif owners==_argv_value(argv,'--owner-sessions'):
             findings.append('provenance-owner-sessions conflated with owner-sessions k3')
         if facts.get('provenance_owners_sha256')!=R3_OWNERS_SHA256:
-            findings.append('provenance-owner-sessions digest k3 is not the pinned r3-provenance-owner-sessions input')
+            code = ('parent-reader-provenance-owners-missing' if facts.get('provenance_owners_sha256') is None else
+                    'parent-reader-provenance-owners-wrong')
+            findings.append(code+' provenance-owner-sessions digest k3 is not the pinned input')
     return findings
 
 
@@ -3537,19 +3932,9 @@ def validate_parent_reader_runs(facts, expected):
             findings.append('parent-reader-wrong-head '+str(name))
         if row.get('owner_session')!=expected['ledger_owner_session']:
             findings.append('parent-reader-wrong-owner-session '+str(name))
-        if name=='k3' and row.get('reader_sha256')==V60_SHA256:
-            findings.append('parent-reader-k3-v60: root R3 requires the separately staged v61 reader')
-        elif name!='k3' and row.get('reader_sha256')==V61_SHA256:
-            findings.append('parent-reader-v61-outside-k3 %s: v61 serves root R3 only' % name)
-        if (name not in PARENT_READERS or row.get('reader_sha256')!=PARENT_READERS[name][1] or
-                row.get('exit')!=0 or row.get('verdict')!='PASS'):
+        findings += parent_reader_identity_findings(name,row)
+        if row.get('exit')!=0 or row.get('verdict')!='PASS':
             findings.append('parent-reader failed '+str(name))
-        if name=='k3':
-            owners = row.get('provenance_owners_sha256')
-            if owners is None:
-                findings.append('parent-reader-provenance-owners-missing k3')
-            elif owners!=R3_OWNERS_SHA256:
-                findings.append('parent-reader-provenance-owners-wrong k3: '+str(owners))
     return findings
 
 
@@ -4633,6 +5018,56 @@ def _rebind_notice(notice, body=None):
     notice['comment_sha256'] = sha256(json.dumps(notice['comment'],sort_keys=True).encode())
 
 
+def notice_publication_findings(child, publication, comment):
+    """Bind a completed body to its actual Dispatch create/edit command and returned comment identity."""
+    def failed(detail, code='reconciliation-publication'):
+        return ['%s %s: %s' % (code,child,detail)]
+    if type(publication) is not dict:
+        return failed('no successful native Dispatch completion command record')
+    argv,inputs,cwd = publication.get('argv'),publication.get('inputs'),publication.get('cwd')
+    if (type(argv) is not list or len(argv)<2 or any(type(arg) is not str for arg in argv) or
+            Path(argv[0]).name!='dispatch' or type(publication.get('exit')) is not int or publication['exit']!=0 or
+            type(publication.get('stdout')) is not str or type(inputs) is not dict or
+            any(type(k) is not str or not _identity_type_ok('source_sha256',v) for k,v in inputs.items()) or
+            type(cwd) is not str or not cwd):
+        return failed('no successful native Dispatch completion command record')
+    operation = argv[1]
+    if operation not in ('comment','edit-comment'):
+        return failed('the captured Dispatch operation does not publish a comment body')
+    # The recorder retains a body file (not stdin). Inline --body is also unambiguous and binds its own bytes.
+    target_flag = '--issue' if operation=='comment' else '--comment'
+    options = argv[2:]
+    if (len(options)%2 or any(options[i] not in (target_flag,'--body-file','--body') for i in range(0,len(options),2)) or
+            options.count(target_flag)!=1 or options.count('--body-file')+options.count('--body')!=1):
+        return failed('ambiguous/unsupported completion target or body arguments')
+    target = _argv_value(argv,target_flag)
+    identifier = comment.get('id')
+    if type(identifier) is not str or not identifier:
+        return failed('the receipt has no current comment ID')
+    if operation=='comment':
+        if target not in (child,'dispatch://'+child):
+            return failed('the publication targets another issue')
+        returned = re.findall(r'^Posted comment ([A-Za-z0-9_-]+)(?=[. \n]|$)',publication.get('stdout',''),re.M)
+        if returned!=[identifier]:
+            return failed('the publication did not return this comment ID')
+    else:
+        if target not in (identifier,'dispatch://%s/comment/%s' % (child,identifier)):
+            return failed('the publication targets another issue/comment')
+        returned = re.findall(r'^Edited comment (\S+) on (BET-[0-9]+)\.$',publication.get('stdout',''),re.M)
+        if returned!=[(identifier,child)]:
+            return failed('the publication did not return this issue and comment ID')
+    body = comment.get('body')
+    digest = sha256(body.encode()) if type(body) is str else None
+    body_file = _argv_value(argv,'--body-file')
+    if body_file=='-':
+        return failed('stdin has no retained selected body file')
+    selected = (inputs.get(_recorded_path(cwd,body_file)) if body_file is not None else
+                sha256(_argv_value(argv,'--body').encode()))
+    if selected!=digest:
+        return failed('the selected publication body is not this current body','reconciliation-notice-changed')
+    return []
+
+
 def reconciliation_notice_findings(child, notice, expected):
     """One original child's completed four-link notice receipt. Each finding is '<code> <child>: <detail>'.
 
@@ -4739,14 +5174,9 @@ def reconciliation_notice_findings(child, notice, expected):
         fail('reconciliation-port-pr','the actual port PR record must be #%s at H on %s' % (bound['number'],bound['branch']))
     publication = notice.get('publication')
     inputs = publication.get('inputs') if type(publication) is dict else None
-    argv = publication.get('argv') if type(publication) is dict else None
-    if (type(inputs) is not dict or type(argv) is not list or not argv or type(argv[0]) is not str or
-            Path(argv[0]).name!='dispatch' or publication.get('exit')!=0):
-        fail('reconciliation-publication','no successful native Dispatch completion command record')
-        inputs = {}
-    digests = set(inputs.values())
-    if inputs and current not in digests:
-        fail('reconciliation-notice-changed','current body %s is not the published completion body' % current)
+    findings += notice_publication_findings(child,publication,comment)
+    inputs = inputs if type(inputs) is dict else {}
+    digests = {digest for digest in inputs.values() if type(digest) is str}
     observation = notice.get('image_observation')
     if (type(observation) is not dict or set(observation)!=NOTICE_OBSERVATION_FIELDS or
             not _identity_type_ok('source_sha256',observation.get('sha256'))):
@@ -6526,6 +6956,40 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
             rows.append('TEST '+word+': '+label+(' (planted assertion failure)' if status!='succeeded' else ''))
         keep = [l for l in original.splitlines() if not re.match(r'^TEST (SUCCEEDED|FAILED|DID NOT SUCCEED): ',l)]
         output.write_text('\n'.join(rows+keep)+'\n')
+    elif parser=='notice-judgment':
+        if not _same(wanted.get('author'),value.get('author')):
+            raise RecordError('notice judgment author is native metadata; mutate the native comment author')
+        block = {key:item for key,item in wanted.items() if key!='author'}
+        plant_capture_leaf(capture,'dispatch-block:rocq-release-notice-judgment','',block)
+        return
+    elif parser=='notice-publication':
+        if wanted['inputs']!=record['inputs']:
+            root,header,identifier = capture['bundle_context']
+            paths = _capture_input_paths(header,identifier)
+            for path,digest in wanted['inputs'].items():
+                if path not in record['inputs']:
+                    raise RecordError('publication inverse cannot invent a captured input '+path)
+                if digest==record['inputs'][path]:
+                    continue
+                # The notice body was changed first in the same mutation; bind the actual selected file bytes.
+                bodies = []
+                for node in header['evidence'].get('reconciliation',{}).values():
+                    if type(node) is not dict or 'comment' not in node:
+                        continue
+                    native = _resolve_recipe_leaf(root,header,node['comment'])
+                    body = native.get('comment',{}).get('body') if type(native) is dict else None
+                    if type(body) is str and sha256(body.encode())==digest:
+                        bodies.append(body.encode())
+                if not bodies or any(body!=bodies[0] for body in bodies):
+                    raise RecordError('publication inverse has no exact retained replacement input '+path)
+                capture['input_files'][path].write_bytes(bodies[0])
+            for path in set(record['inputs'])-set(wanted['inputs']):
+                paths.pop(path)
+            record['inputs'] = copy.deepcopy(wanted['inputs'])
+            record['inputs_after'] = dict(record['inputs'])
+        for field in ('argv','cwd','exit'):
+            record[field] = copy.deepcopy(wanted[field])
+        output.write_text(wanted['stdout'])
     elif parser=='json' or parser.startswith('dispatch-block:'):
         native = _json(original)
         if parser=='json':
@@ -6539,7 +7003,7 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
         _save_json(output,native)
     elif parser.startswith('argv:') or parser=='reader-name':
         if parser=='reader-name':
-            at = next(i for i,arg in enumerate(record['argv']) if Path(arg).name in READER_FILES)+1
+            at = reader_invocation_index(record['argv'])+1
         else:
             at = record['argv'].index(parser.partition(':')[2])+1
         record['argv'][at]=wanted
@@ -6812,12 +7276,23 @@ def _capture_value(capture, parser):
             raise RecordError('missing/duplicate argv flag '+flag)
         return argv[argv.index(flag)+1]
     if parser=='reader-name':
-        matches = [i for i,arg in enumerate(argv) if Path(arg).name in READER_FILES]
-        if len(matches)!=1 or matches[0]+1==len(argv):
-            raise RecordError('missing reader command')
-        return argv[matches[0]+1]
+        return argv[reader_invocation_index(argv)+1]
     if parser=='reader-verdict':
         return dict(exit=record['exit'],verdict=stdout.splitlines()[-1] if stdout.splitlines() else '')
+    if parser=='notice-publication':
+        return dict(argv=copy.deepcopy(argv),cwd=record['cwd'],exit=record['exit'],
+                    inputs=copy.deepcopy(record['inputs']),stdout=stdout)
+    if parser=='notice-judgment':
+        native = _capture_value(capture,'json')
+        comment = native.get('comment')
+        if (type(comment) is not dict or comment.get('issue_key')!='BET-2522' or
+                comment.get('deleted_at') is not None):
+            raise RecordError('missing/deleted native notice judgment on BET-2522')
+        judgment = _capture_value(capture,'dispatch-block:rocq-release-notice-judgment')
+        if type(judgment) is not dict or 'author' in judgment:
+            raise RecordError('notice judgment author is native metadata, not a body field')
+        # Never read an author claim from the machine block. Dispatch's current API metadata owns it.
+        return dict(judgment,author=copy.deepcopy(comment.get('author')))
     if parser.startswith('dispatch-block:'):
         native = _capture_value(capture,'json')
         comment = native.get('comment',native)
@@ -6844,15 +7319,16 @@ def _capture_value(capture, parser):
             raise RecordError('unsupported native JSON reader '+tool)
         return _json(stdout,'native '+tool)
     if parser=='reader':
-        readers = [d for p,d in record['inputs'].items() if Path(p).name in READER_FILES]
-        if len(readers)!=1:
-            raise RecordError('reader identity absent/duplicate')
-        head = argv[argv.index('--head')+1] if '--head' in argv else None
+        index = reader_invocation_index(argv)
+        invoked = _recorded_path(record['cwd'],argv[index])
+        if invoked not in record['inputs']:
+            raise RecordError('missing invoked reader input '+invoked)
+        head = _argv_value(argv,'--head')
         # Root R3's pinned provenance-owner input is read from the authenticated pre-command input index.
         owners = _argv_value(argv,'--provenance-owner-sessions')
         owners = record['inputs'].get(_recorded_path(record['cwd'],owners)) if owners is not None else None
-        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,reader_sha256=readers[0],
-                    provenance_owners_sha256=owners)
+        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,
+                    reader_sha256=record['inputs'][invoked],provenance_owners_sha256=owners)
     if parser=='cyclic':
         return [dict(id=k,status=s,paths=p,reason=r) for k,s,p,r in parse_cyclic_log(stdout)]
     if parser=='unit' or parser.startswith('unit:'):
@@ -6988,6 +7464,41 @@ def authenticate_composition_applicability(header, captures, facts):
             raise RecordError('standing k1 whole-suite inventory mismatch')
 
 
+def authenticate_notice_captures(header, captures, facts):
+    """Require each judgment/publication to select its own native capture, with no claimed author recipe."""
+    if header['check']!='k3':
+        return
+    notices = facts.get('reconciliation')
+    if type(notices) is not dict:
+        return  # The semantic owner reports the absent two-notice population.
+    recipe = header['evidence'].get('reconciliation',{})
+    seen = set()
+    for child in RECONCILIATION_NOTICES:
+        notice = notices.get(child)
+        if type(notice) is not dict:
+            continue
+        node = recipe.get(child) if type(recipe) is dict else None
+        if type(node) is not dict:
+            raise RecordError('missing native notice capture selectors '+child)
+        for field,parser in (('semantic_check','notice-judgment'),('publication','notice-publication')):
+            if field not in notice:
+                continue  # Missing judgment controls must reach reconciliation-semantic-missing for this child.
+            selector = node.get(field)
+            if (type(selector) is not dict or set(selector)!={'capture','parser','pointer'} or
+                    selector.get('parser')!=parser or selector.get('pointer')!='' or
+                    selector.get('capture') not in captures):
+                raise RecordError('missing native %s capture %s' % (field,child))
+            capture = captures[selector['capture']]
+            if not _same(_capture_value(capture,parser),notice[field]):
+                raise RecordError('contradictory native %s %s' % (field,child))
+            if field=='semantic_check':
+                comment = _capture_value(capture,'json')['comment']
+                identifier = comment.get('id')
+                if type(identifier) is not str or not identifier or identifier in seen:
+                    raise RecordError('missing/duplicate native notice judgment comment '+child)
+                seen.add(identifier)
+
+
 def collect_bundle(header, captures, blobs):
     """Resolve a capture graph without accepting literal observed facts.
 
@@ -7062,6 +7573,7 @@ def collect_bundle(header, captures, blobs):
         if any(key in facts for key in ('profiles','bindings','mutants','original_assertions')):
             raise RecordError('profiles/bindings/mutants/original_assertions are collected from executions, not a second recipe')
         authenticate_executions(header,captures,facts)
+    authenticate_notice_captures(header,captures,facts)
     authenticate_composition_applicability(header,captures,facts)
     authenticate_full_suite(header,captures,facts)
     return facts
@@ -7672,21 +8184,6 @@ def cyclic_placement_findings(key, records, cache=None):
     return problems
 
 
-# The immutable v17 unit identities (r1judge.py:UNIT_ROWS), not observed success labels.
-CRAFTED_UNIT_ROWS = {
- 'UT-namelen':('zero','left-1','left','left+1','max-past','bit30-past','neg1','min','below-max32','at-max32',
-               'over-max32','bit30-32','max-32','min-32','bit31-small-32','left-0','negative-text','too-long-text'),
- 'UT-handler':('eof','failure','sys-error','magic','version','bad-vo','other-invalid-arg','other-not-found','oom',
-               'stack','break','assert','match','anomaly','timeout','equal-functional','value'),
- 'UT-catch':('load-refused','user-error','not-found','failure','assert-failure','anomaly','match-failure','break',
-             'out-of-memory','stack-overflow'),
- 'UT-cut':('esc-under','esc-at','esc-over','esc-over-ctl','raw-under','raw-at','raw-over','empty','v63','v64','v65',
-           'n1023','n1024','n1025','quote-under','quote-over','bad8'),
- 'UT-refusal':('text','library-escaped','chain-1023','chain-1024','chain-1025','table-library-long','constant-long',
-               'reason-escape-once'),
- 'UT-w1':('w1-index-block',),
- 'UT-w2':('w2-reason-same','w2-reason-dual','w2-library-same','w2-library-dual','w2-file-recorded','w2-file-located',
-          'w2-file-none','w2-index-block','w2-table-imm','w2-table-block')}
 MISC_SUCCESS = '==========> SUCCESS <=========='
 MISC_FAILURE = '==========> FAILURE <=========='
 B_LAZYOPAQUE_SHA256 = '941fe5306120969696aef0bc3949e2717d0868fc3182b076bd0ba5da7a79084e'
@@ -7852,19 +8349,14 @@ def crafted_unit_findings(uid, text, code):
     findings = []
     if type(code) is not int or code!=0:
         findings.append('crafted unit unsuccessful execution '+uid)
-    labels = parse_native_unit_log(text)
-    selected = []
-    for label,status in labels:
-        parts = label.split(':',2)
-        if (len(parts)!=3 or not parts[1].isdigit() or status!='succeeded' or
-                parts[0] not in CRAFTED_UNIT_ROWS):
-            findings.append('crafted unit failed/malformed identity '+label)
-        else:
-            selected.append(parts[0]+':'+parts[2])
-    expected = [group+':'+name for group,names in CRAFTED_UNIT_ROWS.items() for name in names]
-    findings += _inventory('crafted unit complete 81 identities '+uid,selected,expected)
-    if UNIT_SUMMARY.findall(text)!=[('81','81','0')]:
-        findings.append('crafted unit missing/failed complete 81-test summary '+uid)
+    expected = crafted_unit_labels()
+    labels = parse_native_unit_log(text,expected)
+    findings += _inventory('crafted unit complete '+str(len(expected))+' identities '+uid,
+                           [label for label,_ in labels],expected)
+    findings += ['crafted unit failed/malformed identity '+label for label,status in labels if status!='succeeded']
+    count = str(len(expected))
+    if UNIT_SUMMARY.findall(text)!=[(count,count,'0')]:
+        findings.append('crafted unit missing/failed complete '+count+'-test summary '+uid)
     if 'TEST FAILED:' in text or 'TEST DID NOT SUCCEED:' in text:
         findings.append('crafted unit failure marker '+uid)
     return findings
@@ -7884,18 +8376,22 @@ def _effective_argv(record):
     return argv
 
 
-def _own_log_capture(path, records, role):
+def _own_log_capture(path, records, role, setup_errors=None):
     """Resolve an exact logical path, or record.attach's basename bound to that exact make/script target."""
+    setup_errors = [] if setup_errors is None else setup_errors
+    def setup(reason):
+        setup_errors.append(reason)
+        return reason
     if type(records) is not list or role not in ('baseline','candidate'):
-        return None,['own log malformed stage/records '+path]
+        return None,[setup('own log malformed stage/records '+path)]
     found = []
     for capture in records:
         if type(capture) is not dict or type(capture.get('record')) is not dict:
-            return None,['own log malformed execution '+path]
+            return None,[setup('own log malformed execution '+path)]
         if (type(capture.get('outputs')) not in (dict,CaptureBytes) or
                 type(capture['record'].get('argv')) is not list or
                 any(type(arg) is not str or not arg for arg in capture['record']['argv'])):
-            return None,['own log malformed argv/sidecars '+path]
+            return None,[setup('own log malformed argv/sidecars '+path)]
         record = capture['record']
         argv = _effective_argv(record)
         target = path.replace('.stock.log','.log')
@@ -7908,19 +8404,21 @@ def _own_log_capture(path, records, role):
             if name in capture.get('outputs',{}) and (name==path or invoked):
                 found.append((capture,name,invoked))
     if len(found)!=1:
-        return None,['own log missing/duplicate '+path]
+        return None,[setup('own log missing/duplicate '+path)]
     capture,name,invoked = found[0]
     problems = []
     if not invoked:
-        problems.append('own log execution target '+path)
+        problems.append(setup('own log execution target '+path))
     if capture.get('purpose')!=role:
-        problems.append('own log wrong stage '+path)
+        problems.append(setup('own log wrong stage '+path))
     code = capture['record'].get('exit')
     if type(code) is not int or code!=0:
-        problems.append('own log unsuccessful execution '+path)
+        problems.append(setup('own log unsuccessful execution '+path))
     raw = capture['outputs'][name]
     if type(raw) is not bytes:
-        return None,problems+['own log unreadable '+path]
+        return None,problems+[setup('own log unreadable '+path)]
+    if not raw:
+        return None,problems+[setup('own log empty '+path)]
     lines = raw.decode('utf-8','replace').splitlines()
     if MISC_SUCCESS not in lines or MISC_FAILURE in lines:
         problems.append('own log missing SUCCESS or FAILURE present '+path)
@@ -7953,24 +8451,33 @@ def _baseline_lazyopaque_findings(capture):
     return problems
 
 
-def validate_crafted_h1_targets(key, records, role):
+def validate_crafted_h1_targets(key, records, role, setup_errors=None):
+    setup_errors = [] if setup_errors is None else setup_errors
     rows = {row['key']:row for row in expanded_roster(role) if row['key'].startswith('crafted/H1-')}
     if key not in rows:
-        return ['unknown crafted H1 key '+key]
+        reason = 'unknown crafted H1 key '+key
+        setup_errors.append(reason)
+        return [reason]
     row,problems = rows[key],[]
+    def setup(reason):
+        problems.append(reason)
+        setup_errors.append(reason)
     source = next(r for r in original_assertion_targets() if r['issue']=='BET-2483' and
                   'crafted/'+r['case_id']==key)['source_predicate']
     if not _same(row['target_logs'],source['target_logs']) or not _same(
             row['target_logs'],dict(h1_target_groups('BET-2483')).get(key.split('/',1)[1])):
-        return ['crafted H1 independent source targets '+key]
+        setup('crafted H1 independent source targets '+key)
+        return problems
     for logical_path in row['target_logs']:
         path = row.get('baseline_predicate',{}).get('actual_reference_log',logical_path)
-        capture,errors = _own_log_capture(path,records,role)
+        capture,errors = _own_log_capture(path,records,role,setup_errors)
         problems += errors
         if capture is None:
             continue
         if role=='baseline' and key in ('crafted/H1-lazyopaque','crafted/H1-lazyopaque-stock'):
-            problems += _baseline_lazyopaque_findings(capture)
+            errors = _baseline_lazyopaque_findings(capture)
+            problems += errors
+            setup_errors += errors
         if key=='crafted/H1-compare':
             raw = capture['outputs'].get(logical_path,capture['outputs'].get(Path(logical_path).name,b''))
             accepted,reason = compare_verdict(raw.decode('utf-8','replace'))
@@ -7982,23 +8489,25 @@ def validate_crafted_h1_targets(key, records, role):
                        if name.endswith('/test-suite/misc/rocqchk_lazyopaque.sh')]
             native_script = Path(__file__).resolve().parent.parent/'rocqchk_lazyopaque.sh'
             if len(scripts)!=1 or sha256(scripts[0])!=sha256(_bytes(native_script)):
-                problems.append('crafted H1 missing complete C stock script/R7 predicates '+key)
+                setup('crafted H1 missing complete C stock script/R7 predicates '+key)
             argv = capture['record']['argv']
             assignments = [arg.split('=',1)[1] for arg in argv if arg.startswith('ROCQCHK_STOCK=')]
             references = [ref for ref in records if ref.get('purpose')=='baseline']
             if len(assignments)!=1 or not assignments[0] or len(references)!=1:
-                problems.append('crafted H1 missing complete stock/B reference comparison '+key)
+                setup('crafted H1 missing complete stock/B reference comparison '+key)
             else:
                 ref = references[0]
-                problems += _baseline_lazyopaque_findings(ref)
-                _,errors = _own_log_capture(stock['native_make_target'],[ref],'baseline')
+                errors = _baseline_lazyopaque_findings(ref)
                 problems += errors
-                if assignments[0] not in ref['record']['argv']:
-                    # The native reference may be make-driven; its retained stock executable is an input.
-                    raw = ref.get('inputs',{}).get(assignments[0])
-                    digest = ref['bindings'].get('binary_sha256',{}).get('rocqchk')
-                    if raw is None or sha256(raw)!=digest:
-                        problems.append('crafted H1 wrong ROCQCHK_STOCK binary '+key)
+                setup_errors += errors
+                _,errors = _own_log_capture(stock['native_make_target'],[ref],'baseline',setup_errors)
+                problems += errors
+                raw = capture.get('inputs',{}).get(assignments[0])
+                digest = ref['bindings'].get('binary_sha256',{}).get('rocqchk')
+                if type(raw) is not bytes:
+                    setup('crafted H1 missing ROCQCHK_STOCK input '+key)
+                elif sha256(raw)!=digest:
+                    setup('crafted H1 wrong ROCQCHK_STOCK binary '+key)
     return problems
 
 
@@ -8021,6 +8530,19 @@ MEASUREMENT_CONTROLS = (
     'std-rss-missing-repeat','std-rss-duplicate-repeat','std-rss-invalid-value','std-rss-run-failed',
     'std-rss-wrong-units','std-rss-wrong-recipe','std-rss-wrong-source','std-rss-ceiling-substituted',
     'std-rss-over-ceiling')
+
+
+class MeasurementSetupError(RecordError):
+    """The measured child did not complete; a successful recorder wrapper cannot make it defect evidence."""
+
+
+def _set_measurement_output(capture, raw):
+    """Rebind deliberate complete-output mutations so controls reach their native deciding fault."""
+    capture['outputs']['output.txt'] = raw
+    digest = sha256(raw)
+    capture['record']['files']['output.txt'].update(bytes=len(raw),sha256=digest)
+    if isinstance(capture['outputs'],CaptureBytes):
+        capture['outputs'].digests['output.txt'] = digest
 
 
 def _measurement_input(capture, basename):
@@ -8061,6 +8583,26 @@ def _measurement_census(capture):
     if len(census)!=3597 or len({file for file,_ in census})!=1199:
         raise RecordError('h2-census-invalid-manifest 3597 keys / 1199 files')
     return census
+
+
+def _image_corpus_libraries(table, load_path):
+    """The pinned primary-image files and native logical names, shared by measurements and crafted H2."""
+    expected_libraries,roots = {},set()
+    for file,_ in table:
+        if file in expected_libraries:
+            continue
+        root,marker,relative = file.partition('/theories/')
+        prefix = 'Corelib.'
+        if not marker:
+            root,marker,relative = file.partition('/user-contrib/')
+            prefix = ''
+        if not marker or not relative.endswith('.vo'):
+            raise RecordError('measurement census has an unknown image corpus path')
+        roots.add(root)
+        expected_libraries[file] = prefix+relative[:-3].replace('/','.')
+    if len(roots)!=1 or os.path.normpath(load_path[1])!=next(iter(roots)):
+        raise RecordError('measurement wrong pinned image corpus/load path')
+    return expected_libraries
 
 
 def _measurement_limits(result, options, limit, census):
@@ -8138,7 +8680,13 @@ def _measurement_run(key, capture, census_rows=None):
         raise RecordError('measurement skipped/failed/contradictory native outcome')
     if any(field not in result for field in ('exit','signal','command','cwd','hook_lib','marks','survivors','output_bytes')):
         raise RecordError('measurement partial outcome')
-    if type(result['exit']) is not int or result['exit']!=0 or result['signal'] is not None:
+    if (result['signal'] is not None or
+            (type(result['exit']) is int and (result['exit']<0 or result['exit'] in (124,126,127)))):
+        reason = 'measurement child setup exit '+str(result['exit'])
+        if result['signal'] is not None:
+            reason += ' signal '+str(result['signal'])
+        raise MeasurementSetupError(reason)
+    if type(result['exit']) is not int or result['exit']!=0:
         raise RecordError('h2-census-run-failed std-rss-run-failed')
     if result['survivors']!=[]:
         raise RecordError('measurement incomplete surviving child')
@@ -8206,21 +8754,7 @@ def _measurement_run(key, capture, census_rows=None):
     # The fixed-image census also defines the RSS workload. A smaller manifest AND matching argv is not
     # std_corpus/h2_corpus, even if every retained member and the resulting low RSS are genuine.
     table = _measurement_census(capture) if census_rows is None else census_rows
-    expected_libraries,roots = {},set()
-    for file,_ in table:
-        if file in expected_libraries:
-            continue
-        root,marker,relative = file.partition('/theories/')
-        prefix = 'Corelib.'
-        if not marker:
-            root,marker,relative = file.partition('/user-contrib/')
-            prefix = ''
-        if not marker or not relative.endswith('.vo'):
-            raise RecordError('measurement census has an unknown image corpus path')
-        roots.add(root)
-        expected_libraries[file] = prefix+relative[:-3].replace('/','.')
-    if len(roots)!=1 or os.path.normpath(load_path[1])!=next(iter(roots)):
-        raise RecordError('measurement wrong pinned image corpus/load path')
+    expected_libraries = _image_corpus_libraries(table,load_path)
     if not h2:
         expected_libraries = {file:name for file,name in expected_libraries.items() if name.startswith('Stdlib.')}
     if (not expected_libraries or dict(zip(files,names))!=expected_libraries or
@@ -8293,11 +8827,18 @@ def _measurement_run(key, capture, census_rows=None):
     if (type(output) is not bytes or not output or type(result['output_bytes']) is not int or
             result['output_bytes']!=len(output) or b'bytes of the output not kept' in output):
         raise RecordError('measurement missing/incomplete whole output')
+    identity = record.get('files',{}).get('output.txt')
+    if (type(identity) is not dict or type(identity.get('bytes')) is not int or
+            identity['bytes']!=len(output) or identity.get('sha256')!=sha256(output)):
+        raise RecordError('measurement contradictory whole-output identity')
     return result,corpus,output,directory
 
 
-def validate_h2_scanner_census(key, records, role='candidate'):
-    """Original judge_h2: pinned per-key objects, main/intern only, plus three separate helper scans."""
+def validate_h2_scanner_census(key, records, role='candidate', setup_errors=None):
+    """Original judge_h2: pinned per-key objects, main/intern only, plus three separate helper scans.
+
+    setup_errors, when supplied, retains native child setup failures for the profile/CLI setup gate.
+    """
     if (role!='candidate' or type(key) is not str or
             re.fullmatch(r'original2469/H2-corpus-j(1|16)',key) is None or
             type(records) is not list or len(records)!=1):
@@ -8336,6 +8877,8 @@ def validate_h2_scanner_census(key, records, role='candidate'):
             problems.append('h2-census-helper-mismatch')
         return problems
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+        if setup_errors is not None and isinstance(exc,MeasurementSetupError):
+            setup_errors.append(exc.reason)
         return ['h2-census-not-run '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -8343,8 +8886,11 @@ def _rss_median(readings):
     return sorted(readings)[1]
 
 
-def validate_std_rss(key, records, role='candidate', judgment=None):
-    """Original judge_std_rss: three successful distinct fresh wrappers; SORTED middle reading <= fixed ceiling."""
+def validate_std_rss(key, records, role='candidate', judgment=None, setup_errors=None):
+    """Original judge_std_rss: three successful distinct fresh wrappers; SORTED middle reading <= fixed ceiling.
+
+    setup_errors, when supplied, retains native child setup failures without changing the finding-list API.
+    """
     row = key.removeprefix('original2469/STD-rss-') if type(key) is str else None
     if (role!='candidate' or row not in STD_RSS_CEILINGS or type(records) is not list or len(records)!=3):
         return ['std-rss-missing-repeat missing/extra/wrong-stage execution']
@@ -8367,6 +8913,8 @@ def validate_std_rss(key, records, role='candidate', judgment=None):
                             wrapper_directories=[run[3] for run in runs])
         return ['std-rss-over-ceiling median '+str(median)+' > '+str(STD_RSS_CEILINGS[row])] if median>STD_RSS_CEILINGS[row] else []
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+        if setup_errors is not None and isinstance(exc,MeasurementSetupError):
+            setup_errors.append(exc.reason)
         return ['std-rss-invalid-value not run: '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -8380,7 +8928,7 @@ def measurement_control(case, key, records):
     if case=='std-rss-duplicate-repeat':
         result[1]['record']['argv'] = list(result[0]['record']['argv'])
         result[1]['outputs']['result.json'] = result[0]['outputs']['result.json']
-        result[1]['outputs']['output.txt'] = result[0]['outputs']['output.txt']
+        _set_measurement_output(result[1],result[0]['outputs']['output.txt'])
         return result
     capture = result[0]
     native = _measurement_json(capture,'result.json')
@@ -8389,7 +8937,7 @@ def measurement_control(case, key, records):
         path = next(path for path in capture['inputs'] if Path(path).name=='h2-census.tsv')
         capture['inputs'][path] = b'wrong pin\n' if case.endswith('wrong-pin') else b'file\tsegment\tobjects\n'
     elif case=='h2-census-not-run':
-        capture['outputs']['output.txt'] = b''
+        _set_measurement_output(capture,b'')
     elif case in ('h2-census-run-failed','std-rss-run-failed'):
         native['exit'] = 1
     elif case=='h2-census-wrong-image':
@@ -8439,54 +8987,105 @@ def measurement_control(case, key, records):
             lines = [line for line in lines if not line.startswith('scan T.Client0 ')]
         elif case=='h2-census-malformed-scan':
             lines.append('scan malformed')
-        capture['outputs']['output.txt'] = ('\n'.join(lines)+'\n').encode()
+        _set_measurement_output(capture,('\n'.join(lines)+'\n').encode())
         native['output_bytes'] = len(capture['outputs']['output.txt'])
     capture['outputs']['result.json'] = json.dumps(native).encode()
     capture['outputs']['measurement.json'] = json.dumps(metadata).encode()
     return result
 
 
-def crafted_h2_findings(key, records, role):
-    """B supplies one real reference. C compares both complete native outputs, not hashes without bytes."""
+def _crafted_h2_run(key, capture):
+    """Bind the native mode to the complete primary-image inventory, not another submitted selection."""
+    mode = key.split('/H2-',1)[1].rsplit('-j',1)[0]
+    record,binding,inputs = capture['record'],capture['bindings'],capture['inputs']
+    if (type(record.get('exit')) is not int or record['exit']!=0 or
+            type(capture.get('stdout')) is not bytes or type(capture.get('stderr')) is not bytes):
+        raise RecordError('crafted H2 unsuccessful/incomplete native reference '+key)
+    if binding.get('image')!=PRIMARY_IMAGE:
+        raise RecordError('crafted H2 wrong primary image '+key)
+    corpus = _json(_measurement_input(capture,'corpus.json'),'crafted H2 corpus')
+    if (type(corpus) is not dict or set(corpus)!={'image','load_path','libraries','helper_file'} or
+            corpus['image']!=PRIMARY_IMAGE or type(corpus['load_path']) is not list or
+            len(corpus['load_path'])<2 or corpus['load_path'][0]!='-coqlib' or
+            any(type(value) is not str or not value for value in corpus['load_path']) or
+            type(corpus['libraries']) is not list):
+        raise RecordError('crafted H2 malformed primary corpus identity '+key)
+    expected = _image_corpus_libraries(_measurement_census(capture),corpus['load_path'])
+    if corpus['load_path']!=['-coqlib',corpus['load_path'][1]]:
+        raise RecordError('crafted H2 wrong native image load path '+key)
+    if mode=='check':
+        expected = {file:name for file,name in expected.items() if name.startswith('Stdlib.')}
+    names,files = [],[]
+    for library in corpus['libraries']:
+        if (type(library) is not dict or set(library)!={'name','file','sha256'} or
+                type(library['name']) is not str or type(library['file']) is not str or
+                not _identity_type_ok('source_sha256',library['sha256'])):
+            raise RecordError('crafted H2 malformed corpus member '+key)
+        file = library['file']
+        digest = inputs.digests.get(file) if isinstance(inputs,CaptureBytes) else (
+            sha256(inputs[file]) if type(inputs.get(file)) is bytes else None)
+        if digest!=library['sha256']:
+            raise RecordError('crafted H2 missing/changed corpus member '+file)
+        names.append(library['name'])
+        files.append(os.path.normpath(file))
+    if (len(set(files))!=len(files) or len(set(names))!=len(names) or not expected or
+            dict(zip(files,names))!=expected or names!=sorted(expected.values())):
+        raise RecordError('crafted H2 source-bound corpus identity/order mismatch '+key)
+    argv = _effective_argv(record)
+    if (not argv or not Path(argv[0]).is_absolute() or Path(argv[0]).name!='rocqchk' or
+            type(inputs.get(argv[0])) is not bytes or
+            sha256(inputs[argv[0]])!=binding.get('binary_sha256',{}).get('rocqchk')):
+        raise RecordError('crafted H2 unbound native executable '+key)
+    want = [argv[0],'-silent','-o','-bytecode-compiler','yes']+corpus['load_path']+['-j',key.rsplit('-j',1)[1]]
+    helper,helper_digest = corpus['helper_file'],None
+    if mode=='load':
+        if (type(helper) is not str or not Path(helper).is_absolute() or Path(helper).name!='Client0.vo' or
+                helper in expected or type(inputs.get(helper)) is not bytes or not inputs[helper] or
+                inputs.get(helper.removesuffix('.vo')+'.v')!=b'Definition use := Prop.\n'):
+            raise RecordError('crafted H2 missing/contradictory Client0 fixture '+key)
+        helper_digest = sha256(inputs[helper])
+        want += ['-R',str(Path(helper).parent),'T']+[arg for name in names for arg in ('-admit',name)]
+        want += ['-norec','T.Client0']
+    else:
+        if helper is not None:
+            raise RecordError('crafted H2 unexpected Client0 fixture '+key)
+        want += ['-worker-budget','20']+[arg for name in names for arg in ('-norec',name)]
+    if argv!=want:
+        raise RecordError('crafted H2 mode-specific invocation mismatch '+key)
+    if b'[... ' in capture['stdout'] and b'bytes of the output not kept' in capture['stdout']:
+        raise RecordError('crafted H2 truncated retained output '+key)
+    return corpus,helper_digest
+
+
+def crafted_h2_findings(key, records, role, setup_errors=None):
+    """B supplies one real reference. C compares complete outputs after native invocation/fixture setup."""
     problems = []
-    if (role not in ('baseline','candidate') or
+    setup_errors = [] if setup_errors is None else setup_errors
+    def setup(reason):
+        problems.append(reason)
+        setup_errors.append(reason)
+    if (role not in ('baseline','candidate') or type(key) is not str or
             not re.fullmatch(r'crafted/H2-(load|check|norec)-j(1|16)',key) or
             type(records) is not list or any(type(r) is not dict or type(r.get('record')) is not dict for r in records)):
-        return ['crafted H2 malformed identity/records '+key]
-    mode = key.split('/H2-',1)[1].rsplit('-j',1)[0]
-    corpora = []
+        setup('crafted H2 malformed identity/records '+str(key))
+        return problems
     references = [r for r in records if r.get('purpose')=='baseline']
     heads = [r for r in records if r.get('purpose')=='candidate']
     if len(references)!=1 or (role=='baseline' and (len(records)!=1 or heads)) or (
             role=='candidate' and (len(records)!=2 or len(heads)!=1)):
-        return ['crafted H2 missing/duplicate independent reference '+key]
+        setup('crafted H2 missing/duplicate independent reference '+key)
+        return problems
+    corpora = []
     for capture in records:
-        code = capture['record'].get('exit')
-        argv = _effective_argv(capture['record'])
-        if type(code) is not int or code!=0 or type(capture.get('stdout')) is not bytes:
-            problems.append('crafted H2 unsuccessful/incomplete native reference '+key)
-        if not argv or Path(argv[0]).name!='rocqchk' or '-j' not in argv:
-            problems.append('crafted H2 corpus/argv identity '+key)
-        elif argv[argv.index('-j')+1:argv.index('-j')+2]!=[key.rsplit('-j',1)[1]]:
-            problems.append('crafted H2 worker selection '+key)
-        if not all(flag in argv for flag in ('-silent','-o','-bytecode-compiler','yes')):
-            problems.append('crafted H2 native production selection '+key)
-        if mode=='load':
-            if '-admit' not in argv or argv[-2:]!=['-norec','T.Client0']:
-                problems.append('crafted H2 load corpus selection '+key)
-        elif '-worker-budget' not in argv or argv[argv.index('-worker-budget')+1:argv.index('-worker-budget')+2]!=['20']:
-            problems.append('crafted H2 check/norec corpus selection '+key)
-        inputs = capture.get('inputs',{})
-        corpus = {name:(inputs.digests[name] if isinstance(inputs,CaptureBytes) else sha256(inputs[name]))
-                  for name in inputs if name.endswith('.vo')}
-        corpora.append(corpus)
-        if not corpus:
-            problems.append('crafted H2 missing retained corpus/fixture identities '+key)
-        if b'[... ' in capture.get('stdout',b'') and b'bytes of the output not kept' in capture['stdout']:
-            problems.append('crafted H2 truncated retained output '+key)
+        try:
+            corpora.append(_crafted_h2_run(key,capture))
+        except READ_ERRORS as exc:
+            setup(exc.reason if isinstance(exc,RecordError) else 'crafted H2 unreadable native record '+key+': '+str(exc))
+    if setup_errors:
+        return problems
     if (references[0].get('bindings',{}).get('B')!=B or references[0].get('bindings',{}).get('B_tree')!=BT or
             'C' in references[0].get('bindings',{})):
-        problems.append('crafted H2 reference is not B '+key)
+        setup('crafted H2 reference is not B '+key)
     if heads:
         head,reference = heads[0],references[0]
         if head.get('bindings',{}).get('C') in (None,B):
@@ -8494,9 +9093,9 @@ def crafted_h2_findings(key, records, role):
         if head['stdout']!=reference['stdout'] or head['stderr']!=reference['stderr']:
             problems.append('crafted H2 complete output mismatch '+key)
         if _effective_argv(head['record'])[1:]!=_effective_argv(reference['record'])[1:]:
-            problems.append('crafted H2 corpus/argv mismatch '+key)
+            setup('crafted H2 corpus/argv mismatch '+key)
         if not _same(corpora[0],corpora[1]):
-            problems.append('crafted H2 corpus/fixture identity mismatch '+key)
+            setup('crafted H2 corpus/fixture identity mismatch '+key)
     return problems
 
 
@@ -8683,7 +9282,7 @@ def _crafted_context(native, source, argv, cwd, capture, root):
         raise RecordError('crafted native extra argv/missing cwd '+source['id'])
     paths.setdefault('@CASE@',os.fsencode(cwd).decode('latin-1'))
     paths.setdefault('@CHAL@',paths['@CASE@']+'/challenge')
-    paths['@REPRO@'] = str(Path(paths['@CASE@']).parent.parent/'repro')
+    paths['@REPRO@'] = str(Path(paths['@CASE@']).parent.parent/'repro/out')
     # Runtime scalars are independently frozen by the build profile, not copied from output.
     paths.update({'@OCAMLV@':'4.14.2','@MAXINT@':str((1<<62)-1),'@MININT@':str(-(1<<62))})
     def expand(text):
@@ -8781,12 +9380,14 @@ def crafted_execution(key, records, role, cache=None):
     """A crafted row's actual native records. Summary ok lines alone cannot supply a case predicate."""
     cache = {} if cache is None else cache
     cid = key.split('/',1)[1]
-    if cid.startswith('H1-'):
-        problems = validate_crafted_h1_targets(key,records,role)
-        return ('fail' if problems else 'pass'),problems
-    if cid.startswith('H2-'):
-        problems = crafted_h2_findings(key,records,role)
-        return ('fail' if problems else 'pass'),problems
+    if cid.startswith(('H1-','H2-')):
+        setup_errors = []
+        validator = validate_crafted_h1_targets if cid.startswith('H1-') else crafted_h2_findings
+        try:
+            problems = validator(key,records,role,setup_errors=setup_errors)
+        except READ_ERRORS as exc:
+            return 'setup',[exc.reason if isinstance(exc,RecordError) else 'unreadable crafted native group '+cid+': '+str(exc)]
+        return ('setup' if setup_errors else 'fail' if problems else 'pass'),problems
     if cid in CRAFTED_UNIT_ROWS:
         if role=='baseline':
             return 'setup',['candidate-only crafted OUnit compiled at B '+cid]
@@ -8864,12 +9465,15 @@ def _raw_row(key, records, cache=None, role=None):
         problems = misc_log_findings(key,records,role)
         return not problems,'; '.join(problems)
     if key.startswith('original2469/'):
+        setup_errors = []
         if key.startswith('original2469/H2-corpus-'):
-            problems = validate_h2_scanner_census(key,records,role)
+            problems = validate_h2_scanner_census(key,records,role,setup_errors=setup_errors)
         else:
             judgment = {}
-            problems = validate_std_rss(key,records,role,judgment)
+            problems = validate_std_rss(key,records,role,judgment,setup_errors=setup_errors)
             cache[('measurement',key)] = judgment
+        if setup_errors:
+            cache[('measurement-setup',key)] = '; '.join(setup_errors)
         return not problems,'; '.join(problems)
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
@@ -9028,6 +9632,9 @@ def collect_execution_profile(header, captures, role):
             if any(c['record']['exit']<0 or c['record']['exit'] in (124,126,127) for c in records):
                 stages.append(dict(name='execution '+row['key'],status='setup',reason='signal/timeout/missing tool'))
             passed,reason = _raw_row(row['key'],records,cache,role)
+            setup_error = cache.get(('measurement-setup',row['key']))
+            if setup_error:
+                stages.append(dict(name='execution '+row['key'],status='setup',reason=setup_error))
         outputs = [dict(capture=identifier,output=captures[identifier]['output'],
                         sha256=captures[identifier]['record']['files'][captures[identifier]['output']]['sha256'])
                    for identifier in ids]
@@ -9865,6 +10472,75 @@ def _plant_measurement_control(root, header, case):
         _save_json(capture['directory']/'record.json',capture['record'])
 
 
+def _plant_parent_reader_control(root, header, case):
+    """Change the invoked retained reader/input selection, never a normalized digest or pinned source file."""
+    readers = header.get('raw',{}).get('parent_readers',{})
+    name = 'k1' if case=='parent-reader-v61-outside-k3' else 'k3'
+    identifier = readers.get(name)
+    if identifier not in header['records']:
+        raise RecordError('missing native parent-reader selector '+name)
+    capture = _mutable_capture(root,header,identifier)
+    record = capture['record']
+    paths = _capture_input_paths(header,identifier)
+    if case in ('parent-reader-k3-v60','parent-reader-v61-outside-k3'):
+        desired = PARENT_READERS['k1' if name=='k3' else 'k3']
+        selected = None
+        for other in readers.values():
+            candidate = _mutable_capture(root,header,other)
+            argv = candidate['record']['argv']
+            at = reader_invocation_index(argv)
+            invoked = _recorded_path(candidate['record']['cwd'],argv[at])
+            if Path(argv[at]).name==desired[0] and candidate['record']['inputs'].get(invoked)==desired[1]:
+                selected = invoked,_capture_input_paths(header,other)[invoked],desired[1]
+                break
+        if selected is None:
+            raise RecordError('missing retained pinned reader for '+case)
+        at = reader_invocation_index(record['argv'])
+        previous = _recorded_path(record['cwd'],record['argv'][at])
+        invoked,relative,digest = selected
+        record['argv'][at] = invoked
+        record['inputs'].pop(previous)
+        paths.pop(previous)
+        record['inputs'][invoked] = digest
+        paths[invoked] = relative
+    else:
+        owners = _argv_value(record['argv'],'--provenance-owner-sessions')
+        if owners is None:
+            raise RecordError('missing native provenance-owner flag for '+case)
+        original = _recorded_path(record['cwd'],owners)
+        if case=='parent-reader-provenance-owners-missing':
+            at = record['argv'].index('--provenance-owner-sessions')
+            del record['argv'][at:at+2]
+            record['inputs'].pop(original)
+            paths.pop(original)
+        elif case=='parent-reader-provenance-owners-wrong':
+            relative = header['records'][identifier]['path']+'/planted-provenance-owners.txt'
+            path = _relative(root,relative)
+            path.write_bytes(b'inert-other-provenance-owner\n')
+            paths[original] = relative
+            record['inputs'][original] = _file_identity(path)['sha256']
+            header['files'][relative] = _file_identity(path)
+        else:
+            raise RecordError('unknown native parent-reader control '+case)
+    record['inputs_after'] = dict(record['inputs'])
+    _write_capture(capture)
+
+
+def _remove_notice_judgment(header, child):
+    """Remove that child's judgment selector and only captures no longer referenced anywhere in the graph."""
+    removed = header['evidence']['reconciliation'][child].pop('semantic_check')
+    def references(node):
+        if type(node) is dict:
+            return set().union(*(references(value) for value in node.values())) if node else set()
+        if type(node) is list:
+            return set().union(*(references(value) for value in node)) if node else set()
+        return {node} if type(node) is str and node in header['records'] else set()
+    remaining = {key:value for key,value in header.items() if key not in ('records','input_paths','files')}
+    for identifier in references(removed)-references(remaining):
+        del header['records'][identifier]
+        del header['input_paths'][identifier]
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -9875,6 +10551,14 @@ def _prepare_control_copy(check_name, case, source, destination):
         path = _relative(copyroot,name)
         path.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(_relative(source.parent,name),path)
+    if case in PARENT_READER_CONTROLS:
+        _plant_parent_reader_control(copyroot,header,case)
+        _refresh_copy(copyroot,header,target)
+        return target
+    if case=='reconciliation-second-semantic-missing':
+        _remove_notice_judgment(header,'BET-2483')
+        _refresh_copy(copyroot,header,target)
+        return target
     if case in PROFILE_CONTROLS+COLLECTION_CONTROLS:
         _plant_collection_control(copyroot,header,case)
         if case in COLLECTION_CONTROLS:
