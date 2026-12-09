@@ -62,84 +62,96 @@ Goal True.
     [0; 0; 0; 0; 0;
      0.5; 1; 2;
      infinity; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-one ok".
 
   (* ARITH-neg-1-5 *)
   check_row (-1.5)
     [-0; -0; -0; -0; -0;
      -0.75; -1.5; -3;
      neg_infinity; neg_infinity;
-     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity].
+     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity];
+  idtac "CASE ARITH-neg-1-5 ok".
 
   (* ARITH-max-norm *)
   check_row 0x1.fffffffffffffp+1023
     [0; 0; 0; 0x1p-1074; 0x1p-1073;
      0x1.fffffffffffffp+1022; 0x1.fffffffffffffp+1023; infinity;
      infinity; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-max-norm ok".
 
   (* ARITH-min-norm *)
   check_row 0x1p-1022
     [0; 0; 0; 0; 0;
      0x0.8p-1022; 0x1p-1022; 0x1p-1021;
      infinity; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-min-norm ok".
 
   (* ARITH-max-subn *)
   check_row 0x0.fffffffffffffp-1022
     [0; 0; 0; 0; 0;
      0x0.8p-1022; 0x0.fffffffffffffp-1022; 0x1.ffffffffffffep-1022;
      infinity; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-max-subn ok".
 
   (* ARITH-min-subn *)
   check_row 0x1p-1074
     [0; 0; 0; 0; 0;
      0; 0x1p-1074; 0x1p-1073;
      0x1p+1023; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-min-subn ok".
 
   (* ARITH-neg-min-subn *)
   check_row (-0x1p-1074)
     [-0; -0; -0; -0; -0;
      -0; -0x1p-1074; -0x1p-1073;
      -0x1p+1023; neg_infinity;
-     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity].
+     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity];
+  idtac "CASE ARITH-neg-min-subn ok".
 
   (* ARITH-pzero *)
   check_row 0
     [0; 0; 0; 0; 0;
      0; 0; 0;
      0; 0;
-     0; 0; 0; 0; 0].
+     0; 0; 0; 0; 0];
+  idtac "CASE ARITH-pzero ok".
 
   (* ARITH-nzero *)
   check_row (-0)
     [-0; -0; -0; -0; -0;
      -0; -0; -0;
      -0; -0;
-     -0; -0; -0; -0; -0].
+     -0; -0; -0; -0; -0];
+  idtac "CASE ARITH-nzero ok".
 
   (* ARITH-pinf *)
   check_row infinity
     [infinity; infinity; infinity; infinity; infinity;
      infinity; infinity; infinity;
      infinity; infinity;
-     infinity; infinity; infinity; infinity; infinity].
+     infinity; infinity; infinity; infinity; infinity];
+  idtac "CASE ARITH-pinf ok".
 
   (* ARITH-ninf *)
   check_row neg_infinity
     [neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity;
      neg_infinity; neg_infinity; neg_infinity;
      neg_infinity; neg_infinity;
-     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity].
+     neg_infinity; neg_infinity; neg_infinity; neg_infinity; neg_infinity];
+  idtac "CASE ARITH-ninf ok".
 
   (* ARITH-nan *)
   check_row nan
     [nan; nan; nan; nan; nan;
      nan; nan; nan;
      nan; nan;
-     nan; nan; nan; nan; nan].
+     nan; nan; nan; nan; nan];
+  idtac "CASE ARITH-nan ok".
   exact I.
 Qed.
 
@@ -151,15 +163,28 @@ Section Stuck.
      even though the primitive must remain stuck on a variable argument. *)
 
   (* STUCK-float *)
-  Check (eq_refl (ldshiftexp f 2101%uint63) <:
-    (fun x : float => x) (ldshiftexp f 2101%uint63) =
-    ldshiftexp f 2101%uint63).
+  Goal (fun x : float => x) (ldshiftexp f 2101%uint63) =
+    ldshiftexp f 2101%uint63.
+    let checked := constr:(eq_refl (ldshiftexp f 2101%uint63) <:
+      (fun x : float => x) (ldshiftexp f 2101%uint63) =
+      ldshiftexp f 2101%uint63) in
+    idtac "CASE STUCK-float ok";
+    exact checked.
+  Qed.
 
   (* STUCK-shift *)
-  Check (eq_refl (ldshiftexp 1 shift) <:
-    (fun x : float => x) (ldshiftexp 1 shift) = ldshiftexp 1 shift).
+  Goal (fun x : float => x) (ldshiftexp 1 shift) = ldshiftexp 1 shift.
+    let checked := constr:(eq_refl (ldshiftexp 1 shift) <:
+      (fun x : float => x) (ldshiftexp 1 shift) = ldshiftexp 1 shift) in
+    idtac "CASE STUCK-shift ok";
+    exact checked.
+  Qed.
 
   (* STUCK-both *)
-  Check (eq_refl (ldshiftexp f shift) <:
-    (fun x : float => x) (ldshiftexp f shift) = ldshiftexp f shift).
+  Goal (fun x : float => x) (ldshiftexp f shift) = ldshiftexp f shift.
+    let checked := constr:(eq_refl (ldshiftexp f shift) <:
+      (fun x : float => x) (ldshiftexp f shift) = ldshiftexp f shift) in
+    idtac "CASE STUCK-both ok";
+    exact checked.
+  Qed.
 End Stuck.
