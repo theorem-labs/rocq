@@ -604,7 +604,7 @@ twin() {
   mode_args_libs "$mode" "$dir" "$root" $l
   log="$d/log/twin.$(echo "${dir#$d/}" | tr / _).$mode.$j.log"
   capture_argv=("$BIN"rocqchk "${jargs[@]}" "${mode_argv[@]}")
-  ROCQCHK_DISCHARGED_TRACE=${cst:+1} "${capture_argv[@]}" > "$log" 2>&1
+  ROCQCHK_DISCHARGED_TRACE=${cst:+1} rocqchk_capture_invoke "TWIN ${dir#$d/} $mode $j" "${capture_argv[@]}" > "$log" 2>&1
   record TWIN "${dir#$d/}" "$mode" "$j" "$log" $? - "$cst"
   if [ "$grader_reading" != accepted ] || { [ -n "$cst" ] && [ "$last_trace" != rewritten ]; }; then
     twin_failures+=("${dir#$d/} $mode $j: $grader_reading ($grader_row), trace $last_trace")
@@ -861,7 +861,7 @@ compare() {
   capture_argv=("$BIN"rocqchk -o -bytecode-compiler yes "${jargs[@]}" -Q "$ans" Top
     -compare "$d/a8/config.json" -challenge "$d/a8/challenge" -compare-out "$out" -norec Top.Ch)
   if [ "$id" = TWIN ]; then
-    (cd "$capture_cwd" && "${capture_argv[@]}") > "$log" 2>&1
+    (cd "$capture_cwd" && rocqchk_capture_invoke "TWIN a8/answer grader $j" "${capture_argv[@]}") > "$log" 2>&1
   else
     (cd "$capture_cwd" && rocqchk_capture_invoke "$id grader $j" "${capture_argv[@]}") > "$log" 2>&1
   fi
