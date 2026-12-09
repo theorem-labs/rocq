@@ -514,7 +514,20 @@ CONSUMER_SEAL10_ASSERTION_SITES = _consumer_profile_pins({
   'test_scanner_table_rejects_what_it_cannot_prove':(762,763),
   'test_scanner_table_uses_all_three_readers':(493,512)}})
 
-CONSUMER_PROFILES = _consumer_profile_pins({
+
+def _consumer_profiles(profiles):
+    """Reject inconsistent paired-run/seal-archive definitions, then freeze the profile table."""
+    for name,pins in profiles.items():
+        archive = pins['seal_archive'] if 'seal_archive' in pins else None
+        if archive is None:
+            if 'paired_run' in pins:
+                raise ValueError('consumer profile '+name+' paired_run requires seal_archive')
+        elif 'paired_run' not in pins or pins['paired_run'] is None:
+            raise ValueError('consumer profile '+name+' seal_archive requires paired_run')
+    return _consumer_profile_pins(profiles)
+
+
+CONSUMER_PROFILES = _consumer_profiles({
  'seal8':{
   'stage_dirs':{'baseline':'final-before-seal8/collected/','repair':'final-after-seal8/collected/'},
   'before_base':CONSUMER_BEFORE_BASE, 'after_head':CONSUMER_AFTER_HEAD,
@@ -1383,13 +1396,13 @@ class _ArchiveHashReader:
         return data
 
 
-def _full_suite_archive(doc, retained, units=False, seek_paths=None):
-    """Verify native tar members; optionally collect unit sources and whole-identifier seek-seam namings."""
+def _full_suite_archive(doc, retained, units=False):
+    """Verify native tar members and return (captured unit sources, outside-test-suite seek-seam paths)."""
     descriptor = doc['archive']
     if descriptor['sha256'] not in retained:
         raise RecordError('full-suite-source-archive missing retained archive')
     value = dict.__getitem__(retained,descriptor['sha256'])
-    captured,seen = {},set()
+    captured,seen,seek_paths = {},set(),set()
     try:
         with contextlib.ExitStack() as stack:
             raw_stream = io.BytesIO(value) if type(value) is bytes else stack.enter_context(open(value,'rb'))
@@ -1403,16 +1416,15 @@ def _full_suite_archive(doc, retained, units=False, seek_paths=None):
                     entry = doc['files'][path]
                     collect = units and path.startswith('test-suite/unit-tests/') and path.endswith('.ml')
                     parts = [] if collect else None
-                    scan_seek = seek_paths is not None and not path.startswith('test-suite/')
-                    seam_tail,names_seam = b'',False
+                    scan = None if path.startswith('test-suite/') else _SeekSeamScan()
                     if member.issym() and member.mode==0o777 and member.size==0:
                         data,mode = os.fsencode(member.linkname),'120000'
                         size,digest,blob = len(data),sha256(data),hashlib.sha1(
                             b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
                         if collect:
                             parts.append(data)
-                        if scan_seek:
-                            names_seam = seek_seam_names(data)
+                        if scan is not None:
+                            scan.feed(data)
                     elif member.isfile() and member.mode in (0o644,0o755) and member.size==entry['bytes']:
                         mode,size = ('100755' if member.mode==0o755 else '100644'),0
                         digest,blob = hashlib.sha256(),hashlib.sha1(b'blob '+str(member.size).encode('ascii')+b'\0')
@@ -1421,23 +1433,16 @@ def _full_suite_archive(doc, retained, units=False, seek_paths=None):
                                 size += len(chunk)
                                 digest.update(chunk)
                                 blob.update(chunk)
-                                if scan_seek and not names_seam:
-                                    # Keep both identifier boundaries across chunks. The trailing sentinel defers a
-                                    # name at the end of this chunk until its actual following byte (or EOF) is known.
-                                    prefix = b'_' if size-len(chunk)>len(seam_tail) else b''
-                                    window = seam_tail+chunk
-                                    names_seam = seek_seam_names(prefix+window+b'_')
-                                    seam_tail = window[-(len(SEEK_SEAM_NAME)+1):]
+                                if scan is not None:
+                                    scan.feed(chunk)
                                 if collect:
                                     parts.append(chunk)
                         digest,blob = digest.hexdigest(),blob.hexdigest()
-                        if scan_seek and not names_seam:
-                            names_seam = seek_seam_names((b'_' if size>len(seam_tail) else b'')+seam_tail)
                     else:
                         raise RecordError('full-suite-source-archive invalid archive mode/size '+path)
                     if not _same(entry,dict(mode=mode,bytes=size,sha256=digest,blob=blob)):
                         raise RecordError('full-suite-source-archive archive member mismatch '+path)
-                    if scan_seek and names_seam:
+                    if scan is not None and scan.done():
                         seek_paths.add(path)
                     if collect:
                         captured[path.removeprefix('test-suite/')] = b''.join(parts)
@@ -1451,10 +1456,10 @@ def _full_suite_archive(doc, retained, units=False, seek_paths=None):
         raise RecordError('full-suite-source-archive unreadable archive') from exc
     if seen!=set(doc['files']):
         raise RecordError('full-suite-source-archive truncated archive')
-    return captured
+    return captured,seek_paths
 
 
-def _full_suite_sources(export, retained, receipt, seek_paths=None):
+def _full_suite_sources(export, retained, receipt):
     """Authenticate native source.py commit/tree proofs, archive members, and the complete C/H test trees."""
     manifests = []
     for name,kind in (('extraction_manifest','source'),('tests_manifest','tests')):
@@ -1478,9 +1483,9 @@ def _full_suite_sources(export, retained, receipt, seek_paths=None):
     for path,entry in tests['files'].items():
         if not path.startswith('test-suite/') or not _same(source['files'].get(path),entry):
             raise RecordError('full-suite-source-archive selected T member mismatch '+path)
-    unit_sources = _full_suite_archive(source,retained,units=True,seek_paths=seek_paths)
+    unit_sources,seek_paths = _full_suite_archive(source,retained,units=True)
     _full_suite_archive(tests,retained)
-    return source['files'],unit_sources
+    return source['files'],unit_sources,seek_paths
 
 
 def _full_suite_documents(suite, expected, findings):
@@ -1623,11 +1628,8 @@ def _full_suite_configuration(receipt, inventory, main, findings):
     return config,variables,subsystems
 
 
-def _full_suite_inventory(facts, expected, suite, receipt, inventory, export, config, variables, findings):
-    """Authenticate retained sources and the resolved target inventory.
-
-    Returns (retained, source_files, unit_sources, selected, entries).
-    """
+def _full_suite_retained_sources(suite, receipt, inventory, export, config, findings):
+    """Authenticate source/config/Make evidence. Returns (retained, source_files, unit_sources, seek_paths)."""
     retained = suite['retained']
     if not isinstance(retained,dict):
         raise RecordError('full-suite missing retained Make/source/config evidence')
@@ -1635,15 +1637,23 @@ def _full_suite_inventory(facts, expected, suite, receipt, inventory, export, co
                        export['extraction_manifest']):
         if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
             findings.append('full-suite missing retained source/config/Make evidence')
-    # These namings come from the authenticated C archive's bytes, not from the recipe's source-check row.
-    seek_paths = set()
-    source_files,unit_sources = _full_suite_sources(export,retained,receipt,seek_paths=seek_paths)
-    findings += validate_seek_seam_exclusion({'seek_seam':{'paths':sorted(seek_paths)}},expected)
+    source_files,unit_sources,seek_paths = _full_suite_sources(export,retained,receipt)
+    return retained,source_files,unit_sources,seek_paths
+
+
+def _full_suite_seek_seam(facts, expected, seek_paths):
+    """Apply the shared rule to authenticated C bytes, then cross-check the recipe's source row."""
+    findings = validate_seek_seam_exclusion({'seek_seam':{'paths':sorted(seek_paths)}},expected)
     row = facts.get('seek_seam')
     if type(row) is dict and type(row.get('paths')) is list and all(type(p) is str for p in row['paths']):
         declared = {p for p in row['paths'] if not p.startswith('test-suite/')}
         findings += ['seek-seam-source-row-missing '+p for p in sorted(seek_paths-declared)]
         findings += ['seek-seam-source-row-extra '+p for p in sorted(declared-seek_paths)]
+    return findings
+
+
+def _full_suite_inventory(inventory, retained, source_files, variables, findings):
+    """Match the C Make rules and resolved targets to the selected inventory. Returns (selected, entries)."""
     if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
         findings.append('full-suite-source-archive C Make rules mismatch')
     resolved = retained.get(inventory['resolved_make'].get('sha256'))
@@ -1656,7 +1666,7 @@ def _full_suite_inventory(facts, expected, suite, receipt, inventory, export, co
         findings.append('full-suite-empty-inventory')
     if {key for key,_ in entries}!=set(selected):
         findings.append('full-suite-partial-selection resolved target inventory mismatch')
-    return retained,source_files,unit_sources,selected,entries
+    return selected,entries
 
 
 def _full_suite_failed(text):
@@ -1885,8 +1895,10 @@ def validate_full_suite(facts, expected):
         receipt,inventory,export = _full_suite_documents(suite,expected,findings)
         main,binding = _full_suite_build(suite,receipt,expected,findings)
         config,variables,subsystems = _full_suite_configuration(receipt,inventory,main,findings)
-        retained,source_files,unit_sources,selected,entries = _full_suite_inventory(
-            facts,expected,suite,receipt,inventory,export,config,variables,findings)
+        retained,source_files,unit_sources,seek_paths = _full_suite_retained_sources(
+            suite,receipt,inventory,export,config,findings)
+        findings += _full_suite_seek_seam(facts,expected,seek_paths)
+        selected,entries = _full_suite_inventory(inventory,retained,source_files,variables,findings)
         by_target,stdout,outputs = _full_suite_targets(
             suite,receipt,entries,subsystems,source_files,selected,unit_sources,findings)
         _full_suite_omissions(receipt,config,variables,source_files,retained,by_target,findings)
@@ -2529,10 +2541,14 @@ def vo_relevance_rows(stdout):
     return files,findings
 
 
-def vo_relevance_files(stdout, rows=None):
-    rows = vo_relevance_rows(stdout)[0] if rows is None else rows
+def _vo_relevance_file_names(rows):
+    """Normalize file names from already parsed FILE rows."""
     return [next((p for p in VO_FILES if cols[1].endswith('/'+p) or cols[1]==p),cols[1])
             for cols in rows if len(cols)>=2]
+
+
+def vo_relevance_files(stdout):
+    return _vo_relevance_file_names(vo_relevance_rows(stdout)[0])
 
 
 def vo_relevance_verdict(x1_dir):
@@ -2549,7 +2565,7 @@ def vo_relevance_verdict(x1_dir):
     except RecordError as exc:
         return 'fail',[exc.reason]
     rows,protocol_findings = vo_relevance_rows(stdout)
-    findings = validate_inventory('vo_relevance-files',vo_relevance_files(stdout,rows))
+    findings = validate_inventory('vo_relevance-files',_vo_relevance_file_names(rows))
     if record['exit'] or stderr:
         findings.append('vo_relevance exit/stderr ' + str(record['exit']))
     findings += protocol_findings
@@ -2847,7 +2863,7 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
             else:
                 if stage['inputs'].get(doc['source_manifest_input'])!=source_digest:
                     raise RecordError('grade composition build capture unbound source manifest '+row)
-                # grade_forge.py uses modejob.shell('tb_world'); do not accept a successful `true` as a build.
+                # Run the tb_world build recipe in the reverted tree; a successful `true` is not a build.
                 prefix = '. "$1/treebuild.sh"; '
                 budget = 'if [ -n "${TB_NJOBS:-}" ]; then tb_cpu_budget || exit 2; fi; '
                 if (len(stage_argv)!=5 or Path(stage_argv[0]).name!='bash' or stage_argv[1]!='-c' or
@@ -3119,14 +3135,12 @@ def native_support_projection(records, role='candidate', scripts=None):
 
 
 def _native_support_layout(captures):
-    """The one native-support layout predicate: a Make capture retains any support script's records.tsv.
+    """Detect native retention by output names, regardless of which support capture holds it.
 
-    support_producer.py attaches every script's retention to its one Make capture, so a partial or misplaced
-    layout is projected (and refused there), never judged by the normalized per-row fallback.
+    Every script's retention belongs on the one Make capture. Finding it elsewhere still triggers the
+    native projection, whose placement checks refuse it rather than using the normalized per-row fallback.
     """
-    return any(type(capture) is dict and type(capture.get('record')) is dict and
-               type(capture['record'].get('argv')) is list and capture['record']['argv'] and
-               Path(capture['record']['argv'][0]).name in ('make','gmake') and
+    return any(type(capture) is dict and
                any('retention/'+script+'/records.tsv' in capture.get('outputs',{})
                    for script in manifest('support-scripts'))
                for capture in captures)
@@ -4478,6 +4492,32 @@ def seek_seam_names(data):
     return _SEEK_SEAM_IDENTIFIER.search(data) is not None
 
 
+class _SeekSeamScan:
+    """Stream seek_seam_names with bounded memory and both OCaml identifier boundaries intact.
+
+    Keep the name's length plus its preceding byte across chunks. An underscore is an identifier
+    character in _SEEK_SEAM_IDENTIFIER: prefix it when the tail has lost its left context, and append
+    it while the following byte is unknown. This prevents a truncated identifier from matching.
+    done() removes the trailing sentinel at EOF, where an identifier may end.
+    """
+    def __init__(self):
+        self.tail = self.prefix = b''
+        self.found = False
+
+    def feed(self, chunk):
+        if self.found:
+            return
+        window = self.tail+chunk
+        self.found = seek_seam_names(self.prefix+window+b'_')
+        keep = len(SEEK_SEAM_NAME)+1
+        if len(window)>keep:
+            self.prefix = b'_'
+        self.tail = window[-keep:]
+
+    def done(self):
+        return self.found or seek_seam_names(self.prefix+self.tail)
+
+
 def validate_seek_seam_exclusion(facts, expected):
     """k2 source check: no production file outside test-suite/ names regular_file_end_with.
 
@@ -5153,13 +5193,12 @@ def _consumer_member(members, name, source, prefix=''):
     return members[name]
 
 
-def _consumer_paired_run(members, sealed, summary, before, after, profile, seal):
+def _consumer_paired_run(members, sealed, summary, before, after, stage_dirs, paired, seal):
     """Apply the seal11 paired-run rules in order: stage runs, rendered Jobs, location coverage."""
-    paired = profile['paired_run']
     for name in (paired['jobs'],*paired['object_indexes'].values()):
         _consumer_member(members,name,'packet')
     validation = _consumer_member(sealed,paired['manifests'],'seal archive')
-    collected = {'before':profile['stage_dirs']['baseline'],'after':profile['stage_dirs']['repair']}
+    collected = {'before':stage_dirs['baseline'],'after':stage_dirs['repair']}
     records = {stage:{name:_json(raw,name) for name,raw in sorted(members.items())
                       if name.startswith(prefix) and Path(name).name==paired['run_record']}
                for stage,prefix in collected.items()}
@@ -5873,14 +5912,14 @@ def _consumer_packet_stage(authorities, population, stage, commit, binaries, har
 
 
 def _consumer_packet_members(raw, pins, sealed_raw=None):
-    """Select packet members, seal descriptors and the optional runtime summary for one profile.
+    """Return (members, sealed, summary, paired), deciding the paired-run rules once for this packet.
 
-    Legacy profiles keep their descriptors inside the packet: sealed is members and summary is None.
+    Legacy profiles keep their descriptors inside the packet: sealed is members; summary and paired are None.
     The seal11 summary is returned as bytes so parsing still follows identity/seal validation, preserving
     error precedence. Both raw archives have already been authenticated by the caller.
     """
     archive = pins['seal_archive']
-    paired = None if archive is None else pins.get('paired_run')
+    paired = None if archive is None else pins['paired_run']
     required = CONSUMER_PACKET_DESCRIPTORS if archive is None else (archive['packet_summary'],)
     filenames = {g+'.xml' for g in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS)}
     evidence = () if paired is None else (paired['jobs'],*paired['object_indexes'].values())
@@ -5892,14 +5931,13 @@ def _consumer_packet_members(raw, pins, sealed_raw=None):
     for name in required:
         _consumer_member(members,name,'packet')
     if archive is None:
-        return members,members,None
+        return members,members,None,paired
     sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:(
-        n in CONSUMER_PACKET_DESCRIPTORS or (paired is not None and (
-            n in (paired['manifests'],paired['location']['overlay']) or
-            (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))))
+        n in CONSUMER_PACKET_DESCRIPTORS or n in (paired['manifests'],paired['location']['overlay']) or
+        (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))
     for name in CONSUMER_PACKET_DESCRIPTORS:
         _consumer_member(sealed,name,'seal archive')
-    return members,sealed,members[archive['packet_summary']]
+    return members,sealed,members[archive['packet_summary']],paired
 
 
 def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_path,
@@ -5958,7 +5996,7 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
                 raise RecordError('consumer expected seal archive descriptor')
             _consumer_digest(sealed_raw,seal_bytes,seal_sha256,'consumer seal archive')
             report['seal_archive_sha256'] = sha256(sealed_raw)
-        members,sealed,summary = _consumer_packet_members(raw,pins,sealed_raw)
+        members,sealed,summary,paired = _consumer_packet_members(raw,pins,sealed_raw)
         seal,before,after = (_json(sealed[n],n) for n in CONSUMER_PACKET_DESCRIPTORS)
         identities = {
          'baseline':_consumer_stage_identity(before,'before',before_base,after_head,pins),
@@ -5978,9 +6016,9 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
                 if len(matches)!=1:
                     raise RecordError('consumer '+stage+' requires exactly one '+group+'.xml')
                 stage_files[stage][group] = matches[0]
-        if pins.get('paired_run') is not None:
+        if paired is not None:
             # After the stage files, so that a missing stage file is reported before the run evidence.
-            _consumer_paired_run(members,sealed,summary,before,after,pins,seal)
+            _consumer_paired_run(members,sealed,summary,before,after,stage_dirs,paired,seal)
         for stage,(commit,binaries) in identities.items():
             report[stage]['commit'] = commit
             try:
@@ -7578,7 +7616,7 @@ def _relative(root, name):
 
 
 def _file_identity(path):
-    """{bytes, sha256} of one file, read in 1 MiB blocks: the one streaming hash owner."""
+    """{bytes, sha256} of one file, read in 1 MiB blocks."""
     digest=hashlib.sha256()
     size=0
     try:
@@ -10111,9 +10149,8 @@ def validate_h2_scanner_census(key, records, role='candidate', setup_errors=None
             problems.append('h2-census-helper-mismatch')
         return problems
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
-        if isinstance(exc,MeasurementSetupError):
-            _,as_setup = _setup_channel(setup_errors)
-            as_setup(exc.reason)
+        if isinstance(exc,MeasurementSetupError) and setup_errors is not None:
+            setup_errors.append(exc.reason)
         return ['h2-census-not-run '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -10148,9 +10185,8 @@ def validate_std_rss(key, records, role='candidate', judgment=None, setup_errors
                             wrapper_directories=[run[3] for run in runs])
         return ['std-rss-over-ceiling median '+str(median)+' > '+str(STD_RSS_CEILINGS[row])] if median>STD_RSS_CEILINGS[row] else []
     except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
-        if isinstance(exc,MeasurementSetupError):
-            _,as_setup = _setup_channel(setup_errors)
-            as_setup(exc.reason)
+        if isinstance(exc,MeasurementSetupError) and setup_errors is not None:
+            setup_errors.append(exc.reason)
         return ['std-rss-invalid-value not run: '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
 
 
@@ -10234,7 +10270,7 @@ def _crafted_h2_run(key, capture, reference):
     """Bind the native mode to the complete primary-image inventory, not another submitted selection.
 
     Only B's reference must exit 0. C's own status is a paired observation compared with B's
-    (plan v40 line 670); a C checker that never ran (exit 126/127) is setup, never a comparison.
+    (plan v40 line 670). Candidate exits outside 0/1/2, including signals and missing tools, are setup.
     """
     mode = key.split('/H2-',1)[1].rsplit('-j',1)[0]
     record,binding,inputs = capture['record'],capture['bindings'],capture['inputs']
@@ -10242,7 +10278,7 @@ def _crafted_h2_run(key, capture, reference):
     if (type(code) is not int or (reference and code!=0) or
             type(capture.get('stdout')) is not bytes or type(capture.get('stderr')) is not bytes):
         raise RecordError('crafted H2 unsuccessful/incomplete native reference '+key)
-    if code in (126,127):
+    if not reference and code not in (0,1,2):
         raise RecordError('crafted H2 candidate checker did not run (exit %d) %s' % (code,key))
     if binding.get('image')!=PRIMARY_IMAGE:
         raise RecordError('crafted H2 wrong primary image '+key)
@@ -10706,6 +10742,9 @@ def _raw_row(key, records, cache=None, role=None, setup_errors=None):
     role = role or (records[0].get('purpose') if records else None) or 'candidate'
     if key.startswith('crafted/'):
         status,problems = crafted_execution(key,records,role,cache)
+        if status=='setup':
+            for reason in problems:
+                setup(reason)
         return status=='pass','; '.join(problems)
     if key.startswith('MISC/'):
         problems = misc_log_findings(key,records,role)
@@ -10747,9 +10786,11 @@ def _raw_row(key, records, cache=None, role=None, setup_errors=None):
     if suite=='GRADE':
         if len(records)!=1:
             raise RecordError('grade requires one outer forge-check capture '+case)
-        before = len(setup_errors)
-        composition = grade_composition_findings(case,records[0],role,setup_errors=setup_errors)
-        if len(setup_errors)>before:
+        run_setup = []
+        composition = grade_composition_findings(case,records[0],role,setup_errors=run_setup)
+        for reason in run_setup:
+            setup(reason)
+        if run_setup:
             return False,'; '.join(composition)
         parsed = parse_forge_rows(text)
         findings = composition + (['missing forge row '+case] if case not in parsed else forge_row_findings(case,parsed[case]))
