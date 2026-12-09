@@ -13655,6 +13655,8 @@ class ReleaseCheckTests(unittest.TestCase):
         _, head = self.build_profile_bundle(profiles=("focused-developer",))
         identity = base["identities"]["baseline"]
         identity["build_profiles"]["focused-developer"]["build_identity_record"] = "baseline-build"
+        # The imported B pin is the measured focused build: its phase binaries equal the profile's (kit merge_references).
+        identity["binary_sha256"] = copy.deepcopy(identity["build_profiles"]["focused-developer"]["binary_sha256"])
         header = copy.deepcopy(head)
         header["identities"]["baseline"] = identity
         header["executions"]["baseline"] = {}
@@ -13971,13 +13973,16 @@ class ReleaseCheckTests(unittest.TestCase):
         files = {"dev/ci/forge/" + row + "/unfix.patch":
                  dict(mode="100644", blob=blob, bytes=len(patch), sha256=sha256(patch))}
         tree = check._full_suite_tree(files, True)
-        raw_commit = ("tree " + tree + "\n\nINERT source commit\n").encode()
+        # Candidate role: the source manifest carries C's 38 ordered parents, as the normal identity does.
+        parents = self.k1_bindings()["C_parents"]
+        raw_commit = ("tree " + tree + "\n" + "".join("parent " + p + "\n" for p in parents) +
+                      "\nINERT source commit\n").encode()
         commit = hashlib.sha1(b"commit " + str(len(raw_commit)).encode() + b"\0" + raw_commit).hexdigest()
-        source = dict(schema_version=1, kind="source", commit=commit, tree=tree, parents=[],
+        source = dict(schema_version=1, kind="source", commit=commit, tree=tree, parents=list(parents),
                       raw_commit=base64.b64encode(raw_commit).decode(), files=files, file_count=1,
                       archive=dict(bytes=1, sha256="a" * 64))
         normal = self.k1_bindings()
-        normal.update(C=commit, C_tree=tree, C_parents=[], source_sha256="a" * 64)
+        normal.update(C=commit, C_tree=tree, source_sha256="a" * 64)
         normal["build_profile"] = "focused-developer"
         _, profile_header = self.build_profile_bundle(profiles=("focused-developer",))
         profile = profile_header["identities"]["candidate"]["build_profiles"]["focused-developer"]
@@ -14064,6 +14069,9 @@ class ReleaseCheckTests(unittest.TestCase):
             changed = copy.deepcopy(capture)
             native = json.loads(changed["inputs"][provenance[stage] + "/record.json"])
             native["exit"] = 2
+            status = b"2\n"
+            native["files"]["status.txt"].update(bytes=len(status), sha256=sha256(status))
+            changed["inputs"][provenance[stage] + "/status.txt"] = status
             changed["inputs"][provenance[stage] + "/record.json"] = json.dumps(native).encode()
             self.reader_rehash(changed)
             setup = []

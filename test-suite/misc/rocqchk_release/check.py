@@ -2566,7 +2566,10 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
                            'grade source manifest')
         _full_suite_manifest(source_doc,'source')
         normal = capture.get('bindings',{})
-        phase = role if role in ('baseline','candidate') else ('candidate' if 'C' in normal else 'baseline')
+        # The role is the caller's phase or the capture's authenticated purpose, never inferred from its binding.
+        phase = role if role in ('baseline','candidate') else capture.get('purpose')
+        if phase not in ('baseline','candidate'):
+            raise RecordError('grade composition unknown role '+row)
         tested_raw,tested_digest = _native_input_bytes(capture,doc['tested_build_identity_record'],'grade tested identity')
         tested = _json(tested_raw,'tested build identity')
         if type(tested) is not dict or not _same(tested,normal):
@@ -2576,7 +2579,8 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
         commit = normal['B' if phase=='baseline' else 'C']
         tree = normal['B_tree' if phase=='baseline' else 'C_tree']
         if (source_doc['commit']!=commit or source_doc['tree']!=tree or
-                source_doc['archive']['sha256']!=normal['source_sha256']):
+                source_doc['archive']['sha256']!=normal['source_sha256'] or
+                (phase=='candidate' and not _same(source_doc['parents'],normal['C_parents']))):
             raise RecordError('grade composition source manifest identity mismatch '+row)
         patch_rel = 'dev/ci/forge/'+row+'/unfix.patch'
         patch_entry = source_doc['files'].get(patch_rel)
@@ -8777,7 +8781,9 @@ def candidate_reference_layout(header):
     baseline = identities['baseline']
     require(type(baseline) is dict and set(baseline)==set(CAPTURE_FIELDS['baseline'])|{'build_profiles'},
             'independent baseline identity fields')
-    errors = identity_findings('baseline',{k:v for k,v in baseline.items() if k!='build_profiles'},baseline)
+    # Same phase-field rule as bundle_identities: build_profiles is validated separately below.
+    core = {k:v for k,v in baseline.items() if k!='build_profiles'}
+    errors = identity_findings('baseline',core,core)
     require(not errors,'malformed baseline identity '+('; '.join(errors)))
     require(baseline.get('B')==B and baseline.get('B_tree')==BT,'baseline source identity')
     profiles = baseline['build_profiles']
