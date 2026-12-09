@@ -55,6 +55,13 @@ val indirect_accessor : Opaqueproof.opaque -> Opaqueproof.opaque_proofterm
     table of opaque proofs. The table is read, and kept, the first time this
     process needs it, so this serves the main process as well as a worker. *)
 
+val trace_checker_scan : string -> unit
+(** Under [-d checker-scan] only: writes the line, as is, on standard error,
+    through [Format.err_formatter]'s output functions, and flushes. The
+    checker-scan trace lines ([intern], [scan], [opaques ...],
+    [challenge load ...]) are all written through it. The line is given
+    without its newline, which [trace_checker_scan] writes after it. *)
+
 (** {6 The challenge side of [rocqchk -compare]} *)
 
 type tables

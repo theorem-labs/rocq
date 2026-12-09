@@ -97,11 +97,15 @@ let register_loaded_library m =
 (* Where a library's table of opaque proofs is, and what the main process
    read of it.
 
-   Where a worker can read that table, it is not parsed when the library
-   is interned: the main process reads the bytes from the segment's
-   position once, sequentially, and keeps their MD5. Whichever process
-   first needs the table reads that same range again and compares its MD5
-   with that one, then reads the table as stock does. So the opaque
+   Where a worker can read that table, it is not decoded when the library
+   is interned: the main process scans it from the segment's position
+   once, sequentially, in a fixed buffer, with the grammar of the decoder
+   that will read it, building nothing ([MarshalScan.scan_channel]), and
+   keeps the length of the range that scan read and the binding digest of
+   exactly those bytes, both computed by that one pass. Whichever process
+   first needs the table reads that range once, from the file as it is
+   then, into one snapshot, compares its length and binding digest with
+   these, and decodes that snapshot ([read_opaque_table]). So the opaque
    proofs, 846 MB of the whole r160 tree against 252 MB of library
    content, stay out of the main process's heap, and no fork copies them,
    except a table that the main process reads itself: under -o, for a
@@ -109,27 +113,28 @@ let register_loaded_library m =
    ([Mod_checking.collect_module_opaques]), or for a batch it checks
    because it could not fork ([CheckWorkers.spawn]). Where no worker can
    ([-j 1]), the table is parsed when the library is interned, where
-   stock parses it, and nothing is hashed: see [intern_opaques].
+   stock parses it, and no range is recorded: see [intern_opaques].
 
-   The range is the segment and its trailing digest as the table of
-   segments declares them, [pos, pos + len + 16), cut at the end of the
-   file and at what an [int] holds, and never shorter than the digest.
-   Stock never reads [len]: it seeks to [pos] and parses one value, so a
-   wrong [len] decides nothing here either. It only chooses how many bytes
-   the MD5 covers; the parse reads wherever stock's reads. *)
+   The range is what the scan read: where the library is validated, the
+   value and the 16 bytes of the digest stored after it, which is what
+   stock's parse and its [Digest.input] read; where it is not, the marshal
+   header and the data bytes it declares, which is what
+   [Marshal.from_channel] reads. The length that the table of segments
+   declares is never read: stock seeks to [pos] and parses one value, so a
+   wrong [len] decides nothing here either. *)
 type opaque_source = {
-  src_file : CUnix.physical_path;
-  src_pos : int64;      (* of the segment in the file *)
-  src_snap : int;       (* the number of bytes hashed, from [src_pos] *)
-  src_hash : Digest.t;  (* of the data, from the file's table of segments *)
-  src_md5 : Digest.t;   (* of those bytes, by the main process *)
-  src_validate : bool;  (* whether stock validates this library's segments *)
+  src_ctx : MarshalScan.context;  (* the table's scan context at intern: its file, library and route *)
+  src_mode : string;      (* the library's intern mode, for the [scan] line *)
+  src_pos : int64;        (* of the segment in the file *)
+  src_len : int;          (* the number of bytes the scan at intern read, from [src_pos] *)
+  src_hash : Digest.t;    (* of the data, from the file's table of segments *)
+  src_digest : Digest.t;  (* the binding digest of those bytes, from that same scan *)
 }
 
 (* What the main process did with the table when it interned the library:
-   hashed its bytes, for the process that will read it, or -- where no
-   other process can read it, and where there is nothing to hash --
-   parsed it itself, then and there, as stock does. *)
+   scanned its bytes, for the process that will read it, or -- where no
+   other process can read it, and where the segment does not start in the
+   file -- parsed it itself, then and there, as stock does. *)
 type opaque_read =
 | Hashed of opaque_source
 | Parsed of seg_proofs
@@ -140,101 +145,251 @@ let opaque_sources : opaque_source LibraryMap.t ref = ref LibraryMap.empty
    libraries its batch needs, and keeps them until it exits. *)
 let opaque_cache : seg_proofs LibraryMap.t ref = ref LibraryMap.empty
 
-(* The bytes hashed when the library was interned are no longer there, or
-   differ: the file changed during the run, which stock, reading it once,
-   cannot see. The message has the form of [System.marshal_in]'s. *)
-let error_changed f =
-  CErrors.user_err
-    (str f ++ str ": its opaque proofs changed while it was being checked." ++
-     str " Try to rebuild it.")
+(* The bytes the scan read when the library was interned are no longer
+   there, or differ: the file changed during the run, which stock, reading
+   it once, cannot see. Raises a loader refusal named for the table's
+   library and its segment, [opaques]. *)
+let error_changed ctx =
+  MarshalScan.refuse ctx "its opaque proofs changed while it was being checked"
 
 (* How many bytes a read of [ch] took from [pos], for the counters. *)
 let bytes_from ch pos =
   let n = Int64.sub (LargeFile.pos_in ch) pos in
   if Int64.compare n (Int64.of_int max_int) > 0 then max_int else Int64.to_int n
 
-(* What stock reads for one segment, from the channel: for a library it
-   validates, the [Analyze] parse of the value at [pos] and a comparison
-   of the digest stored after it with [hash]; for one it interns as a
-   dependency, the demarshalling of [System.marshal_in].
-   [marshal_in_segment] is this on a segment of the table of segments. *)
-let marshal_in_at (type a) ~validate ~value ~pos ~hash f ch : a =
-  NewProfile.profile "marshal_in_segment" (fun () ->
-  let () = LargeFile.seek_in ch pos in
-  if validate then
-    let v =
-      try
-        let v = Analyze.parse_channel ch in
-        let digest = Digest.input ch in
+(* The -d checker-scan output: [intern], [scan], [opaques ...] here and
+   [challenge load ...] in [Check_compare.load_challenge]. *)
+let scan_debug, _ = CDebug.create_full ~name:"checker-scan" ()
+
+let scan_debugging () = CDebug.get_flag scan_debug
+
+(* Raw, through the output functions of [Format.err_formatter], so that
+   whoever holds that output holds these lines too; the formatter's own
+   state is left alone. *)
+let trace_checker_scan line =
+  if scan_debugging () then begin
+    let out, flush = Format.pp_get_formatter_output_functions Format.err_formatter () in
+    let s = line ^ "\n" in
+    out s 0 (String.length s);
+    flush ()
+  end
+
+let process_name () = if CheckWorkers.is_worker () then "worker" else "main"
+
+let validated_name route = match MarshalScan.grammar_of_route route with
+| MarshalScan.Analyze -> "yes"
+| MarshalScan.Marshal -> "no"
+
+(* Where a scan runs: in [intern_from_file] or [intern_opaques], or in
+   [read_opaque_table]. *)
+type scan_point =
+| At_intern
+| At_read
+
+(* The [scan] line of an admitted segment, for a library interned in
+   [mode]. *)
+let print_scan ~mode ~at (ctx : MarshalScan.context) (c : MarshalScan.counts) =
+  if scan_debugging () then
+    let route = ctx.MarshalScan.route in
+    trace_checker_scan (Printf.sprintf
+             "scan %s %s %s mode=%s validated=%s grammar=%s by=%s at=%s bytes=%d objects=%d edges=%d lookups=%d"
+             ctx.MarshalScan.library ctx.MarshalScan.file ctx.MarshalScan.segment mode
+             (validated_name route)
+             (match MarshalScan.grammar_of_route route with
+              | MarshalScan.Analyze -> "analyze"
+              | MarshalScan.Marshal -> "marshal")
+             (process_name ())
+             (match at with At_intern -> "intern" | At_read -> "read")
+             c.MarshalScan.bytes c.MarshalScan.objects c.MarshalScan.edges c.MarshalScan.lookups)
+
+(* Stock's words for a failure of a validated read: every failure of the
+   parse and of the digest stored after the value is [Corrupted file
+   "<f>"], but the scan's refusal [MarshalScan.Load_refused], which names
+   the library and the segment. *)
+let corrupted_unless_refused f read =
+  try read ()
+  with exn when CErrors.noncritical exn && not (MarshalScan.is_load_refusal exn) ->
+    CErrors.user_err (str "Corrupted file " ++ quote (str f))
+
+(* The validated decode: [parse ()] reads the value with [Analyze], which
+   scans each item before it builds anything from it, and returns it with
+   the 16 bytes stored after it, which must be [hash]; then
+   [Validate.validate] against [value], then the value itself. *)
+let validated_decode (type a) ~file ~value ~hash parse : a =
+  let v =
+    corrupted_unless_refused file (fun () ->
+        let v, digest = parse () in
         let () = if not (String.equal digest hash) then raise_notrace Exit in
-        v
-      with exn when CErrors.noncritical exn ->
-        CErrors.user_err (str "Corrupted file " ++ quote (str f))
-    in
-    let () = Validate.validate value v in
-    let v = Analyze.instantiate v in
-    Obj.obj v
-  else
-    System.marshal_in f ch)
+        v)
+  in
+  let () = Validate.validate value v in
+  Obj.obj (Analyze.instantiate v)
+
+(* The decode without validation of the snapshot, one marshalled value,
+   header first, at the start of [snapshot], once its [Marshal] scan has
+   admitted it with [counts]: [Marshal.from_bytes] of exactly the bytes
+   that scan admitted, whose failures are reported as [System.marshal_in]
+   reports them. *)
+let unvalidated_decode (type a) ~mode ~at ctx snapshot counts : a =
+  let () = print_scan ~mode ~at ctx counts in
+  try Marshal.from_bytes snapshot 0
+  with Failure s -> System.error_corrupted ctx.MarshalScan.file s
+
+(* What is read for the segment [segment] of the table of segments, from
+   the channel, for a library interned in [mode], and scanned by
+   [MarshalScan]; [ctx] gives the scan's context of a segment (the
+   file, the library, the segment and the route) from its name. On a route
+   the library is validated on ([MarshalScan.grammar_of_route]), the
+   [Analyze] parse of the value at the segment's position, which scans
+   each item as it reads it, and a comparison of the digest stored after
+   it with the segment's hash ([validated_decode]). On the others, the
+   marshal header there and its data read once into a snapshot
+   ([MarshalScan.read_snapshot], whose
+   framing failures keep stock's texts), then the scan and the
+   demarshalling of that same snapshot ([unvalidated_decode]); no digest
+   is read after it, as stock reads none. *)
+let marshal_in_at (type a) ~ctx ~mode ~value ~(segment : a ObjFile.segment) ch : a =
+  let ctx : MarshalScan.context = ctx segment.ObjFile.name in
+  let pos = segment.ObjFile.pos and hash = segment.ObjFile.hash in
+  NewProfile.profile "marshal_in_segment" (fun () ->
+  match MarshalScan.grammar_of_route ctx.MarshalScan.route with
+  | MarshalScan.Analyze ->
+    let () = LargeFile.seek_in ch pos in
+    validated_decode ~file:ctx.MarshalScan.file ~value ~hash (fun () ->
+        let v, counts = Analyze.parse_channel_with_counts ctx ch in
+        let () = print_scan ~mode ~at:At_intern ctx counts in
+        v, Digest.input ch)
+  | MarshalScan.Marshal ->
+    MarshalScan.read_snapshot ctx ch ~pos ~size:(LargeFile.in_channel_length ch) (fun snapshot ~len ->
+        unvalidated_decode ~mode ~at:At_intern ctx snapshot (MarshalScan.scan_snapshot ctx snapshot ~len)))
     ()
 
-(* Test only. ROCQCHK_OPAQUE_AT=before:lib:dir stops the process that reads
-   the table of the library [lib] before it reads it,
-   ROCQCHK_INTERN_AT=before:lib:dir stops the main process before it reads
-   the library [lib] itself, and ROCQCHK_CHECK_AT=before:lib:dir stops the
-   main process before it starts to check [lib], so that a test can open a
-   race window on purpose, or see that a point was reached, with no timing.
-   The process creates [dir/before-pid] and waits for [dir/go], for at most
-   a minute. *)
+(* Under -d checker-scan only, writes the [opaques] trace line
+   [opaques <library> <file>: <what> by pid <p> <main|worker>], followed
+   by [, range <pos>+<n>] and [tail] when given. *)
+let trace_opaques ?range ?(tail = "") (ctx : MarshalScan.context) what =
+  if scan_debugging () then
+    trace_checker_scan
+      (Printf.sprintf "opaques %s %s: %s by pid %d %s%s%s"
+         ctx.MarshalScan.library ctx.MarshalScan.file what (Unix.getpid ()) (process_name ())
+         (match range with
+          | None -> ""
+          | Some (pos, len) -> Printf.sprintf ", range %Ld+%d" pos len)
+         tail)
+
+(* Test only. ROCQCHK_OPAQUE_AT=<points>:lib:dir stops the process that
+   reads the table of the library [lib] at each listed point of
+   [read_opaque_table]: [before] it reads the file, [captured] once it
+   holds its snapshot of the table and has compared its digest, [decoded]
+   once it has decoded that snapshot. ROCQCHK_INTERN_AT=before:lib:dir
+   stops the main process before it reads the library [lib] itself, and
+   ROCQCHK_CHECK_AT=before:lib:dir stops the main process before it starts
+   to check [lib], so that a test can open a race window on purpose, or
+   see that a point was reached, with no timing. <points> is one point or
+   a comma-separated list of them. At a listed point the process creates
+   [dir/<point>-<pid>] and waits until [dir/go] or [dir/go-<point>-<pid>]
+   exists, for at most a minute: [go] lets every process go on, and
+   [go-<point>-<pid>] that one process from that one point. *)
 let test_at var point dp =
   match Sys.getenv_opt var with
   | None | Some "" -> ()
   | Some v ->
     match String.split_on_char ':' v with
-    | [p; lib; dir]
-      when String.equal p point && String.equal lib (DirPath.to_string dp) ->
-      let mark = Filename.concat dir (Printf.sprintf "%s-%d" point (Unix.getpid ())) in
-      (try close_out (open_out mark) with Sys_error _ -> ());
-      let go = Filename.concat dir "go" in
+    | [points; lib; dir]
+      when List.exists (String.equal point) (String.split_on_char ',' points)
+        && String.equal lib (DirPath.to_string dp) ->
+      let here = Printf.sprintf "%s-%d" point (Unix.getpid ()) in
+      (try close_out (open_out (Filename.concat dir here)) with Sys_error _ -> ());
+      let go = Filename.concat dir "go" and go_here = Filename.concat dir ("go-" ^ here) in
       let deadline = Unix.gettimeofday () +. 60. in
-      while not (Sys.file_exists go) && Unix.gettimeofday () < deadline do
+      while not (Sys.file_exists go || Sys.file_exists go_here)
+            && Unix.gettimeofday () < deadline do
         (try Unix.sleepf 0.01 with Unix.Unix_error _ -> ())
       done
     | _ -> ()
 
 let opaque_test_at point dp = test_at "ROCQCHK_OPAQUE_AT" point dp
 
-(* Reads one library's table, in two passes over one channel. The first
-   reads the range the main process hashed, sequentially, in a fixed
-   buffer, and compares its MD5 with the one the main process recorded:
-   a file that changed between the two processes' reads is refused. The
-   second is stock's own read of the table, [marshal_in_at] at the
-   segment's position, so every verdict of the parse, its message and its
-   exit code are stock's, and no string of the table's size is ever held.
-   The comparison does not see a file that changes between the two passes
-   of this process; nothing of stock's sees a change at all.
+(* The table decoded from [snapshot], the [len] bytes of its range, as
+   [marshal_in_at] decodes it at intern on the same route. Validated, the
+   value starts the snapshot and the 16 bytes stored after it end it: the
+   snapshot's bytes are the ones whose binding digest the scan at intern
+   computed while it read that value and then those 16 bytes, and
+   [Analyze] reads the same value from the same bytes. Not validated, the
+   value is the whole range, and a scan that finds a shorter one there is
+   refused as a changed table: the same bytes scan to the same length, so
+   these are other bytes with the range's binding digest (an MD5
+   collision). *)
+let decode_snapshot (type a) ~mode (ctx : MarshalScan.context) ~value ~hash snapshot ~len : a =
+  match MarshalScan.grammar_of_route ctx.MarshalScan.route with
+  | MarshalScan.Analyze ->
+    validated_decode ~file:ctx.MarshalScan.file ~value ~hash (fun () ->
+        let v, counts = Analyze.parse_bytes_with_counts ctx snapshot ~len in
+        let () = print_scan ~mode ~at:At_read ctx counts in
+        v, Bytes.sub_string snapshot (len - 16) 16)
+  | MarshalScan.Marshal ->
+    let counts = MarshalScan.scan_snapshot ctx snapshot ~len in
+    let () = if not (Int.equal counts.MarshalScan.bytes len) then error_changed ctx in
+    unvalidated_decode ~mode ~at:At_read ctx snapshot counts
 
-   The parse is stock's channel reader on purpose. Do not replace it with
-   a parse of bytes already read into a string: [Marshal.from_string]
-   accepts bytes that [Marshal.from_channel] refuses. On a dependency's
-   table with eight damaged bytes, stock refused the file in 40 runs of
-   40 and a reader built on [Marshal.data_size] and [Marshal.from_string]
-   accepted it in 40 of 40 (compatibility review D1, test (u) of
-   test-suite/misc/rocqchk_lazyopaque.sh). A string of the table's size
-   also costs that much memory, which stock never needs (D5, test (v)). *)
+(* Reads one library's table from the range the scan at intern read (see
+   [opaque_source]), with one read of the file. At the [before] point it
+   opens the file as it is now and reads those [src_len] bytes from
+   [src_pos] once, into one snapshot that nothing writes after that, and
+   closes the file. A file that can no longer be opened, positioned or
+   read there (a [Sys_error], such as a path that is now a directory),
+   that holds fewer bytes there, or whose bytes have another binding
+   digest than the scan computed, or, not validated, whose value there
+   takes fewer bytes than the range ([decode_snapshot]), changed since the
+   library was interned, and is refused as a changed table (lazyopaque
+   (j)). The digest is what binds the bytes to the ones the main process
+   scanned: another table that is well formed and acyclic passes every
+   scan, and fails the digest compare. Everything after the compare
+   decodes the snapshot and nothing else, so a change to the file after
+   the compare cannot reach the decode: where the library is validated,
+   [Analyze] over the snapshot, which scans it again, the 16 bytes after
+   the value against the table of segments' hash, [Validate.validate] and
+   [Analyze.instantiate]; where it is not, the [Marshal] scan of the
+   snapshot and [Marshal.from_bytes] ([decode_snapshot]).
+
+   [Marshal.from_bytes] on the scanned snapshot builds what
+   [Marshal.from_channel] would build from the same bytes in the file: on
+   every stream the scan admits, the two run the same allocation and the
+   same decoder of the runtime over those bytes (OCaml 4.14,
+   runtime/intern.c). They differ where that decoder reads past the data
+   length the header declares, as on the damaged table of lazyopaque (u):
+   [Marshal.from_channel] then reads past its own [data_len]-byte block,
+   which ends in a marshal error or a crash, varying from run to run. The
+   scan refuses such bytes before either decoder runs. Reading
+   the range once into one snapshot rather than once to hash and once to
+   parse leaves no TOCTOU gap between checking the digest and decoding.
+   The snapshot is the scanned range, never the length the table of
+   segments declares, so a declared length over a 2 GiB tail costs nothing
+   (lazyopaque (v)); it is the only copy of those bytes, in the process's
+   snapshot buffer, which [MarshalScan.with_snapshot_buffer] lends this
+   reader until the table is decoded. *)
 let read_opaque_table dp src =
-  let f = src.src_file in
+  let ctx = src.src_ctx in
   let () = opaque_test_at "before" dp in
-  let ch = try open_in_bin f with Sys_error _ -> error_changed f in
-  Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
-      let () = LargeFile.seek_in ch src.src_pos in
-      let md5 = try Digest.channel ch src.src_snap with End_of_file -> error_changed f in
-      let () = if not (String.equal md5 src.src_md5) then error_changed f in
-      let t : seg_proofs =
-        marshal_in_at ~validate:src.src_validate ~value:Values.v_opaquetable
-          ~pos:src.src_pos ~hash:src.src_hash f ch
+  MarshalScan.with_snapshot_buffer src.src_len (fun snapshot ->
+      let () =
+        try
+          let ch = open_in_bin ctx.MarshalScan.file in
+          Fun.protect ~finally:(fun () -> close_in_noerr ch) (fun () ->
+              LargeFile.seek_in ch src.src_pos; really_input ch snapshot 0 src.src_len)
+        with End_of_file | Sys_error _ -> error_changed ctx
       in
-      let () = CheckWorkers.note_table_read ~bytes:src.src_snap in
+      let () =
+        if not (String.equal (MarshalScan.binding_digest snapshot ~pos:0 ~len:src.src_len) src.src_digest)
+        then error_changed ctx
+      in
+      let () = opaque_test_at "captured" dp in
+      let t : seg_proofs =
+        decode_snapshot ~mode:src.src_mode ctx ~value:Values.v_opaquetable ~hash:src.src_hash
+          snapshot ~len:src.src_len in
+      let () = CheckWorkers.note_table_read ~bytes:src.src_len in
+      let () = opaque_test_at "decoded" dp in
+      let () = trace_opaques ~range:(src.src_pos, src.src_len) ~tail:", digest ok" ctx "read" in
       t)
 
 (* The table of [dp], read on first use and kept for this process. *)
@@ -291,7 +446,7 @@ let indirect_accessor o =
 
 let () = Mod_checking.set_indirect_accessor indirect_accessor
 
-(* The tables of opaque proofs the main process hashed and did not parse,
+(* The tables of opaque proofs the main process scanned and did not parse,
    newest first, each recorded at the point of the walk where stock parses
    it: in [intern_from_file], after the library's other segments and
    before the checks of its OCaml version and its name. *)
@@ -320,7 +475,7 @@ let check_one_lib ~output_context admit senv (dir,m) =
   (* Stock parses the table of opaque proofs of every library it interns,
      so a malformed table fails coqchk even when no check reads it. With
      workers, the worker of [CheckWorkers.validate_tables] reads every
-     hashed table before the walk, and this only opens the library's group;
+     [Hashed] table before the walk, and this only opens the library's group;
      otherwise one deferred task reads the table the same way, queued just
      before the library's own checks, or alone when it has none. *)
   let () = CheckWorkers.defer_table dir (fun () -> ignore (opaque_table dir)) in
@@ -526,54 +681,72 @@ let name_clash_message dir mdir f =
 
 type intern_mode = Rec | Root | Dep (* Rec = standard, Root = -norec, Dep = dependency of norec *)
 
+let intern_mode_name = function Rec -> "Rec" | Root -> "Root" | Dep -> "Dep"
+
+(* The route of the library [dir] read in [intern_mode]: a
+   library of the challenge of [rocqchk -compare] ([challenge]) is read
+   without validation in every mode, as [intern_challenge] has stock read
+   it; any other is validated as stock validates it: in [Rec] or [Root]
+   mode, or as a dependency in [validated] ([MarshalScan.grammar_of_route]
+   gives the grammar of each route). *)
+let load_route ~challenge ~intern_mode ~validated dir =
+  if challenge then MarshalScan.Challenge
+  else match intern_mode with
+    | Rec | Root -> MarshalScan.Rec
+    | Dep -> if LibrarySet.mem dir validated then MarshalScan.Dep_validated else MarshalScan.Dep
+
 (* Dependency graph *)
 let depgraph = ref LibraryMap.empty
-
-let marshal_in_segment (type a) ~validate ~value ~(segment : a ObjFile.segment) f ch : a =
-  marshal_in_at ~validate ~value
-    ~pos:segment.ObjFile.pos ~hash:segment.ObjFile.hash f ch
 
 (* What the main process does with the table of opaque proofs of a
    library it interns.
 
-   [Hashed]: the MD5 of the bytes of the segment and of the digest stored
-   after it, read once, sequentially, in a fixed buffer, and not parsed.
-   Hashing the 846 MB of opaque proofs of the whole r160 tree takes
-   seconds and allocates nothing. The range is [pos, min (pos + max len 0
-   + 16, size of the file, pos + max_int)): it never runs past the file,
-   so it raises nothing, and its length fits in an [int] on every build,
-   whatever [len] the table of segments declares (see [opaque_source]).
+   [Hashed]: the scan of the table from [pos], read once, sequentially, in
+   a fixed buffer, with the grammar of
+   the decoder that will read it: [Analyze] where the library is
+   validated, [Marshal] where it is not. It builds nothing and decodes
+   nothing, so it counts no table read ([CheckWorkers.note_table_read]
+   counts decodes), and it refuses here, where stock parses the table,
+   what that decoder's own scan refuses: a cycle, an invalid reference, a
+   header or an item that no library holds ([MarshalScan.Load_refused]),
+   and a framing failure in stock's words. The range it read and that
+   range's binding digest come from the same pass (see [opaque_source]);
+   the [len] the table of segments declares is not read. The digest stored
+   after a validated value is read and not compared: the reader compares
+   it, as stock's parse does.
 
-   [Parsed]: nothing is hashed when no other process will read the table
-   ([-j 1], and [-j N] where workers are unavailable), nor when the
+   [Parsed]: no range is recorded when no other process will read the
+   table ([-j 1], and [-j N] where workers are unavailable), nor when the
    segment does not start in the file, where a read of it must do what
    stock's seek and parse do, on this channel, which is where stock's is.
    In both cases this process is the only reader, and it reads the table
-   here, with stock's own [marshal_in_segment]: the run then rejects what
-   stock rejects, where stock rejects it, down to the message. *)
-let intern_opaques ~validate ~(segment : seg_proofs ObjFile.segment) f ch =
+   here, with [marshal_in_at], where stock reads it: the run then rejects
+   what stock rejects, where stock rejects it, in stock's words, but for
+   what its scan refuses first, in its own. *)
+let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
   NewProfile.profile "intern_opaques" (fun () ->
-  let pos = segment.ObjFile.pos and len = segment.ObjFile.len in
+  let pos = segment.ObjFile.pos in
   let size = LargeFile.in_channel_length ch in
+  let seg_ctx = ctx segment.ObjFile.name in
   if not (CheckWorkers.parallel ())
      || Int64.compare pos 0L < 0 || Int64.compare pos size > 0 then begin
-    let t = marshal_in_segment ~validate ~value:Values.v_opaquetable ~segment f ch in
+    let t = marshal_in_at ~ctx ~mode ~value:Values.v_opaquetable ~segment ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in
+    let () = trace_opaques seg_ctx "parsed at intern" in
     Parsed t
   end else begin
-    let () = LargeFile.seek_in ch pos in
-    let want =
-      if Int64.compare len 0L < 0 then 16L
-      else if Int64.compare len (Int64.sub Int64.max_int 16L) > 0 then Int64.max_int
-      else Int64.add len 16L
+    let () = trace_opaques seg_ctx "scanning at intern" in
+    let scan_ctx = { seg_ctx with MarshalScan.site = MarshalScan.Intern_scan } in
+    let grammar = MarshalScan.grammar_of_route seg_ctx.MarshalScan.route in
+    let scan () = MarshalScan.scan_channel scan_ctx grammar ch ~pos ~size in
+    let counts, len, digest = match grammar with
+      | MarshalScan.Analyze -> corrupted_unless_refused seg_ctx.MarshalScan.file scan
+      | MarshalScan.Marshal -> scan ()
     in
-    let left = Int64.sub size pos in
-    let n = Int64.to_int (min want (min left (Int64.of_int max_int))) in
-    (* Shorter only if the file shrank since its length was read. *)
-    let md5 = try Digest.channel ch n with End_of_file -> error_changed f in
-    Hashed { src_file = f; src_pos = pos; src_snap = n;
-             src_hash = segment.ObjFile.hash; src_md5 = md5;
-             src_validate = validate }
+    let () = print_scan ~mode ~at:At_intern scan_ctx counts in
+    let () = trace_opaques ~range:(pos, len) seg_ctx "scanned at intern" in
+    Hashed { src_ctx = seg_ctx; src_mode = mode; src_pos = pos; src_len = len;
+             src_hash = segment.ObjFile.hash; src_digest = digest }
   end)
     ()
 
@@ -650,13 +823,24 @@ let check_names ~dir ~file sd md =
 
 (* [validated] is the set of libraries which must be validated when read even
    if they are interned as a dependency, namely those named on the command
-   line and not admitted. *)
+   line and not admitted; [challenge] says that the library is read for the
+   challenge of [rocqchk -compare] ([load_route]). *)
 (* The [vmlibrary] segment is deliberately not read: the checker compiles the VM
    bytecode itself from the declarations it checks (see [Safe_checking]), so the
    serialized bytecode is neither trusted nor needed. *)
-let intern_from_file ~intern_mode ~validated (dir, f) =
+let intern_from_file ~challenge ~intern_mode ~validated (dir, f) =
+  let route = load_route ~challenge ~intern_mode ~validated dir in
+  let library = DirPath.to_string dir and mode = intern_mode_name intern_mode in
+  let () =
+    if scan_debugging () then
+      trace_checker_scan (Printf.sprintf "intern %s %s mode=%s validated=%s" library f mode
+                            (validated_name route))
+  in
   test_at "ROCQCHK_INTERN_AT" "before" dir;
-  let validate = intern_mode <> Dep || LibrarySet.mem dir validated in
+  (* The scan's context of each segment, by its name. *)
+  let ctx segment = {
+    MarshalScan.file = f; library; segment; route; site = MarshalScan.Decode; cycles = true }
+  in
   Flags.if_verbose chk_pp (str"[intern "++str f++str" ...");
   let (sd,md,src,digest) =
     try
@@ -669,18 +853,19 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
       (* Actually read the data *)
       let ch = open_in_bin f in
 
-      let sd = marshal_in_segment ~validate ~value:Values.v_libsum ~segment:seg_sd f ch in
-      let md = marshal_in_segment ~validate ~value:Values.v_lib ~segment:seg_md f ch in
-      (* The opaque proofs are not parsed here when another process will
-         read them: their bytes are hashed, and the table is read, by
-         whichever process first needs it, from that same range. Nothing
-         the main process checks looks into an opaque body
+      let sd = marshal_in_at ~ctx ~mode ~value:Values.v_libsum ~segment:seg_sd ch in
+      let md = marshal_in_at ~ctx ~mode ~value:Values.v_lib ~segment:seg_md ch in
+      (* The opaque proofs are not decoded here when another process will
+         read them: their bytes are scanned, and the table is read, by
+         whichever process first needs it, from the range the scan read.
+         Nothing the main process checks looks into an opaque body
          ([Mod_checking], [Check_stat]); the worker of
-         [CheckWorkers.validate_tables] keeps the rejections of a table
-         nothing reads.
-         Without workers there is nothing to gain by waiting, and [-j 1]
-         is stock to the byte: see [intern_opaques]. *)
-      let src = intern_opaques ~validate ~segment:seg_opaque f ch in
+         [CheckWorkers.validate_tables] keeps the rejections that only a
+         decode makes (where the library is validated: the table's type
+         and the digest stored after it) of a table nothing reads.
+         Without workers there is nothing to gain by waiting, and at [-j 1]
+         the table is read where stock reads it: see [intern_opaques]. *)
+      let src = intern_opaques ~ctx ~mode ~segment:seg_opaque ch in
       let () = match src with
         | Hashed s -> hashed_tables := (dir, s) :: !hashed_tables
         | Parsed _ -> ()
@@ -704,10 +889,10 @@ let intern_from_file ~intern_mode ~validated (dir, f) =
   in
   mk_library sd md f digest
 
-let intern_from_file ~intern_mode ~validated dirf : library_t =
+let intern_from_file ~challenge ~intern_mode ~validated dirf : library_t =
   NewProfile.profile "intern_from_file"
     ~args:(fun () -> [("name", `String (DirPath.to_string (fst dirf)))])
-    (fun () -> intern_from_file ~intern_mode ~validated dirf)
+    (fun () -> intern_from_file ~challenge ~intern_mode ~validated dirf)
     ()
 
 (* Read a compiled library and all dependencies, in reverse order.
@@ -716,7 +901,7 @@ let intern_from_file ~intern_mode ~validated dirf : library_t =
    time. [on_done] is called on each library as soon as its dependencies
    are all read, which is the order of the final list reversed: the order
    in which the libraries are checked. *)
-let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, listed) as acc) =
+let rec intern_library ~challenge ~intern_mode ~validated ~on_done seen (dir, f) ((_, listed) as acc) =
   if LibrarySet.mem dir seen then failwith "Recursive dependencies!";
   (* Look if in the current logical environment *)
   try let _ = find_library dir in acc
@@ -725,14 +910,14 @@ let rec intern_library ~intern_mode ~validated ~on_done seen (dir, f) ((_, liste
   if LibrarySet.mem dir listed then acc
   else
     (* [dir] is an absolute name which matches [f] which must be in loadpath *)
-    let m = intern_from_file ~intern_mode ~validated (dir,f) in
+    let m = intern_from_file ~challenge ~intern_mode ~validated (dir,f) in
     let seen' = LibrarySet.add dir seen in
     let deps =
       Array.map (fun (d,_) -> try_locate_absolute_library d) m.library_deps
     in
     let intern_mode = match intern_mode with Rec -> Rec | Root | Dep -> Dep in
     let needed, listed =
-      Array.fold_right (intern_library ~intern_mode ~validated ~on_done seen') deps acc
+      Array.fold_right (intern_library ~challenge ~intern_mode ~validated ~on_done seen') deps acc
     in
     on_done (dir, m);
     (dir, m) :: needed, LibrarySet.add dir listed
@@ -881,11 +1066,11 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
     Fun.protect ~finally:(fun () -> intern_context := None) @@ fun () ->
     try
       let acc =
-        List.fold_right (intern_library ~intern_mode:Rec ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~challenge:false ~intern_mode:Rec ~validated ~on_done LibrarySet.empty)
           ml ([], LibrarySet.empty)
       in
       let acc =
-        List.fold_right (intern_library ~intern_mode:Root ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~challenge:false ~intern_mode:Root ~validated ~on_done LibrarySet.empty)
           nrl acc
       in
       (* Intern the admit list too, in Dep mode so it is loaded but not validated
@@ -898,7 +1083,7 @@ let recheck_library_in_order ~output_context senv ~norec ~admit ~check =
          referenced by constant name, not Require'd by the checked statement library.
          A run with -admit never streams, so no library is checked early here. *)
       let needed, _ =
-        List.fold_right (intern_library ~intern_mode:Dep ~validated ~on_done LibrarySet.empty)
+        List.fold_right (intern_library ~challenge:false ~intern_mode:Dep ~validated ~on_done LibrarySet.empty)
           al acc
       in
       let needed = List.rev needed in
@@ -1040,7 +1225,10 @@ type challenge_library = library_t
    The two results are the files' closure, which is what the comparison
    walks, and every library to import, the files' closure first. *)
 let intern_challenge files shared =
-  let intern = intern_library ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore LibrarySet.empty in
+  let intern =
+    intern_library ~challenge:true ~intern_mode:Dep ~validated:LibrarySet.empty ~on_done:ignore
+      LibrarySet.empty
+  in
   let locs = List.map (fun f -> try_locate_qualified_library (PhysicalFile f)) files in
   let (needed, _) as acc = List.fold_right intern locs ([], LibrarySet.empty) in
   let all, _ = List.fold_right intern (List.map try_locate_absolute_library shared) acc in

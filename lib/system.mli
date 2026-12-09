@@ -118,6 +118,11 @@ val output_int64 : out_channel -> int64 -> unit
 val marshal_out : out_channel -> 'a -> unit
 val marshal_in : string -> in_channel -> 'a
 
+val error_corrupted : string -> string -> 'a
+(** [error_corrupted file s] raises the user error
+    [<file>: <s>. Try to rebuild it.], with which [marshal_in] reports a
+    failure of [Marshal.from_channel]. *)
+
 val check_caml_version : caml:string -> file:string -> unit
 
 (** {6 Time stamps.} *)

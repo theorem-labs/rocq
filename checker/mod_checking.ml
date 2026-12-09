@@ -370,9 +370,11 @@ let check_constant_declaration env st kn cb =
      ([subst_mps_list]), with the environment extended by its private
      universes. A pure function of the stored proof and its cooking
      information (kernel/discharge.ml), and of nothing that the checking
-     changes: the table is the library's file as the main process hashed
-     it when it interned the library, which the process that reads it
-     checks (CheckLibrary.read_opaque_table). [note_cook] counts this
+     changes: the table is the library's file as the main process read it
+     when it interned the library -- parsed then, or scanned then and bound
+     by the binding digest of the range it scanned, which the process that
+     reads the table checks on the one snapshot of that range it decodes
+     (CheckLibrary.read_opaque_table). [note_cook] counts this
      where it runs, so that a test can tell the main process from a
      worker. *)
   let cook o =
