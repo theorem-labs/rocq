@@ -211,6 +211,9 @@ Full-suite protocol (schema 1, no additional collection-header fields):
   _full_suite_documents. source_export retains generation-pinned C archive bytes/hash and the kit source.py
   source/extraction and tests manifests. Their raw commits, Git trees, selections and retained archive members
   are recomputed. Every selected T member and the complete C/H test tree must agree.
+  During that same authenticated C-archive read, every member outside test-suite/ is scanned for the
+  whole identifier regular_file_end_with. The seek-seam rule runs on the derived paths and cross-checks
+  any recipe-supplied seek_seam.paths; omitting a production caller from that row cannot hide it.
   Retain the generated config, Rocq config, C test-suite/Makefile and resolved Make database by immutable hash.
   The database includes root MAIN_TARGETS, final suite variable assignments, subsystem dependencies and the
   resolved recipe for every primary log. Companion obligations come from those recipes, not category counts.
@@ -268,6 +271,7 @@ CONSUMER_ARCHIVE_MEMBER_CAP = 64 * 1024 * 1024
 CONSUMER_ARCHIVE_TOTAL_CAP = 256 * 1024 * 1024
 CONSUMER_OVERLAY_SHA256 = '3c675603a6dba2c35a81fea42e21f60a09cd6382d2d355bd8bd2ef65e3049439'
 CONSUMER_PLAN_SHA256 = 'c17fbb638aebe0816e46bab66818203cba32cc3f2afa58a428733287495b2c0d'
+CONSUMER_PACKET_DESCRIPTORS = ('seal.json','before-params.json','after-params.json')
 
 
 def _consumer_profile_pins(value):
@@ -1365,8 +1369,22 @@ def _full_suite_manifest(doc, kind):
         raise RecordError('full-suite-source-archive malformed archive identity')
 
 
-def _full_suite_archive(doc, retained, units=False):
-    """Verify the retained native tar without extracting it or loading the source archive into memory."""
+class _ArchiveHashReader:
+    """Hash exactly the compressed bytes supplied to the tar reader, through one open stream."""
+    def __init__(self, stream):
+        self.stream = stream
+        self.digest = hashlib.sha256()
+        self.bytes = 0
+
+    def read(self, size=-1):
+        data = self.stream.read(size)
+        self.digest.update(data)
+        self.bytes += len(data)
+        return data
+
+
+def _full_suite_archive(doc, retained, units=False, seek_paths=None):
+    """Verify native tar members; optionally collect unit sources and whole-identifier seek-seam namings."""
     descriptor = doc['archive']
     if descriptor['sha256'] not in retained:
         raise RecordError('full-suite-source-archive missing retained archive')
@@ -1374,14 +1392,8 @@ def _full_suite_archive(doc, retained, units=False):
     captured,seen = {},set()
     try:
         with contextlib.ExitStack() as stack:
-            if type(value) is bytes:
-                actual = dict(bytes=len(value),sha256=sha256(value))
-                stream = io.BytesIO(value)
-            else:
-                actual = _file_identity(value)
-                stream = stack.enter_context(open(value,'rb'))
-            if not _same(actual,descriptor):
-                raise RecordError('full-suite-source-archive archive bytes/hash mismatch')
+            raw_stream = io.BytesIO(value) if type(value) is bytes else stack.enter_context(open(value,'rb'))
+            stream = _ArchiveHashReader(raw_stream)
             with tarfile.open(fileobj=stream,mode='r|gz') as archive:
                 for member in archive:
                     path = _full_suite_path(member.name)
@@ -1391,12 +1403,16 @@ def _full_suite_archive(doc, retained, units=False):
                     entry = doc['files'][path]
                     collect = units and path.startswith('test-suite/unit-tests/') and path.endswith('.ml')
                     parts = [] if collect else None
+                    scan_seek = seek_paths is not None and not path.startswith('test-suite/')
+                    seam_tail,names_seam = b'',False
                     if member.issym() and member.mode==0o777 and member.size==0:
                         data,mode = os.fsencode(member.linkname),'120000'
                         size,digest,blob = len(data),sha256(data),hashlib.sha1(
                             b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
                         if collect:
                             parts.append(data)
+                        if scan_seek:
+                            names_seam = seek_seam_names(data)
                     elif member.isfile() and member.mode in (0o644,0o755) and member.size==entry['bytes']:
                         mode,size = ('100755' if member.mode==0o755 else '100644'),0
                         digest,blob = hashlib.sha256(),hashlib.sha1(b'blob '+str(member.size).encode('ascii')+b'\0')
@@ -1405,15 +1421,32 @@ def _full_suite_archive(doc, retained, units=False):
                                 size += len(chunk)
                                 digest.update(chunk)
                                 blob.update(chunk)
+                                if scan_seek and not names_seam:
+                                    # Keep both identifier boundaries across chunks. The trailing sentinel defers a
+                                    # name at the end of this chunk until its actual following byte (or EOF) is known.
+                                    prefix = b'_' if size-len(chunk)>len(seam_tail) else b''
+                                    window = seam_tail+chunk
+                                    names_seam = seek_seam_names(prefix+window+b'_')
+                                    seam_tail = window[-(len(SEEK_SEAM_NAME)+1):]
                                 if collect:
                                     parts.append(chunk)
                         digest,blob = digest.hexdigest(),blob.hexdigest()
+                        if scan_seek and not names_seam:
+                            names_seam = seek_seam_names((b'_' if size>len(seam_tail) else b'')+seam_tail)
                     else:
                         raise RecordError('full-suite-source-archive invalid archive mode/size '+path)
                     if not _same(entry,dict(mode=mode,bytes=size,sha256=digest,blob=blob)):
                         raise RecordError('full-suite-source-archive archive member mismatch '+path)
+                    if scan_seek and names_seam:
+                        seek_paths.add(path)
                     if collect:
                         captured[path.removeprefix('test-suite/')] = b''.join(parts)
+            # tarfile may stop at its end marker before the underlying stream's EOF. Include all retained bytes.
+            for _ in iter(lambda:stream.read(1024*1024),b''):
+                pass
+            actual = dict(bytes=stream.bytes,sha256=stream.digest.hexdigest())
+            if not _same(actual,descriptor):
+                raise RecordError('full-suite-source-archive archive bytes/hash mismatch')
     except (tarfile.TarError,EOFError,OSError,UnicodeError) as exc:
         raise RecordError('full-suite-source-archive unreadable archive') from exc
     if seen!=set(doc['files']):
@@ -1421,7 +1454,7 @@ def _full_suite_archive(doc, retained, units=False):
     return captured
 
 
-def _full_suite_sources(export, retained, receipt):
+def _full_suite_sources(export, retained, receipt, seek_paths=None):
     """Authenticate native source.py commit/tree proofs, archive members, and the complete C/H test trees."""
     manifests = []
     for name,kind in (('extraction_manifest','source'),('tests_manifest','tests')):
@@ -1445,7 +1478,7 @@ def _full_suite_sources(export, retained, receipt):
     for path,entry in tests['files'].items():
         if not path.startswith('test-suite/') or not _same(source['files'].get(path),entry):
             raise RecordError('full-suite-source-archive selected T member mismatch '+path)
-    unit_sources = _full_suite_archive(source,retained,units=True)
+    unit_sources = _full_suite_archive(source,retained,units=True,seek_paths=seek_paths)
     _full_suite_archive(tests,retained)
     return source['files'],unit_sources
 
@@ -1599,7 +1632,15 @@ def _full_suite_inventory(state):
                        export['extraction_manifest']):
         if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
             findings.append('full-suite missing retained source/config/Make evidence')
-    source_files,unit_sources = _full_suite_sources(export,retained,receipt)
+    # These namings come from the authenticated C archive's bytes, not from the recipe's source-check row.
+    seek_paths = set()
+    source_files,unit_sources = _full_suite_sources(export,retained,receipt,seek_paths=seek_paths)
+    findings += validate_seek_seam_exclusion({'seek_seam':{'paths':sorted(seek_paths)}},state.expected)
+    row = state.facts.get('seek_seam')
+    if type(row) is dict and type(row.get('paths')) is list and all(type(p) is str for p in row['paths']):
+        declared = {p for p in row['paths'] if not p.startswith('test-suite/')}
+        findings += ['seek-seam-source-row-missing '+p for p in sorted(seek_paths-declared)]
+        findings += ['seek-seam-source-row-extra '+p for p in sorted(declared-seek_paths)]
     if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
         findings.append('full-suite-source-archive C Make rules mismatch')
     resolved = retained.get(inventory['resolved_make'].get('sha256'))
@@ -2460,9 +2501,27 @@ def compare_verdict(text):
     return not findings, '; '.join(findings) if findings else summary
 
 
-def vo_relevance_files(stdout):
-    return [next((p for p in VO_FILES if cols[1].endswith('/' + p) or cols[1] == p),cols[1])
-            for line in stdout.splitlines() if (cols := line.split('\t'))[0] == 'FILE' and len(cols) >= 2]
+def vo_relevance_rows(stdout):
+    """The one FILE/PACKET grammar, shared by X1 and the whole-run EXT judgment."""
+    files,findings = [],[]
+    for line in stdout.splitlines():
+        cols = line.split('\t')
+        if cols[0]=='FILE':
+            files.append(cols)
+            if len(cols)!=5 or cols[-2:]!=['0','ok']:
+                findings.append('support-ext-refuse '+line)
+        elif cols[0]=='PACKET':
+            if len(cols)!=14 or cols[-1]!='ok':
+                findings.append('support-ext-error '+line)
+        else:
+            findings.append('support-ext-error '+line)
+    return files,findings
+
+
+def vo_relevance_files(stdout, rows=None):
+    rows = vo_relevance_rows(stdout)[0] if rows is None else rows
+    return [next((p for p in VO_FILES if cols[1].endswith('/'+p) or cols[1]==p),cols[1])
+            for cols in rows if len(cols)>=2]
 
 
 def vo_relevance_verdict(x1_dir):
@@ -2478,19 +2537,11 @@ def vo_relevance_verdict(x1_dir):
         stderr = _text(_bytes(root/'run/stderr.txt'),'stderr')
     except RecordError as exc:
         return 'fail',[exc.reason]
-    findings = validate_inventory('vo_relevance-files',vo_relevance_files(stdout))
+    rows,protocol_findings = vo_relevance_rows(stdout)
+    findings = validate_inventory('vo_relevance-files',vo_relevance_files(stdout,rows))
     if record['exit'] or stderr:
         findings.append('vo_relevance exit/stderr ' + str(record['exit']))
-    for line in stdout.splitlines():
-        cols = line.split('\t')
-        if cols[0] == 'FILE':
-            if len(cols) != 5 or cols[-2:] != ['0','ok']:
-                findings.append('support-ext-refuse ' + line)
-        elif cols[0] == 'PACKET':
-            if len(cols) != 14 or cols[-1] != 'ok':
-                findings.append('support-ext-error ' + line)
-        else:
-            findings.append('support-ext-error ' + line)
+    findings += protocol_findings
     return ('fail' if findings else 'pass'),findings
 VO_RELEVANCE_SOURCE_SHA256 = 'ac01a8d8aa90c51e9b7725a026dc4d53b82e2c8feb313a64d0be2445e7b5ffa0'
 SUPPORT_TSV_HEADER = ('ordinal','script','id','kind','exit','log','argv','verdict_file')
@@ -2601,20 +2652,17 @@ def external_run_findings(records, setup_errors=None):
     executable = compiled_argv[compiled_argv.index('-o')+1]
     try:
         compiled_reader = _native_output_bytes(compile,Path(executable).name,'vo_relevance compile')
-        sources = [path for path in compile.get('inputs',{}) if Path(path).name=='vo_relevance.ml']
-        if not sources:
-            raise RecordError('vo_relevance compile missing source input')
-        for path in sources:
-            _,digest = _native_input_bytes(compile,path,'vo_relevance compile')
-            if digest!=VO_RELEVANCE_SOURCE_SHA256:
-                findings.append('vo_relevance source sha256 mismatch '+path)
-        run_sources = [path for path in run.get('inputs',{}) if Path(path).name=='vo_relevance.ml']
-        if not run_sources:
-            findings.append('vo_relevance run missing source input')
-        for path in run_sources:
-            _,digest = _native_input_bytes(run,path,'vo_relevance run')
-            if digest!=VO_RELEVANCE_SOURCE_SHA256:
-                findings.append('vo_relevance run source sha256 mismatch '+path)
+        for stage,capture in (('compile',compile),('run',run)):
+            sources = [path for path in capture.get('inputs',{}) if Path(path).name=='vo_relevance.ml']
+            if not sources:
+                message = 'vo_relevance '+stage+' missing source input'
+                if stage=='compile':
+                    raise RecordError(message)
+                findings.append(message)
+            for path in sources:
+                _,digest = _native_input_bytes(capture,path,'vo_relevance '+stage)
+                if digest!=VO_RELEVANCE_SOURCE_SHA256:
+                    findings.append('vo_relevance '+('run ' if stage=='run' else '')+'source sha256 mismatch '+path)
         run_argv = run['record']['argv']
         if run_argv[0]!=executable or len(run_argv)!=1+len(VO_FILES):
             findings.append('vo_relevance run argv/file count mismatch')
@@ -2637,18 +2685,9 @@ def external_run_findings(records, setup_errors=None):
     stderr = _text(run['stderr'],'vo_relevance stderr')
     if stderr or any(line.startswith('ERROR') for line in stderr.splitlines()):
         findings.append('vo_relevance stderr/ERROR present')
-    seen = []
-    for line in stdout.splitlines():
-        cols = line.split('\t')
-        if cols[0]=='FILE':
-            if len(cols)!=5 or cols[-2:]!=['0','ok']:
-                findings.append('support-ext-refuse '+line)
-            seen.append(cols[1] if len(cols)>=2 else '')
-        elif cols[0]=='PACKET':
-            if len(cols)!=14 or cols[-1]!='ok':
-                findings.append('support-ext-error '+line)
-        else:
-            findings.append('support-ext-error '+line)
+    rows,protocol_findings = vo_relevance_rows(stdout)
+    findings += protocol_findings
+    seen = [cols[1] if len(cols)>=2 else '' for cols in rows]
     expected_paths = run['record']['argv'][1:]
     if len(seen)!=len(VO_FILES) or any(not path.endswith('/'+suffix) for path,suffix in zip(seen,VO_FILES)):
         findings.append('vo_relevance FILE row population/order mismatch')
@@ -2685,7 +2724,7 @@ def _install_manifest_check(capture, path, expected_sha256, binaries, label):
 
 
 def grade_composition_findings(row, capture, role=None, setup_errors=None):
-    """Authenticate that GRADE/ROW's REVERTED tree is TESTED plus the committed row unfix.patch."""
+    """Authenticate GRADE/ROW's patch/apply/build/install composition; authentication errors are setup."""
     findings = []
     setup_errors = [] if setup_errors is None else setup_errors
     def setup(reason):
@@ -2719,8 +2758,8 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
         patch_bytes,patch_digest = _native_input_bytes(capture,doc['patch_input'],'grade patch')
         if patch_digest!=doc['patch_sha256'] or not patch_bytes:
             raise RecordError('grade composition patch_sha256 mismatch '+row)
-        source_doc = _json(_native_input_bytes(capture,doc['source_manifest_input'],'grade source manifest')[0],
-                           'grade source manifest')
+        source_raw,source_digest = _native_input_bytes(capture,doc['source_manifest_input'],'grade source manifest')
+        source_doc = _json(source_raw,'grade source manifest')
         _full_suite_manifest(source_doc,'source')
         normal = capture.get('bindings',{})
         # The role is the caller's phase or the capture's authenticated purpose, never inferred from its binding.
@@ -2767,17 +2806,37 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
         if (len(argv)!=5 or Path(argv[0]).name!='bash' or argv[1]!='dev/ci/forge-check.sh' or
                 argv[2]!='dev/ci/forge/'+row or argv[3]!=reverted_tree['root'] or argv[4]!=tested_tree['root']):
             raise RecordError('grade composition outer forge-check argv mismatch '+row)
+        install_suffix = '/_build/install/default'
+        if not reverted_tree['root'].endswith(install_suffix):
+            raise RecordError('grade composition reverted install suffix mismatch '+row)
+        reverted_source = reverted_tree['root'].removesuffix(install_suffix)
         for stage_field in ('patch_apply_capture','reverted_build_capture'):
             stage = _native_input_record(capture,doc[stage_field],'grade '+stage_field)
             if stage['exit']!=0:
                 setup('grade composition '+stage_field+' setup exit '+str(stage['exit'])+' '+row)
-            if doc['patch_sha256'] not in stage['inputs'].values() and stage_field=='patch_apply_capture':
-                raise RecordError('grade composition apply capture unbound patch '+row)
+            if stage.get('cwd')!=reverted_source:
+                raise RecordError('grade composition '+stage_field+' reverted cwd mismatch '+row)
+            if stage['inputs'].get(doc['patch_input'])!=patch_digest:
+                raise RecordError('grade composition '+stage_field+' unbound patch '+row)
+            stage_argv = stage['argv']
+            if stage_field=='patch_apply_capture':
+                if stage_argv!=['git','apply','--verbose',doc['patch_input']]:
+                    raise RecordError('grade composition apply capture patch argv mismatch '+row)
+            else:
+                if stage['inputs'].get(doc['source_manifest_input'])!=source_digest:
+                    raise RecordError('grade composition build capture unbound source manifest '+row)
+                # grade_forge.py uses modejob.shell('tb_world'); do not accept a successful `true` as a build.
+                prefix = '. "$1/treebuild.sh"; '
+                budget = 'if [ -n "${TB_NJOBS:-}" ]; then tb_cpu_budget || exit 2; fi; '
+                if (len(stage_argv)!=5 or Path(stage_argv[0]).name!='bash' or stage_argv[1]!='-c' or
+                        stage_argv[2]!=prefix+budget+'tb_world' or stage_argv[3]!='treebuild' or
+                        not Path(stage_argv[4]).is_absolute()):
+                    raise RecordError('grade composition reverted build recipe argv mismatch '+row)
         stdout = _text(capture['stdout'],'grade stdout')
         if 'the reverted coqc did not compile' in stdout or 'cannot copy Control.v and Forge.v' in stdout:
             setup('grade composition reverted compile setup failure '+row)
     except RecordError as exc:
-        findings.append(exc.reason)
+        setup(exc.reason)
     return findings
 
 
@@ -4345,6 +4404,8 @@ def validate_seek_seam_exclusion(facts, expected):
 
     facts['seek_seam'] is {'paths': [...]}: every relative path of H's tree whose bytes satisfy
     seek_seam_names. Like switch_exclusion it is a typed evidence row; it carries no head of its own.
+    The full-suite source reader independently scans the authenticated C bytes and reuses this rule on
+    the derived paths, then cross-checks the row's outside-test-suite paths against those bytes.
     A test-suite/ path is allowed. checker/analyze.mli must name it (the documented declaration).
     """
     if 'seek_seam' not in facts:
@@ -5006,14 +5067,19 @@ def _consumer_seal_archive_summary(summary, digest, seal, before, after, profile
                 raise RecordError(label+' '+stage+' '+key+' binding')
 
 
-def _consumer_paired_run(members, sealed, summary, before, after, profile):
+def _consumer_member(members, name, source, prefix=''):
+    """Read a selected member, keeping packet/seal-archive missing-member diagnostics consistent."""
+    if name not in members:
+        raise RecordError('missing consumer '+source+' '+prefix+name)
+    return members[name]
+
+
+def _consumer_paired_run(members, sealed, summary, before, after, profile, seal):
     """Apply the seal11 paired-run rules in order: stage runs, rendered Jobs, location coverage."""
     paired = profile['paired_run']
     for name in (paired['jobs'],*paired['object_indexes'].values()):
-        if name not in members:
-            raise RecordError('missing consumer packet '+name)
-    if paired['manifests'] not in sealed:
-        raise RecordError('missing consumer seal archive '+paired['manifests'])
+        _consumer_member(members,name,'packet')
+    validation = _consumer_member(sealed,paired['manifests'],'seal archive')
     collected = {'before':profile['stage_dirs']['baseline'],'after':profile['stage_dirs']['repair']}
     records = {stage:{name:_json(raw,name) for name,raw in sorted(members.items())
                       if name.startswith(prefix) and Path(name).name==paired['run_record']}
@@ -5021,9 +5087,9 @@ def _consumer_paired_run(members, sealed, summary, before, after, profile):
     for stage,params in (('before',before),('after',after)):
         index = paired['object_indexes'][stage]
         _consumer_paired_stage_run(stage,params,summary,_json(members[index],index),records[stage],paired)
-    folders = _consumer_paired_jobs(members[paired['jobs']],_json(sealed[paired['manifests']],paired['manifests']),
-                                    sealed,records,paired)
-    _consumer_location_coverage(members,sealed,folders,paired)
+    folders = _consumer_paired_jobs(members[paired['jobs']],_json(validation,paired['manifests']),
+                                    sealed,records,paired,seal['rendered_jobs'])
+    _consumer_location_coverage(members,sealed,folders,paired,seal)
 
 
 def _consumer_paired_stage_run(stage, params, summary, objects, records, paired):
@@ -5037,7 +5103,7 @@ def _consumer_paired_stage_run(stage, params, summary, objects, records, paired)
     if not _same(summary[stage].get('prefix'),prefix):
         raise RecordError('consumer seal11 runtime summary '+stage+' prefix binding')
     stored = prefix.split('/',3)[3]
-    if type(objects) is not list:
+    if type(objects) is not list or not objects:
         raise RecordError(label+' object index')
     for entry in objects:
         name = entry.get('name') if type(entry) is dict else None
@@ -5049,9 +5115,9 @@ def _consumer_paired_stage_run(stage, params, summary, objects, records, paired)
                 raise RecordError(label+' record '+key+' '+name)
 
 
-def _consumer_paired_jobs(listing, validation, sealed, records, paired):
-    """Each jobs.tsv line names one rendered manifest, each manifest once, and each Job's run record
-    has that manifest's stage and job_slug. Return the run-record folder of each (stage, job_slug).
+def _consumer_paired_jobs(listing, validation, sealed, records, paired, rendered_jobs):
+    """Require rendered_jobs manifest/Job pairs, each manifest named once, with distinct stage/job_slug
+    folders. Each Job's run record has its manifest's stage and job_slug. Return those folders.
 
     A manifest is keyed by its stage directory and file name, and its job_slug is the one its
     rendered run-record literal states. A Job's run record is the one run by a pod of that Job.
@@ -5069,9 +5135,8 @@ def _consumer_paired_jobs(listing, validation, sealed, records, paired):
         if key[0] not in ('before','after') or key in slugs:
             raise RecordError(label+' manifest '+'/'.join(key))
         member = paired['manifest_dir']+'/'+'/'.join(key)
-        if member not in sealed:
-            raise RecordError('missing consumer seal archive '+member)
-        found = re.findall(r'"job_slug": "([^"\n]+)"',_text(sealed[member],member))
+        rendered = _consumer_member(sealed,member,'seal archive')
+        found = re.findall(r'"job_slug": "([^"\n]+)"',_text(rendered,member))
         if len(found)!=1:
             raise RecordError(label+' manifest job_slug '+member)
         slugs[key] = found[0]
@@ -5089,6 +5154,8 @@ def _consumer_paired_jobs(listing, validation, sealed, records, paired):
     for key in slugs:
         if key not in named:
             raise RecordError(label+' missing manifest '+'/'.join(key))
+    if len(slugs)!=rendered_jobs or len(named)!=rendered_jobs:
+        raise RecordError(label+' rendered_jobs binding')
     pods = [(name,record) for stage in records.values() for name,record in stage.items()]
     folders = {}
     for key,job in named.items():
@@ -5100,11 +5167,26 @@ def _consumer_paired_jobs(listing, validation, sealed, records, paired):
         for field,value in (('stage',key[0]),('job_slug',slugs[key])):
             if not _same(record.get(field),value):
                 raise RecordError(label+' run record '+field+' '+job)
-        folders[(key[0],slugs[key])] = name[:-len(paired['run_record'])]
+        folder_key = (key[0],slugs[key])
+        if folder_key in folders:
+            raise RecordError(label+' duplicate job_slug '+'/'.join(folder_key))
+        folders[folder_key] = name[:-len(paired['run_record'])]
     return folders
 
 
-def _consumer_location_coverage(members, sealed, folders, paired):
+def _consumer_failure_frame(native):
+    """Return the last JUnit failure frame only when its declared exception type agrees."""
+    frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',native['failure_traceback'],re.M)
+    if not frames:
+        return None
+    frame = frames[-1]
+    declared = native.get('failure_type')
+    if declared is not None and (type(declared) is not str or declared.split('.')[-1]!=frame[2]):
+        return None
+    return frame
+
+
+def _consumer_location_coverage(members, sealed, folders, paired, seal):
     """location-coverage fails at BEFORE as stated and passes at AFTER, where the real-beta path
     wrapper's positive command also passes the node that its TSV's stated line names."""
     location = paired['location']
@@ -5114,10 +5196,9 @@ def _consumer_location_coverage(members, sealed, folders, paired):
         if (stage,location['job_slug']) not in folders:
             raise RecordError(label+' job')
         name = folders[(stage,location['job_slug'])]+location['junit']
-        if name not in members:
-            raise RecordError('missing consumer packet '+name)
+        raw = _consumer_member(members,name,'packet')
         try:
-            tree = ET.fromstring(_text(members[name],name))
+            tree = ET.fromstring(_text(raw,name))
         except ET.ParseError as exc:
             raise RecordError('malformed JUnit '+name) from exc
         suites = [tree] if tree.tag=='testsuite' else tree.findall('testsuite')
@@ -5126,34 +5207,29 @@ def _consumer_location_coverage(members, sealed, folders, paired):
             raise RecordError(label+' counts')
         if next(tree.iter('error'),None) is not None:
             raise RecordError(label+' error element')
-        rows = _consumer_junit(members[name],name)
+        rows = _consumer_junit(raw,name)
         if len(rows)!=1 or rows[0]['collected_id']!=identity:
             raise RecordError(label+' node')
         row = rows[0]
         if stage=='before':
-            frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',row['failure_traceback'],re.M)
-            declared = row['failure_type']
-            if (row['status']!='failed' or not frames or frames[-1]!=location['before_frame'] or
-                (declared is not None and declared.split('.')[-1]!=location['before_frame'][2]) or
+            if (row['status']!='failed' or _consumer_failure_frame(row)!=location['before_frame'] or
                 location['before_message'] not in row['failure_message']):
                 raise RecordError(label+' failure')
         elif row['status']!='passed':
             raise RecordError(label+' status')
     overlay,tsv,number = location['overlay'],location['tsv'],location['tsv_line']
-    if overlay not in sealed:
-        raise RecordError('missing consumer seal archive '+overlay)
-    sources = _consumer_archive(sealed[overlay],'consumer seal archive '+overlay,select=lambda n:n==tsv)
-    if tsv not in sources:
-        raise RecordError('missing consumer seal archive '+overlay+'/'+tsv)
-    lines = _text(sources[tsv],tsv).splitlines()
+    raw = _consumer_member(sealed,overlay,'seal archive')
+    if sha256(raw)!=seal['overlay']['tar']['sha256']:
+        raise RecordError('consumer seal11 after location-coverage overlay sha256 binding')
+    sources = _consumer_archive(raw,'consumer seal archive '+overlay,select=lambda n:n==tsv)
+    lines = _text(_consumer_member(sources,tsv,'seal archive',overlay+'/'),tsv).splitlines()
     if len(lines)<number or lines[number-1].split('\t')[1:]!=[location['node']]:
         raise RecordError('consumer seal11 after location-coverage tsv line '+str(number))
     if ('after',location['wrapper_slug']) not in folders:
         raise RecordError('consumer seal11 after location-coverage wrapper job')
     name = folders[('after',location['wrapper_slug'])]+location['wrapper_junit']
-    if name not in members:
-        raise RecordError('missing consumer packet '+name)
-    rows = [row for row in _consumer_junit(members[name],name) if row['collected_id']==identity]
+    raw = _consumer_member(members,name,'packet')
+    rows = [row for row in _consumer_junit(raw,name) if row['collected_id']==identity]
     if len(rows)!=1 or rows[0]['status']!='passed':
         raise RecordError('consumer seal11 after location-coverage wrapper')
 
@@ -5212,14 +5288,11 @@ def _consumer_intended_failure(row, native, profile=CONSUMER_PROFILES['seal8']):
     sites = profile['assertion_sites'].get(filename,{}).get(function)
     if sites is None:
         sites = CONSUMER_AFTER_ASSERTIONS.get(filename,{}).get(function,())
-    frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',native['failure_traceback'],re.M)
-    if not frames:
+    frame = _consumer_failure_frame(native)
+    if frame is None:
         return False
-    path,line,kind = frames[-1]
+    path,line,kind = frame
     line = int(line)
-    declared = native.get('failure_type')
-    if declared is not None and (type(declared) is not str or declared.split('.')[-1]!=kind):
-        return False
     if kind=='EvidenceError':
         if (filename!='formal/tests/test_scanner_refusal_readers.py' or
             function!='test_scanner_table_uses_all_three_readers' or path!=filename or
@@ -5720,6 +5793,36 @@ def _consumer_packet_stage(authorities, population, stage, commit, binaries, har
                 resolution=result)
 
 
+def _consumer_packet_members(raw, pins, sealed_raw=None):
+    """Select packet members, seal descriptors and the optional runtime summary for one profile.
+
+    Legacy profiles keep their descriptors inside the packet: sealed is members and summary is None.
+    The seal11 summary is returned as bytes so parsing still follows identity/seal validation, preserving
+    error precedence. Both raw archives have already been authenticated by the caller.
+    """
+    archive = pins['seal_archive']
+    paired = None if archive is None else pins.get('paired_run')
+    required = CONSUMER_PACKET_DESCRIPTORS if archive is None else (archive['packet_summary'],)
+    filenames = {g+'.xml' for g in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS)}
+    evidence = () if paired is None else (paired['jobs'],*paired['object_indexes'].values())
+    if paired is not None:
+        filenames |= {paired['run_record'],paired['location']['junit'],paired['location']['wrapper_junit']}
+    selected = lambda n:(n in required or n in evidence or
+                         (any(n.startswith(p) for p in pins['stage_dirs'].values()) and Path(n).name in filenames))
+    members = _consumer_archive(raw,'consumer packet',select=selected)
+    for name in required:
+        _consumer_member(members,name,'packet')
+    if archive is None:
+        return members,members,None
+    sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:(
+        n in CONSUMER_PACKET_DESCRIPTORS or (paired is not None and (
+            n in (paired['manifests'],paired['location']['overlay']) or
+            (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))))
+    for name in CONSUMER_PACKET_DESCRIPTORS:
+        _consumer_member(sealed,name,'seal archive')
+    return members,sealed,members[archive['packet_summary']]
+
+
 def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_path,
                              before_base=_CONSUMER_MISSING, after_head=_CONSUMER_MISSING,
                              producer_sha=F, out_dir=None, packet_sha256=_CONSUMER_MISSING,
@@ -5769,47 +5872,26 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
             raise RecordError('consumer expected packet descriptor')
         _consumer_digest(raw,packet_bytes,packet_sha256,'consumer packet')
         report['packet_sha256'] = sha256(raw)
+        sealed_raw = None
         if archive is not None:
             sealed_raw = _bytes(seal_path)
             if type(seal_bytes) is not int or seal_bytes<=0 or not _consumer_hex(seal_sha256,64):
                 raise RecordError('consumer expected seal archive descriptor')
             _consumer_digest(sealed_raw,seal_bytes,seal_sha256,'consumer seal archive')
             report['seal_archive_sha256'] = sha256(sealed_raw)
-        stage_dirs = pins['stage_dirs']
-        filenames = {g+'.xml' for g in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS)}
-        descriptors = ('seal.json','before-params.json','after-params.json')
-        # The seal11 packet carries only the runtime summary; its seal archive holds the descriptors.
-        required = descriptors if archive is None else (archive['packet_summary'],)
-        paired = None if archive is None else pins['paired_run']
-        evidence = () if paired is None else (paired['jobs'],*paired['object_indexes'].values())
-        if paired is not None:
-            filenames |= {paired['run_record'],paired['location']['junit'],paired['location']['wrapper_junit']}
-        selected = lambda n:(n in required or n in evidence or
-                             (any(n.startswith(p) for p in stage_dirs.values()) and Path(n).name in filenames))
-        members = _consumer_archive(raw,'consumer packet',select=selected)
-        for name in required:
-            if name not in members:
-                raise RecordError('missing consumer packet '+name)
-        if archive is None:
-            sealed = members
-        else:
-            sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:(
-                n in descriptors or n in (paired['manifests'],paired['location']['overlay']) or
-                (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))
-            for name in descriptors:
-                if name not in sealed:
-                    raise RecordError('missing consumer seal archive '+name)
-        seal,before,after = (_json(sealed[n],n) for n in descriptors)
+        members,sealed,summary = _consumer_packet_members(raw,pins,sealed_raw)
+        seal,before,after = (_json(sealed[n],n) for n in CONSUMER_PACKET_DESCRIPTORS)
         identities = {
          'baseline':_consumer_stage_identity(before,'before',before_base,after_head,pins),
          'repair':_consumer_stage_identity(after,'after',before_base,after_head,pins)}
         _consumer_seal(seal,before,after,pins)
         if seal['consumer_head']!=after['commit']:
             raise RecordError('consumer seal AFTER head mismatch')
-        if archive is not None:
-            summary = _json(members[archive['packet_summary']],archive['packet_summary'])
+        if summary is not None:
+            summary = _json(summary,archive['packet_summary'])
             _consumer_seal_archive_summary(summary,report['seal_archive_sha256'],seal,before,after,pins)
         stage_files = {}
+        stage_dirs = pins['stage_dirs']
         for stage,prefix in stage_dirs.items():
             stage_files[stage] = {}
             for group in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS):
@@ -5817,9 +5899,9 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
                 if len(matches)!=1:
                     raise RecordError('consumer '+stage+' requires exactly one '+group+'.xml')
                 stage_files[stage][group] = matches[0]
-        if paired is not None:
+        if pins.get('paired_run') is not None:
             # After the stage files, so that a missing stage file is reported before the run evidence.
-            _consumer_paired_run(members,sealed,summary,before,after,pins)
+            _consumer_paired_run(members,sealed,summary,before,after,pins,seal)
         for stage,(commit,binaries) in identities.items():
             report[stage]['commit'] = commit
             try:
@@ -10053,13 +10135,20 @@ def measurement_control(case, key, records):
     return result
 
 
-def _crafted_h2_run(key, capture):
-    """Bind the native mode to the complete primary-image inventory, not another submitted selection."""
+def _crafted_h2_run(key, capture, reference):
+    """Bind the native mode to the complete primary-image inventory, not another submitted selection.
+
+    Only B's reference must exit 0. C's own status is a paired observation compared with B's
+    (plan v40 line 670); a C checker that never ran (exit 126/127) is setup, never a comparison.
+    """
     mode = key.split('/H2-',1)[1].rsplit('-j',1)[0]
     record,binding,inputs = capture['record'],capture['bindings'],capture['inputs']
-    if (type(record.get('exit')) is not int or record['exit']!=0 or
+    code = record.get('exit')
+    if (type(code) is not int or (reference and code!=0) or
             type(capture.get('stdout')) is not bytes or type(capture.get('stderr')) is not bytes):
         raise RecordError('crafted H2 unsuccessful/incomplete native reference '+key)
+    if code in (126,127):
+        raise RecordError('crafted H2 candidate checker did not run (exit %d) %s' % (code,key))
     if binding.get('image')!=PRIMARY_IMAGE:
         raise RecordError('crafted H2 wrong primary image '+key)
     corpus = _json(_measurement_input(capture,'corpus.json'),'crafted H2 corpus')
@@ -10137,7 +10226,7 @@ def crafted_h2_findings(key, records, role, setup_errors=None):
     corpora = []
     for capture in records:
         try:
-            corpora.append(_crafted_h2_run(key,capture))
+            corpora.append(_crafted_h2_run(key,capture,capture.get('purpose')=='baseline'))
         except READ_ERRORS as exc:
             setup(exc.reason if isinstance(exc,RecordError) else 'crafted H2 unreadable native record '+key+': '+str(exc))
     if setup_errors:
@@ -10149,6 +10238,9 @@ def crafted_h2_findings(key, records, role, setup_errors=None):
         head,reference = heads[0],references[0]
         if head.get('bindings',{}).get('C') in (None,B):
             problems.append('crafted H2 self comparison '+key)
+        if head['record']['exit']!=reference['record']['exit']:
+            problems.append('crafted H2 status mismatch C exit %d, B exit %d %s' % (
+                head['record']['exit'],reference['record']['exit'],key))
         if head['stdout']!=reference['stdout'] or head['stderr']!=reference['stderr']:
             problems.append('crafted H2 complete output mismatch '+key)
         if _effective_argv(head['record'])[1:]!=_effective_argv(reference['record'])[1:]:
@@ -10577,15 +10669,15 @@ def _raw_row(key, records, cache=None, role=None):
         matches = re.findall(r'^LAZY '+re.escape(case)+r' (ok|FAIL)(?:\s|$)',text,re.M)
         return matches==['ok'], 'lazy target row '+case
     if suite=='EXT':
-        if ('ext-run',tuple(id(r) for r in records)) not in cache:
+        cache_key = ('ext-run',tuple(id(r) for r in records))
+        if cache_key not in cache:
             setup_errors = []
-            cache[('ext-run',tuple(id(r) for r in records))] = (external_run_findings(records,setup_errors=setup_errors),setup_errors)
-        findings,setup_errors = cache[('ext-run',tuple(id(r) for r in records))]
+            cache[cache_key] = (external_run_findings(records,setup_errors=setup_errors),setup_errors)
+        findings,setup_errors = cache[cache_key]
         if setup_errors:
             cache[('row-setup',key)] = '; '.join(setup_errors)
-        lines = [l.split('\t') for l in text.splitlines() if l.startswith('FILE\t')]
-        found = [r for r in lines if len(r)==5 and r[1].endswith('/'+case)]
-        ok = not findings and len(found)==1 and found[0][-2:]==['0','ok']
+        # A clean whole run has already passed vo_relevance_rows and all four ordered FILE judgments.
+        ok = not findings and case in VO_FILES
         return ok, ('; '.join(findings) if findings else 'vo_relevance FILE '+case)
     if suite=='VOTOUR':
         return ('Corrupted file' not in text and 'Fatal Error' not in text and
