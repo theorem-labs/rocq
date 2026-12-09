@@ -22,7 +22,10 @@ Explicit seal11 selects the current input under
 dispatch://BET-2522/comment/b4df93b7-7d86-4c59-b37e-0e427348c9e3: its evidence packet holds no
 seal or stage parameters, so --seal names the separately pinned seal archive that holds them.
 Only seal11 accepts --seal, and seal11 requires it. The packet's runtime summary must name that
-archive's SHA-256, the same seal, harness and BEFORE/AFTER commits and trees.
+archive's SHA-256, the same seal, harness, BEFORE/AFTER commits and trees, and each stage's
+run_label prefix. Under dispatch://BET-2522/comment/fe393b6d-5011-4aa8-81af-dce658a03bee,
+seal11 also binds its location-coverage step, its 17 jobs.tsv Jobs to the seal's rendered
+manifests, and each stage's downloaded objects and run records to that stage's own run.
 Profile selection is not acceptance of runtime claims; no successor pin is inferred.
 The report separates baseline acceptance from repair, and leaves candidate-C
 comparison open. Exit 1 means semantic/status findings; exit 2 means a read,
@@ -561,7 +564,24 @@ CONSUMER_PROFILES = _consumer_profile_pins({
   'seal_archive':{
    'ref':'dispatch://BET-2533/artifact/final-harness-seal11-v1-tgz@v1', 'bytes':1862223,
    'sha256':'522029573bff282d117d374a44207c22443660c7ba3247c9d611c3559fc64e16',
-   'packet_summary':'paired-packet/paired-runtime-summary.json'}}})
+   'packet_summary':'paired-packet/paired-runtime-summary.json'},
+  # Paired-run rules of dispatch://BET-2533/comment/d96aafc2-fcab-4306-8cb2-3e737cb13ccb items 1-3,
+  # decided at dispatch://BET-2522/comment/fe393b6d-5011-4aa8-81af-dce658a03bee.
+  'paired_run':{
+   'jobs':'paired-seal11-run/jobs.tsv',
+   'manifests':'execution-profile/static-validation.json', 'manifest_dir':'execution-profile',
+   'object_indexes':{'before':'evidence-before-seal11/downloaded-object-index.json',
+                     'after':'evidence-after-seal11/downloaded-object-index.json'},
+   'stage_prefixes':{'before':'gs://theorem-build-io/out/BET-2533/final-before-seal11-869aa3ed/',
+                     'after':'gs://theorem-build-io/out/BET-2533/final-after-seal11-beb6785f/'},
+   'run_record':'run-record.json',
+   'location':{
+    'node':'bet-grader/tests/test_lean_coqchk_output_differential.py::test_parse_coqchk_answers_carry_both_fatal_locations',
+    'junit':'location-coverage.xml', 'job_slug':'existing-controls',
+    'before_frame':('bet-grader/tests/test_lean_coqchk_output_differential.py','286','AssertionError'),
+    'before_message':'answers lack a location key',
+    'overlay':'overlay.tar.gz', 'tsv':'bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv',
+    'tsv_line':7, 'wrapper_slug':'paths-real-beta', 'wrapper_junit':'positive.xml'}}}})
 
 CONSUMER_AUTHORITIES = {
  'rosters-v4': {
@@ -4304,6 +4324,46 @@ def validate_switch_exclusion(facts, expected):
     return findings
 
 
+# The port's one additive checker/analyze.mli seek seam (dispatch://BET-2522/comment/b5b5c4e7-3171-4b61-9296-8924b0c5aa8c,
+# item 1). Outside test-suite/, only its definition file and its documented declaration may name it.
+SEEK_SEAM_NAME = 'regular_file_end_with'
+SEEK_SEAM_ALLOWED = ('checker/analyze.ml','checker/analyze.mli')
+_SEEK_SEAM_IDENTIFIER = re.compile(rb"(?<![A-Za-z0-9_'])"+SEEK_SEAM_NAME.encode()+rb"(?![A-Za-z0-9_'])")
+
+
+def seek_seam_names(data):
+    """The row's listing rule: bytes name the seam as a whole OCaml identifier, qualified or not.
+
+    A longer identifier that only starts with the name, such as regular_file_end_with_x or
+    regular_file_end_with', is not a naming.
+    """
+    return _SEEK_SEAM_IDENTIFIER.search(data) is not None
+
+
+def validate_seek_seam_exclusion(facts, expected):
+    """k2 source check: no production file outside test-suite/ names regular_file_end_with.
+
+    facts['seek_seam'] is {'paths': [...]}: every relative path of H's tree whose bytes satisfy
+    seek_seam_names. Like switch_exclusion it is a typed evidence row; it carries no head of its own.
+    A test-suite/ path is allowed. checker/analyze.mli must name it (the documented declaration).
+    """
+    if 'seek_seam' not in facts:
+        return ['seek-seam-row-missing']
+    row = facts['seek_seam']
+    paths = row.get('paths') if type(row) is dict and set(row)=={'paths'} else None
+    if (type(paths) is not list or
+            any(type(path) is not str or not path or path.startswith('/') or '\0' in path or
+                any(part in ('','.','..') for part in path.split('/')) for path in paths)):
+        return ['seek-seam-row-malformed']
+    findings = ['seek-seam-row-duplicate'] if len(set(paths))!=len(paths) else []
+    for path in sorted(set(paths)):
+        if not path.startswith('test-suite/') and path not in SEEK_SEAM_ALLOWED:
+            findings.append('seek-seam-production-caller '+path)
+    if 'checker/analyze.mli' not in paths:
+        findings.append('seek-seam-declaration-missing')
+    return findings
+
+
 def validate_parent_carriage(facts, expected):
     data = facts.get('carriage',{})
     findings = validate_switch_exclusion(facts,expected)
@@ -4946,6 +5006,158 @@ def _consumer_seal_archive_summary(summary, digest, seal, before, after, profile
                 raise RecordError(label+' '+stage+' '+key+' binding')
 
 
+def _consumer_paired_run(members, sealed, summary, before, after, profile):
+    """Apply the seal11 paired-run rules in order: stage runs, rendered Jobs, location coverage."""
+    paired = profile['paired_run']
+    for name in (paired['jobs'],*paired['object_indexes'].values()):
+        if name not in members:
+            raise RecordError('missing consumer packet '+name)
+    if paired['manifests'] not in sealed:
+        raise RecordError('missing consumer seal archive '+paired['manifests'])
+    collected = {'before':profile['stage_dirs']['baseline'],'after':profile['stage_dirs']['repair']}
+    records = {stage:{name:_json(raw,name) for name,raw in sorted(members.items())
+                      if name.startswith(prefix) and Path(name).name==paired['run_record']}
+               for stage,prefix in collected.items()}
+    for stage,params in (('before',before),('after',after)):
+        index = paired['object_indexes'][stage]
+        _consumer_paired_stage_run(stage,params,summary,_json(members[index],index),records[stage],paired)
+    folders = _consumer_paired_jobs(members[paired['jobs']],_json(sealed[paired['manifests']],paired['manifests']),
+                                    sealed,records,paired)
+    _consumer_location_coverage(members,sealed,folders,paired)
+
+
+def _consumer_paired_stage_run(stage, params, summary, objects, records, paired):
+    """A stage's evidence is its own run's: its prefix is its params run_label's, and its downloaded
+    objects and run records belong to that prefix, run_label and stage."""
+    label = 'consumer seal11 '+stage+' run'
+    prefix = paired['stage_prefixes'][stage]
+    run_label = params.get('run_label')
+    if type(run_label) is not str or not prefix.endswith('/'+run_label+'/'):
+        raise RecordError(label+' label prefix binding')
+    if not _same(summary[stage].get('prefix'),prefix):
+        raise RecordError('consumer seal11 runtime summary '+stage+' prefix binding')
+    stored = prefix.split('/',3)[3]
+    if type(objects) is not list:
+        raise RecordError(label+' object index')
+    for entry in objects:
+        name = entry.get('name') if type(entry) is dict else None
+        if type(name) is not str or not name.startswith(stored) or '..' in name.split('/'):
+            raise RecordError(label+' object outside prefix '+str(name))
+    for name,record in records.items():
+        for key,value in (('run_label',run_label),('stage',stage)):
+            if type(record) is not dict or not _same(record.get(key),value):
+                raise RecordError(label+' record '+key+' '+name)
+
+
+def _consumer_paired_jobs(listing, validation, sealed, records, paired):
+    """Each jobs.tsv line names one rendered manifest, each manifest once, and each Job's run record
+    has that manifest's stage and job_slug. Return the run-record folder of each (stage, job_slug).
+
+    A manifest is keyed by its stage directory and file name, and its job_slug is the one its
+    rendered run-record literal states. A Job's run record is the one run by a pod of that Job.
+    """
+    label = 'consumer seal11 jobs'
+    entries = validation.get('manifests') if type(validation) is dict else None
+    if type(entries) is not list:
+        raise RecordError(label+' manifests')
+    slugs = {}
+    for entry in entries:
+        path = entry.get('file') if type(entry) is dict else None
+        if type(path) is not str:
+            raise RecordError(label+' manifest entry')
+        key = (Path(path).parent.name,Path(path).name)
+        if key[0] not in ('before','after') or key in slugs:
+            raise RecordError(label+' manifest '+'/'.join(key))
+        member = paired['manifest_dir']+'/'+'/'.join(key)
+        if member not in sealed:
+            raise RecordError('missing consumer seal archive '+member)
+        found = re.findall(r'"job_slug": "([^"\n]+)"',_text(sealed[member],member))
+        if len(found)!=1:
+            raise RecordError(label+' manifest job_slug '+member)
+        slugs[key] = found[0]
+    named = {}
+    for number,line in enumerate(_text(listing,paired['jobs']).splitlines(),1):
+        fields = line.split('\t')
+        if len(fields)!=2 or not fields[1]:
+            raise RecordError(label+' line '+str(number))
+        key = (Path(fields[0]).parent.name,Path(fields[0]).name)
+        if key not in slugs:
+            raise RecordError(label+' unknown manifest '+'/'.join(key))
+        if key in named:
+            raise RecordError(label+' duplicate manifest '+'/'.join(key))
+        named[key] = fields[1]
+    for key in slugs:
+        if key not in named:
+            raise RecordError(label+' missing manifest '+'/'.join(key))
+    pods = [(name,record) for stage in records.values() for name,record in stage.items()]
+    folders = {}
+    for key,job in named.items():
+        runs = [(name,record) for name,record in pods
+                if type(record.get('pod')) is str and re.fullmatch(re.escape(job)+'-[a-z0-9]+',record['pod'])]
+        if len(runs)!=1:
+            raise RecordError(label+' run record '+job)
+        name,record = runs[0]
+        for field,value in (('stage',key[0]),('job_slug',slugs[key])):
+            if not _same(record.get(field),value):
+                raise RecordError(label+' run record '+field+' '+job)
+        folders[(key[0],slugs[key])] = name[:-len(paired['run_record'])]
+    return folders
+
+
+def _consumer_location_coverage(members, sealed, folders, paired):
+    """location-coverage fails at BEFORE as stated and passes at AFTER, where the real-beta path
+    wrapper's positive command also passes the node that its TSV's stated line names."""
+    location = paired['location']
+    identity = _consumer_junit_id(location['node'])
+    for stage in ('before','after'):
+        label = 'consumer seal11 '+stage+' location-coverage'
+        if (stage,location['job_slug']) not in folders:
+            raise RecordError(label+' job')
+        name = folders[(stage,location['job_slug'])]+location['junit']
+        if name not in members:
+            raise RecordError('missing consumer packet '+name)
+        try:
+            tree = ET.fromstring(_text(members[name],name))
+        except ET.ParseError as exc:
+            raise RecordError('malformed JUnit '+name) from exc
+        suites = [tree] if tree.tag=='testsuite' else tree.findall('testsuite')
+        wanted = dict(tests='1',failures='1' if stage=='before' else '0',errors='0',skipped='0')
+        if len(suites)!=1 or any(suites[0].get(key)!=value for key,value in wanted.items()):
+            raise RecordError(label+' counts')
+        if next(tree.iter('error'),None) is not None:
+            raise RecordError(label+' error element')
+        rows = _consumer_junit(members[name],name)
+        if len(rows)!=1 or rows[0]['collected_id']!=identity:
+            raise RecordError(label+' node')
+        row = rows[0]
+        if stage=='before':
+            frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',row['failure_traceback'],re.M)
+            declared = row['failure_type']
+            if (row['status']!='failed' or not frames or frames[-1]!=location['before_frame'] or
+                (declared is not None and declared.split('.')[-1]!=location['before_frame'][2]) or
+                location['before_message'] not in row['failure_message']):
+                raise RecordError(label+' failure')
+        elif row['status']!='passed':
+            raise RecordError(label+' status')
+    overlay,tsv,number = location['overlay'],location['tsv'],location['tsv_line']
+    if overlay not in sealed:
+        raise RecordError('missing consumer seal archive '+overlay)
+    sources = _consumer_archive(sealed[overlay],'consumer seal archive '+overlay,select=lambda n:n==tsv)
+    if tsv not in sources:
+        raise RecordError('missing consumer seal archive '+overlay+'/'+tsv)
+    lines = _text(sources[tsv],tsv).splitlines()
+    if len(lines)<number or lines[number-1].split('\t')[1:]!=[location['node']]:
+        raise RecordError('consumer seal11 after location-coverage tsv line '+str(number))
+    if ('after',location['wrapper_slug']) not in folders:
+        raise RecordError('consumer seal11 after location-coverage wrapper job')
+    name = folders[('after',location['wrapper_slug'])]+location['wrapper_junit']
+    if name not in members:
+        raise RecordError('missing consumer packet '+name)
+    rows = [row for row in _consumer_junit(members[name],name) if row['collected_id']==identity]
+    if len(rows)!=1 or rows[0]['status']!='passed':
+        raise RecordError('consumer seal11 after location-coverage wrapper')
+
+
 def _consumer_seal(seal, before, after, profile=CONSUMER_PROFILES['seal8']):
     if profile['seal_checker'] in ('seal9','seal10'):
         return _consumer_seal9(seal,before,after,profile)
@@ -5568,7 +5780,12 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
         descriptors = ('seal.json','before-params.json','after-params.json')
         # The seal11 packet carries only the runtime summary; its seal archive holds the descriptors.
         required = descriptors if archive is None else (archive['packet_summary'],)
-        selected = lambda n:n in required or (any(n.startswith(p) for p in stage_dirs.values()) and Path(n).name in filenames)
+        paired = None if archive is None else pins['paired_run']
+        evidence = () if paired is None else (paired['jobs'],*paired['object_indexes'].values())
+        if paired is not None:
+            filenames |= {paired['run_record'],paired['location']['junit'],paired['location']['wrapper_junit']}
+        selected = lambda n:(n in required or n in evidence or
+                             (any(n.startswith(p) for p in stage_dirs.values()) and Path(n).name in filenames))
         members = _consumer_archive(raw,'consumer packet',select=selected)
         for name in required:
             if name not in members:
@@ -5576,7 +5793,9 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
         if archive is None:
             sealed = members
         else:
-            sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:n in descriptors)
+            sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:(
+                n in descriptors or n in (paired['manifests'],paired['location']['overlay']) or
+                (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))
             for name in descriptors:
                 if name not in sealed:
                     raise RecordError('missing consumer seal archive '+name)
@@ -5588,9 +5807,8 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
         if seal['consumer_head']!=after['commit']:
             raise RecordError('consumer seal AFTER head mismatch')
         if archive is not None:
-            summary = archive['packet_summary']
-            _consumer_seal_archive_summary(_json(members[summary],summary),report['seal_archive_sha256'],
-                                           seal,before,after,pins)
+            summary = _json(members[archive['packet_summary']],archive['packet_summary'])
+            _consumer_seal_archive_summary(summary,report['seal_archive_sha256'],seal,before,after,pins)
         stage_files = {}
         for stage,prefix in stage_dirs.items():
             stage_files[stage] = {}
@@ -5599,6 +5817,9 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
                 if len(matches)!=1:
                     raise RecordError('consumer '+stage+' requires exactly one '+group+'.xml')
                 stage_files[stage][group] = matches[0]
+        if paired is not None:
+            # After the stage files, so that a missing stage file is reported before the run evidence.
+            _consumer_paired_run(members,sealed,summary,before,after,pins)
         for stage,(commit,binaries) in identities.items():
             report[stage]['commit'] = commit
             try:
@@ -6439,8 +6660,9 @@ def validate_evidence_facts(check_name, facts, expected):
         return findings
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
-                  validate_switch_exclusion,validate_parent_carriage,validate_audit_and_resolution,
-                  validate_cross_family_review,validate_ledger_comparison,validate_parent_reader_runs)
+                  validate_switch_exclusion,validate_seek_seam_exclusion,validate_parent_carriage,
+                  validate_audit_and_resolution,validate_cross_family_review,validate_ledger_comparison,
+                  validate_parent_reader_runs)
     elif check_name=='k3':
         owners = (validate_published_identity,validate_pointer_boundary,validate_adoption_handoff,
                   validate_original_issue_reconciliation,validate_current_image,validate_regrade,validate_proposed_k11)
@@ -6618,6 +6840,10 @@ def plant_fault(check_name, case, facts, expected=None):
             data['switch_exclusion']['files'][path]='restored'
         elif case=='indmerge-call-restored':
             data['switch_exclusion']['restored_calls'].append('restored switch')
+        elif case=='seek-seam-production-caller':
+            data['seek_seam']['paths'].append('checker/checker.ml')
+        elif case=='seek-seam-declaration-missing':
+            data['seek_seam']['paths'].remove('checker/analyze.mli')
         elif case=='port-not-carried':
             native_report(data['carriage']['new_ports'][0],native_verdict('conflicted'),exit=1)
         elif case=='new-port-raw-binding':
@@ -10956,7 +11182,8 @@ def _known_cases(check_name):
             'content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
             'dependency-pr27-history provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent '
             'original-fix-direct-parent-pr26 original-fix-direct-parent-pr27 old-release-direct-parent parent-missing '
-            'parent-reordered new-port-missing indmerge-present indmerge-interface-present indmerge-call-restored port-not-carried '
+            'parent-reordered new-port-missing indmerge-present indmerge-interface-present indmerge-call-restored '
+            'seek-seam-production-caller seek-seam-declaration-missing port-not-carried '
             'adapted-disposition-missing inherited-disposition-missing adapted-disposition-wrong-hunks '
             'inherited-disposition-wrong-baseline unknown-carriage-shape parent-report-unreadable parent-report-misbound '
             'parent-report-missing-baseline parent-report-missing-candidate parent-report-extra parent-report-duplicate parent-substituted '

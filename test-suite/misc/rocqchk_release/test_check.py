@@ -127,7 +127,7 @@ The interface of check.py that these tests fix (one owner function per rule):
       every name plants one fault, and no unknown name may fall back to a different mutation.
   The semantic owners below take (facts, expected) ordinary normalized dictionaries and return findings
       ([] = accepted): validate_baseline_content, validate_dependencies, validate_provenance,
-      validate_flat_parents, validate_switch_exclusion, validate_parent_carriage,
+      validate_flat_parents, validate_switch_exclusion, validate_seek_seam_exclusion, validate_parent_carriage,
       validate_audit_and_resolution, validate_cross_family_review, validate_ledger_comparison,
       validate_published_identity, validate_pointer_boundary, validate_adoption_handoff,
       validate_original_issue_reconciliation, validate_current_image, validate_regrade,
@@ -529,7 +529,8 @@ K2_FAILURE_ROWS = COMMON_FAILURE_ROWS + (
     "parent-report-missing-baseline", "parent-report-missing-candidate",
     "parent-report-extra", "parent-report-duplicate", "parent-substituted", "rehearsal-target-substituted",
     "hidden-new-lost-hunk-same-exit3", "disposition-review-other-head", "disposition-review-other-diagnostic",
-    "d2-comment-restored", "positive-without-baseline-positive-candidate") + NATIVE_CARRIAGE_FAILURE_ROWS
+    "d2-comment-restored", "positive-without-baseline-positive-candidate",
+    "seek-seam-production-caller", "seek-seam-declaration-missing") + NATIVE_CARRIAGE_FAILURE_ROWS
 # Plan v40 line 552 and gap A9/A31: the frozen published-B target and BET-2483 plan-md@v28 (release resolution).
 BASELINE_RELEASE = "release/9.2/2026-12-08-speed-8.1.4"
 RESOLUTION_PLAN_SHA256 = "f16405e908077ac9700d3129e22b81de60b9896369653f4690666130d521ec41"
@@ -4095,7 +4096,7 @@ class ReleaseCheckTests(unittest.TestCase):
             slots.add(tuple(part for part in path if type(part) is not int))
         self.assertLessEqual(slots, allowed, "a non-identity k2 fixture field was rebound")
         for key in ("publication", "published_identity", "accepted_c", "handoff", "reconciliation", "image",
-                    "proposed_k11", "audit", "baseline_content", "dependencies", "switch_exclusion", "items"):
+                    "proposed_k11", "audit", "baseline_content", "dependencies", "switch_exclusion", "seek_seam", "items"):
             self.assertEqual(bound[key], facts[key], key)
         self.assertEqual(bound["provenance"]["hunk_maps"], facts["provenance"]["hunk_maps"])
 
@@ -7900,6 +7901,8 @@ class ReleaseCheckTests(unittest.TestCase):
             flat_parents={"baseline": parents, "candidate": parents + [h], "new_ports": [h]},
             switch_exclusion={"files": {"kernel/indmerge.ml": None, "kernel/indmerge.mli": None},
                               "restored_calls": []},
+            # Whole-identifier namings of the analyze seek seam in H's tree (dispatch://BET-2522/comment/b5b5c4e7-3171-4b61-9296-8924b0c5aa8c).
+            seek_seam={"paths": ["checker/analyze.ml", "checker/analyze.mli"]},
             carriage={"tool": baseline["tool"], "baseline": {"target": B, "roster": baseline,
                       "reports": self.baseline_reports(), "audit": audit},
                       "candidate": {"target": c, "reports": paired,
@@ -8419,6 +8422,66 @@ class ReleaseCheckTests(unittest.TestCase):
     def test_switch_exclusion(self):
         self.core_rule("k2", "validate_switch_exclusion",
                          ("indmerge-present", "indmerge-interface-present", "indmerge-call-restored"))
+
+    def test_seek_seam_exclusion(self):
+        """Only checker/analyze.ml and its documented .mli name regular_file_end_with outside test-suite/."""
+        self.core_rule("k2", "validate_seek_seam_exclusion",
+                       ("seek-seam-production-caller", "seek-seam-declaration-missing"))
+        # The same plants reach the rule through the whole k2 dispatcher, and the mutation roster names them.
+        self.core_controls("k2", ("seek-seam-production-caller", "seek-seam-declaration-missing"))
+        check = self.check()
+        for case in ("seek-seam-production-caller", "seek-seam-declaration-missing"):
+            self.assertIn(case, check._known_cases("k2"))
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        ml, mli = "checker/analyze.ml", "checker/analyze.mli"
+        unit = "test-suite/unit-tests/checker/analyze_test.ml"
+        # INERT source bytes. The row lists whole OCaml identifiers only: a longer identifier that merely starts with
+        # the seam (regular_file_end_with_x, regular_file_end_with') is not a naming; a qualified name is one.
+        tree = {ml: b"let regular_file_end_with ~seek ic = None\n"
+                    b"let regular_file_end ic = regular_file_end_with ~seek:Unix.LargeFile.lseek ic\n",
+                mli: b"val regular_file_end_with : seek:(Unix.file_descr -> int64 -> Unix.seek_command -> int64) ->\n"
+                     b"  in_channel -> int64 option\n(** The seek seam of [regular_file_end]; no other use. *)\n",
+                unit: b"let _ = Analyze.regular_file_end_with ~seek:faulty ic\n",
+                "checker/prefix.ml": b"let regular_file_end_with_x = ()\nlet _ = Analyze.regular_file_end ic\n",
+                "checker/prime.ml": b"let regular_file_end_with' = ()\n",
+                "checker/caller.ml": b"let _ = Analyze.regular_file_end_with ~seek:Unix.LargeFile.lseek ic\n"}
+        named = sorted(path for path, data in tree.items() if check.seek_seam_names(data))
+        self.assertEqual(named, sorted([ml, mli, unit, "checker/caller.ml"]))
+        production = [path for path in named if path != "checker/caller.ml"]
+        table = (
+            ("zero-names", [], ["seek-seam-declaration-missing"]),
+            ("declaration-only", [mli], []),
+            ("definition-without-declaration", [ml], ["seek-seam-declaration-missing"]),
+            ("allowed-exactly", [ml, mli], []),
+            ("extra-production-caller", [ml, mli, "checker/checker.ml"],
+             ["seek-seam-production-caller checker/checker.ml"]),
+            ("extra-test-suite-file", [ml, mli, unit], []),
+            ("prefix-and-prime-identifiers-not-listed", production, []),
+            ("projected-production-caller", named, ["seek-seam-production-caller checker/caller.ml"]),
+            ("test-suite-name-prefix-is-not-the-directory", [ml, mli, "test-suite-extra/caller.ml"],
+             ["seek-seam-production-caller test-suite-extra/caller.ml"]),
+            ("nested-test-suite-is-not-the-root", [ml, mli, "dev/test-suite/caller.ml"],
+             ["seek-seam-production-caller dev/test-suite/caller.ml"]),
+            ("duplicate-path", [ml, mli, mli], ["seek-seam-row-duplicate"]))
+        for state, paths, want in table:
+            altered = copy.deepcopy(facts)
+            altered["seek_seam"] = {"paths": paths}
+            with self.subTest(seek_seam=state):
+                self.assertEqual(check.validate_seek_seam_exclusion(altered, expected), want)
+        for state, row in (("not-a-dict", [ml, mli]), ("extra-field", {"paths": [ml, mli], "head": "1" * 40}),
+                           ("paths-absent", {}), ("paths-not-a-list", {"paths": mli}),
+                           ("path-not-a-string", {"paths": [mli, None]}), ("empty-path", {"paths": [mli, ""]}),
+                           ("absolute-path", {"paths": [mli, "/checker/caller.ml"]}),
+                           ("parent-path", {"paths": [mli, "../checker/caller.ml"]})):
+            altered = copy.deepcopy(facts)
+            altered["seek_seam"] = row
+            with self.subTest(seek_seam=state):
+                self.assertEqual(check.validate_seek_seam_exclusion(altered, expected), ["seek-seam-row-malformed"])
+        altered = copy.deepcopy(facts)
+        altered.pop("seek_seam")
+        with self.subTest(seek_seam="row-missing"):
+            self.assertEqual(check.validate_seek_seam_exclusion(altered, expected), ["seek-seam-row-missing"])
+            self.named_findings(check.validate_evidence_facts("k2", altered, expected), "seek-seam-row-missing")
 
     def test_carriage_dispositions(self):
         """k2 item 6: 37 paired B/C reports, both own-lines audits, frozen B witnesses, adapted hunks, H's own
@@ -12472,7 +12535,10 @@ class ReleaseCheckTests(unittest.TestCase):
 
         The seal9 helper supplies the stage adapter, resolver stub and inert cases. As in the real
         artifacts, the seal archive holds seal.json and both stage parameters, whose binaries and
-        provenance are the seal's own; the packet holds the collected JUnit and a runtime summary.
+        provenance are the seal's own; the packet holds the collected JUnit and a runtime summary. Both
+        also carry INERT stand-ins for the paired-run evidence: 17 rendered Job manifests, jobs.tsv, one
+        run record per Job, both stages' object indexes, location-coverage JUnit, the real-beta wrapper's
+        positive JUnit and the overlay's real-beta path TSV.
         run_sealed(sealed, evidence_members) replaces the archive or packet members; summary=None
         omits the runtime summary, and a callable edits it (or returns its replacement) after it names
         the built archive. Keyword arguments override the validator's; cli=True runs them through main.
@@ -12588,11 +12654,12 @@ class ReleaseCheckTests(unittest.TestCase):
                                "and the other carried receipts keep their identities as item 2 and 3 of the approval say."}
         archive = {"seal.json":json.dumps(seal).encode()}
         evidence = {}
+        labels = {"before":"final-before-seal11-869aa3ed","after":"final-after-seal11-beb6785f"}
         for stage,commit,tree in (("before",seal["before_base"],seal["before_tree"]),
                                   ("after",seal["consumer_head"],seal["consumer_tree"])):
             digests = seal["binaries"][stage]
             params = json.loads(original[stage+"-params.json"])
-            params.update(commit=commit,tree=tree,overlay=seal["overlay"],run_label="final-"+stage+"-seal11",
+            params.update(commit=commit,tree=tree,overlay=seal["overlay"],run_label=labels[stage],
                           binaries={name:{"sha256":digest} for name,digest in digests.items()},
                           binary_provenance=copy.deepcopy(seal["binary_provenance"][stage]))
             archive[stage+"-params.json"] = json.dumps(params).encode()
@@ -12607,9 +12674,50 @@ class ReleaseCheckTests(unittest.TestCase):
                                    binary_sha256={key:inert[value] for key,value in payload["binary_sha256"].items()})
                     prop.set("value",json.dumps(payload))
                 evidence[name.replace("final-"+stage+"-seal9/","evidence-"+stage+"-seal11/")] = ET.tostring(suite)
+        node = "bet-grader/tests/test_lean_coqchk_output_differential.py::test_parse_coqchk_answers_carry_both_fatal_locations"
+        prefixes = {stage:"gs://theorem-build-io/out/BET-2533/"+label+"/" for stage,label in labels.items()}
+        coverage = {}
+        for stage in ("before","after"):
+            suites = ET.Element("testsuites")
+            suite = ET.SubElement(suites,"testsuite",tests="1",failures="1" if stage=="before" else "0",errors="0",skipped="0")
+            case = ET.SubElement(suite,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",
+                                 name="test_parse_coqchk_answers_carry_both_fatal_locations")
+            if stage=="before":
+                ET.SubElement(case,"failure",message="AssertionError: 2 of 2 answers lack a location key: []").text = (
+                    "    assert not missing\nbet-grader/tests/test_lean_coqchk_output_differential.py:286: AssertionError")
+            coverage[stage] = ET.tostring(suites)
+        positive = ET.Element("testsuite")
+        for function in ("test_parse_coqchk_agrees_with_cpython","test_parse_coqchk_answers_carry_both_fatal_locations"):
+            ET.SubElement(positive,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",name=function)
+        slugs = ("group-c","group-real-beta","group-rocq-check","group-isolated","p1-regression","existing-controls",
+                 "paths-p1","paths-c","paths-isolated","paths-real-beta","paths-rocq-check")
+        manifests,lines = [],[]
+        for stage in ("before","after"):
+            objects = []
+            for index,slug in enumerate(slugs[:6] if stage=="before" else slugs,1):
+                manifest,job = "%02d-test-%s.yaml"%(index,slug),"inert-"+stage+"-"+slug
+                rendered = ('# INERT rendered Job\n"job_slug": "'+slug+'",\n').encode()
+                archive["execution-profile/"+stage+"/"+manifest] = rendered
+                manifests.append({"file":"/inert/paired-seal11/"+stage+"/"+manifest,"sha256":sha256(rendered)})
+                lines.append("/inert/paired-seal11/"+stage+"/"+manifest+"\t"+job+"\n")
+                folder = "evidence-"+stage+"-seal11/collected/"+job+"-pod0/"
+                evidence[folder+"run-record.json"] = json.dumps(
+                    {"stage":stage,"job_slug":slug,"run_label":labels[stage],"pod":job+"-pod0"}).encode()
+                objects.append({"name":prefixes[stage][len("gs://theorem-build-io/"):]+job+"-pod0/run-record.json"})
+                if slug=="existing-controls":
+                    evidence[folder+"location-coverage.xml"] = coverage[stage]
+                if slug=="paths-real-beta":
+                    evidence[folder+"positive.xml"] = ET.tostring(positive)
+            evidence["evidence-"+stage+"-seal11/downloaded-object-index.json"] = json.dumps(objects).encode()
+        archive["execution-profile/static-validation.json"] = json.dumps({"manifests":manifests}).encode()
+        evidence["paired-seal11-run/jobs.tsv"] = "".join(lines).encode()
+        paths = "".join(("differential-location-projection\t"+node if line==7 else
+                         "inert-path\tinert/test_inert.py::test_line_%d"%line)+"\n" for line in range(1,13))
+        archive["overlay.tar.gz"] = self.consumer_test_archive(
+            {"bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv":paths.encode()})
         named = {"seal":"dispatch://BET-2533/artifact/final-harness-seal11-v1-tgz@v1","harness_sha256":seal["harness_sha256"],
-                 "before":{"commit":seal["before_base"],"tree":seal["before_tree"],"prefix":"gs://inert/before/"},
-                 "after":{"commit":seal["consumer_head"],"tree":seal["consumer_tree"],"prefix":"gs://inert/after/"}}
+                 "before":{"commit":seal["before_base"],"tree":seal["before_tree"],"prefix":prefixes["before"]},
+                 "after":{"commit":seal["consumer_head"],"tree":seal["consumer_tree"],"prefix":prefixes["after"]}}
 
         def run_sealed(sealed=None,evidence_members=None,profile="seal11",summary=True,cli=False,**kwargs):
             seal_raw = self.consumer_test_archive(archive if sealed is None else sealed)
@@ -12733,7 +12841,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                     evidence_members=dict(evidence,**{name:archive[name]}))
                 self.assertEqual(report["findings"],["READ ERROR missing consumer seal archive "+name])
         _,seal10,_ = self.consumer_seal10_packet()
-        from_seal10 = {name:seal10[name] for name in archive}
+        from_seal10 = dict(archive,**{name:seal10[name] for name in ("seal.json","before-params.json","after-params.json")})
         self.assertEqual(run_sealed(sealed=from_seal10)["findings"],["READ ERROR consumer after commit/stage binding"])
         self.assertEqual(run_sealed(sealed=from_seal10,after_head="e6c4eceec8d9dfc142b70bcab30c2dcc3ca20786")["findings"],
                          ["READ ERROR consumer seal11 after build_record oracle_main.url binding"])
@@ -12775,7 +12883,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
         def unread(summary):
             # The summary decides nothing: its other fields, like a claimed checker exit, are not read.
-            summary["before"]["prefix"] = "gs://inert/other/"
+            summary["jobs"] = {}
             summary["checker_exit"] = {"before":1,"after":1}
 
         report = run_sealed(summary=unread)
@@ -12860,6 +12968,19 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(fault=fault):
                 report = run_sealed(files)
                 self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal11 "+reason]))
+        # The paired-run binaries also bind the observations: each payload names its own stage's digest.
+        digests = json.loads(original["seal.json"])["binaries"]
+        for stage,other,section in (("before","after","baseline"),("after","before","repair")):
+            name = "evidence-"+stage+"-seal11/collected/inert/real-beta.xml"
+            tree = ET.fromstring(evidence[name])
+            prop = tree.find("./testcase/properties/property")
+            payload = json.loads(prop.get("value"))
+            payload["binary_sha256"] = {"bet-grade":digests[other]["bet_grade"]}
+            prop.set("value",json.dumps(payload))
+            with self.subTest(stage=stage,observation="other-stage-binary"):
+                report = run_sealed(evidence_members=dict(evidence,**{name:ET.tostring(tree)}))
+                self.assertEqual((report["exit_code"],report[section]["verdict"],report[section]["findings"]),
+                                 (1,"FAIL",["inert/test_real.py::test_real[inert] binary_sha256"]))
 
     def test_consumer_seal11_source_binding_controls(self):
         check,original,evidence,run_sealed = self.consumer_seal11_packet()
@@ -12987,9 +13108,9 @@ class ReleaseCheckTests(unittest.TestCase):
                 with self.subTest(stage=stage,group_xml=fault):
                     self.assertEqual(run_sealed(evidence_members=files)["findings"],
                                      ["READ ERROR consumer "+label+" requires exactly one C.xml"])
-        # Members outside the seven group files are not read: wrapper outputs, checker results, job lists.
+        # Members outside the read set are not read: other wrapper outputs and checker results.
         unread = {"evidence-after-seal11/collected/paths/positive.xml":b"<testsuite/>",
-                  "checks-after-seal11/resolve-results.json":b"{}","paired-seal11-run/jobs.tsv":b"inert\n"}
+                  "checks-after-seal11/resolve-results.json":b"{}"}
         report = run_sealed(evidence_members=dict(original,**unread))
         self.assertEqual((report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),(0,"PASS","PASS"))
 
@@ -13029,6 +13150,171 @@ class ReleaseCheckTests(unittest.TestCase):
                                                     "evidence-{stage}-seal11/collected/inert/",(
             (512,reuse,2587,None),(514,reuse,2587,"C"),(512,reuse,2598,"isolated"),
             (512,helper,308,None),(512,helper,310,None),(512,helper,306,"isolated")))
+
+    def test_consumer_seal11_location_coverage(self):
+        check,archive,evidence,run_sealed = self.consumer_seal11_packet()
+        folders = {stage:"evidence-"+stage+"-seal11/collected/inert-"+stage+"-" for stage in ("before","after")}
+        coverage = {stage:folders[stage]+"existing-controls-pod0/location-coverage.xml" for stage in folders}
+        wrapper = folders["after"]+"paths-real-beta-pod0/positive.xml"
+        line = "bet-grader/tests/test_lean_coqchk_output_differential.py:286: AssertionError"
+        stated = ("AssertionError: 2 of 2 answers lack a location key: []","    assert not missing\n"+line)
+
+        def junit(tests,failures,errors,skipped,failure=None,error=None,
+                  name="test_parse_coqchk_answers_carry_both_fatal_locations"):
+            suites = ET.Element("testsuites")
+            suite = ET.SubElement(suites,"testsuite",tests=tests,failures=failures,errors=errors,skipped=skipped)
+            case = ET.SubElement(suite,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",name=name)
+            for tag,body in (("failure",failure),("error",error)):
+                if body is not None:
+                    ET.SubElement(case,tag,message=body[0]).text = body[1]
+            return ET.tostring(suites)
+
+        setup = ("failed on setup with \"KeyError: 'inert'\"","inert/conftest.py:1: KeyError")
+        for fault,stage,raw,reason in (
+                ("before-pass","before",junit("1","0","0","0"),"counts"),
+                ("before-error","before",junit("1","0","1","0",error=setup),"counts"),
+                ("before-import-error","before",junit("1","0","1","0",error=("ImportError: inert","inert/x.py:1: ImportError")),
+                 "counts"),
+                ("before-collection-error","before",junit("0","0","1","0",error=("collection failure","inert/x.py:1: Exception")),
+                 "counts"),
+                ("before-setup-element","before",junit("1","1","0","0",failure=stated,error=setup),"error element"),
+                ("before-skipped","before",junit("1","0","0","1"),"counts"),
+                ("before-other-line","before",junit("1","1","0","0",failure=(stated[0],stated[1].replace(":286:",":287:"))),
+                 "failure"),
+                ("before-other-assertion","before",junit("1","1","0","0",failure=("AssertionError: inert values differ",stated[1])),
+                 "failure"),
+                ("before-other-exception","before",junit("1","1","0","0",failure=(
+                    "KeyError: 'inert' answers lack a location key",stated[1].replace("AssertionError","KeyError"))),"failure"),
+                ("before-other-node","before",junit("1","1","0","0",failure=stated,name="test_parse_coqchk_agrees_with_cpython"),
+                 "node"),
+                ("after-failure","after",junit("1","1","0","0",failure=stated),"counts"),
+                ("after-error","after",junit("1","0","1","0",error=setup),"counts"),
+                ("after-skipped","after",junit("1","0","0","1"),"counts"),
+                ("after-no-test","after",junit("0","0","0","0"),"counts")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=dict(evidence,**{coverage[stage]:raw}))
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR consumer seal11 "+stage+" location-coverage "+reason]))
+        for stage in ("before","after"):
+            with self.subTest(fault=stage+"-missing"):
+                members = {name:raw for name,raw in evidence.items() if name!=coverage[stage]}
+                self.assertEqual(run_sealed(evidence_members=members)["findings"],
+                                 ["READ ERROR missing consumer packet "+coverage[stage]])
+        # AFTER: the real-beta path wrapper's positive command passes the node that TSV line 7 names.
+        positive = ET.fromstring(evidence[wrapper])
+        ET.SubElement(positive[1],"failure",message="AssertionError: inert").text = line
+        failed = ET.tostring(positive)
+        positive = ET.fromstring(evidence[wrapper])
+        positive.remove(positive[1])
+        for fault,members,reason in (
+                ("wrapper-failure",dict(evidence,**{wrapper:failed}),"wrapper"),
+                ("wrapper-without-node",dict(evidence,**{wrapper:ET.tostring(positive)}),"wrapper")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=members)
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR consumer seal11 after location-coverage "+reason]))
+        members = {name:raw for name,raw in evidence.items() if name!=wrapper}
+        self.assertEqual(run_sealed(evidence_members=members)["findings"],["READ ERROR missing consumer packet "+wrapper])
+        tsv = "bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv"
+        rows = check._consumer_archive(archive["overlay.tar.gz"],"inert overlay",select=lambda name:True)[tsv]
+        rows = rows.decode().splitlines(keepends=True)
+        for fault,changed in (("line-7-other-node",rows[:5]+[rows[6],rows[5]]+rows[7:]),("short-tsv",rows[:6]),
+                              ("node-on-line-8",rows[:6]+[rows[7],rows[6]]+rows[8:])):
+            sealed = dict(archive,**{"overlay.tar.gz":self.consumer_test_archive({tsv:"".join(changed).encode()})})
+            with self.subTest(fault=fault):
+                self.assertEqual(run_sealed(sealed=sealed)["findings"],
+                                 ["READ ERROR consumer seal11 after location-coverage tsv line 7"])
+        sealed = dict(archive,**{"overlay.tar.gz":self.consumer_test_archive({"inert.tsv":b"inert\n"})})
+        self.assertEqual(run_sealed(sealed=sealed)["findings"],
+                         ["READ ERROR missing consumer seal archive overlay.tar.gz/"+tsv])
+
+    def test_consumer_seal11_job_bindings(self):
+        check,archive,evidence,run_sealed = self.consumer_seal11_packet()
+        listing = evidence["paired-seal11-run/jobs.tsv"].decode().splitlines(keepends=True)
+        record = "evidence-before-seal11/collected/inert-before-group-c-pod0/run-record.json"
+        first = listing[0].split("\t")[0]
+
+        def jobs(lines):
+            return dict(evidence,**{"paired-seal11-run/jobs.tsv":"".join(lines).encode()})
+
+        def recorded(**changes):
+            data = dict(json.loads(evidence[record]),**changes)
+            return dict(evidence,**{record:json.dumps(data).encode()})
+
+        for fault,members,reason in (
+                ("deleted-line",jobs(listing[1:]),"missing manifest before/01-test-group-c.yaml"),
+                ("doubled-line",jobs(listing+listing[:1]),"duplicate manifest before/01-test-group-c.yaml"),
+                ("eighteenth-job",jobs(listing+["/inert/paired-seal11/after/12-test-inert.yaml\tinert-after-inert\n"]),
+                 "unknown manifest after/12-test-inert.yaml"),
+                ("eighteenth-job-known-manifest",jobs(listing+[listing[-1].split("\t")[0]+"\tinert-after-extra\n"]),
+                 "duplicate manifest after/11-test-paths-rocq-check.yaml"),
+                ("other-stage-job",jobs([first+"\tinert-after-group-c\n"]+listing[1:]),"run record stage inert-after-group-c"),
+                ("other-slug",recorded(job_slug="group-real-beta"),"run record job_slug inert-before-group-c"),
+                ("unrun-job",jobs([first+"\tinert-before-unrun\n"]+listing[1:]),"run record inert-before-unrun"),
+                ("malformed-line",jobs(["inert\n"]+listing),"line 1")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=members)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal11 jobs "+reason]))
+        validation = json.loads(archive["execution-profile/static-validation.json"])
+        manifest = "execution-profile/before/01-test-group-c.yaml"
+        for fault,changes,reason in (
+                ("manifest-listed-twice",{"execution-profile/static-validation.json":json.dumps(
+                    dict(validation,manifests=validation["manifests"]+validation["manifests"][:1])).encode()},
+                 "manifest before/01-test-group-c.yaml"),
+                ("manifest-outside-stages",{"execution-profile/static-validation.json":json.dumps(dict(validation,manifests=[
+                    dict(validation["manifests"][0],file="/inert/paired-seal11/other/01-test-group-c.yaml")]+
+                    validation["manifests"][1:])).encode()},"manifest other/01-test-group-c.yaml"),
+                ("manifest-without-slug",{manifest:b"# INERT rendered Job\n"},"manifest job_slug "+manifest),
+                ("manifest-of-other-slug",{manifest:b'# INERT rendered Job\n"job_slug": "group-real-beta",\n'},
+                 "run record job_slug inert-before-group-c")):
+            with self.subTest(fault=fault):
+                report = run_sealed(sealed=dict(archive,**changes))
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal11 jobs "+reason]))
+
+    def test_consumer_seal11_stage_run_bindings(self):
+        check,archive,evidence,run_sealed = self.consumer_seal11_packet()
+        index = {stage:"evidence-"+stage+"-seal11/downloaded-object-index.json" for stage in ("before","after")}
+        record = "evidence-before-seal11/collected/inert-before-group-c-pod0/run-record.json"
+        other = "out/BET-2533/final-before-seal10-869aa3ed/inert/run-record.json"
+
+        def swap(summary):
+            summary["before"]["prefix"],summary["after"]["prefix"] = summary["after"]["prefix"],summary["before"]["prefix"]
+
+        def relabel(summary):
+            summary["after"]["prefix"] = "gs://theorem-build-io/out/BET-2533/final-after-seal10-e6c4ecee/"
+
+        for fault,summary,reason in (("swapped-prefixes",swap,"runtime summary before prefix binding"),
+                                     ("other-run-prefix",relabel,"runtime summary after prefix binding")):
+            with self.subTest(fault=fault):
+                report = run_sealed(summary=summary)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal11 "+reason]))
+
+        def objects(stage,name):
+            entries = json.loads(evidence[index[stage]])+[{"name":name}]
+            return dict(evidence,**{index[stage]:json.dumps(entries).encode()})
+
+        def recorded(**changes):
+            return dict(evidence,**{record:json.dumps(dict(json.loads(evidence[record]),**changes)).encode()})
+
+        after_object = "out/BET-2533/final-after-seal11-beb6785f/inert/run-record.json"
+        for fault,members,reason in (
+                ("object-from-other-run",objects("before",other),"before run object outside prefix "+other),
+                ("object-from-other-stage",objects("before",after_object),"before run object outside prefix "+after_object),
+                ("object-escaping-prefix",objects("after","out/BET-2533/final-after-seal11-beb6785f/../inert"),
+                 "after run object outside prefix out/BET-2533/final-after-seal11-beb6785f/../inert"),
+                ("object-without-name",dict(evidence,**{index["after"]:b'[{"size":"1"}]'}),"after run object outside prefix None"),
+                ("object-index-not-list",dict(evidence,**{index["after"]:b"{}"}),"after run object index"),
+                ("record-other-run-label",recorded(run_label="final-before-seal10-869aa3ed"),"before run record run_label "+record),
+                ("record-other-stage",recorded(stage="after"),"before run record stage "+record)):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=members)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal11 "+reason]))
+        members = {name:raw for name,raw in evidence.items() if name!=index["before"]}
+        self.assertEqual(run_sealed(evidence_members=members)["findings"],["READ ERROR missing consumer packet "+index["before"]])
+        params = json.loads(archive["before-params.json"])
+        params["run_label"] = "final-before-seal10-869aa3ed"
+        report = run_sealed(sealed=dict(archive,**{"before-params.json":json.dumps(params).encode()}))
+        self.assertEqual(report["findings"],["READ ERROR consumer seal11 before run label prefix binding"])
 
     # ================================================================== k3 publication and production (701-755)
 
