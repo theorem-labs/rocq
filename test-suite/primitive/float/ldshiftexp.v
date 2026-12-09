@@ -52,10 +52,7 @@ Ltac check_row x expected :=
   let shifts := (eval cbv delta [raw_shifts] in raw_shifts) in
   check_ldshiftexp_results x shifts expected.
 
-(* Each row supplies 15 literal expected results in [raw_shifts] order.
-   Line groups correspond to shifts 0..4, 2100..2102, 4198..4199, then the
-   remaining five shifts.  No expected value is computed with ldshiftexp.
-   Twelve rows, fifteen shifts, two evaluators: 360 arithmetic assertions. *)
+(* No expected value is computed with ldshiftexp. *)
 Goal True.
   (* ARITH-one *)
   check_row 1
@@ -162,7 +159,6 @@ Section Stuck.
   (* Keep an identity application on the expected type so VM conversion runs
      even though the primitive must remain stuck on a variable argument. *)
 
-  (* STUCK-float *)
   Goal (fun x : float => x) (ldshiftexp f 2101%uint63) =
     ldshiftexp f 2101%uint63.
     let checked := constr:(eq_refl (ldshiftexp f 2101%uint63) <:
@@ -172,7 +168,6 @@ Section Stuck.
     exact checked.
   Qed.
 
-  (* STUCK-shift *)
   Goal (fun x : float => x) (ldshiftexp 1 shift) = ldshiftexp 1 shift.
     let checked := constr:(eq_refl (ldshiftexp 1 shift) <:
       (fun x : float => x) (ldshiftexp 1 shift) = ldshiftexp 1 shift) in
@@ -180,7 +175,6 @@ Section Stuck.
     exact checked.
   Qed.
 
-  (* STUCK-both *)
   Goal (fun x : float => x) (ldshiftexp f shift) = ldshiftexp f shift.
     let checked := constr:(eq_refl (ldshiftexp f shift) <:
       (fun x : float => x) (ldshiftexp f shift) = ldshiftexp f shift) in
