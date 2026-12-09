@@ -1436,6 +1436,73 @@ let ut10 ut =
               if v <> [1; 2; 3] then failf "parse_channel: the value built is not [1; 2; 3]")))
     [ "short", l123 ~data_len:6 (), t_fields 24 2 1;
       "long, with a byte after the value", l123 ~data_len:8 () ^ "\x00", t_ends 8 7 ];
+  (* parse_channel's decision through its seek seam: [seek_with ?fault ()]
+     is a seek that records each call, makes the real lseek, and on the
+     third call, the put-back, gives [fault] the real put-back's result.
+     The real put-back first keeps the descriptor where the channel has
+     it, so that a read after the refusal shows that nothing was read. *)
+  let seek_with ?fault () =
+    let calls = ref [] in
+    let seek fd off cmd =
+      calls := (off, cmd) :: !calls;
+      let r = Unix.LargeFile.lseek fd off cmd in
+      match fault with
+      | Some f when List.length !calls = 3 -> f r
+      | Some _ | None -> r
+    in
+    seek, (fun () -> List.rev !calls) in
+  let start = Int64.of_int (String.length junk) in
+  let seek_name = function
+    | Unix.SEEK_SET -> "SEEK_SET" | Unix.SEEK_CUR -> "SEEK_CUR" | Unix.SEEK_END -> "SEEK_END" in
+  let seeks calls = String.concat ", " (List.map (fun (off, cmd) -> sprintf "%Ld %s" off (seek_name cmd)) calls) in
+  (* the offset, the end, then the put-back at the offset *)
+  let expect_seeks calls =
+    eq_str "the seeks" (seeks [0L, Unix.SEEK_CUR; 0L, Unix.SEEK_END; start, Unix.SEEK_SET]) (seeks calls) in
+  let expect_position ic =
+    if not (Int64.equal start (LargeFile.pos_in ic)) then
+      failf "the channel is at byte %Ld, not at byte %Ld, where it was" (LargeFile.pos_in ic) start in
+  let put_back_failed = "Analyze.parse_channel: the offset of the channel's descriptor could not be put back" in
+  let put_back_fault what fault =
+    check ut (sprintf "UT10 restore-error: the put-back %s" what) (fun () ->
+        with_temp_file (junk ^ hbytes ^ trailing) (fun path -> with_in path (fun ic ->
+            seek_in ic (String.length junk);
+            let seek, calls = seek_with ~fault () in
+            (match Analyze.regular_file_end_with ~seek ic with
+             | _ -> failf "regular_file_end_with returned, expected Sys_error"
+             | exception Sys_error m -> eq_str "the Sys_error" put_back_failed m
+             | exception e -> failf "regular_file_end_with raised %s, expected Sys_error" (Printexc.to_string e));
+            expect_seeks (calls ());
+            expect_position ic;
+            eq_str "the bytes at the channel's position" hbytes (really_input_string ic (String.length hbytes))))) in
+  put_back_fault "raises Unix_error" (fun _ -> raise (Unix.Unix_error (Unix.EIO, "lseek", "")));
+  put_back_fault "gives another offset" (fun r -> Int64.add r 1L);
+  check ut "UT10 restore-error honest control: a regular file" (fun () ->
+      let contents = junk ^ l123 ~data_len:6 () ^ trailing in
+      with_temp_file contents (fun path -> with_in path (fun ic ->
+          seek_in ic (String.length junk);
+          let size = Int64.of_int (String.length contents) in
+          let expect_size what = function
+            | Some n -> if not (Int64.equal size n) then failf "%s: the end at %Ld, not %Ld" what n size
+            | None -> failf "%s: no end for a regular file" what
+          in
+          expect_size "the real lseek" (Analyze.regular_file_end_with ~seek:Unix.LargeFile.lseek ic);
+          let seek, calls = seek_with () in
+          expect_size "the real lseek, counted" (Analyze.regular_file_end_with ~seek ic);
+          expect_seeks (calls ());
+          expect_position ic;
+          (* parse_channel's own decision, with the real lseek: the counted
+             route, which ignores the short data length that the frame
+             route refuses *)
+          if list_value (Analyze.parse_channel ic) <> [1; 2; 3] then
+            failf "parse_channel: the value built is not [1; 2; 3]")));
+  check ut "UT10 restore-error honest control: a pipe, decided by fstat with no seek" (fun () ->
+      with_pipe hbytes (fun ic ->
+          let seek, calls = seek_with () in
+          (match Analyze.regular_file_end_with ~seek ic with
+           | None -> ()
+           | Some n -> failf "regular_file_end_with gave the end %Ld for a pipe" n);
+          eq_int "the seeks" 0 (List.length (calls ()));
+          rebuilt "parse_channel on the pipe after the decision" (Analyze.parse_channel ic)));
   (* Allocation: a frame is stored from the bytes the input gives, never
      from its declaration, and the scan's bound is the bytes stored *)
   let limit = 1 lsl 20 in
