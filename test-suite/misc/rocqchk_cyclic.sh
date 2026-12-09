@@ -53,6 +53,13 @@
 # fixture builds or checker runs; it excludes DIFF compilation and all T
 # windows. Empty and unknown values are usage errors, not default runs.
 # run.py owns this selection and writes $W/selected-inventory.tsv.
+#
+# ROCQCHK_CYCLIC_CAPTURE_DIR saves cyclic-placements.json, per-Spec native
+# outcomes/judgments, reference runs and fixture/readback files before $W
+# is removed. Unset writes no external bundle. Empty values, symlink
+# paths and nonempty, non-directory or unwritable destinations refuse
+# with exit 2 before builds; a new directory needs an existing writable
+# parent. --select and the runner share the directory validation.
 
 inventory() {
   cat <<'EOF'
@@ -218,6 +225,9 @@ not_run() {
 cleanup() {
   if [ -n "${ROCQCHK_CYCLIC_KEEP:-}" ]; then
     echo "rocqchk_cyclic: work directory $W" >&2
+  elif [ "${ROCQCHK_CYCLIC_CAPTURE_DIR+x}" = x ] && [ -f "$W/steps.log" ] &&
+       [ ! -f "$ROCQCHK_CYCLIC_CAPTURE_DIR/cyclic-placements.json" ]; then
+    echo "rocqchk_cyclic: capture incomplete; work directory $W" >&2
   else
     rm -rf "$W"
   fi
@@ -228,6 +238,11 @@ inventory > "$W/inventory.tsv"
 rc=1
 if ! command -v python3 > /dev/null; then
   echo "rocqchk_cyclic: no python3" >&2
+  if [ "${ROCQCHK_CYCLIC_CAPTURE_DIR+x}" = x ]; then
+    echo "rocqchk_cyclic: cannot validate ROCQCHK_CYCLIC_CAPTURE_DIR without python3" >&2
+    cleanup
+    exit 2
+  fi
 else
   python3 -B misc/rocqchk_cyclic/run.py --select "$W/inventory.tsv" > "$W/selected-inventory.tsv"
   rc=$?
@@ -243,6 +258,13 @@ else
   export BIN coqc
   if ! python3 -B misc/rocqchk_cyclic/test_judges.py >&2; then
     echo "rocqchk_cyclic: the unit test of the judges failed" >&2
+    if [ "${ROCQCHK_CYCLIC_CAPTURE_DIR+x}" = x ] || [ -n "${ROCQCHK_CYCLIC_KEEP:-}" ]; then
+      python3 -B misc/rocqchk_cyclic/run.py --not-run "$W" "$W/inventory.tsv"
+      capture_rc=$?
+      if [ "$capture_rc" -ne 0 ]; then
+        rc=$capture_rc
+      fi
+    fi
   else
     python3 misc/rocqchk_cyclic/run.py "$W" "$W/inventory.tsv" > "$W/lines"
     rc=$?

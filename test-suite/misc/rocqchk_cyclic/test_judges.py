@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""The unit test of judges.c6_bytes_rule and judges.c6_growth_rule, the arithmetic of C6-linear's rule: one test
-for each boundary case, and the order of c6_growth_rule's checks, which decides the reason when two of them fail.
+"""Unit tests of C6-linear's arithmetic and run.judge_all's DIFF aggregation.
+
+The C6 tests cover each boundary case of judges.c6_bytes_rule and judges.c6_growth_rule, and the order of
+c6_growth_rule's checks, which decides the reason when two of them fail.
 judges.c6_linear, which reads the runs,
 checks each run's bytes with c6_bytes_rule as soon as it has read the run, so before any check of c6_growth_rule.
 It is pure: it starts no process and reads no file. misc/rocqchk_cyclic.sh runs it before run.py, and fails when it
@@ -9,7 +11,8 @@ fails:
   python3 -B misc/rocqchk_cyclic/test_judges.py     (from test-suite/)
   python3 -B -m unittest test_judges                (from test-suite/misc/rocqchk_cyclic/)
 
-The reasons below are the judge's texts, written out again rather than taken from judges.py."""
+The DIFF tests distinguish selected native success, native failure, not run, and unselected stale reasons.
+The reasons below are the judge's texts, written out again rather than taken from judges.py or run.py."""
 import os
 import sys
 import unittest
@@ -17,6 +20,7 @@ import unittest
 sys.dont_write_bytecode = True  # no __pycache__ in the source tree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from judges import c6_bytes_rule, c6_growth_rule, c6_linear  # noqa: E402
+from run import judge_all  # noqa: E402
 
 RUNS = (("N", 2000), ("2N", 4000), ("4N", 8000))  # (label, n) of each run; the rules take the runs as an argument
 LABELS = [label for label, _ in RUNS]  # N, 2N, 4N
@@ -128,6 +132,22 @@ class C6LinearRule(unittest.TestCase):
 
     def test_c6_linear_not_run(self):
         self.assertEqual(c6_linear({}, RUNS), "not run")
+
+
+class DiffAggregateRule(unittest.TestCase):
+
+    def test_selected_native_success(self):
+        self.assertEqual(judge_all([], {}, {}, None, run_diff=True), {"DIFF-corpus": None})
+
+    def test_selected_native_failure(self):
+        reason = "the differential program did not complete"
+        self.assertEqual(judge_all([], {}, {}, reason, run_diff=True), {"DIFF-corpus": reason})
+
+    def test_selected_not_run(self):
+        self.assertEqual(judge_all([], {}, {}, "not run", run_diff=True), {"DIFF-corpus": "not run"})
+
+    def test_unselected_ignores_stale_reason(self):
+        self.assertEqual(judge_all([], {}, {}, "the differential program did not complete", run_diff=False), {})
 
 
 if __name__ == "__main__":

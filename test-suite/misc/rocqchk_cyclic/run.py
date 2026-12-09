@@ -18,6 +18,11 @@ failed id's runs (command, outcome, reason, the last lines of output) follow on 
 
 only validates the profile and literal inventory and prints the selected TSV rows; it starts no build or checker.
 An unset ROCQCHK_CYCLIC_PROFILE selects the complete inventory; empty or unknown values are usage errors (exit 2).
+
+ROCQCHK_CYCLIC_CAPTURE_DIR retains a fresh capture bundle, including cyclic-placements.json, per-Spec
+runs/<name>/placement.json, references, raw outputs and fixture/readback logs. It must name an empty writable
+directory, or a new directory whose parent exists and is writable; empty values and symlink paths are usage errors.
+--select validates this directory before any builds. With the variable unset, no bundle is copied outside WORK_DIR.
 The runner retains the selected rows, after runtime-tag filtering, in WORK_DIR/selected-inventory.tsv.
 
 Every rocqchk run is `rocqchk -o -bytecode-compiler yes -d checker-scan -Q <tree> T` and the row's arguments,
@@ -36,9 +41,11 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import time
+import tempfile
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,10 +82,21 @@ class Env:
         self.log.write(text.rstrip("\n") + "\n")
         self.log.flush()
 
-    def step(self, argv, cwd=None, limit=900):
+    def step(self, argv, cwd=None, limit=900, record=None, output_path=None):
         """Run a build step (coqc, a forger, ocamlfind) under timeout --foreground; (exit code, output)."""
-        p = subprocess.run(["timeout", "--foreground", str(limit)] + argv, cwd=cwd, env=self.env,
+        command = ["timeout", "--foreground", str(limit)] + argv
+        if record is not None:
+            record.update(argv=argv, command_argv=command, cwd=os.path.realpath(cwd or os.getcwd()),
+                          executed=False, status=None)
+        p = subprocess.run(command, cwd=cwd, env=self.env,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if record is not None:
+            record.update(executed=True, status="timeout" if p.returncode == 124 else
+                          "nostart" if p.returncode in (125, 126, 127) else p.returncode,
+                          returncode=p.returncode)
+        if output_path is not None:
+            with open(output_path, "wb") as f:
+                f.write(p.stdout)
         out = p.stdout.decode("utf-8", "replace")
         self.say("$ %s\n%s[exit %d]" % (" ".join(shlex.quote(a) for a in argv), out, p.returncode))
         return p.returncode, out
@@ -280,6 +298,8 @@ class Result:
         self.status, self.lines, self.marks, self.verdict = None, [], [], None
         self.main_pid, self.window = None, None
         self.argv = []
+        self.executed, self.finished = False, False
+        self.environment, self.command_argv = {}, []
 
 
 def sha256(p):
@@ -293,6 +313,7 @@ def sha256(p):
 class Runner:
     def __init__(self, E, T):
         self.E, self.T = E, T
+        self.records = {}
         with open(os.path.join(HERE, "compare-config.json")) as f:
             self.config = json.load(f)
         self.prelude = None
@@ -307,7 +328,7 @@ class Runner:
         return all(t in self.T.dirs for t in spec.trees()) and (not spec.cmp or self.prelude)
 
     def prepare(self, spec):
-        rdir = os.path.join(self.E.work, "runs", spec.name)
+        rdir = os.path.join(self.E.work, "refs" if spec.id is None else "runs", spec.name)
         os.makedirs(os.path.join(rdir, "hooks"))
         open(os.path.join(rdir, "hooks", "go"), "w").close()
         tree = self.T.dirs[spec.tree]
@@ -346,13 +367,18 @@ class Runner:
         env = dict(self.E.env, ROCQCHK_CHECK_AT="before:%s:%s" % (spec.hook, os.path.join(rdir, "hooks")))
         res = Result(spec, rdir, tree, chal)
         res.argv = argv
+        self.records[spec.name] = res
         return res, env
 
     def spawn(self, res, env):
         out = open(os.path.join(res.rdir, "output.txt"), "wb")
-        p = subprocess.Popen(["timeout", "--foreground", str(LIMIT), "bash", "-c", WRAP,
-                              os.path.join(res.rdir, "pid")] + res.argv,
+        res.command_argv = ["timeout", "--foreground", str(LIMIT), "bash", "-c", WRAP,
+                            os.path.join(res.rdir, "pid")] + res.argv
+        res.environment = {k: env[k] for k in ("ROCQCHK_CHECK_AT", "ROCQCHK_OPAQUE_AT", "ROCQCHK_INTERN_AT",
+                                             "OCAMLRUNPARAM") if k in env}
+        p = subprocess.Popen(res.command_argv,
                              cwd=res.rdir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        res.executed = True
         return p, out
 
     def finish(self, res, p, out):
@@ -370,6 +396,7 @@ class Runner:
                     res.verdict = json.load(f)
             except ValueError:
                 res.verdict = "unreadable"
+        res.finished = True
         return res
 
     def run(self, spec):
@@ -589,18 +616,20 @@ class Window:
         return self.late_window(main, self.truncate_short)
 
 
-# ------------------------------------------------------------------------------------------------ DIFF-corpus
-
-def diff_corpus(E, T):
+def diff_corpus(E, T, record):
     """DIFF-corpus: diff.ml, compiled against the build's rocq-runtime.checklib, over every .vo of the trees."""
     d = os.path.join(E.work, "diff")
+    output_dir = os.path.join(E.work, "runs", "DIFF-corpus")
+    os.makedirs(output_dir)
+    record.update(compile={}, run={}, inputs=[])
     os.makedirs(d)
     shutil.copyfile(os.path.join(HERE, "diff.ml"), os.path.join(d, "diff.ml"))
     if shutil.which("ocamlfind") is None:
         return "ocamlfind is not available"
     comp = "ocamlopt" if E.step(["ocamlfind", "ocamlopt", "-version"])[0] == 0 else "ocamlc"
     rc, out = E.step(["ocamlfind", comp, "-thread", "-w", "-a", "-package", "rocq-runtime.checklib", "-linkpkg",
-                      "diff.ml", "-o", "diff.exe"], cwd=d)
+                      "diff.ml", "-o", "diff.exe"], cwd=d, record=record["compile"],
+                     output_path=os.path.join(d, "compile-output.txt"))
     if rc != 0:
         if re.search(r"Unbound module \S*MarshalScan", out):
             return "the build has no module MarshalScan (Coq_checklib.MarshalScan)"
@@ -618,7 +647,10 @@ def diff_corpus(E, T):
                     inputs.append(("%s/%s" % (name, f), p))
     with open(os.path.join(d, "list"), "w") as f:
         f.write("".join("%s\t%s\n" % i for i in inputs))
-    rc, out = E.step(["bash", "-c", LIMITS + 'exec "$@"', "_", "./diff.exe", "list"], cwd=d, limit=600)
+    record["inputs"] = [{"label": label, "path": os.path.relpath(path, E.work), "sha256": sha256(path)}
+                        for label, path in inputs]
+    rc, out = E.step(["bash", "-c", LIMITS + 'exec "$@"', "_", "./diff.exe", "list"], cwd=d, limit=600,
+                     record=record["run"], output_path=os.path.join(output_dir, "output.txt"))
     if rc == 124:
         return "the differential program did not end within its limit"
     if rc in (125, 126, 127):
@@ -647,6 +679,225 @@ def diff_corpus(E, T):
 
 class UsageError(ValueError):
     pass
+
+
+def capture_directory():
+    """Validate before selection or builds; leave an accepted directory empty until collection."""
+    value = os.environ.get("ROCQCHK_CYCLIC_CAPTURE_DIR")
+    if value is None:
+        return None
+    try:
+        if value == "":
+            raise ValueError("is empty")
+        path = os.path.abspath(value)
+        if os.path.realpath(value) != path:
+            raise ValueError("must not traverse symlinks")
+        parent = path
+        while True:
+            if os.path.islink(parent):
+                raise ValueError("must not traverse symlinks")
+            above = os.path.dirname(parent)
+            if above == parent:
+                break
+            parent = above
+        if not os.path.exists(path):
+            parent = os.path.dirname(path)
+            mode = os.stat(parent).st_mode
+            if (not stat.S_ISDIR(mode) or not mode & 0o222 or not mode & 0o111
+                    or not os.access(parent, os.W_OK | os.X_OK)):
+                raise ValueError("parent is not a writable directory")
+            os.mkdir(path)
+        mode = os.stat(path).st_mode
+        if not stat.S_ISDIR(mode):
+            raise ValueError("is not a directory")
+        if not mode & 0o222 or not mode & 0o111 or not os.access(path, os.W_OK | os.X_OK):
+            raise ValueError("is not writable")
+        with os.scandir(path) as entries:
+            if next(entries, None) is not None:
+                raise ValueError("is not empty")
+        with tempfile.TemporaryFile(dir=path) as f:
+            f.write(b"capture\n")
+            f.flush()
+        return path
+    except (OSError, ValueError) as e:
+        raise UsageError("ROCQCHK_CYCLIC_CAPTURE_DIR %r: %s" % (value, e)) from e
+
+
+class PlacementCapture:
+    """Serialize native records, not the aggregate output; copy only regular files and directories."""
+
+    def __init__(self, work, inventory_path, inventory, profile, target):
+        self.work, self.target = os.path.abspath(work), target
+        if target is not None and os.path.commonpath((self.work, target)) in (self.work, target):
+            raise UsageError("ROCQCHK_CYCLIC_CAPTURE_DIR must not overlap WORK_DIR")
+        self.enabled = target is not None or bool(os.environ.get("ROCQCHK_CYCLIC_KEEP"))
+        self.inventory, self.held, self.profile = inventory, inventory, profile
+        self.limit, self.runner, self.trees = None, None, None
+        self.results, self.refs, self.judgments, self.aggregates, self.run_errors = {}, {}, {}, {}, {}
+        self.not_run_reason = "the runner stopped before this Spec could run"
+        self.set_table(None)
+        if self.enabled:
+            dest = os.path.join(work, "inventory.tsv")
+            if os.path.realpath(dest) != os.path.realpath(inventory_path):
+                shutil.copyfile(inventory_path, dest)
+
+    def set_table(self, limit):
+        self.limit = limit
+        wanted = {entry[0] for entry in self.inventory}
+        self.table = [(i, s) for i, s in enumerate(case_table(limit))
+                      if self.profile is None or s.id in wanted]
+        self.diff = ({"completed": False, "exception": False, "reason": "not run",
+                      "compile": {}, "run": {}, "inputs": []}
+                     if any(s.id == "DIFF-corpus" for _, s in self.table) else None)
+        self.refs_specs = {}
+        for _, s in self.table:
+            ref = getattr(s.judge, "ref", None)
+            if ref is not None and ref.key() not in self.refs_specs:
+                ref.name = "ref-%d" % (len(self.refs_specs) + 1)
+                self.refs_specs[ref.key()] = ref
+
+    def file(self, relative):
+        path = os.path.join(self.work, relative)
+        if not os.path.lexists(path):
+            return None
+        if (os.path.islink(path) or not stat.S_ISREG(os.stat(path).st_mode)
+                or os.path.commonpath((self.work, os.path.realpath(path))) != self.work):
+            raise ValueError("capture file is not a contained regular file: %s" % relative)
+        return {"path": relative, "bytes": os.path.getsize(path), "sha256": sha256(path)}
+
+    def files(self, relative):
+        path = os.path.join(self.work, relative)
+        if not os.path.isdir(path):
+            return []
+        return [self.file(os.path.join(relative, name)) for name in sorted(os.listdir(path))]
+
+    def save(self, relative, value):
+        path = os.path.join(self.work, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(value, f, indent=2, sort_keys=True, allow_nan=False)
+            f.write("\n")
+
+    def outcome(self, s):
+        directory = os.path.join("refs" if s.id is None else "runs", s.name)
+        res = self.runner.records.get(s.name) if self.runner is not None else None
+        missing = [t for t in s.trees() if self.trees is None or t not in self.trees.dirs]
+        executed = res is not None and res.executed
+        why = None
+        if res is None or not res.finished:
+            if s.name in self.run_errors:
+                why = "the run raised an exception"
+            elif missing:
+                why = "required trees are missing"
+            elif s.cmp and self.runner is not None and self.runner.prelude is None:
+                why = "the comparison prelude is unavailable"
+            else:
+                why = self.not_run_reason
+        record = {
+            "executed": executed, "missing_trees": missing, "not_run_reason": why,
+            "run_exception": self.run_errors.get(s.name),
+            "argv": res.argv if res is not None else [],
+            "command_argv": res.command_argv if res is not None else [],
+            "cwd": os.path.realpath(res.rdir) if res is not None else None,
+            "environment": res.environment if res is not None else {},
+            "limits": {"LIMIT": LIMIT, "LIMITS": LIMITS},
+            "status": res.status if res is not None else None,
+            "main_pid": res.main_pid if res is not None else None,
+            "marks": res.marks if res is not None else [],
+            "window_error": res.window if res is not None else None,
+            "verdict": res.verdict if res is not None else None,
+            "output_file": self.file(os.path.join(directory, "output.txt")),
+            "pid_file": self.file(os.path.join(directory, "pid")),
+            "config_file": self.file(os.path.join(directory, "config.json")),
+            "verdict_file": self.file(os.path.join(directory, "out.json")),
+            "req_file": self.file(os.path.join(directory, "req.txt")),
+            "hook_files": self.files(os.path.join(directory, "hooks")),
+            "window_files": self.files(os.path.join(directory, "w")),
+        }
+        return record
+
+    def persist(self):
+        if not self.enabled:
+            return
+        # Also produce complete not-run records when fixture construction or scheduling stopped early.
+        open(os.path.join(self.work, "steps.log"), "a").close()
+        with open(os.path.join(self.work, "selected-inventory.tsv"), "w") as f:
+            write_inventory(f, self.held)
+        oracle = {name.replace(".", "_") + "_sha256": sha256(os.path.join(HERE, name))
+                  for name in ("cases.py", "judges.py", "run.py")}
+        oracle["inventory_tsv_sha256"] = sha256(os.path.join(self.work, "inventory.tsv"))
+        placements = []
+        for index, s in self.table:
+            record = {
+                "schema_version": 1, "limit": self.limit, "index": index, "id": s.id, "name": s.name,
+                "placement": "-" if s.name == s.id else s.name[len(s.id):],
+                "tree": s.tree, "j": s.j, "judge": type(s.judge).__name__ if s.judge is not None else None,
+                "oracle_source": oracle, "sel": s.sel, "budget": s.budget, "sr": s.sr, "cmp": s.cmp,
+                "hook": s.hook, "window": s.window,
+            }
+            if s.id == "DIFF-corpus":
+                diff = self.diff if self.diff is not None else {}
+                run = diff.get("run", {})
+                record.update(
+                    executed=run.get("executed", False), missing_trees=[],
+                    not_run_reason=None if run.get("executed") else diff.get("reason", self.not_run_reason),
+                    argv=run.get("argv", []), command_argv=run.get("command_argv", []), cwd=run.get("cwd"),
+                    environment={}, limits={"LIMIT": 600, "LIMITS": LIMITS}, status=run.get("status"),
+                    main_pid=None, marks=[], window_error=None, verdict=None, pid_file=None,
+                    config_file=None, verdict_file=None, req_file=None, hook_files=[], window_files=[],
+                    output_file=self.file("runs/DIFF-corpus/output.txt"),
+                    judge_ran=diff.get("completed", False), judge_exception=diff.get("exception", False),
+                    judge_reason=diff.get("reason"), run_exception=diff.get("run_exception"),
+                )
+            else:
+                record.update(self.outcome(s))
+                record.update(self.judgments.get(s.name, {
+                    "judge_ran": False, "judge_exception": False, "judge_reason": None,
+                }))
+                ref = getattr(s.judge, "ref", None)
+                if ref is not None:
+                    record.update(ref_key=ref.key(), ref_name=self.refs_specs[ref.key()].name)
+            if not record["executed"] or not record["judge_ran"]:
+                record["judge_verdict"] = "not_run"
+            elif record["judge_exception"] or record["judge_reason"] is not None:
+                record["judge_verdict"] = "fail"
+            else:
+                record["judge_verdict"] = "ok"
+            placements.append(record)
+            self.save("runs/%s/placement.json" % s.name, record)
+        references = []
+        for key, s in self.refs_specs.items():
+            record = {"schema_version": 1, "name": s.name, "ref_key": key}
+            record.update(self.outcome(s))
+            references.append(record)
+            self.save("refs/%s/reference.json" % s.name, record)
+        aggregates = {iid: self.aggregates.get(iid, "not run") for iid, _, _ in self.held}
+        if self.diff is not None:
+            self.diff.update(output_file=self.file("runs/DIFF-corpus/output.txt"),
+                             compile_output_file=self.file("diff/compile-output.txt"),
+                             input_list=self.file("diff/list"), source_file=self.file("diff/diff.ml"))
+        self.save("cyclic-placements.json", {
+            "schema_version": 1, "profile": self.profile, "limit": self.limit,
+            "placements": placements, "references": references, "aggregates": aggregates,
+            "steps_log": self.file("steps.log"), "inventory_tsv": self.file("inventory.tsv"),
+            "selected_inventory_tsv": self.file("selected-inventory.tsv"),
+            "trees_failed": self.trees.failed if self.trees is not None else {},
+            "diff_corpus": self.diff,
+        })
+        if self.target is not None:
+            capture_directory()
+            for root, dirs, files in os.walk(self.work, followlinks=False):
+                for name in dirs + files:
+                    path = os.path.join(root, name)
+                    mode = os.lstat(path).st_mode
+                    if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                        raise ValueError("capture contains a symlink or special file: %s" % path)
+            # Copy the index last, so its presence does not precede the files it names.
+            shutil.copytree(self.work, self.target, dirs_exist_ok=True,
+                            ignore=lambda directory, names: ["cyclic-placements.json"]
+                            if directory == self.work else [])
+            shutil.copyfile(os.path.join(self.work, "cyclic-placements.json"),
+                            os.path.join(self.target, "cyclic-placements.json"))
 
 
 def select_inventory(path, profile):
@@ -714,23 +965,25 @@ def in_this_run(entry, limit):
 
 
 def judge_runs(specs, results, refs):
-    """{run name: its judge's reason or None} of every run of `specs` that ran, each judge called once; a judge that
-    raises gives "the judge could not read the run"."""
+    """Keep each native judge's reason and exception state, including judgments that could not run."""
     out = {}
     for s in specs:
+        judgment = {"judge_ran": False, "judge_exception": False, "judge_reason": None}
+        out[s.name] = judgment
         res = results.get(s.name)
         if res is None:
             continue
+        judgment["judge_ran"] = True
         try:
-            out[s.name] = s.judge(res, refs)
+            judgment["judge_reason"] = s.judge(res, refs)
         except Exception:
             traceback.print_exc(file=sys.stderr)
-            out[s.name] = "the judge could not read the run"
+            judgment.update(judge_exception=True, judge_reason="the judge could not read the run")
     return out
 
 
-def judge_all(specs, results, reasons, diff_reason):
-    """{id: reason or None} from the runs' `reasons` (judge_runs); an id with a missing run is "not run"."""
+def judge_all(specs, results, reasons, diff_reason, run_diff):
+    """Aggregate native reasons, including a selected DIFF's success or failure; missing runs are "not run"."""
     by_id = {}
     for s in specs:
         by_id.setdefault(s.id, []).append(s)
@@ -739,7 +992,7 @@ def judge_all(specs, results, reasons, diff_reason):
         if any(results.get(s.name) is None for s in ss):
             out[iid] = "not run"
             continue
-        bad = [reasons[s.name] for s in ss if reasons[s.name]]
+        bad = [reasons[s.name]["judge_reason"] for s in ss if reasons[s.name]["judge_reason"]]
         if not bad:
             out[iid] = None
         elif iid.startswith("U"):
@@ -751,7 +1004,7 @@ def judge_all(specs, results, reasons, diff_reason):
     c6 = {k: [results.get(s.name) for s in v] for k, v in by_id.items() if k.startswith("C6-")}
     if c6:
         out["C6-linear"] = c6_linear(c6, C6_RUNS)
-    if diff_reason is not None:
+    if run_diff:
         out["DIFF-corpus"] = diff_reason
     return out
 
@@ -767,7 +1020,7 @@ def details(specs, results, reasons, verdicts):
         if res is None:
             sys.stderr.write("--- %s: not run (trees %s)\n" % (s.name, ", ".join(s.trees())))
             continue
-        reason = reasons[s.name]
+        reason = reasons[s.name]["judge_reason"]
         sys.stderr.write("--- %s: status %s, window %s, marks %d, verdict file %s: %s\n"
                          % (s.name, res.status, res.window, len(res.marks),
                             "yes" if res.verdict is not None else "no", reason or "ok"))
@@ -780,11 +1033,24 @@ def details(specs, results, reasons, verdicts):
 
 def main(work, inventory_path):
     profile = os.environ.get("ROCQCHK_CYCLIC_PROFILE")
+    target = capture_directory()
     inventory = select_inventory(inventory_path, profile)
+    capture = PlacementCapture(work, inventory_path, inventory, profile, target)
+    E = Env(work)
+    try:
+        return run_cases(E, capture)
+    finally:
+        E.log.flush()
+        capture.persist()
+        E.log.close()
+
+
+def run_cases(E, capture):
+    work, inventory, profile = E.work, capture.inventory, capture.profile
     specs, needed = None, None
     if profile is not None:
         by_id = {}
-        for s in case_table(None):
+        for _, s in capture.table:
             by_id.setdefault(s.id, []).append(s)
         specs = []
         for iid, _, _ in inventory:
@@ -796,40 +1062,39 @@ def main(work, inventory_path):
     selected_path = os.path.join(work, "selected-inventory.tsv")
     with open(selected_path, "w") as f:
         write_inventory(f, inventory)
-    E = Env(work)
     if not (SAFE_PATH.match(work) and E.bin and E.coqc):
         sys.stderr.write("rocqchk_cyclic: $BIN, $coqc or the work directory %s is unusable\n" % work)
         return not_run(inventory, None)
-    T = Trees(E, needed)
+    T = capture.trees = Trees(E, needed)
     build_fixtures(E, T)
-    limit = tag_limit(E, T) if needed is None else None
+    limit = tag_limit(E, T)
+    capture.set_table(limit)
     build_trees(E, T, limit)
     if specs is None:
-        specs = case_table(limit)
-    held = [e for e in inventory if in_this_run(e, limit)]
+        specs = [s for _, s in capture.table]
+    else:
+        native = {s.name: s for _, s in capture.table}
+        specs = [native[s.name] for s in specs]
+    held = capture.held = [e for e in inventory if in_this_run(e, limit)]
     with open(selected_path, "w") as f:
         write_inventory(f, held)
     # DIFF-corpus's entry holds no rocqchk run: it says whether the differential program runs
     run_diff = any(s.id == "DIFF-corpus" for s in specs)
     specs = [s for s in specs if s.id != "DIFF-corpus"]
-    R = Runner(E, T)
-    refs_specs = {}
-    for s in specs:
-        ref = getattr(s.judge, "ref", None)
-        if ref is not None and ref.key() not in refs_specs:
-            ref.name = "ref-%d" % (len(refs_specs) + 1)
-            refs_specs[ref.key()] = ref
+    R = capture.runner = Runner(E, T)
+    refs_specs = capture.refs_specs
     todo = [s for s in specs if R.runnable(s)] + [r for r in refs_specs.values() if R.runnable(r)]
-    results, refs = {}, {}
+    results, refs = capture.results, capture.refs
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        diff_fut = pool.submit(diff_corpus, E, T) if run_diff else None
+        diff_fut = pool.submit(diff_corpus, E, T, capture.diff) if run_diff else None
         futs = {pool.submit(R.run, s): s for s in todo}
         for fut in concurrent.futures.as_completed(list(futs)):
             s = futs[fut]
             try:
                 res = fut.result()
-            except Exception:
+            except Exception as e:
                 traceback.print_exc(file=sys.stderr)
+                capture.run_errors[s.name] = "%s: %s" % (type(e).__name__, e)
                 continue
             if s.id is None:
                 refs[s.key()] = res
@@ -839,10 +1104,12 @@ def main(work, inventory_path):
         if diff_fut is not None:
             try:
                 diff_reason = diff_fut.result()
-            except Exception:
+                capture.diff.update(completed=True, reason=diff_reason)
+            except Exception as e:
                 traceback.print_exc(file=sys.stderr)
-    reasons = judge_runs(specs, results, refs)
-    verdicts = judge_all(specs, results, reasons, diff_reason)
+                capture.diff.update(exception=True, run_exception="%s: %s" % (type(e).__name__, e))
+    reasons = capture.judgments = judge_runs(specs, results, refs)
+    verdicts = capture.aggregates = judge_all(specs, results, reasons, diff_reason, run_diff)
     known = {e[0] for e in held}
     for iid in sorted(set(verdicts) - known):
         sys.stderr.write("rocqchk_cyclic: the case table has %s, which the inventory does not hold\n" % iid)
@@ -872,10 +1139,21 @@ def not_run(inventory, limit):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 3:
-            raise UsageError("usage: run.py WORK_DIR INVENTORY | run.py --select INVENTORY")
+        if not ((len(sys.argv) == 3 and sys.argv[1] != "--not-run")
+                or (len(sys.argv) == 4 and sys.argv[1] == "--not-run")):
+            raise UsageError("usage: run.py WORK_DIR INVENTORY | run.py --select INVENTORY | "
+                             "run.py --not-run WORK_DIR INVENTORY")
         if sys.argv[1] == "--select":
+            capture_directory()
             write_inventory(sys.stdout, select_inventory(sys.argv[2], os.environ.get("ROCQCHK_CYCLIC_PROFILE")))
+            code = 0
+        elif sys.argv[1] == "--not-run":
+            target = capture_directory()
+            profile = os.environ.get("ROCQCHK_CYCLIC_PROFILE")
+            inventory = select_inventory(sys.argv[3], profile)
+            capture = PlacementCapture(sys.argv[2], sys.argv[3], inventory, profile, target)
+            capture.not_run_reason = "the runner was not started because the judge unit tests failed"
+            capture.persist()
             code = 0
         else:
             code = main(sys.argv[1], sys.argv[2])
@@ -884,5 +1162,6 @@ if __name__ == "__main__":
         code = 2
     except Exception:
         traceback.print_exc(file=sys.stderr)
-        code = not_run(select_inventory(sys.argv[2], os.environ.get("ROCQCHK_CYCLIC_PROFILE")), None)
+        inventory_path = sys.argv[3] if sys.argv[1] == "--not-run" else sys.argv[2]
+        code = not_run(select_inventory(inventory_path, os.environ.get("ROCQCHK_CYCLIC_PROFILE")), None)
     sys.exit(code)
