@@ -1,4 +1,4 @@
-"""Release-evidence validator tests of BET-2522 (plan v32, task P1), written before the validator exists.
+"""Release-evidence validator contract tests of BET-2522.
 
 Run from test-suite/ as
 
@@ -14,8 +14,14 @@ stay in the private immutable evidence artifacts. Inventory extractions identify
 Clearly labelled inert count/protocol states are constructed in tests, never stored as captured output and
 never counted as release evidence (BET-2522 decisions 7c5a11dd and 8ba11391). No checker observation is
 invented. A captured <name>.log is stored as <name>.log.txt because the misc harness removes *.log.
-P1's permanent predicates need no future H/C capture. P3 and later checks still require complete private
-records: inert inputs below are never serialized into a CLI bundle or counted as measured evidence.
+Contract tests use inert inputs to exercise predicates and CLI refusal boundaries. Release checks require
+complete authenticated native records; inert inputs never count as measured evidence.
+
+Public CI versus private authority: this tree holds the three reviewed public projections of the catalog originals
+(fixtures/catalog/*.public.json) and static inventories, never an original. The test suite runs without
+private files or credentials. check() gives each test its own fresh module instance with the public catalog
+context injected through mock.patch.object; production_check() and every subprocess CLI call keep the original
+authority pins and refuse absent, changed or projected originals.
 
 The interface of check.py that these tests fix (one owner function per rule):
 
@@ -74,7 +80,7 @@ The interface of check.py that these tests fix (one owner function per rule):
       A native forgeries challenge-compile guard is not a comparator execution. A collection's _raw_row calls
       share one cache, so the 532 CMP rows compute the held-key Counter and verdict once per distinct text.
   r1_stdout_problems(text, role, expected) -> findings of identity, exact ordered keys/counts or unsolicited
-      stdout; role is baseline (950) or candidate (1485).
+      stdout; role is baseline (1393) or candidate (2486).
   HARNESS_PATHS; INHERITED_RESOLUTION {path: "EQ"|"ADAPT"}.
   validate_path_map(facts, expected), validate_inherited_resolution(facts, expected),
       validate_hunk_map(facts, expected), validate_port_hunks(facts, expected) -> findings.
@@ -93,7 +99,7 @@ The interface of check.py that these tests fix (one owner function per rule):
       Setup returns (2, "READ ERROR setup <stage>: <reason>\\n"); binding failures name the mismatched field.
       behavior_execution(key, capture) -> (setup stage or None, passed, reason) is the behavior row the raw
       collector uses: a process/outcome exit 126 or 127 is a setup stage, while timeouts and signals stay verdicts.
-      Raw collection uses separate baseline/candidate identities and pre-build/post-build phases. A950-key
+      Raw collection uses separate baseline/candidate identities and pre-build/post-build phases. A 1393-key
       baseline collection is not full k1 evidence; pure INERT role-policy rows below prove no actual executions.
   validate_r1_rows(facts, expected), validate_baseline_pair(baseline, candidate, expected) -> findings.
       All-pass B runs report exit0 but fail the required paired negative control. Preserved failures are not it.
@@ -122,10 +128,10 @@ The interface of check.py that these tests fix (one owner function per rule):
   validate_evidence_facts(check_name, facts, expected) -> findings; the production dispatcher calls the
       same semantic owners AFTER the required raw-reader boundary. It accepts no path or evidence-file
       format. Inert facts in these tests are never serialized as CLI bundles.
-  plant_fault(check_name, case, facts) -> a changed deep copy; leaves facts untouched, plants exactly the
-      named semantic fault, raises ValueError naming an unknown case. The real mutator shares this helper
-      after raw reading; raw-file faults remain the shared reader's responsibility.
-      Expected bindings come from the independent caller, never the observed facts.
+  plant_fault(check_name, case, facts, expected=None) -> a changed deep copy; leaves facts untouched, plants
+      exactly the named semantic fault, raises ValueError naming an unknown case. Consumer controls require
+      independent expected assertion sources. The real mutator shares this helper after raw reading;
+      raw-file faults remain the shared reader's responsibility.
   native_carriage_verdict(text, exit, member, target) -> (classification, findings), classification
       "positive", "non-positive", "diagnostic" or "operational"; exit 3 is never positive.
   parse_own_lines(text) -> native --verify object, retaining every audit member/witness and target identity.
@@ -147,7 +153,7 @@ The interface of check.py that these tests fix (one owner function per rule):
   parent_reader_verdict(name, facts, expected_head, carry=None) -> (status, findings), status
       "pass", "carried" or "fail". facts includes observed head/argv/exit/stdout/reader_sha256, not a path.
   validate_parent_reader_runs(facts, expected) -> findings; exact k1-k5 roster and independent bindings.
-  consumer_keys(proposed_roster, existing_roster) -> {"proposed": [key], "existing": [key]}.
+  consumer_keys(proposed_roster, existing_roster, supplement_roster=None) -> {"proposed": [key], "existing": [key]}.
       A key is node/function + "[" + the frozen source-roster case id + "]", not an invented pytest
       collection. Ten existing cases have non-printable parameter ids in the static roster; actual JUnit
       evidence must bind those descriptors to its collected ids, rather than claiming the literal "?" ran.
@@ -214,8 +220,36 @@ The interface of check.py that these tests fix (one owner function per rule):
       The bounded positive reports "known historical problems: 39", not a clean audit or full k2 pass.
       Additional inventory names: audit-historical-problems (full lines), audit-historical-findings (each
       complete native finding serialized with json.dumps(..., sort_keys=True)), 39 each.
+
+  Plan v40 source-catalog contracts (static identity checks, not runtime judgments):
+  expanded_roster(role) -> ordered full row dictionaries from the authenticated B1393/C2486 source.
+      role is baseline|candidate; another role raises ValueError. Required source reads use RecordError,
+      including missing or changed bytes; no old950/1485 fallback is allowed.
+  r1_required(role) -> the same catalog's ordered {key,path,kind} projection.
+  validate_expanded_roster(role, rows) -> findings; compare ordered key/path/kind/stage/runtime_profile.
+      Inputs are INERT normalized row identities, not native capture records. Missing, duplicate, unexpected,
+      reordered and mistyped rows fail, naming the affected key/field; bad roles name the role.
+  manifest names original-assertions, original-assertions:BET-2469 and original-assertions:BET-2483
+      -> ordered issue/case_id strings from the original kit inventories (601/151/450).
+  original_assertion_targets() -> ordered full rows of the authenticated target-map source.
+  validate_original_assertion_map(rows) -> findings; preserve issue/case_id, original_inventory_line,
+      original_judgment_key and ordered expanded_assertions {key,stage,runtime_profile}, plus source metadata.
+      Every target resolves in the frozen candidate roster. Findings name the original and affected target
+      or field. Empty/non-list/non-object inputs fail, never supply an empty successful population.
+      This checks source identity/map integrity only, not native predicate success or applicability.
+  Catalog authority: CATALOG_ORIGINALS pins the COMPLETE private originals' bytes and SHA-256 at their logical
+      catalog/ paths. CATALOG_FIXTURES is empty unless a test sets it on its own module instance to map each
+      logical original to its public projection and that projection's OWN bytes/SHA-256. A damaged projection
+      never falls back to the original path, and a projected or damaged file at an original's path is refused.
+  bundle_identities(header) also requires every baseline/candidate image to equal the frozen primary-runtime
+      digest PRIMARY_IMAGE (binding <role> image), beside the OCaml 4.14.2 rule. The identity wire has no
+      word-size or tag-limit field, so a claim of one is an unexpected identity field.
+      These identity checks do not measure native word size or tag limit; native profile enforcement is a
+      separate required check.
 """
+import ast
 import collections
+import contextlib
 import copy
 import csv
 import gzip
@@ -223,14 +257,17 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -243,8 +280,8 @@ BT = "f8fd3e66140972109d3083500d2733966f8e3bb1"
 O = "07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72"
 F = "f89a66dc2071a95fcac37358103271d32f099b9d"
 MUTANT_BASE = "40866649c939a9eba4027031ee2aba353107e5c3"
-N_AT_B = 950
-N_AT_H = 1485
+N_AT_B = 1393
+N_AT_H = 2486
 
 # Plan v31 line 170: category counts of the primary tag-245 inventory (139 literal rows less U1-tag-244/245).
 CATEGORY_COUNTS = {"S": 32, "B": 4, "M": 49, "U": 37, "T": 10, "C6": 4, "DIFF": 1}
@@ -407,6 +444,52 @@ NO_REAL_CAPTURE = {
 }
 
 
+# Plan v40 lines 359-365: the COMPLETE private originals. Their names, sizes and hashes are public identities;
+# the files are not, and check.CATALOG_ORIGINALS must pin exactly these.
+ORIGINAL_AUTHORITY = {
+    "expanded-release-baseline-v2.json":
+        (375830, "5658ed5a636a62db7e7357830947f69f091bd3a693679adcc66d70500a292efc"),
+    "expanded-release-candidate-v3.json":
+        (769539, "ae18d22f30fae589a944869db11de6801b48c2166ef1830cee65cf700dd415e2"),
+    "original-assertion-targets-v4.json":
+        (936742, "dc21c5c3df410c307854cf0b102d6f38710baf1b4600ba75417bdbc8c0a644b0")}
+# dispatch://BET-2522/comment/025add42-dd11-42b0-818a-d8f9d9d33502: the three accepted public-CI projections of
+# those originals, each under its OWN size/hash. Only /runtime_profiles/0/image differs from its original.
+PUBLIC_FIXTURES = {
+    "expanded-release-baseline-v2.json":
+        ("expanded-release-baseline-v2.public.json", 375733,
+         "b07e4eb06f8dd69ee28545a1cf70e6a68b2127b85547a456759be9772f3630d9"),
+    "expanded-release-candidate-v3.json":
+        ("expanded-release-candidate-v3.public.json", 769442,
+         "f1d12c0a6d3436d5bbcd05f8a5ff38600ca203522753ef063014bf1bd3e1181e"),
+    "original-assertion-targets-v4.json":
+        ("original-assertion-targets-v4.public.json", 936645,
+         "4e3489cfb5d4952e2bf05fe3344ed26e93558cc32730728129922192093c12a3")}
+# Static auxiliary source files, never private originals or runtime evidence.
+STATIC_FIXTURES = {
+    "placement-selector-completeness-v2.json":
+        (160094, "1e718ca9111e6b22ade6199d6058cad6aa504e16ce7a2d5d39d0dcc92388a911"),
+    "bet2469-kit-v7-inventory.tsv":
+        (2815, "c6049ba7a629703b9551a59547dd9daa75b4ee38fdf7d9eaceb7dfafd5b42fc4"),
+    "bet2483-kit-v17-inventory.tsv":
+        (9075, "b5bd5b66c1e54735c4dfed83eab19e12c6c5e0848b8419caa1add4c1da3a42b3"),
+    "bet2469-kit-v7-geninventory-h1-targets.py.txt":
+        (1079, "db1ceda81eb8a92ea5f2d31a9a2f9c0796db41ffd42bdc7cd45b0f5274919207"),
+    "bet2483-kit-v17-r1judge-h1-targets.py.txt":
+        (2066, "bd2f7bf7f0514afa3cec13220c9f3f304e4447085f108fe13103a2a6ffa2282f")}
+EXPANDED_ROSTER_FILES = {"baseline": "expanded-release-baseline-v2.json",
+                         "candidate": "expanded-release-candidate-v3.json"}
+ORIGINAL_INVENTORY_FILES = {"BET-2469": "bet2469-kit-v7-inventory.tsv",
+                            "BET-2483": "bet2483-kit-v17-inventory.tsv"}
+# Plan v40 line 367: the independently frozen primary runtime (digest, compiler, word size, tag limit).
+PRIMARY_RUNTIME = {
+    "id": "ocaml-4.14.2-64-tag245", "ocaml": "4.14.2", "word_size": 64,
+    "last_non_constant_constructor_tag": 245,
+    "image": "sha256:2106f3c76138bce327972a9941cf35aae1c7ab138bc1e86790bcdf66904f75c5"}
+ROSTER_IDENTITY_FIELDS = ("key", "path", "kind", "stage", "runtime_profile")
+CRAFTED_OUNIT_IDS = ("UT-namelen", "UT-handler", "UT-catch", "UT-cut", "UT-refusal", "UT-w1", "UT-w2")
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -491,17 +574,42 @@ class ReleaseCheckTests(unittest.TestCase):
             target.write_bytes(self.fixture_bytes(rel))
         return root
 
-    def check(self):
+    def fresh_module(self):
         self.assertTrue(CHECK_PY.is_file(), "P1 red-first: the release evidence validator check.py is absent")
         spec = importlib.util.spec_from_file_location("rocqchk_release_check", CHECK_PY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
 
-    def run_check(self, *args):
-        self.assertTrue(CHECK_PY.is_file(), "P1 red-first: the release evidence validator check.py is absent")
-        return subprocess.run([sys.executable, str(CHECK_PY)] + [str(a) for a in args], cwd=str(TEST_SUITE),
+    def public_catalog(self):
+        """The explicit public-CI context: each logical original -> (its projection under FIXTURES, the projection's
+        OWN bytes, its OWN SHA-256). No original identity appears in it."""
+        return {"catalog/" + name: ("catalog/" + public, size, digest)
+                for name, (public, size, digest) in PUBLIC_FIXTURES.items()}
+
+    def check(self):
+        """A fresh private module (not sys.modules) with the public-CI catalog context injected into THIS instance
+        only, for the rest of the test. A subprocess CLI call never sees it."""
+        module = self.fresh_module()
+        patcher = mock.patch.object(module, "CATALOG_FIXTURES", self.public_catalog())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return module
+
+    def production_check(self):
+        """A fresh private module with the ordinary production globals: original authority pins, no fixture context."""
+        module = self.fresh_module()
+        self.assertEqual(module.CATALOG_FIXTURES, {})
+        return module
+
+    def run_production(self, check_py, *args):
+        """The real CLI file in a fresh interpreter: nothing set in this process reaches it."""
+        self.assertTrue(Path(check_py).is_file(), "P1 red-first: the release evidence validator check.py is absent")
+        return subprocess.run([sys.executable, str(check_py)] + [str(a) for a in args], cwd=str(TEST_SUITE),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1800)
+
+    def run_check(self, *args):
+        return self.run_production(CHECK_PY, *args)
 
     def native_proof_root(self, name):
         """Retain isolated raw-leaf proofs in the external Job's collected out/."""
@@ -644,13 +752,13 @@ class ReleaseCheckTests(unittest.TestCase):
                 "C_parents": self.fixture_text("baseline-carriage/parents.txt").splitlines() + ["1" * 40],
                 "source_sha256": "a" * 64, "tests_sha256": "b" * 64, "tests_generation": "123456789",
                 "binary_sha256": {"rocqchk": "c" * 64, "rocq": "d" * 64},
-                "image": "sha256:" + "e" * 64, "ocaml": "4.14.2"}
+                "image": PRIMARY_RUNTIME["image"], "ocaml": PRIMARY_RUNTIME["ocaml"]}
 
     def k1_expected(self):
         return dict(self.k1_bindings(), rosters=self.k1_rosters(), source_map=self.source_map_inputs()[1])
 
-    def r1_required(self, role):
-        """Ordered typed row expectations derived from the frozen suites, not from check.manifest."""
+    def r1_source_prefix(self, role):
+        """Independent pre-expansion suite derivation; cross-check the catalog's preserved identity prefix."""
         rosters = self.k1_rosters()
         groups = [("BEHAVIOR", "behavior", "checker/marshalScan.ml", "behavior")]
         if role == "candidate":
@@ -679,6 +787,10 @@ class ReleaseCheckTests(unittest.TestCase):
             rows += [{"key": "EXT/" + path, "path": "checker/analyze.ml", "kind": "regression"}
                      for path in VO_RELEVANCE_FILES]
         return rows
+
+    def r1_required(self, role):
+        """Ordered expected rows from plan v40's public projection, never from the validator or observed runs."""
+        return self.catalog_json(EXPANDED_ROSTER_FILES[role])["rows"]
 
     def inert_r1(self, role):
         """Normalized production aggregation input AFTER raw authentication; never written as evidence."""
@@ -1016,6 +1128,765 @@ class ReleaseCheckTests(unittest.TestCase):
                 substituted = check.validate_inventory(name, expected[:-1] + [foreign])
                 self.assertTrue(any(expected[-1] in f for f in substituted), substituted)
                 self.assertTrue(any(foreign in f for f in substituted), substituted)
+
+    # ================================================================== v40 frozen expanded source catalog
+
+    def catalog_bytes(self, name):
+        """Public-CI fixture bytes under the PUBLIC identity: a projection's own size and hash, or a static
+        auxiliary file's. An original's identity is never used here."""
+        if name in PUBLIC_FIXTURES:
+            public, size, digest = PUBLIC_FIXTURES[name]
+        else:
+            public, (size, digest) = name, STATIC_FIXTURES[name]
+        raw = self.fixture_bytes("catalog/" + public)
+        self.assertEqual((len(raw), sha256(raw)), (size, digest), public)
+        return raw
+
+    def catalog_json(self, name):
+        return json.loads(self.catalog_bytes(name))
+
+    def original_ids(self, issue):
+        rows = list(csv.reader(io.StringIO(self.catalog_bytes(ORIGINAL_INVENTORY_FILES[issue]).decode()),
+                               delimiter="\t"))
+        self.assertTrue(rows)
+        self.assertEqual({len(r) for r in rows}, {2})
+        return [r[0] for r in rows]
+
+    def kit_h1_targets(self, issue):
+        """Read only H1_TARGETS data syntax; do not import, eval or execute an original kit."""
+        name = ("bet2469-kit-v7-geninventory-h1-targets.py.txt" if issue == "BET-2469"
+                else "bet2483-kit-v17-r1judge-h1-targets.py.txt")
+        body = ast.parse(self.catalog_bytes(name).decode()).body
+        self.assertEqual(len(body), 1)
+        assignment = body[0]
+        self.assertIsInstance(assignment, ast.Assign)
+        self.assertEqual([t.id for t in assignment.targets], ["H1_TARGETS"])
+
+        def data(node, names):
+            if isinstance(node, ast.Constant) and type(node.value) is str:
+                return node.value
+            if isinstance(node, (ast.List, ast.Tuple)):
+                values = [data(e, names) for e in node.elts]
+                return tuple(values) if isinstance(node, ast.Tuple) else values
+            if isinstance(node, ast.Name):
+                return names[node.id]
+            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+                left, right = data(node.left, names), data(node.right, names)
+                return left + right if isinstance(node.op, ast.Add) else left % right
+            if isinstance(node, ast.ListComp):
+                self.assertEqual(len(node.generators), 1)
+                gen = node.generators[0]
+                self.assertIsInstance(gen.target, ast.Name)
+                self.assertEqual((gen.ifs, gen.is_async), ([], 0))
+                return [data(node.elt, dict(names, **{gen.target.id: value}))
+                        for value in data(gen.iter, names)]
+            self.fail("unexpected H1_TARGETS data syntax: " + ast.dump(node))
+
+        return data(assignment.value, {})
+
+    def primary_placements(self):
+        """Independent limit-245 native table; no cases.py or check.py execution."""
+        table = sorted(self.case_table(245), key=lambda r: int(r["index"]))
+        by_original = collections.defaultdict(list)
+        for row in table:
+            if row["id"] != "DIFF-corpus":
+                by_original[row["id"]].append(row)
+        singletons = {case for case, rows in by_original.items()
+                      if len(rows) == 1 and rows[0]["name"] == case}
+        additions = sorted((r for case, rows in by_original.items() if case not in singletons for r in rows),
+                           key=lambda r: int(r["index"]))
+        return table, by_original, singletons, additions
+
+    def catalog_source_ref(self, name):
+        """The ORIGINAL authority descriptor (artifact, size, hash), never a projection's."""
+        size, digest = ORIGINAL_AUTHORITY[name]
+        artifact = name.removesuffix(".json") + "-json"
+        return {"ref": "dispatch://BET-2522/artifact/" + artifact + "@v1", "bytes": size, "sha256": digest}
+
+    def catalog_refusals(self, name, consumers):
+        """INERT damage of one public-CI source copy, not a forged capture or a new CLI route.
+
+        Every control runs on a fresh private module whose fixture context stays active while FIXTURES points at
+        the damaged copy. For a projection, a decoy with the valid projection bytes sits at the ORIGINAL's logical
+        path: refusing the damaged projection proves nothing falls back to that path."""
+        public = PUBLIC_FIXTURES.get(name)
+        rel = "catalog/" + (public[0] if public else name)
+        raw = self.catalog_bytes(name)
+        for state in ("missing", "empty", "truncated", "hash-changed"):
+            root = self.tmpdir()
+            for child in FIXTURES.iterdir():
+                if child.name != "catalog":
+                    (root / child.name).symlink_to(child, target_is_directory=child.is_dir())
+            (root / "catalog").mkdir()
+            for child in (FIXTURES / "catalog").iterdir():
+                if child.name != Path(rel).name:
+                    (root / "catalog" / child.name).symlink_to(child)
+            if public:
+                (root / "catalog" / name).write_bytes(raw)
+            if state != "missing":
+                altered = {"empty": b"", "truncated": raw[:len(raw) // 2],
+                           "hash-changed": raw[:-1] + b" "}[state]
+                (root / rel).write_bytes(altered)
+            check = self.check()  # A private module, not sys.modules/process-global state.
+            reason = "missing " + str(root / rel) if state == "missing" else "source authentication " + rel
+            with mock.patch.object(check, "FIXTURES", root):
+                for consumer, call in consumers:
+                    with self.subTest(source=rel, state=state, consumer=consumer):
+                        with self.assertRaises(check.RecordError) as error:
+                            call(check)
+                        self.assertEqual(error.exception.reason, reason)
+
+    def test_expanded_roster_sources(self):
+        check = self.check()
+        catalogs = {role: self.catalog_json(name) for role, name in EXPANDED_ROSTER_FILES.items()}
+        table, native, singletons, additions = self.primary_placements()
+        self.assertEqual([int(r["index"]) for r in table], list(range(622)))
+        self.assertEqual((len(native), len(singletons), len(native.keys() - singletons), len(additions)),
+                         (135, 89, 46, 532))
+        primary = [r for r in table if r["id"] != "DIFF-corpus"]
+        self.assertEqual((len(primary), len({r["name"] for r in primary})), (621, 621))
+        self.assertEqual([r["id"] for r in table if r["id"] == "DIFF-corpus"], ["DIFF-corpus"])
+        aggregate_ids = [i for i in self.primary_ids() if i != "DIFF-corpus"]
+        self.assertEqual(set(native), set(aggregate_ids) - {"C6-linear"})
+        self.assertEqual(len(aggregate_ids), 136)
+        appended_keys = ["CY/" + r["name"] for r in additions]
+        inventory_grouped = ["CY/" + r["name"] for case in aggregate_ids if case not in singletons
+                             for r in native.get(case, [])]
+        lexicographic = ["CY/" + r["name"] for r in sorted(additions, key=lambda r: r["index"])]
+        self.assertNotEqual(appended_keys, inventory_grouped, "numeric order control must distinguish grouping")
+        self.assertNotEqual(appended_keys, lexicographic, "native index is an integer, not a string")
+        self.assertEqual(collections.Counter(r["judge"] for r in additions), {"Accept": 48, "Refuse": 484})
+
+        ids83 = self.original_ids("BET-2483")
+        h1_69 = self.kit_h1_targets("BET-2469")
+        misc_logs = [log for _, logs in h1_69 for log in logs]
+        added_misc = [log for log in misc_logs if log not in CONSUMER_MISC_LOGS]
+        measurement_ids = [case for case in self.original_ids("BET-2469")
+                           if case.startswith(("H2-", "STD-rss-"))]
+        for role, count in (("baseline", 1393), ("candidate", 2486)):
+            doc = catalogs[role]
+            rows = doc["rows"]
+            with self.subTest(role=role, row="frozen-source-identities"):
+                self.assertIs(doc["runtime_evidence"], False)
+                self.assertEqual((doc["schema"], type(doc["schema_version"]), doc["schema_version"]),
+                                 ("bet2522-expanded-roster", int, 1))
+                self.assertEqual((doc["stage"], doc["source_binding"]),
+                                 (role, "identities." + role + (".B" if role == "baseline" else ".C")))
+                self.assertEqual(doc["runtime_profiles"], [PRIMARY_RUNTIME])
+                self.assertEqual((len(rows), len({r["key"] for r in rows})), (count, count))
+                self.assertEqual({r["stage"] for r in rows}, {role})
+                self.assertEqual({r["runtime_profile"] for r in rows}, {PRIMARY_RUNTIME["id"]})
+                # Independent historical prefix and kit order; neither comes from check.py.
+                prefix = self.r1_source_prefix(role)
+                triples = [{k: r[k] for k in ("key", "path", "kind")} for r in rows]
+                self.assertEqual(triples[:len(prefix)], prefix)
+                crafted = [r for r in rows if r["key"].startswith("crafted/")]
+                wanted_crafted = [case for case in ids83 if role == "candidate" or case not in CRAFTED_OUNIT_IDS]
+                self.assertEqual([r["key"] for r in crafted], ["crafted/" + case for case in wanted_crafted])
+                self.assertEqual([r["original_inventory_line"] for r in crafted],
+                                 [i for i, case in enumerate(ids83, 1) if case in wanted_crafted])
+                for row in crafted:
+                    case = row["key"].split("/", 1)[1]
+                    self.assertEqual(row["path"], ("test-suite/unit-tests/lib/objFile_test.ml"
+                                                  if case in CRAFTED_OUNIT_IDS else
+                                                  "test-suite/misc/rocqchk_crafted.sh"))
+                self.assertEqual(check.expanded_roster(role), rows)
+                # Exercise the real required-row owner, not only the new accessor.
+                self.assertEqual(check.r1_required(role), triples)
+                self.assertEqual(check.validate_expanded_roster(role, copy.deepcopy(rows)), [])
+                self.named_findings(check.validate_expanded_roster(role, rows[:len(prefix)]),
+                                    "crafted/" + ids83[0], "missing")
+
+            # INERT normalized identities only. Every mutation keeps all unrelated fields intact.
+            first, last = rows[0]["key"], rows[-1]["key"]
+            for state in ("missing", "duplicate", "substituted", "reordered"):
+                altered = copy.deepcopy(rows)
+                if state == "missing":
+                    altered.pop()
+                    needles = (last, "missing")
+                elif state == "duplicate":
+                    altered[-1] = copy.deepcopy(altered[0])  # Same total, different multiset.
+                    needles = (last, first, "duplicate")
+                elif state == "substituted":
+                    altered[-1]["key"] = "CY/U1-tag-244"
+                    needles = (last, "CY/U1-tag-244", "unexpected")
+                else:
+                    altered[:2] = reversed(altered[:2])
+                    needles = (first, "order")
+                with self.subTest(role=role, row="INERT-" + state):
+                    self.named_findings(check.validate_expanded_roster(role, altered), *needles)
+            # A wrong profile id differs from the frozen requirement in exactly one dimension: compiler,
+            # word size or tag limit. The profile id is how a roster row names those three.
+            for field, wrong in (("kind", "regression"), ("path", "checker/objFile.ml"),
+                                 ("stage", "candidate" if role == "baseline" else "baseline"),
+                                 ("runtime_profile", "ocaml-5.3.0-64-tag245"),
+                                 ("runtime_profile", "ocaml-4.14.2-32-tag245"),
+                                 ("runtime_profile", "ocaml-4.14.2-64-tag243")):
+                altered = copy.deepcopy(rows)
+                altered[0][field] = wrong
+                with self.subTest(role=role, row="INERT-wrong-" + field, value=wrong):
+                    self.named_findings(check.validate_expanded_roster(role, altered), first, field)
+            for malformed in (None, {}, "", 1, True, [None], ["BEHAVIOR/S1-sum-rec"], [{}]):
+                with self.subTest(role=role, row="INERT-malformed-rows", value=malformed):
+                    self.named_findings(check.validate_expanded_roster(role, malformed), "malformed")
+            self.named_findings(check.validate_expanded_roster(role, []), first, "missing")
+            for field in ROSTER_IDENTITY_FIELDS:
+                for state in ("absent", "null", "mistyped"):
+                    altered = copy.deepcopy(rows)
+                    if state == "absent":
+                        del altered[0][field]
+                    else:
+                        altered[0][field] = None if state == "null" else True
+                    with self.subTest(role=role, row="INERT-" + state, field=field):
+                        needles = (field,) if field == "key" else (first, field)
+                        self.named_findings(check.validate_expanded_roster(role, altered), *needles)
+
+        candidate = catalogs["candidate"]["rows"]
+        candidate_by_key = {r["key"]: r for r in candidate}
+        self.assertEqual([r["key"] for r in candidate[1935:1948]], ["MISC/" + log for log in added_misc])
+        self.assertEqual([r["key"] for r in candidate[1948:1954]],
+                         ["original2469/" + case for case in measurement_ids])
+        self.assertEqual([r["key"] for r in candidate[1954:]], appended_keys)
+        self.assertEqual({r["key"] for r in candidate if r["key"].startswith("CY/")},
+                         {"CY/" + case for case in aggregate_ids} | set(appended_keys))
+        self.assertEqual(sum(r["key"].startswith("CY/") for r in candidate), 668)
+        for row, source in zip(candidate[1954:], additions):
+            self.assertEqual((row["native_case_table_row"], row["original_case_id"], row["predicate"]),
+                             (source, source["id"], "cyclic-placement"))
+        for source in primary:
+            self.assertIn("CY/" + source["name"], candidate_by_key)
+        for name in ("S1-sum-rec", additions[0]["name"]):
+            key = "CY/" + name
+            with self.subTest(row="INERT-missing-native-name", key=key):
+                self.named_findings(check.validate_expanded_roster("candidate",
+                                    [r for r in candidate if r["key"] != key]), key, "missing")
+        grouped_order = candidate[:1954] + [candidate_by_key[k] for k in inventory_grouped]
+        self.named_findings(check.validate_expanded_roster("candidate", grouped_order), "order",
+                            appended_keys[3])
+        for role in ("release", "Candidate", "", None, 1):
+            with self.subTest(row="INERT-unknown-role", role=role):
+                with self.assertRaisesRegex(ValueError, "role"):
+                    check.expanded_roster(role)
+                with self.assertRaisesRegex(ValueError, "role"):
+                    check.r1_required(role)
+                self.named_findings(check.validate_expanded_roster(role, candidate), "role")
+
+        proof = self.catalog_json("placement-selector-completeness-v2.json")
+        self.assertIs(proof["runtime_evidence"], False)
+        self.assertEqual((proof["baseline_count"], proof["candidate_count"], proof["cyclic_aggregate_count"],
+                          proof["cyclic_expanded_count"], proof["additional_placement_count"]),
+                         (1393, 2486, 136, 668, 532))
+        self.assertIs(proof["global_native_index_order"], True)
+        self.assertEqual(proof["source_table_sha256"],
+                         "30c5aba96f1eecd87a48b042156910d4edc8e9a2ce006f0a23b1400085be6763")
+        self.assertEqual(proof["candidate"], self.catalog_source_ref(EXPANDED_ROSTER_FILES["candidate"]))
+        self.assertEqual(proof["mapping"], self.catalog_source_ref("original-assertion-targets-v4.json"))
+        self.assertEqual(proof["added_placements"],
+                         [{"issue": "BET-2469", "case_id": r["id"], "key": "CY/" + r["name"],
+                           "native_case_table_row": r} for r in additions])
+        self.assertEqual(proof["affected_originals"],
+                         [{"issue": "BET-2469", "case_id": case,
+                           "added_keys": ["CY/" + r["name"] for r in native[case]]}
+                          for case in aggregate_ids if case in native and case not in singletons])
+        self.assertEqual(proof["mapping_target_counts"], {"BET-2469": 707, "BET-2483": 450})
+        self.assertEqual(proof["h1_target_memberships"], {"baseline": 58, "candidate": 58})
+        for role, name in EXPANDED_ROSTER_FILES.items():
+            self.catalog_refusals(name, (
+                ("expanded_roster", lambda module, role=role: module.expanded_roster(role)),
+                ("r1_required", lambda module, role=role: module.r1_required(role)),
+                ("validate_expanded_roster",
+                 lambda module, role=role: module.validate_expanded_roster(role, catalogs[role]["rows"]))))
+        self.catalog_refusals("placement-selector-completeness-v2.json", (
+            ("authenticated-source", lambda module:
+             module._source_json("catalog/placement-selector-completeness-v2.json")),))
+
+    def test_original_assertion_inventory(self):
+        check = self.check()
+        inventories = {issue: self.original_ids(issue) for issue in ORIGINAL_INVENTORY_FILES}
+        self.assertEqual({issue: (len(ids), len(set(ids))) for issue, ids in inventories.items()},
+                         {"BET-2469": (151, 151), "BET-2483": (450, 450)})
+        self.assertEqual(inventories["BET-2469"][:136],
+                         [case for case in self.primary_ids() if case != "DIFF-corpus"])
+        overlap = set(inventories["BET-2469"]) & set(inventories["BET-2483"])
+        self.assertEqual(overlap, {"H1-" + name for name in
+                                  ("lazyopaque", "compare", "forge", "statement", "parallel", "votour", "loader")})
+        self.assertEqual(len(set(inventories["BET-2469"]) | set(inventories["BET-2483"])), 594)
+        qualified = [issue + "/" + case for issue, ids in inventories.items() for case in ids]
+        for suffix, keys, foreign in (
+                ("", qualified, "BET-2469/H1-names"),
+                (":BET-2469", ["BET-2469/" + case for case in inventories["BET-2469"]], "BET-2469/H1-names"),
+                (":BET-2483", ["BET-2483/" + case for case in inventories["BET-2483"]], "BET-2483/UT-scanner")):
+            name = "original-assertions" + suffix
+            with self.subTest(manifest=name, row="exact-source-IDs"):
+                self.assertEqual(check.manifest(name), keys)
+                self.assertEqual(check.validate_inventory(name, keys), [])
+                self.named_findings(check.validate_inventory(name, keys[:-1]), keys[-1], "missing")
+                self.named_findings(check.validate_inventory(name, keys + [keys[0]]), keys[0], "duplicate")
+                self.named_findings(check.validate_inventory(name, keys + [foreign]), foreign, "unexpected")
+                self.named_findings(check.validate_inventory(name, keys[:-1] + [foreign]),
+                                    keys[-1], foreign, "missing", "unexpected")
+
+        doc = self.catalog_json("original-assertion-targets-v4.json")
+        rows = doc["rows"]
+        self.assertIs(doc["runtime_evidence"], False)
+        self.assertEqual((doc["schema"], type(doc["schema_version"]), doc["schema_version"]),
+                         ("bet2522-original-assertion-targets", int, 2))
+        self.assertEqual(doc["runtime_profiles"], [PRIMARY_RUNTIME])
+        # The public map keeps the COMPLETE original authority refs of the rosters it resolves into.
+        self.assertEqual(doc["expanded_roster_sources"],
+                         {role: self.catalog_source_ref(name) for role, name in EXPANDED_ROSTER_FILES.items()})
+        self.assertEqual([r["issue"] + "/" + r["case_id"] for r in rows], qualified)
+        self.assertEqual([r["original_inventory_line"] for r in rows],
+                         list(range(1, 152)) + list(range(1, 451)))
+        self.assertEqual([r["original_judgment_key"] for r in rows], ["ORIGINAL/" + key for key in qualified])
+        self.assertEqual(check.original_assertion_targets(), rows)
+        self.assertEqual(check.validate_original_assertion_map(copy.deepcopy(rows)), [])
+
+        table, native, singletons, additions = self.primary_placements()
+        h1 = {issue: self.kit_h1_targets(issue) for issue in inventories}
+        self.assertEqual([len(logs) for _, logs in h1["BET-2469"]], [1, 1, 10, 2, 2, 1, 5])
+        self.assertEqual([len(logs) for _, logs in h1["BET-2483"]], [1, 1, 9, 1, 15, 13, 2, 10, 5, 1])
+        self.assertEqual((sum(len(logs) for _, logs in h1["BET-2469"]),
+                          sum(len(logs) for _, logs in h1["BET-2483"])), (22, 58))
+        h1_lookup = {issue: dict(groups) for issue, groups in h1.items()}
+        catalogs = {role: self.catalog_json(name)["rows"] for role, name in EXPANDED_ROSTER_FILES.items()}
+        candidate = {r["key"]: r for r in catalogs["candidate"]}
+        mapped = {issue: [] for issue in inventories}
+        by_original = {(r["issue"], r["case_id"]): r for r in rows}
+        c6_names = [r["name"] for r in table if r["id"].startswith("C6-")]
+        self.assertEqual(c6_names, ["C6-N", "C6-2N", "C6-4N"])
+        for row in rows:
+            issue, case = row["issue"], row["case_id"]
+            identity = issue + "/" + case
+            if issue == "BET-2483":
+                target_keys = ["crafted/" + case]
+            elif case == "C6-linear":
+                target_keys = ["CY/" + case] + ["CY/" + name for name in c6_names]
+            elif case in native:
+                target_keys = ["CY/" + case] + ([] if case in singletons else
+                                               ["CY/" + r["name"] for r in native[case]])
+            elif case == "UT-scanner":
+                target_keys = ["UNIT/UT%d" % n for n in range(1, 11)]
+            elif case == "DIFF-corpus":
+                target_keys = ["DIFF/DIFF-corpus"]
+            elif case in h1_lookup[issue]:
+                target_keys = ["MISC/" + log for log in h1_lookup[issue][case]]
+            else:
+                self.assertTrue(case.startswith(("H2-", "STD-rss-")), identity)
+                target_keys = ["original2469/" + case]
+            with self.subTest(original=identity, row="ordered-source-targets"):
+                self.assertEqual(row["source_predicate"]["case_id"], case)
+                self.assertEqual(row["expanded_assertions"],
+                                 [{"key": key, "stage": "candidate", "runtime_profile": PRIMARY_RUNTIME["id"]}
+                                  for key in target_keys])
+                if issue == "BET-2469":
+                    self.assertEqual(row["native_case_table_rows"], native.get(case, []))
+                for target in row["expanded_assertions"]:
+                    self.assertIn(target["key"], candidate, identity)
+                    actual = candidate[target["key"]]
+                    self.assertEqual((actual["stage"], actual["runtime_profile"]),
+                                     (target["stage"], target["runtime_profile"]))
+            mapped[issue].extend(target_keys)
+        self.assertEqual(sum(map(len, mapped.values())), 1160)
+        self.assertEqual({issue: len(set(keys)) for issue, keys in mapped.items()},
+                         {"BET-2469": 707, "BET-2483": 450})
+        self.assertEqual(set(mapped["BET-2469"]) & set(mapped["BET-2483"]), set())
+        memberships = collections.Counter(mapped["BET-2469"] + mapped["BET-2483"])
+        self.assertEqual({key: count for key, count in memberships.items() if count > 1},
+                         {"CY/" + name: 2 for name in c6_names})
+        for source in table:
+            if source["id"] != "DIFF-corpus":
+                row = by_original["BET-2469", source["id"]]
+                self.assertIn("CY/" + source["name"], [t["key"] for t in row["expanded_assertions"]])
+        for case in overlap:
+            self.assertNotEqual(by_original["BET-2469", case]["original_judgment_key"],
+                                by_original["BET-2483", case]["original_judgment_key"])
+        h1_source = {
+            "artifact": "dispatch://BET-2483/artifact/bet2483-kit-tar@v17",
+            "archive_sha256": "4a01abc2917b434aaee6b844c43bb1b3c89deffa7075667c9f01dd8965f10fff",
+            "member": "bet2483-kit/r1judge.py",
+            "member_sha256": "4bd14e4275cea03f9ead3917a8cf0ddb5e146779fc29f7ad04f81319c8e7a42d",
+            "symbol": "H1_TARGETS"}
+        for issue, groups in h1.items():
+            for case, logs in groups:
+                source = by_original[issue, case]["source_predicate"]
+                self.assertEqual(source["target_logs"], logs, (issue, case))
+                if issue == "BET-2469":
+                    self.assertEqual(source["target_source_member"], "bet2469-kit/geninventory.py:H1_TARGETS")
+                    for log in logs:
+                        self.assertEqual(candidate["MISC/" + log]["target_log"], log)
+                else:
+                    self.assertEqual(source["target_logs_source"], h1_source)
+                    for role, roster in catalogs.items():
+                        entry = next(r for r in roster if r["key"] == "crafted/" + case)
+                        self.assertEqual((entry["target_logs"], entry["target_logs_source"]),
+                                         (logs, h1_source), (role, case))
+        self.assertEqual({r["key"] for r in catalogs["candidate"] if r["key"].startswith("MISC/")},
+                         {"MISC/" + log for _, logs in h1["BET-2469"] for log in logs})
+        self.assertEqual(self.catalog_json("placement-selector-completeness-v2.json")["h1_source"], h1_source)
+
+        # INERT normalized source-map controls; no runtime judgments or positive sidecars are constructed.
+        self.named_findings(check.validate_original_assertion_map(rows + [copy.deepcopy(rows[0])]),
+                            "BET-2469/S1-sum-rec", "duplicate")
+        extra = copy.deepcopy(by_original["BET-2483", "H1-names"])
+        extra.update(issue="BET-2469", original_judgment_key="ORIGINAL/BET-2469/H1-names")
+        self.named_findings(check.validate_original_assertion_map(rows + [extra]),
+                            "BET-2469/H1-names", "unexpected")
+        for state in ("missing", "duplicate", "substituted", "wrong-issue", "reordered", "bare-judgment"):
+            altered = copy.deepcopy(rows)
+            if state == "missing":
+                altered.pop()
+                needles = ("BET-2483/H2-norec-j16", "missing")
+            elif state == "duplicate":
+                altered[-1] = copy.deepcopy(altered[0])
+                needles = ("BET-2469/S1-sum-rec", "BET-2483/H2-norec-j16", "duplicate")
+            elif state == "substituted":
+                altered[-1]["case_id"] = "INERT-unexpected-original"
+                needles = ("BET-2483/H2-norec-j16", "INERT-unexpected-original", "unexpected")
+            elif state == "wrong-issue":
+                next(r for r in altered if (r["issue"], r["case_id"]) == ("BET-2483", "H1-forge"))["issue"] = "BET-2469"
+                needles = ("BET-2483/H1-forge", "BET-2469/H1-forge", "duplicate")
+            elif state == "reordered":
+                altered[:2] = reversed(altered[:2])
+                needles = ("BET-2469/S1-sum-rec", "order")
+            else:
+                entry = next(r for r in altered if (r["issue"], r["case_id"]) == ("BET-2483", "H1-forge"))
+                entry["original_judgment_key"] = "ORIGINAL/H1-forge"
+                needles = ("BET-2483/H1-forge", "original_judgment_key")
+            with self.subTest(row="INERT-original-assertion-" + state):
+                self.named_findings(check.validate_original_assertion_map(altered), *needles)
+        for issue, case, target in (
+                ("BET-2469", "S1-sum-rec", "CY/S1-sum-rec"),
+                ("BET-2469", "M1-len-past-rec", "CY/M1-len-past-rec.j2"),
+                ("BET-2469", "C6-linear", "CY/C6-2N"),
+                ("BET-2469", "UT-scanner", "UNIT/UT10"),
+                ("BET-2469", "H1-parallel", "MISC/misc/rocqchk_stream.log"),
+                ("BET-2483", "H1-forge", "crafted/H1-forge")):
+            altered = copy.deepcopy(rows)
+            entry = next(r for r in altered if (r["issue"], r["case_id"]) == (issue, case))
+            entry["expanded_assertions"] = [t for t in entry["expanded_assertions"] if t["key"] != target]
+            with self.subTest(row="INERT-original-assertion-unmapped", original=issue + "/" + case, target=target):
+                self.named_findings(check.validate_original_assertion_map(altered), issue + "/" + case, target)
+        for state in ("substituted", "duplicate", "reordered", "stage", "runtime_profile"):
+            altered = copy.deepcopy(rows)
+            entry = next(r for r in altered if r["case_id"] == "M1-len-past-rec")
+            targets = entry["expanded_assertions"]
+            removed = targets[1]["key"]
+            if state == "substituted":
+                targets[1]["key"] = "CY/M1-len-past-dep.j1"
+            elif state == "duplicate":
+                targets[1] = copy.deepcopy(targets[0])
+            elif state == "reordered":
+                targets[1:3] = reversed(targets[1:3])
+            else:
+                targets[1][state] = "baseline" if state == "stage" else "ocaml-5.3.0-64-tag243"
+            with self.subTest(row="INERT-original-target-" + state):
+                self.named_findings(check.validate_original_assertion_map(altered), "BET-2469/M1-len-past-rec",
+                                    removed, "order" if state == "reordered" else
+                                    state if state in ("stage", "runtime_profile") else removed)
+        for issue, groups in h1.items():
+            for case, logs in groups:
+                altered = copy.deepcopy(rows)
+                entry = next(r for r in altered if (r["issue"], r["case_id"]) == (issue, case))
+                entry["source_predicate"]["target_logs"] = logs[:-1]
+                with self.subTest(row="INERT-h1-target-missing", original=issue + "/" + case):
+                    self.named_findings(check.validate_original_assertion_map(altered),
+                                        issue + "/" + case, logs[-1])
+        altered = copy.deepcopy(rows)
+        entry = next(r for r in altered if r["case_id"] == "M1-len-past-rec")
+        entry["native_case_table_rows"].pop()
+        self.named_findings(check.validate_original_assertion_map(altered),
+                            "BET-2469/M1-len-past-rec", "native_case_table_rows")
+        for malformed in (None, {}, "", 1, True, [None], [{}], ["BET-2469/S1-sum-rec"]):
+            with self.subTest(row="INERT-originals-malformed", value=malformed):
+                self.named_findings(check.validate_original_assertion_map(malformed), "malformed")
+        self.named_findings(check.validate_original_assertion_map([]), "BET-2469/S1-sum-rec", "missing")
+        for field in ("key", "stage", "runtime_profile"):
+            for state in ("absent", "mistyped"):
+                altered = copy.deepcopy(rows)
+                target = altered[0]["expanded_assertions"][0]
+                if state == "absent":
+                    del target[field]
+                else:
+                    target[field] = True
+                with self.subTest(row="INERT-original-target-" + state, field=field):
+                    self.named_findings(check.validate_original_assertion_map(altered),
+                                        "BET-2469/S1-sum-rec", field)
+        for field, wrong in (("original_inventory_line", 2),
+                             ("original_judgment_key", "ORIGINAL/BET-2483/H1-forge")):
+            altered = copy.deepcopy(rows)
+            altered[0][field] = wrong
+            with self.subTest(row="INERT-original-wrong-" + field):
+                self.named_findings(check.validate_original_assertion_map(altered),
+                                    "BET-2469/S1-sum-rec", field)
+        for field in ("issue", "case_id", "original_inventory_line", "original_judgment_key", "expanded_assertions"):
+            for state in ("absent", "null", "mistyped"):
+                altered = copy.deepcopy(rows)
+                if state == "absent":
+                    del altered[0][field]
+                else:
+                    altered[0][field] = None if state == "null" else True
+                with self.subTest(row="INERT-original-" + state, field=field):
+                    self.named_findings(check.validate_original_assertion_map(altered), field)
+        for issue, name in ORIGINAL_INVENTORY_FILES.items():
+            self.catalog_refusals(name, (
+                ("original-inventory", lambda module, issue=issue: module.manifest("original-assertions:" + issue)),
+                ("qualified-inventory", lambda module: module.manifest("original-assertions"))))
+        self.catalog_refusals("original-assertion-targets-v4.json", (
+            ("original_assertion_targets", lambda module: module.original_assertion_targets()),
+            ("validate_original_assertion_map", lambda module: module.validate_original_assertion_map(rows))))
+        self.catalog_refusals(EXPANDED_ROSTER_FILES["candidate"], (
+            ("map-target-roster-resolution", lambda module: module.validate_original_assertion_map(rows)),))
+
+    def test_public_catalog_fixture_identities(self):
+        """The public tree holds exactly the approved catalog files, each under its own reviewed identity and
+        beside no original."""
+        rows = manifest_rows()
+        publics = {public for public, _, _ in PUBLIC_FIXTURES.values()}
+        approved = sorted(publics | set(STATIC_FIXTURES))
+        self.assertEqual(sorted(p.name for p in (FIXTURES / "catalog").iterdir()), approved)
+        self.assertEqual(sorted(path for path in rows if path.startswith("catalog/")),
+                         ["catalog/" + name for name in approved])
+        for name, (public, size, digest) in PUBLIC_FIXTURES.items():
+            original = self.catalog_source_ref(name)
+            with self.subTest(fixture=public):
+                self.assertFalse((FIXTURES / "catalog" / name).exists(), "an original is in the public tree")
+                self.assertNotEqual((size, digest), (original["bytes"], original["sha256"]))
+                raw = self.catalog_bytes(name)
+                document = json.loads(raw)
+                canonical = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                                       allow_nan=False)
+                self.assertEqual(raw, canonical.encode("utf-8") + b"\n")
+                self.assertEqual(document["runtime_profiles"], [PRIMARY_RUNTIME])
+                # The projection keeps the image as its digest alone: the only "sha256:" value and no
+                # location-plus-digest form.
+                self.assertEqual(raw.count(b"sha256:"), 1)
+                self.assertEqual(raw.count(PRIMARY_RUNTIME["image"].encode()), 1)
+                self.assertNotIn(b"@sha256:", raw)
+                row = rows["catalog/" + public]
+                self.assertEqual((row["bytes"], row["sha256"]), (str(size), digest))
+                self.assertEqual(row["source"], original["ref"])
+                for needle in (str(original["bytes"]) + " bytes", original["sha256"], "/runtime_profiles/0/image"):
+                    self.assertIn(needle, row["provenance"])
+
+    def catalog_consumers(self):
+        """(label, call, original whose bytes the call authenticates first) for every catalog reader."""
+        baseline, candidate, targets = (EXPANDED_ROSTER_FILES["baseline"], EXPANDED_ROSTER_FILES["candidate"],
+                                        "original-assertion-targets-v4.json")
+        return (
+            ("expanded_roster/baseline", lambda module: module.expanded_roster("baseline"), baseline),
+            ("expanded_roster/candidate", lambda module: module.expanded_roster("candidate"), candidate),
+            ("r1_required/baseline", lambda module: module.r1_required("baseline"), baseline),
+            ("r1_required/candidate", lambda module: module.r1_required("candidate"), candidate),
+            ("validate_expanded_roster/baseline",
+             lambda module: module.validate_expanded_roster("baseline", []), baseline),
+            ("validate_expanded_roster/candidate",
+             lambda module: module.validate_expanded_roster("candidate", []), candidate),
+            ("original_assertion_targets", lambda module: module.original_assertion_targets(), targets),
+            ("validate_original_assertion_map", lambda module: module.validate_original_assertion_map([]), targets))
+
+    def production_tree(self, originals):
+        """INERT private layout: the unmodified production file beside a fixtures tree whose catalog holds
+        `originals` ({name: bytes}) at the ORIGINALS' logical paths. A changed original can only be staged this
+        way, because no environment variable, file or option moves the real CLI to another source."""
+        root = self.tmpdir().resolve() / "rocqchk_release"
+        fixtures = root / "fixtures"
+        fixtures.mkdir(parents=True)
+        (root / "check.py").write_bytes(CHECK_PY.read_bytes())
+        for child in FIXTURES.iterdir():
+            if child.name != "catalog":
+                (fixtures / child.name).symlink_to(child, target_is_directory=child.is_dir())
+        (fixtures / "catalog").mkdir()
+        for name in STATIC_FIXTURES:
+            (fixtures / "catalog" / name).symlink_to(FIXTURES / "catalog" / name)
+        for name, data in originals.items():
+            (fixtures / "catalog" / name).write_bytes(data)
+        return root
+
+    def minimal_baseline_bundle(self):
+        """INERT baseline-scope bundle for the real `r1` CLI: one INERT transport stands for all seven stages, so
+        the native collector reaches its first catalog read. It holds no executions and is never release evidence."""
+        root = self.tmpdir()
+        common = self.k1_bindings()
+        identity = {k: common[k] for k in ("B", "B_tree", "source_sha256", "binary_sha256", "tests_sha256",
+                                           "tests_generation", "image", "ocaml")}
+        build = {k: identity[k] for k in ("B", "B_tree", "source_sha256", "tests_sha256", "tests_generation",
+                                          "image", "ocaml")}
+        (root / "inputs").mkdir()
+        data = (json.dumps(build, sort_keys=True) + "\n").encode()
+        (root / "inputs" / "identity.json").write_bytes(data)
+        self.transport(root / "stage", b"INERT stage output\n", b"INERT stage did not run\n", 1, ["make", "stage"],
+                       {"/original/identity.json": sha256(data)})
+        names = ("stage/record.json", "stage/argv.json", "stage/stdout.txt", "stage/stderr.txt",
+                 "stage/status.txt", "inputs/identity.json")
+        header = {"schema_version": 1, "check": "k1", "B": B, "B_tree": BT, "scope": "baseline",
+                  "identities": {"baseline": identity}, "expected": {}, "evidence": {},
+                  "records": {"stage": {"path": "stage", "kind": "execution", "bindings": "inputs/identity.json",
+                                        "output": "stdout.txt"}},
+                  "input_paths": {"/original/identity.json": "inputs/identity.json"},
+                  "files": {name: {"bytes": len((root / name).read_bytes()),
+                                   "sha256": sha256((root / name).read_bytes())} for name in names},
+                  "stages": {"baseline": {stage: "stage" for stage in
+                                          ("tool", "job", "module", "compile", "forge", "readback", "reference")}},
+                  "executions": {"baseline": {}}}
+        (root / "k1.json").write_text(json.dumps(header))
+        return root
+
+    def test_public_catalog_production_boundary(self):
+        """Ordinary imports and the CLI keep the ORIGINAL authority. An absent, changed or projected original is
+        refused, and no public projection is read in its place."""
+        injected = self.check()
+        self.assertEqual(set(injected.CATALOG_FIXTURES), {"catalog/" + name for name in ORIGINAL_AUTHORITY})
+        check = self.production_check()  # Created beside the injected instance; nothing leaked between them.
+        self.assertEqual(check.CATALOG_ORIGINALS, {"catalog/" + name: pin for name, pin in ORIGINAL_AUTHORITY.items()})
+        consumers = self.catalog_consumers()
+        projections = {name: self.catalog_bytes(name) for name in ORIGINAL_AUTHORITY}
+        for label, call, name in consumers:
+            with self.subTest(state="absent", consumer=label):
+                with self.assertRaises(check.RecordError) as error:
+                    call(check)
+                self.assertEqual(error.exception.reason, "missing " + str(check.FIXTURES / "catalog" / name))
+        staged = {
+            "projection-at-original-name": lambda name: projections[name],
+            "empty": lambda name: b"",
+            "truncated-projection": lambda name: projections[name][:len(projections[name]) // 2],
+            "other-document": lambda name: projections[next(other for other in ORIGINAL_AUTHORITY if other != name)]}
+        for state, content in staged.items():
+            tree = self.production_tree({name: content(name) for name in ORIGINAL_AUTHORITY})
+            with mock.patch.object(check, "FIXTURES", tree / "fixtures"):
+                for label, call, name in consumers:
+                    with self.subTest(state=state, consumer=label):
+                        with self.assertRaises(check.RecordError) as error:
+                            call(check)
+                        self.assertEqual(error.exception.reason, "source authentication catalog/" + name)
+
+        with self.subTest(state="stand-in-original-pins"):
+            # INERT stand-in pins for the projections' bytes prove only that the original-authority branch reads
+            # its logical path and refuses a size-only or a hash-only mismatch.
+            tree = self.production_tree(projections)
+            exact = {"catalog/" + name: (len(data), sha256(data)) for name, data in projections.items()}
+            with mock.patch.object(check, "FIXTURES", tree / "fixtures"):
+                with mock.patch.object(check, "CATALOG_ORIGINALS", exact):
+                    self.assertEqual(check.expanded_roster("baseline"),
+                                     self.catalog_json(EXPANDED_ROSTER_FILES["baseline"])["rows"])
+                    self.assertEqual(check.expanded_roster("candidate"),
+                                     self.catalog_json(EXPANDED_ROSTER_FILES["candidate"])["rows"])
+                    self.assertEqual(check.original_assertion_targets(),
+                                     self.catalog_json("original-assertion-targets-v4.json")["rows"])
+                for kind, wrong in (("size", lambda size, digest: (size + 1, digest)),
+                                    ("hash", lambda size, digest: (size, sha256(digest.encode())))):
+                    pins = {logical: wrong(*pin) for logical, pin in exact.items()}
+                    with mock.patch.object(check, "CATALOG_ORIGINALS", pins):
+                        for label, call, name in consumers:
+                            with self.subTest(pin=kind, consumer=label):
+                                with self.assertRaises(check.RecordError) as error:
+                                    call(check)
+                                self.assertEqual(error.exception.reason, "source authentication catalog/" + name)
+
+        with self.subTest(state="source-vs-public-identity"):
+            # An original's size/hash never authenticates a projection, and a projection's never an original.
+            for name, (public, size, digest) in PUBLIC_FIXTURES.items():
+                physical = "catalog/" + public
+                consumer = next(call for _, call, owner in consumers if owner == name)
+                other = next(other for other in PUBLIC_FIXTURES if other != name)
+                for kind, entry in (
+                        ("original-identity", (physical,) + ORIGINAL_AUTHORITY[name]),
+                        ("size-only", (physical, size + 1, digest)),
+                        ("hash-only", (physical, size, sha256(digest.encode()))),
+                        ("other-projection", ("catalog/" + PUBLIC_FIXTURES[other][0], size, digest))):
+                    module = self.check()
+                    with mock.patch.object(module, "CATALOG_FIXTURES",
+                                           dict(module.CATALOG_FIXTURES, **{"catalog/" + name: entry})):
+                        with self.subTest(fixture=public, mapping=kind):
+                            with self.assertRaises(module.RecordError) as error:
+                                consumer(module)
+                            self.assertEqual(error.exception.reason, "source authentication " + entry[0])
+
+        with self.subTest(state="real-cli"):
+            # The real CLI file, unmodified, in a fresh interpreter. The INERT bundle is well formed up to the
+            # native collector's first catalog read: with the explicit public context injected, the same module's
+            # main gets past that read and refuses the empty execution map instead.
+            records = self.minimal_baseline_bundle()
+            argv = ["r1", "--records", records, "--role", "baseline", "--head", B]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                status = injected.main([str(arg) for arg in argv])
+            first = self.r1_required("baseline")[0]["key"]
+            self.assertEqual((status, output.getvalue()), (2, "READ ERROR baseline raw rows missing %s\n" % first))
+            baseline = EXPANDED_ROSTER_FILES["baseline"]
+            for state, check_py, reason in (
+                    ("absent", CHECK_PY, "missing " + str(FIXTURES / "catalog" / baseline)),
+                    ("projection-at-original-name",
+                     self.production_tree({name: projections[name] for name in ORIGINAL_AUTHORITY}) / "check.py",
+                     "source authentication catalog/" + baseline),
+                    ("empty", self.production_tree({name: b"" for name in ORIGINAL_AUTHORITY}) / "check.py",
+                     "source authentication catalog/" + baseline)):
+                with self.subTest(original=state):
+                    proc = self.run_production(check_py, *argv)
+                    self.assertEqual((proc.returncode, proc.stdout), (2, "READ ERROR " + reason + "\n"), proc.stderr)
+
+    def test_runtime_profile_binding(self):
+        """A native run binds to the independently frozen image and compiler, not to a copied string, a correct
+        profile label or the baseline and candidate agreeing with each other."""
+        check = self.check()
+        common = self.k1_bindings()
+        baseline = {k: copy.deepcopy(common[k]) for k in check.CAPTURE_FIELDS["baseline"]}
+        candidate = {k: copy.deepcopy(common[k]) for k in check.CAPTURE_FIELDS["candidate"]}
+        frozen = PRIMARY_RUNTIME["image"]
+        self.assertEqual((baseline["image"], baseline["ocaml"]), (frozen, PRIMARY_RUNTIME["ocaml"]))
+        wrong_images = {"unrelated": "sha256:" + "0" * 64,
+                        "near-miss": frozen[:-1] + ("0" if frozen[-1] != "0" else "1")}
+
+        def header(scope, **identities):
+            return {"B": B, "B_tree": BT, "scope": scope, "identities": identities}
+
+        self.assertEqual(check.bundle_identities(header("baseline", baseline=baseline)), {"baseline": baseline})
+        self.assertEqual(check.bundle_identities(header("candidate", candidate=candidate)), {"candidate": candidate})
+        for label, image in wrong_images.items():
+            for role, identity in (("baseline", baseline), ("candidate", candidate)):
+                with self.subTest(row="wrong-image", role=role, image=label):
+                    altered = dict(copy.deepcopy(identity), image=image)
+                    with self.assertRaisesRegex(check.RecordError, "^binding %s image$" % role):
+                        check.bundle_identities(header(role, **{role: altered}))
+            with self.subTest(row="shared-wrong-image", image=label):
+                # Equal images satisfy the baseline/candidate commonality rule; only the frozen digest refuses.
+                shared = {"baseline": dict(copy.deepcopy(baseline), image=image),
+                          "candidate": dict(copy.deepcopy(candidate), image=image), "mutants": {}}
+                with self.assertRaisesRegex(check.RecordError, "^binding baseline image$"):
+                    check.bundle_identities(header("pair", **shared))
+            with self.subTest(row="candidate-only-wrong-image", image=label):
+                split = {"baseline": copy.deepcopy(baseline), "mutants": {},
+                         "candidate": dict(copy.deepcopy(candidate), image=image)}
+                with self.assertRaisesRegex(check.RecordError, "^binding candidate image$"):
+                    check.bundle_identities(header("pair", **split))
+        for role, identity in (("baseline", baseline), ("candidate", candidate)):
+            with self.subTest(row="wrong-compiler", role=role):
+                altered = dict(copy.deepcopy(identity), ocaml="5.3.0")
+                with self.assertRaisesRegex(check.RecordError, "^no reviewed inventory for ocaml 5.3.0$"):
+                    check.bundle_identities(header(role, **{role: altered}))
+            for field, value in (("word_size", 32), ("last_non_constant_constructor_tag", 243)):
+                with self.subTest(row="unadmitted-profile-claim", role=role, field=field):
+                    altered = dict(copy.deepcopy(identity), **{field: value})
+                    with self.assertRaisesRegex(check.RecordError, "^malformed %s identity unexpected %s$" % (role, field)):
+                        check.bundle_identities(header(role, **{role: altered}))
+
+        raw_run = self.x1_dir(self.tmpdir()) / "run"
+        for label, image in (("wrong-image", wrong_images["near-miss"]), ("frozen-image", frozen)):
+            with self.subTest(row="real-cli", image=label):
+                document = json.loads((raw_run / "record.json").read_text())
+                document.update(B=B, B_tree=BT, scope="baseline", check="k1",
+                                identities={"baseline": dict(copy.deepcopy(baseline), image=image)})
+                path = self.tmpdir() / ("INERT-%s.json" % label)
+                path.write_text(json.dumps(document))
+                proc = self.run_check("k1", "--bundle", path)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertNotIn("PASS", proc.stdout)
+                if label == "wrong-image":
+                    self.assertEqual(proc.stdout.splitlines()[-1], "READ ERROR binding baseline image")
+                else:
+                    # The same bundle with the frozen image gets past the image rule: the image was the cause.
+                    self.assertNotIn("binding baseline image", proc.stdout)
+
 
     # ================================================================== common behaviour oracle (plan 180-200)
 
@@ -1739,8 +2610,10 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(check.r1_report(candidate, expected), check.r1_report(candidate, expected))
             lines = good.splitlines(keepends=True)
             malformed = {
-                "second-count": good.replace("cases required: 1485\n", "cases required: 1485\n" * 2),
-                "wrong-count": good.replace("cases required: 1485\n", "cases required: 1484\n"),
+                "second-count": good.replace("cases required: %d\n" % N_AT_H,
+                                             ("cases required: %d\n" % N_AT_H) * 2),
+                "wrong-count": good.replace("cases required: %d\n" % N_AT_H,
+                                            "cases required: %d\n" % (N_AT_H - 1)),
                 "unsolicited": good + "inert unsolicited stdout\n",
                 "reordered": "".join(lines[:3] + [lines[4], lines[3]] + lines[5:]),
                 "missing": "".join(lines[:3] + lines[4:]),
@@ -2979,7 +3852,7 @@ class ReleaseCheckTests(unittest.TestCase):
         original = copy.deepcopy(facts)
         for case in cases:
             with self.subTest(row=case):
-                altered = check.plant_fault(name, case, facts)
+                altered = check.plant_fault(name, case, facts, expected)
                 self.assertEqual(facts, original, "plant_fault modified its input")
                 self.assertNotEqual(altered, facts, "plant_fault planted no fault")
                 findings = (getattr(check, owner)(altered, expected) if owner else
@@ -3636,8 +4509,92 @@ class ReleaseCheckTests(unittest.TestCase):
     # ================================================================== consumer observations (606-667)
 
     def consumer_rosters(self):
-        return (self.fixture_json("consumer/proposed-cases-roster.json.gz"),
-                self.fixture_json("consumer/existing-controls-roster.json"))
+        proposed = self.fixture_json("consumer/proposed-cases-roster.json.gz")
+        existing = self.fixture_json("consumer/existing-controls-roster.json")
+        typed = self.fixture_json("consumer/e-typed-expectations-v5.public.json")
+        check = self.check()
+        self.assertEqual((typed["schema_version"],typed["table_version"]),(1,5))
+        source_ids = [row["node"]+"["+row["case"]+"]" for row in proposed["cases"] if row["section"]=="E"]
+        self.assertEqual(typed["case_ids"],source_ids)
+        self.assertEqual(len(source_ids),68)
+        definitions = {row["case_id"]:row for row in typed["rows"]}
+        self.assertEqual((len(definitions),len(typed["rows"])),(68,68))
+        self.assertEqual(set(definitions),set(source_ids))
+        for row in proposed["cases"]:
+            if row["section"]=="E":
+                definition = definitions[row["node"]+"["+row["case"]+"]"]
+                for stage in ("before","after"):
+                    row["observations"][stage] = self.consumer_e_observations(definition,typed,stage)
+                self.assertIs(type(definition["changed"]),bool)
+                # E binds the complete emitted projection; this checks transition metadata, not ordinary status.
+                self.assertEqual(not check._same(row["observations"]["before"],row["observations"]["after"]),
+                                 definition["changed"])
+        return proposed,existing
+
+    def _json_pointer(self, document, pointer):
+        self.assertTrue(pointer.startswith("/"), pointer)
+        current = document
+        for token in pointer[1:].split("/"):
+            key = token.replace("~1", "/").replace("~0", "~")
+            self.assertIsInstance(current, dict)
+            self.assertIn(key, current)
+            current = current[key]
+        return current
+
+    def consumer_e_observations(self, definition, source, stage):
+        """Instantiate source-only typed fields and verify payload-root operand context."""
+        self.assertIn(stage, ("before", "after"))
+        context_uses = []
+
+        def value(expected, path):
+            if isinstance(expected, dict):
+                if "predicate" in expected:
+                    self.assertEqual(set(expected) - {"predicate", "operands"}, set())
+                    name = expected["predicate"]
+                    self.assertIn(name, source["predicates"])
+                    witness = copy.deepcopy(source["inert_predicate_values"][name])
+                    if "operands" in expected:
+                        context_uses.append((path, name, expected["operands"], witness))
+                    return witness
+                return {key: value(child, path + (key,)) for key, child in expected.items()}
+            if isinstance(expected, list):
+                return [value(child, path + (index,)) for index, child in enumerate(expected)]
+            return expected
+
+        observations = {}
+        for field in definition["fields"]:
+            name = field["name"]
+            if "pointer" in field:
+                parts = field["pointer"].split("/")
+                self.assertEqual(parts[:2], ["", "observations"])
+                self.assertEqual(len(parts), 3)
+                name = parts[2].replace("~1", "/").replace("~0", "~")
+                self.assertEqual(name, field["name"])
+            self.assertNotIn(name, observations)
+            observations[name] = value(field[stage], (name,))
+        payload = {"observations": observations}
+        for _path, name, operand_pointer, witness in context_uses:
+            self.assertTrue(operand_pointer.startswith("/observations/"), operand_pointer)
+            operands = self._json_pointer(payload, operand_pointer)
+            self.assertEqual(set(operands), {"allowance", "started", "now", "result"})
+            self.assertIs(type(operands["allowance"]), int)
+            self.assertIs(type(operands["result"]), int)
+            self.assertIsInstance(operands["started"], (int, float))
+            self.assertNotIsInstance(operands["started"], bool)
+            self.assertIsInstance(operands["now"], (int, float))
+            self.assertNotIsInstance(operands["now"], bool)
+            self.assertTrue(math.isfinite(operands["started"]) and math.isfinite(operands["now"]))
+            self.assertGreaterEqual(operands["now"], operands["started"])
+            self.assertEqual(operands["result"], operands["allowance"] - math.ceil(operands["now"] - operands["started"]))
+            self.assertIs(type(witness), int)
+            self.assertEqual(witness, operands["result"])
+            if name == "remaining_whole_seconds_of_300":
+                self.assertEqual(operands["allowance"], 300)
+                self.assertTrue(1 <= witness <= 300)
+            else:
+                self.assertEqual(name, "positive_whole_seconds_remaining_in_the_callers_allowance")
+                self.assertGreaterEqual(witness, 1)
+        return observations
 
     def consumer_group_binaries(self):
         # Fixed unit expectations for the four frozen execution environments. P3 supplies the sealed
@@ -3675,10 +4632,11 @@ class ReleaseCheckTests(unittest.TestCase):
         """Normalized in-memory rows only; never pretend to serialize observed JUnit execution."""
         proposed, existing = self.consumer_rosters()
         execution = self.fixture_json("consumer/execution-plan.json")
+        check = self.check()
         rows = []
         for row in proposed["cases"]:
             group = next(g for g, nodes in execution["groups"].items() if row["node"] in nodes)
-            changed = row["observations"]["before"] != row["observations"]["after"]
+            changed = check._consumer_changed(row)
             state = {"case_id": row["node"] + "[" + row["case"] + "]", "group": group,
                      "scanner_observed": self.scanner_record(row, group, stage),
                      "status": "failed" if stage == "baseline" and changed else "passed"}
@@ -3700,6 +4658,11 @@ class ReleaseCheckTests(unittest.TestCase):
             expected = self.scanner_case_expected(row, group, "repair")
             self.assertEqual(set(record), set(SCANNER_OBS_KEYS))
             self.assertEqual(check.scanner_observation_findings(record, expected), [])
+            identity = {key:value for key,value in expected.items() if key!="observations"}
+            self.assertEqual(check._scanner_observation_identity_findings(record,identity),[])
+            wrong_value = dict(record,observations={"independent-value-regression":999})
+            self.assertEqual(check._scanner_observation_identity_findings(wrong_value,identity),[])
+            self.assertEqual(check.scanner_observation_findings(wrong_value,expected),["observations"])
             for key in SCANNER_OBS_KEYS:
                 with self.subTest(record="scanner_observed", group=group, row="missing-" + key):
                     altered = copy.deepcopy(record)
@@ -3841,6 +4804,594 @@ class ReleaseCheckTests(unittest.TestCase):
                 with self.assertRaisesRegex(check.RecordError, "^" + re.escape(reason) + "$"):
                     check.authenticate_consumer_group("isolated", binding, runs, counts, states, {})
 
+    def test_consumer_e_symbol_source_boundary(self):
+        """E uses typed symbol templates and exact literals, never ordinary resolver context selection."""
+        check = self.check()
+        test = self
+        template_path = "/inert/source[0].vo"
+        replacement_path = "/inert/other/B.vo"
+        q_text = 'INERT refusal "/inert/source[0].vo": proof context.'
+        p_text = 'INERT refusal "/inert/source[0].vo".'
+        literal = " (in library T.Swap)"
+        symbol_table = {
+            "Q": [{"text": q_text, "applies_to": {"path": template_path}},
+                  {"text": "INERT fixed proof Q", "applies_to": "all"}],
+            "P": [{"text": p_text, "applies_to": {"path": template_path}}]}
+
+        class BoundaryResolver:
+            def __init__(self):
+                self.table = copy.deepcopy(symbol_table)
+                self.calls = []
+
+            def select(self, symbol, row):
+                if row["section"] == "E":
+                    test.fail("E must not call Resolver.select")
+                self.calls.append(("select", symbol))
+                return self.table[symbol][0]["text"]
+
+            def key(self, key, row, path, stage):
+                if row["section"] == "E":
+                    test.fail("E must not call Resolver.key")
+                self.calls.append(("key", key))
+                return key
+
+            def value(self, value, row, stage):
+                if row["section"] == "E":
+                    test.fail("E must not call Resolver.value")
+                self.calls.append(("value", stage))
+                if type(value) is str and value in self.table:
+                    return self.select(value, row)
+                if type(value) is dict:
+                    return {self.key(key, row, (), stage): self.value(child, row, stage)
+                            for key, child in value.items()}
+                if type(value) is list:
+                    return [self.value(child, row, stage) for child in value]
+                return copy.deepcopy(value)
+
+        class BoundaryReader:
+            SYMBOLS = frozenset(("Q", "P"))
+
+            def __init__(self):
+                self.calls = []
+
+            def classify(self, section, path, value):
+                if section == "E":
+                    raise AssertionError("E leaves are not reviewed by classify")
+                self.calls.append((section, path, value))
+                return "literal", "INERT non-E literal"
+
+        def sources(before_symbol, after_symbol, before_text, after_text, section="E"):
+            row = {"section": section, "node": "inert/test_e.py::test_symbol", "case": "inert-symbol",
+                   "params": {}, "observations": {
+                       "before": {"report": {"fatal_error": before_symbol, "rlt_fatal_where": literal}},
+                       "after": {"report": {"fatal_error": after_symbol, "rlt_fatal_where": literal}}}}
+            binding = {"case_id": row["node"] + "[" + row["case"] + "]", "changed": False, "fields": [
+                {"name": "report", "type": "object",
+                 "before": {"fatal_error": before_text, "rlt_fatal_where": literal},
+                 "after": {"fatal_error": after_text, "rlt_fatal_where": literal}}]}
+            return row, binding
+
+        for spelling in ("template", "substituted-quoted-path"):
+            before = q_text if spelling == "template" else q_text.replace(template_path, replacement_path)
+            after = p_text if spelling == "template" else p_text.replace(template_path, replacement_path)
+            for after_symbol, after_value, changed in (("P", after, True), ("Q", before, False)):
+                row, binding = sources("Q", after_symbol, before, after_value)
+                resolver, reader = BoundaryResolver(), BoundaryReader()
+                with self.subTest(E_symbol=spelling, after_symbol=after_symbol):
+                    self.assertIs(check._consumer_changed(row, binding, resolver, reader), changed)
+                    self.assertEqual(resolver.calls, [])
+                    self.assertEqual(reader.calls, [])
+        with self.subTest(E_symbol="non-first-exact-entry"):
+            row, binding = sources("Q", "Q", "INERT fixed proof Q", "INERT fixed proof Q")
+            self.assertFalse(check._consumer_changed(row, binding, BoundaryResolver(), BoundaryReader()))
+
+        invalid = (
+            ("different-symbol-text", p_text),
+            ("altered-template", q_text.replace("refusal", "different refusal")),
+            ("unquoted-path", q_text.replace('"'+template_path+'"', replacement_path)),
+            ("empty-quoted-path", q_text.replace(template_path, "")),
+            ("extra-quoted-text", q_text.replace(template_path, '/inert/A.vo" extra "/inert/B.vo')),
+            ("null", None), ("Boolean", False), ("integer", 0), ("array", []), ("object", {}))
+        for fault, bound in invalid:
+            row, binding = sources("Q", "P", bound, p_text)
+            with self.subTest(E_symbol_conflict=fault):
+                with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                    check._consumer_changed(row, binding, BoundaryResolver(), BoundaryReader())
+        with self.subTest(E_symbol_conflict="missing-authenticated-symbol"):
+            row, binding = sources("Q", "P", q_text, p_text)
+            resolver = BoundaryResolver()
+            resolver.table.pop("Q")
+            with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                check._consumer_changed(row, binding, resolver, BoundaryReader())
+
+        row, binding = sources("Q", "P", q_text, p_text)
+        binding["fields"][0]["after"]["rlt_fatal_where"] = literal + " "
+        with self.subTest(E_literal="space-containing-mismatch"):
+            with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                check._consumer_changed(row, binding, BoundaryResolver(), BoundaryReader())
+
+        # Other sections retain context selection and classification, without E's template substitution rule.
+        row, binding = sources("Q", "P", q_text, p_text, section="B")
+        resolver, reader = BoundaryResolver(), BoundaryReader()
+        with self.subTest(non_E="ordinary-resolution"):
+            self.assertTrue(check._consumer_changed(row, binding, resolver, reader))
+            for method in ("value", "key", "select"):
+                self.assertTrue(any(call[0] == method for call in resolver.calls), method)
+            self.assertTrue(reader.calls)
+        binding["fields"][0]["before"]["fatal_error"] = q_text.replace(template_path, replacement_path)
+        with self.subTest(non_E="no-template-waiver"):
+            with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                check._consumer_changed(row, binding, BoundaryResolver(), BoundaryReader())
+
+    def test_consumer_change_classification(self):
+        """Ordinary AFTER assertions determine status; every stage still checks its complete values."""
+        check = self.check()
+
+        class LiteralResolver:
+            def value(self, value, row, stage):
+                return copy.deepcopy(value)
+
+        resolver = LiteralResolver()
+
+        def source(case, before, after, changed_fields):
+            return {
+                "section": "N", "node": "inert/test_ordinary.py::test_ordinary", "case": case,
+                "observations": {
+                    "before": before, "after": after, "changed_fields": changed_fields,
+                    "asserted_before_only": sorted(before.keys() - after.keys()),
+                    "asserted_after_only": sorted(after.keys() - before.keys())}}
+
+        shared = source("unchanged-shared", {"value": 0}, {"value": 0}, [])
+        absence = source("before-only-absence",
+                         {"value": 0, "wire.object_reread": {"$absent": True}}, {"value": 0}, [])
+        changed = source("changed-after", {"value": 0}, {"value": 1}, ["value"])
+        flat = source("literal-dotted-key", {"value": 0, "post_host.target": None},
+                      {"value": 0, "post_host.target": "Lib.A"}, ["post_host.target"])
+        typed_value = source("Boolean-is-not-integer", {"value": True}, {"value": 1}, ["value"])
+        arrays = source("array-order-and-types", {"value": [1, True]}, {"value": [True, 1]}, ["value"])
+        nullable = source("absent-is-not-null", {"value": {"$absent": True}}, {"value": None}, ["value"])
+        undeclared_shared = copy.deepcopy(absence)
+        undeclared_shared["case"] = "resolved-shared-without-declaration"
+        del undeclared_shared["observations"]["changed_fields"]
+        undeclared_changed = copy.deepcopy(changed)
+        undeclared_changed["case"] = "resolved-change-without-declaration"
+        del undeclared_changed["observations"]["changed_fields"]
+        specimens = ((shared, False), (absence, False), (changed, True), (flat, True), (arrays, True),
+                     (nullable, True), (typed_value, True), (undeclared_shared, False), (undeclared_changed, True))
+
+        def normalized(row, stage, status, binding=None):
+            cid = row["node"] + "[" + row["case"] + "]"
+            control_node = "inert/test_ordinary.py::test_existing"
+            expectation = {
+                "stage": stage, "cases": {cid: self.scanner_case_expected(row, "isolated", stage)},
+                "proposed_roster": {"cases": [copy.deepcopy(row)]},
+                "existing_roster": {"selectors": [
+                    {"function": control_node, "cases": [{"id": "kept"}]}]},
+                "groups": {"isolated": [row["node"]]},
+                "binary_sha256_by_group": self.consumer_group_binaries()}
+            facts = {"stage": stage, "groups": ["isolated"], "rows": [
+                {"case_id": cid, "group": "isolated", "status": status,
+                 "scanner_observed": self.scanner_record(row, "isolated", stage)},
+                {"case_id": control_node + "[kept]", "group": "isolated", "status": "passed"}]}
+            if binding is not None:
+                expectation["typed_rows"] = {cid: copy.deepcopy(binding)}
+                values = expectation["cases"][cid]["observations"]
+                for field in binding["fields"]:
+                    values[field["name"]] = copy.deepcopy(field["before" if stage == "baseline" else "after"])
+                facts["rows"][0]["scanner_observed"]["observations"] = copy.deepcopy(values)
+            return facts, expectation
+
+        for row, changes_after in specimens:
+            label = row["case"]
+            with self.subTest(classification=label):
+                self.assertIs(check._consumer_changed(row, None, resolver), changes_after)
+            for stage in ("baseline", "repair"):
+                wanted = "failed" if stage == "baseline" and changes_after else "passed"
+                with self.subTest(classification=label, stage=stage, outcome="required"):
+                    facts, expectation = normalized(row, stage, wanted)
+                    self.assertNotIn("scanner_observed", facts["rows"][1])
+                    self.assertEqual(check.validate_consumer_observations(facts, expectation, stage), [])
+                # Actual pytest status cannot decide whether an independent source assertion changed.
+                for status in ("passed", "failed", "error", "skipped", "not run"):
+                    if status == wanted:
+                        continue
+                    with self.subTest(classification=label, stage=stage, outcome=status):
+                        facts, expectation = normalized(row, stage, status)
+                        self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                            row["case"])
+                for fault in ("wrong-value", "missing-observation", "missing-row"):
+                    with self.subTest(classification=label, stage=stage, observation=fault):
+                        facts, expectation = normalized(row, stage, wanted)
+                        if fault == "wrong-value":
+                            facts["rows"][0]["scanner_observed"]["observations"]["value"] = 999
+                        elif fault == "missing-observation":
+                            del facts["rows"][0]["scanner_observed"]
+                        else:
+                            facts["rows"].pop(0)
+                        self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                            row["case"])
+
+        # A preserved ordinary outcome does not waive the exact BEFORE absence assertion or add it to AFTER.
+        for stage in ("baseline", "repair"):
+            with self.subTest(classification="before-only-absence", stage=stage, observation="wrong-shape"):
+                facts, expectation = normalized(absence, stage, "passed")
+                observations = facts["rows"][0]["scanner_observed"]["observations"]
+                if stage == "baseline":
+                    del observations["wire.object_reread"]
+                else:
+                    observations["wire.object_reread"] = {"$absent": True}
+                self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                    "before-only-absence", "observations")
+
+        # Typed transitions and annotation-only transitions preserve the ordinary assertion population.
+        comparator = source("typed-extra-emitted-field", {"value": 0, "ending": "TIMEOUT"},
+                            {"value": 0, "ending": "TIMEOUT"}, [])
+        binding_fixture = {"query": {"issued": []}, "decision": {"status": "unavailable"}}
+        unavailable = source("typed-annotation-only", {"value": 0, "binding_fixture": binding_fixture},
+                             {"value": 0, "binding_fixture": binding_fixture}, [])
+        typed_classes = (
+            (shared, False, [{"name": "value", "type": "integer", "before": 0, "after": 0}]),
+            (comparator, False, [
+                {"name": "ending", "type": "string", "before": "TIMEOUT", "after": "TIMEOUT"},
+                {"name": "post_host.target", "type": "string|null", "before": None, "after": "Lib.A"},
+                {"name": "post_host.target_key", "type": "string|null", "before": None, "after": "theories/A.vo"}]),
+            (unavailable, False, [{"name": "binding_fixture", "type": "object",
+                                  "before": binding_fixture, "after": binding_fixture}]),
+            (changed, True, [{"name": "value", "type": "integer", "before": 0, "after": 1}]))
+        for row, changes_after, fields in typed_classes:
+            cid = row["node"] + "[" + row["case"] + "]"
+            for annotation in (False, True):
+                binding = {"case_id": cid, "changed": annotation, "fields": fields,
+                           "why_changed": "An emitted counter changes outside the ordinary assertion projection."}
+                with self.subTest(classification=row["case"], annotation=annotation):
+                    self.assertIs(check._consumer_changed(row, binding, resolver), changes_after)
+                for stage in ("baseline", "repair"):
+                    wanted = "failed" if stage == "baseline" and changes_after else "passed"
+                    with self.subTest(classification=row["case"], annotation=annotation, stage=stage):
+                        facts, expectation = normalized(row, stage, wanted, binding)
+                        self.assertEqual(check.validate_consumer_observations(facts, expectation, stage), [])
+                        if row is unavailable:
+                            self.assertNotIn("object_reread_launches", facts["rows"][0]["scanner_observed"]["observations"])
+                    for field in fields:
+                        with self.subTest(classification=row["case"], stage=stage, wrong_typed_field=field["name"],
+                                          annotation=annotation):
+                            facts, expectation = normalized(row, stage, wanted, binding)
+                            other = field["after" if stage == "baseline" else "before"]
+                            own = field["before" if stage == "baseline" else "after"]
+                            facts["rows"][0]["scanner_observed"]["observations"][field["name"]] = (
+                                copy.deepcopy(other) if not check._same(own, other) else {"wrong-value": True})
+                            self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                                row["case"], "observations")
+                        with self.subTest(classification=row["case"], stage=stage, wrong_typed_type=field["name"],
+                                          annotation=annotation):
+                            facts, expectation = normalized(row, stage, wanted, binding)
+                            own = field["before" if stage == "baseline" else "after"]
+                            wrong = False if type(own) is int else {"$absent": True} if own is None else []
+                            facts["rows"][0]["scanner_observed"]["observations"][field["name"]] = wrong
+                            self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                                row["case"], "observations")
+                    for fault in ("wrong-status", "incidental-exception", "skipped", "missing-observation",
+                                  "missing-row", "duplicate-row"):
+                        with self.subTest(classification=row["case"], stage=stage, inverse=fault, annotation=annotation):
+                            facts, expectation = normalized(row, stage, wanted, binding)
+                            native = facts["rows"][0]
+                            if fault == "wrong-status":
+                                native["status"] = "passed" if wanted == "failed" else "failed"
+                            elif fault in ("incidental-exception", "skipped"):
+                                native["status"] = "error" if fault == "incidental-exception" else "skipped"
+                            elif fault == "missing-observation":
+                                del native["scanner_observed"]
+                            elif fault == "missing-row":
+                                facts["rows"].pop(0)
+                            else:
+                                facts["rows"].append(copy.deepcopy(native))
+                            self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                                row["case"])
+                    if row is comparator:
+                        with self.subTest(classification="flat-keys-not-nested", stage=stage, annotation=annotation):
+                            facts, expectation = normalized(row, stage, wanted, binding)
+                            obs = facts["rows"][0]["scanner_observed"]["observations"]
+                            obs["post_host"] = {"target": obs.pop("post_host.target"),
+                                                "target_key": obs.pop("post_host.target_key")}
+                            self.named_findings(check.validate_consumer_observations(facts, expectation, stage),
+                                                row["case"], "observations")
+
+        # A contradiction for the same field at either stage is still a source conflict, whatever the flag.
+        for conflict_stage in ("before", "after"):
+            cid = shared["node"] + "[" + shared["case"] + "]"
+            field = {"name": "value", "type": "integer", "before": 0, "after": 0}
+            field[conflict_stage] = 1
+            binding = {"case_id": cid, "changed": True, "fields": [field]}
+            with self.subTest(classification="same-field-source-conflict", stage=conflict_stage):
+                with self.assertRaises(check.RecordError) as error:
+                    check._consumer_changed(shared, binding, resolver)
+                self.assertIn(cid, str(error.exception))
+                facts, expectation = normalized(shared, "baseline", "passed", binding)
+                with self.assertRaises(check.RecordError):
+                    check.validate_consumer_observations(facts, expectation, "baseline")
+
+        # A typed whole-projection binding resolves prose without consulting transition annotations.
+        prose = dict(changed, observations={"before": "frozen BEFORE prose", "after": "frozen AFTER prose"})
+        binding = {"case_id": prose["node"] + "[" + prose["case"] + "]", "changed": False,
+                   "fields": [{"name": "value", "before": 0, "after": 1}]}
+        self.assertTrue(check._consumer_changed(prose, binding, resolver))
+
+        class PredicateReader:
+            """INERT compare(expected, observed, payload) contract for two reviewed predicate relations."""
+            def __init__(self):
+                self.calls = []
+
+            def compare(self, expected, observed, payload):
+                self.calls.append((copy.deepcopy(expected), copy.deepcopy(observed), copy.deepcopy(payload)))
+                if expected["predicate"] == "non_negative_finite_number":
+                    valid = (type(observed) in (int, float) and math.isfinite(observed) and observed >= 0)
+                else:
+                    self_outer.assertEqual(expected["predicate"], "remaining_whole_seconds_of_300")
+                    operands = self_outer._json_pointer(payload, expected["operands"])
+                    valid = (type(observed) is int and operands["allowance"] == 300 and
+                             observed == operands["result"] ==
+                             operands["allowance"] - math.ceil(operands["now"] - operands["started"]) and
+                             1 <= observed <= 300)
+                if not valid:
+                    yield (), "predicate_not_satisfied", expected, observed
+
+        self_outer = self
+        remaining = {"predicate": "remaining_whole_seconds_of_300",
+                     "operands": "/observations/reread_allowance_operands"}
+        non_negative = {"predicate": "non_negative_finite_number"}
+        before_operands = {"allowance": 300, "started": 0.0, "now": 0.0, "result": 300}
+        after_operands = {"allowance": 300, "started": 0.0, "now": 1.0, "result": 299}
+
+        def predicate_source(case, before, after, before_ops=before_operands, after_ops=before_operands):
+            row = source(case, {"value": before, "reread_allowance_operands": copy.deepcopy(before_ops)},
+                         {"value": after, "reread_allowance_operands": copy.deepcopy(after_ops)}, [])
+            del row["observations"]["changed_fields"]
+            return row
+
+        for case, old, new, changes_after in (
+                ("identical-predicate", remaining, remaining, False),
+                ("after-predicate-rejects-before-literal", 0, remaining, True),
+                ("after-predicate-permits-before-literal", 300, remaining, False),
+                ("before-predicate-rejects-after-literal", remaining, 0, True),
+                ("before-predicate-rejects-after-Boolean", non_negative, False, True),
+                ("after-predicate-rejects-before-absence", {"$absent": True}, remaining, True)):
+            row = predicate_source(case, old, new)
+            with self.subTest(classification=case):
+                self.assertIs(check._consumer_changed(row, None, resolver, PredicateReader()), changes_after)
+
+        for case, old, new in (
+                ("before-predicate-permits-after-literal", remaining, 300),
+                ("before-nonnegative-permits-zero", non_negative, 0.0),
+                ("different-predicates", remaining, non_negative),
+                ("predicate-before-object", remaining, {"nested": 0}),
+                ("predicate-before-array", remaining, [0]),
+                ("predicate-after-object", {"nested": 0}, remaining)):
+            row = predicate_source(case, old, new)
+            with self.subTest(classification=case), self.assertRaises(check.RecordError):
+                check._consumer_changed(row, None, resolver, PredicateReader())
+
+        with self.subTest(classification="before-predicate-uses-AFTER-operands"):
+            row = predicate_source("AFTER-operands", remaining, 300, before_operands, after_operands)
+            reader = PredicateReader()
+            self.assertTrue(check._consumer_changed(row, None, resolver, reader))
+            self.assertEqual(reader.calls[0][1], 300)
+            self.assertEqual(reader.calls[0][2]["observations"]["reread_allowance_operands"], after_operands)
+        with self.subTest(classification="permitted-AFTER-literal-only-undecidable"):
+            row = predicate_source("permitted-AFTER-operands", remaining, 299, after_operands, after_operands)
+            with self.assertRaisesRegex(check.RecordError, "^ambiguous consumer predicate assertions "):
+                check._consumer_changed(row, None, resolver, PredicateReader())
+
+        # A whole-projection prose binding has the same nested predicate leaves as the real E source.
+        for seconds_after in (-1.0, 0.0):
+            fields = [
+                {"name": "report",
+                 "before": {"object_reread": {"outcome": "read", "timeout_seconds": remaining, "seconds": non_negative}},
+                 "after": {"object_reread": {"outcome": "refused", "timeout_seconds": 0, "seconds": seconds_after}}},
+                {"name": "reread_allowance_operands", "before": before_operands, "after": after_operands}]
+            binding = {"case_id": prose["node"] + "[" + prose["case"] + "]", "changed": False, "fields": fields}
+            with self.subTest(classification="whole-projection-predicate-leaves", after_seconds=seconds_after):
+                self.assertTrue(check._consumer_changed(prose, binding, resolver, PredicateReader()))
+        with self.subTest(classification="whole-projection-only-undecidable"):
+            binding = {"case_id": prose["node"] + "[" + prose["case"] + "]", "changed": True,
+                       "fields": [{"name": "report", "before": {"seconds": non_negative}, "after": {"seconds": 0.0}}]}
+            with self.assertRaisesRegex(check.RecordError, "^ambiguous consumer predicate assertions "):
+                check._consumer_changed(prose, binding, resolver, PredicateReader())
+
+        # A definite ordinary change decides the row, in either order; all leaves are still visited.
+        for earlier in ("literal", "predicate"):
+            for reverse in (False, True):
+                old = [("definite", 0 if earlier == "literal" else remaining), ("uncertain", non_negative)]
+                new = [("definite", 1 if earlier == "literal" else 0), ("uncertain", 0.0)]
+                if reverse:
+                    old.reverse()
+                    new.reverse()
+                old, new = dict(old), dict(new)
+                old["reread_allowance_operands"] = new["reread_allowance_operands"] = before_operands
+                row = source("row-aggregate-" + earlier, old, new, [])
+                del row["observations"]["changed_fields"]
+                with self.subTest(classification="definite-row-change", kind=earlier, reverse=reverse):
+                    self.assertTrue(check._consumer_changed(row, None, resolver, PredicateReader()))
+                row["observations"]["changed_fields"] = []
+                with self.subTest(classification="declared-empty-source-conflict", kind=earlier, reverse=reverse):
+                    with self.assertRaisesRegex(check.RecordError, "^consumer source conflict "):
+                        check._consumer_changed(row, None, resolver, PredicateReader())
+        row = predicate_source("declared-empty-only-undecidable", non_negative, 0.0)
+        row["observations"]["changed_fields"] = []
+        with self.subTest(classification="declared-empty-undecidable-not-conflict"):
+            with self.assertRaisesRegex(check.RecordError, "^ambiguous consumer predicate assertions "):
+                check._consumer_changed(row, None, resolver, PredicateReader())
+        row = source("missing-key-not-masked", {"definite": 0}, {"definite": 1, "missing": None}, [])
+        del row["observations"]["changed_fields"]
+        with self.subTest(classification="missing-key-not-masked"), self.assertRaisesRegex(
+                check.RecordError, "^missing consumer BEFORE assertion "):
+            check._consumer_changed(row, None, resolver, PredicateReader())
+
+        # Wrong-stage controls must select a genuine ordinary change, not a preserved projection-shape change.
+        states, expectations = {}, {}
+        for stage in ("baseline", "repair"):
+            kept, expected_kept = normalized(absence, stage, "passed")
+            delta, expected_delta = normalized(changed, stage, "failed" if stage == "baseline" else "passed")
+            kept["rows"].insert(1, delta["rows"][0])
+            expected_kept["cases"].update(expected_delta["cases"])
+            expected_kept["proposed_roster"]["cases"].append(copy.deepcopy(changed))
+            states[stage], expectations[stage] = kept, expected_kept
+        original = copy.deepcopy(states)
+        for control in ("consumer-observation-wrong-stage", "consumer-baseline-all-pass-no-change"):
+            with self.subTest(classification="source-selected-inverse", control=control):
+                altered = check.plant_fault("k2", control, {"consumer": states}, {"consumer": expectations})
+                self.assertEqual(states, original)
+                self.assertEqual(altered["consumer"]["baseline"]["rows"][0], states["baseline"]["rows"][0])
+                self.assertEqual(altered["consumer"]["repair"]["rows"][0], states["repair"]["rows"][0])
+                if control == "consumer-observation-wrong-stage":
+                    self.assertEqual(altered["consumer"]["repair"]["rows"][1]["scanner_observed"]["observations"],
+                                     {"value": 0})
+                else:
+                    self.assertEqual(altered["consumer"]["baseline"]["rows"][1]["status"], "passed")
+
+        pointer_row = source("typed-array-pointer", {"value": 0, "rows": [{"answer": None}]},
+                             {"value": 0, "rows": [{"answer": "Lib.A"}]}, ["rows"])
+        pointer_binding = {
+            "case_id": pointer_row["node"] + "[" + pointer_row["case"] + "]", "part": "A", "changed": False,
+            "fields": [{"name": "answer", "pointer": "/rows/0/answer", "before": None, "after": "Lib.A"}]}
+        with self.subTest(classification="array-pointer-source"):
+            self.assertTrue(check._consumer_changed(pointer_row, pointer_binding, resolver))
+        contradictory = copy.deepcopy(pointer_binding)
+        contradictory["fields"][0]["before"] = False
+        with self.subTest(classification="array-pointer-source-conflict"), self.assertRaises(check.RecordError):
+            check._consumer_changed(pointer_row, contradictory, resolver)
+        absent_parent = source("absent-parent-pointer", {"value": 0, "parent": {"$absent": True}},
+                               {"value": 0, "parent": {"answer": None}}, ["parent"])
+        parent_binding = {
+            "case_id": absent_parent["node"] + "[" + absent_parent["case"] + "]", "part": "A", "changed": True,
+            "fields": [{"name": "answer", "pointer": "/parent/answer", "before": {"$absent": True}, "after": None}]}
+        with self.subTest(classification="absent-parent-pointer"):
+            self.assertTrue(check._consumer_changed(absent_parent, parent_binding, resolver))
+        contradictory = copy.deepcopy(parent_binding)
+        contradictory["fields"][0]["before"] = None
+        with self.subTest(classification="absent-parent-null-conflict"), self.assertRaises(check.RecordError):
+            check._consumer_changed(absent_parent, contradictory, resolver)
+
+        for annotation in (None, 1, "true"):
+            binding = {"case_id": changed["node"] + "[" + changed["case"] + "]",
+                       "changed": annotation,
+                       "fields": [{"name": "value", "type": "integer", "before": 0, "after": 1}]}
+            with self.subTest(classification="malformed-typed-declaration", value=annotation):
+                with self.assertRaises(check.RecordError):
+                    check._consumer_changed(changed, binding, resolver)
+        with self.subTest(classification="missing-typed-declaration"):
+            binding = {"case_id": changed["node"] + "[" + changed["case"] + "]",
+                       "fields": [{"name": "value", "type": "integer", "before": 0, "after": 1}]}
+            with self.assertRaises(check.RecordError):
+                check._consumer_changed(changed, binding, resolver)
+
+        for declaration in (None, True, "value", [1], [""], ["value", "value"], ["not-an-asserted-field"], []):
+            row = copy.deepcopy(changed)
+            row["observations"]["changed_fields"] = declaration
+            with self.subTest(classification="malformed-ordinary-declaration", value=declaration):
+                with self.assertRaises(check.RecordError):
+                    check._consumer_changed(row, None, resolver)
+        for stage in ("before", "after"):
+            row = copy.deepcopy(shared)
+            row["observations"][stage] = {}
+            with self.subTest(classification="empty-assertion-source", stage=stage), self.assertRaises(check.RecordError):
+                check._consumer_changed(row, None, resolver)
+        for fault in ("missing-observations", "missing-before", "missing-after",
+                      "non-object-before", "non-object-after"):
+            row = copy.deepcopy(changed)
+            if fault == "missing-observations":
+                del row["observations"]
+            elif fault.startswith("missing-"):
+                del row["observations"][fault.removeprefix("missing-")]
+            else:
+                row["observations"][fault.removeprefix("non-object-")] = "unresolved source description"
+            with self.subTest(classification="missing-or-unresolved-source", fault=fault):
+                with self.assertRaises(check.RecordError):
+                    check._consumer_changed(row, None, resolver)
+
+        # Even a genuinely changed source row needs the intended assertion, not an incidental exception at
+        # the same site, an assertion elsewhere, a contradictory failure type or a missing traceback.
+        sites = {"inert/test_ordinary.py": {"test_ordinary": (40,)}}
+        intended = {"failure_traceback": "inert/test_ordinary.py:40: AssertionError",
+                    "failure_type": "AssertionError"}
+        with mock.patch.object(check, "CONSUMER_AFTER_ASSERTIONS", sites):
+            self.assertTrue(check._consumer_intended_failure(changed, intended))
+            for fault, failure in (
+                    ("incidental-exception", dict(intended, failure_type="KeyError",
+                                                 failure_traceback="inert/test_ordinary.py:40: KeyError")),
+                    ("wrong-assertion", dict(intended, failure_traceback="inert/test_ordinary.py:39: AssertionError")),
+                    ("contradictory-type", dict(intended, failure_type="KeyError")),
+                    ("missing-traceback", dict(intended, failure_traceback=""))):
+                with self.subTest(classification="intended-failure-required", fault=fault):
+                    self.assertFalse(check._consumer_intended_failure(changed, failure))
+
+            # The legacy raw join must prove the same intended failure from its authenticated XML bytes.
+            raw_facts, raw_expected = {}, {}
+            header = {"consumer_runs": {}}
+            captures = {}
+            collected, runtime = {}, {}
+            for stage in ("baseline", "repair"):
+                wanted = "failed" if stage == "baseline" else "passed"
+                facts, expectation = normalized(changed, stage, wanted)
+                raw_facts[stage], raw_expected[stage] = facts, expectation
+                tree = ET.Element("testsuite")
+                descriptors = {}
+                for native in facts["rows"]:
+                    cid = native["case_id"]
+                    node = ET.SubElement(tree, "testcase", classname="INERT", name=cid)
+                    descriptors[cid] = {"group": "isolated", "nodeid": cid, "junit_id": "INERT::" + cid}
+                    if native["status"] == "failed":
+                        ET.SubElement(node, "failure", type="AssertionError", message="intended AFTER assertion").text = (
+                            "inert/test_ordinary.py:40: AssertionError")
+                    if "scanner_observed" in native:
+                        ET.SubElement(ET.SubElement(node, "properties"), "property", name="scanner_observed",
+                                      value=json.dumps(native["scanner_observed"]))
+                collected[stage] = descriptors
+                runtime[stage] = {"harness_sha256": "d" * 64, "binary_sha256_by_group": {"isolated": {}}}
+                execution, collection = stage + "-execution", stage + "-collection"
+                header["consumer_runs"][stage] = {
+                    "isolated": {"execution": execution, "collection": collection, "junit": "inert.xml"}}
+                captures[execution] = {
+                    "record": {"exit": 1 if stage == "baseline" else 0, "inputs": {"/inert/harness": "d" * 64}},
+                    "outputs": {"inert.xml": ET.tostring(tree)}}
+                captures[collection] = {"record": {"exit": 0}, "stdout": ("\n".join(descriptors) + "\n").encode()}
+            raw_bindings = {"consumer": raw_expected, "consumer_collected": collected, "consumer_runtime": runtime}
+            with self.subTest(classification="legacy-authenticated-intended-failure"):
+                check.authenticate_consumer(header, captures, {"consumer": raw_facts}, raw_bindings)
+            for fault in ("incidental-exception", "wrong-assertion", "contradictory-type", "missing-traceback"):
+                altered = copy.deepcopy(captures)
+                tree = ET.fromstring(altered["baseline-execution"]["outputs"]["inert.xml"])
+                failure = tree.find("./testcase/failure")
+                if fault == "incidental-exception":
+                    failure.set("type", "KeyError")
+                    failure.text = "inert/test_ordinary.py:40: KeyError"
+                elif fault == "wrong-assertion":
+                    failure.text = "inert/test_ordinary.py:39: AssertionError"
+                elif fault == "contradictory-type":
+                    failure.set("type", "KeyError")
+                else:
+                    failure.text = ""
+                altered["baseline-execution"]["outputs"]["inert.xml"] = ET.tostring(tree)
+                with self.subTest(classification="legacy-authenticated-failure-inverse", fault=fault):
+                    with self.assertRaisesRegex(check.RecordError, "^consumer baseline unintended failure "):
+                        check.authenticate_consumer(header, altered, {"consumer": raw_facts}, raw_bindings)
+
+            with self.subTest(classification="legacy-authenticated-setup-fault"):
+                altered = copy.deepcopy(captures)
+                altered["baseline-execution"]["record"]["exit"] = 126
+                with self.assertRaisesRegex(check.RecordError, "^consumer setup baseline/isolated$"):
+                    check.authenticate_consumer(header, altered, {"consumer": raw_facts}, raw_bindings)
+
+            # A value inverse keeps unrelated native assertion provenance; it does not replace it with an
+            # untyped empty <failure> whose rejection could hide the planted value error.
+            directory = self.tmpdir()
+            raw_xml = captures["baseline-execution"]["outputs"]["inert.xml"]
+            self.transport(directory, raw_xml, b"INERT native JUnit transport\n", 1, ["INERT", "pytest"], {})
+            capture = check.capture_from_record(directory, "stdout.txt")
+            check.plant_capture_leaf(capture, "junit", "/0/scanner_observed/observations/value", 999)
+            native = check._consumer_junit((directory / "stdout.txt").read_bytes(), "inert inverse")[0]
+            self.assertTrue(check._consumer_intended_failure(changed, native))
+            self.assertEqual(native["scanner_observed"]["observations"], {"value": 999})
+
     def test_consumer_observation_stages(self):
         check = self.check()
         proposed, _ = self.consumer_rosters()
@@ -3858,6 +5409,100 @@ class ReleaseCheckTests(unittest.TestCase):
                 expected[stage] = self.consumer_expected(stage)
                 self.assertEqual(len(states[stage]["rows"]), 2527)
                 self.assertEqual(check.validate_consumer_observations(states[stage], expected[stage], stage), [])
+        e_ids = [row["node"]+"["+row["case"]+"]" for row in proposed["cases"] if row["section"]=="E"]
+        self.assertEqual(len(e_ids),68)
+        e_id_set = set(e_ids)
+        for stage in ("baseline","repair"):
+            native = {row["case_id"]:row for row in states[stage]["rows"]}
+            for cid in e_ids:
+                self.assertIs(type(native[cid]["scanner_observed"]["observations"]),dict)
+                self.assertIs(type(expected[stage]["cases"][cid]["observations"]),dict)
+        baseline_e = {row["case_id"]:row for row in states["baseline"]["rows"] if row["case_id"] in e_id_set}
+        self.assertEqual(collections.Counter(row["status"] for row in baseline_e.values()),{"failed":56,"passed":12})
+        p1 = next(row for row in proposed["cases"] if row["case"]=="P1-nested-cycle")
+        p1_before = self.scanner_case_expected(p1,"isolated","baseline")["observations"]
+        p1_after = self.scanner_case_expected(p1,"isolated","repair")["observations"]
+        self.assertEqual((p1_before["attributed_library"],p1_after["attributed_library"]),(None,"Lib.A.B.C"))
+        self.assertEqual((p1_before["is_object_refusal"],p1_after["is_object_refusal"]),(False,True))
+        self.assertEqual((p1_before["reread_launches"],p1_after["reread_launches"]),(0,1))
+        p3 = next(row for row in proposed["cases"] if row["case"]=="P3-one")
+        clock_record = self.scanner_record(p3,"isolated","repair")
+        clock_expected = self.scanner_case_expected(p3,"isolated","repair")
+        self.assertEqual(clock_expected["observations"]["reread_allowance_operands"],
+                         {"allowance":300,"started":0.0,"now":0.0,"result":300})
+        self.assertEqual(clock_expected["observations"]["report"]["object_reread"]["timeout_seconds"],300)
+        for fault in ("prose","wrong-value","Boolean-integer","omitted","wrong-clock","wrong-timeout","Boolean-clock","NaN-clock"):
+            altered = copy.deepcopy(clock_record)
+            obs = altered["observations"]
+            if fault=="prose":
+                altered["observations"] = "source descriptions are not observed objects"
+            elif fault=="wrong-value":
+                obs["reread_launches"] = 2
+            elif fault=="Boolean-integer":
+                obs["reread_launches"] = True
+            elif fault=="omitted":
+                del obs["reread_launches"]
+            elif fault=="wrong-clock":
+                obs["reread_allowance_operands"]["now"] = 0.25
+            elif fault=="wrong-timeout":
+                obs["report"]["object_reread"]["timeout_seconds"] = 299
+            elif fault=="Boolean-clock":
+                obs["reread_allowance_operands"]["started"] = False
+            else:
+                obs["reread_allowance_operands"]["now"] = float("nan")
+            with self.subTest(E_observations=fault):
+                self.named_findings(check.scanner_observation_findings(altered,clock_expected),"observations")
+        typed_e = self.fixture_json("consumer/e-typed-expectations-v5.public.json")
+        self.assertNotIn("observations", typed_e)
+        payloads = {stage: {row["case_id"]: row["scanner_observed"] for row in states[stage]["rows"]
+                            if row["case_id"] in expected[stage]["cases"]}
+                    for stage in ("baseline", "repair")}
+        context_uses = 0
+        for row_def in typed_e["rows"]:
+            cid = row_def["case_id"]
+            for stage_name, stage_key in (("before", "baseline"), ("after", "repair")):
+                payload = payloads[stage_key][cid]
+                def walk_operands(expected, path):
+                    nonlocal context_uses
+                    if isinstance(expected, dict):
+                        if "predicate" in expected:
+                            if "operands" in expected:
+                                context_uses += 1
+                                pointer = expected["operands"]
+                                self.assertTrue(pointer.startswith("/observations/"), pointer)
+                                operands = self._json_pointer(payload, pointer)
+                                value = payload["observations"]
+                                for step in path:
+                                    value = value[step]
+                                self.assertEqual(set(operands), {"allowance", "started", "now", "result"})
+                                self.assertIs(type(operands["allowance"]), int)
+                                self.assertIs(type(operands["result"]), int)
+                                self.assertIsInstance(operands["started"], (int, float))
+                                self.assertNotIsInstance(operands["started"], bool)
+                                self.assertIsInstance(operands["now"], (int, float))
+                                self.assertNotIsInstance(operands["now"], bool)
+                                self.assertTrue(math.isfinite(operands["started"]) and math.isfinite(operands["now"]))
+                                self.assertGreaterEqual(operands["now"], operands["started"])
+                                self.assertEqual(operands["result"],
+                                                 operands["allowance"] - math.ceil(operands["now"] - operands["started"]))
+                                self.assertIs(type(value), int)
+                                self.assertEqual(value, operands["result"])
+                                if expected["predicate"] == "remaining_whole_seconds_of_300":
+                                    self.assertEqual(operands["allowance"], 300)
+                                    self.assertTrue(1 <= value <= 300)
+                                else:
+                                    self.assertEqual(expected["predicate"],
+                                                     "positive_whole_seconds_remaining_in_the_callers_allowance")
+                                    self.assertGreaterEqual(value, 1)
+                            return
+                        for key, child in expected.items():
+                            walk_operands(child, path + (key,))
+                    elif isinstance(expected, list):
+                        for index, child in enumerate(expected):
+                            walk_operands(child, path + (index,))
+                for field in row_def["fields"]:
+                    walk_operands(field[stage_name], (field["name"],))
+        self.assertEqual(context_uses, 19)
         with self.subTest(row="negative-control"):
             controls = [row for row in states["repair"]["rows"]
                         if "::test_scanner_table_rejects_what_it_cannot_prove[" in row["case_id"]]
@@ -3887,6 +5532,1036 @@ class ReleaseCheckTests(unittest.TestCase):
                                   "consumer-wrong-source", "consumer-wrong-binary", "consumer-wrong-harness",
                                   "consumer-null-key-omitted", "consumer-observation-wrong-stage",
                                   "consumer-control-rejection-unobserved"), facts=facts, expected=bindings)
+
+    def test_consumer_v40_authorities_and_packet(self):
+        """Inert archives exercise reader decisions; none is retained release evidence."""
+        check,root = self.check(),self.tmpdir()
+        self.assertEqual(check.CONSUMER_BEFORE_BASE,"7d3ebc4d11e4f551fee378bb125e94700820f347")
+        self.assertEqual(check.CONSUMER_AFTER_HEAD,"274af5bd3188081ce2ec94e523947500c876f033")
+        self.assertEqual((check.CONSUMER_PACKET_BYTES,check.CONSUMER_PACKET_SHA256),
+                         (2639096,"dc727ff8bf97aad5160accfe57f307c4738f4cd39f721b8652b822434ed2b2ca"))
+        expected_pins = {
+            "rosters-v4":(217265,"ed723112ea5d77a07d3a3fac1afe4381ee841afc4f057e78448207b4cd510a5a"),
+            "supplement-v4":(258334,"fc5dae542fe9ae860f405a86e9893902b62f4c368f91f72d790bd36c602b86e6"),
+            "bundle-v6":(932132,"436000bf9380fb7cd9ae67fefaa764c469effc980a7d338871f0e2ab746bd7ac")}
+        self.assertEqual({k:(v["bytes"],v["sha256"]) for k,v in check.CONSUMER_AUTHORITIES.items()},expected_pins)
+        expected_members = {
+            "proposed-cases-roster.json":(10317285,"592fdbb6ad9231c7b6d70e4fedb6d0b47ff302c25b2069d4608e0f84bfe817f0"),
+            "existing-controls-roster.json":(500497,"2d545f15ff9d5c34577d123d494c2911e779fa02669d9d1d92177e0baf9c5ce3"),
+            "execution-plan.json":(3601,"78a5a2464e20ed85453750daead8a29195285f86cf9cfff9f5bde99ab00b9569"),
+            "proof-supplement-v4/supplement-roster.json":(5036269,"1941eea8377cd4c3aeb682b1fa7eb03defef773b9e4ca3fe2f3052d9d59f9868"),
+            "./source-authorities/proof-supplement-rosters-v4.tgz":(258334,"fc5dae542fe9ae860f405a86e9893902b62f4c368f91f72d790bd36c602b86e6"),
+            "./checker/symbols.json":(160588,"e2ede41416634fa56232ac660b9293b5ac041fdfb503593acead2db3fe117c8c"),
+            "./expectations/expectations.json":(4538098,"e0a18c058656782a4dff11e3b0789abb2b8e1b1d4a0deadafeb1277b14af0b59"),
+            "./checker/leaves.json":(22629106,"61d2684cafcb3ed069b2d96fab72d3efbcd21e9c3d4904a23876320845568b55"),
+            "./checker/resolve_check.py":(68149,"285b1fbc1d9bdc713fb2aa4b74629108646afdc366f2cea7d7a368fd428fe12c"),
+            "./checker/inventory_gate.py":(13351,"bad592915bb7648bdbe7c3dcd0c1f2ab380b3147e126678d75ddf0257faad515"),
+            "./checker/inventory_controls.py":(13225,"78812011d960697532ab8a8882266c6ead0545545447520f25947b9e1301addc"),
+            "./checker/build_symbols.py":(33714,"4ebaabfa3b90c7834a701f6a24f7fe2aef2aa8907a70611f432a5364f4ec9a89")}
+        self.assertEqual({k:v for a in check.CONSUMER_AUTHORITIES.values() for k,v in a["members"].items()},
+                         expected_members)
+        self.assertEqual(check.CONSUMER_SECTIONS,{
+            "frozen-v4":{"A":113,"B":116,"C":36,"E":68,"G":30,"N":1710},
+            "supplement-v4":{"A":55,"B":38,"C":2,"E":8,"G":10,"N":570}})
+        self.assertEqual(check.CONSUMER_ENVIRONMENTS,{
+            "frozen-v4":{"C":36,"isolated":1455,"real-beta":492,"rocq-check":90},
+            "supplement-v4":{"C":2,"isolated":489,"real-beta":162,"rocq-check":30}})
+        self.assertEqual(check.CONSUMER_PROPOSED_COUNTS,{"C":38,"isolated":1944,"real-beta":654,"rocq-check":120})
+        self.assertEqual(check.CONSUMER_CONTROL_COUNTS,
+                         {"controls-isolated":434,"controls-oracle":15,"controls-bet-grade":5})
+        self.assertEqual((check.CONSUMER_TYPED_ROWS,check.CONSUMER_TYPED_FIELDS),(359,3682))
+        c_row = {"node":"formal/tests/test_scanner_refusal_readers.py::test_scanner_table_uses_all_three_readers"}
+        c_failure = {"failure_traceback":"formal/tests/test_scanner_refusal_readers.py:514: EvidenceError",
+                     "failure_message":"test_scanner_refusal_readers.EvidenceError: the Lean parse_coqchk answer has no fatal_library or fatal_constant: []"}
+        self.assertTrue(check._consumer_intended_failure(c_row,c_failure))
+        self.assertFalse(check._consumer_intended_failure(c_row,dict(c_failure,
+                         failure_message="test_scanner_refusal_readers.EvidenceError: oracle.shadow is not active")))
+        self.assertFalse(check._consumer_intended_failure(c_row,dict(c_failure,failure_type="KeyError")))
+        helper_row = {"node":"bet-grader/tests/test_be_cut_floor_faults.py::test_scanner_packaging_refusal_obeys_selected_caller_policy",
+                      "record_change":[{"path":"observations.inert","before":None,"after":"inert"}]}
+        helper_failure = {"failure_traceback":"grading-tools/tests/scanner_refusal_cases.py:308: AssertionError"}
+        self.assertTrue(check._consumer_intended_failure(helper_row,helper_failure))
+        self.assertFalse(check._consumer_intended_failure(dict(helper_row,record_change=[]),helper_failure))
+
+        def encode(value):
+            return json.dumps(value,sort_keys=True).encode()
+
+        def archive(files, unsafe=None):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream,mode="w:gz") as tar:
+                for name,raw in files.items():
+                    member = tarfile.TarInfo(name)
+                    member.size = len(raw)
+                    tar.addfile(member,io.BytesIO(raw))
+                if unsafe is not None:
+                    tar.addfile(unsafe)
+            return stream.getvalue()
+
+        nodes = {
+            "C":"inert/test_c.py::test_scanner_table_uses_all_three_readers",
+            "C-negative":"inert/test_c.py::test_scanner_table_rejects_what_it_cannot_prove",
+            "isolated":"inert/test_isolated.py::test_isolated",
+            "real-beta":"inert/test_real.py::test_scanner_scaffold_recheck_obeys_selected_caller_policy",
+            "rocq-check":"inert/test_check.py::test_rocq"}
+        frozen,supplement = {"cases":[]},{"version":4,"cases":[]}
+        row_groups = {}
+        # These independent literals pin the complete inventory, not the table's 79-row subset.
+        for cohort,roster,sections,env in (
+                ("frozen",frozen,{"A":113,"B":116,"C":36,"E":68,"G":30,"N":1710},
+                 {"C":36,"isolated":1455,"real-beta":492,"rocq-check":90}),
+                ("supplement",supplement,{"A":55,"B":38,"C":2,"E":8,"G":10,"N":570},
+                 {"C":2,"isolated":489,"real-beta":162,"rocq-check":30})):
+            section_list = [s for s,n in sections.items() if s!="C" for _ in range(n)]
+            offset = 0
+            for group,count in env.items():
+                for index in range(count):
+                    section = "C" if group=="C" else section_list[offset]
+                    if group!="C":
+                        offset += 1
+                    case = cohort+"-"+group+"-"+str(index)
+                    if group=="real-beta":
+                        case = ("PY-SCAFFOLD-" if index==0 else "LEAN-SCAFFOLD-")+case
+                    node = nodes["C-negative"] if group=="C" and index==0 else nodes[group]
+                    changed = index%2==1
+                    row = dict(section=section,node=node,case=case,params={},
+                               observations={"before":{"value":0},"after":{"value":1 if changed else 0}})
+                    roster["cases"].append(row)
+                    row_groups[node+"["+case+"]"] = group
+        self.assertEqual((len(frozen["cases"]),len(supplement["cases"])),(2073,683))
+        groups = {
+            "C":[nodes["C"],nodes["C-negative"]],"isolated":[nodes["isolated"]],
+            "real-beta":[nodes["real-beta"]],"rocq-check":[nodes["rocq-check"]]}
+        existing = {"selectors":[
+            {"function":"inert/test_controls.py::test_"+group.replace("-","_"),
+             "cases":[{"id":str(i),"id_printable":True,"inputs":{}} for i in range(count)]}
+            for group,count in (("controls-isolated",434),("controls-oracle",15),("controls-bet-grade",5))]}
+        all_rows = frozen["cases"]+supplement["cases"]
+        ordinary_changes = {r["node"]+"["+r["case"]+"]": check._consumer_changed(r) for r in all_rows}
+        typed = {"schema_version":1,"table_version":5,"rows":[
+            {"case_id":r["node"]+"["+r["case"]+"]",
+             "changed":check._consumer_changed(r),
+             "fields":[{"name":"value","before":0,"after":1 if r["observations"]["after"]["value"] else 0}
+                       for _ in range(11 if i<92 else 10)]}
+            for i,r in enumerate(all_rows[:359])]}
+        # Source-defined synthetic checker: it checks the adapter's paths, fresh cache and raw data.
+        # It deliberately does not replace the real v6 checker in external release validation.
+        builder_source = (
+            "import functools,json\nfrom pathlib import Path\n"
+            "OUT=FIX=FROZEN=SUPPLEMENT=Path('/unwired-inert-authority')\n"
+            "def read_json(path): raise AssertionError('strict reader not wired')\n"
+            "@functools.cache\n"
+            "def all_rows():\n"
+            " return tuple((cohort,r) for cohort,path in [('frozen-v4',FROZEN),('supplement-v4',SUPPLEMENT)] "
+            "for r in read_json(path)['cases'])\n"
+            "def select_junits(): raise AssertionError('JUnit paths not wired')\n"
+            "def emitted_records(path): raise AssertionError('strict XML reader not wired')\n")
+        checker_source = (
+            "import argparse,json\nfrom pathlib import Path\n"
+            "from build_symbols import OUT,FIX,all_rows,read_json,select_junits,emitted_records\n"
+            "from inventory_gate import marker\n"
+            "DEFAULT_TABLE=FIX/'expectations.json'\n"
+            "class Resolver:\n"
+            " def __init__(self,symbols): pass\n"
+            " def value(self,value,row,stage): return value\n"
+            "def main():\n"
+            " p=argparse.ArgumentParser(); p.add_argument('--expectations'); p.add_argument('--inventory'); "
+            "p.add_argument('--output-dir'); p.add_argument('--stage'); a=p.parse_args()\n"
+            " assert marker=='inert'; assert OUT==FIX==Path(a.output_dir)\n"
+            " assert DEFAULT_TABLE==Path(a.expectations); assert len(all_rows())==2756\n"
+            " assert read_json(OUT/'symbols.json')['_doc']['schema_version']==1\n"
+            " assert read_json(a.inventory)=={'inert':True}\n"
+            " missing=[]; mismatches=[]; ids=set(); fields=0\n"
+            " source={r['node']+'['+r['case']+']':r for _,r in all_rows()}\n"
+            " for group,path in select_junits():\n"
+            "  assert path.parent==OUT\n"
+            "  for _,payload,_status in emitted_records(path):\n"
+            "   if payload is None: continue\n"
+            "   cid=payload['case_id']; ids.add(cid)\n"
+            "   if cid in source and payload['observations']!=source[cid]['observations'][a.stage]: "
+            "mismatches.append({'case_id':cid})\n"
+            " for row in read_json(a.expectations)['rows']:\n"
+            "  if row['case_id'] in ids: fields+=len(row['fields'])\n"
+            " result={'exit_status':0,'binding':{'failures':[],'unbound':[]},'table_lint':{},"
+            "'mismatch_groups':mismatches,'not_emitted_at_seal3':[],"
+            "'unbound_emitted_keys':[],'unobserved_rows':{},"
+            "'per_section':{'all':{'typed_fields_equal':fields}}}\n"
+            " (OUT/'resolve-results.json').write_text(json.dumps(result))\n"
+            " print('INERT checker raw observations'); return 0\n")
+        roster_files = {
+            "proposed-cases-roster.json":encode(frozen),
+            "existing-controls-roster.json":encode(existing),
+            "execution-plan.json":encode({"groups":groups})}
+        supplement_files = {"proof-supplement-v4/supplement-roster.json":encode(supplement)}
+        supplement_raw = archive(supplement_files)
+        bundle_files = {
+            "./source-authorities/proof-supplement-rosters-v4.tgz":supplement_raw,
+            "./checker/symbols.json":encode({"_doc":{"schema_version":1}}),
+            "./expectations/expectations.json":encode(typed),
+            "./checker/leaves.json":encode({"inert":True}),
+            "./checker/resolve_check.py":checker_source.encode(),
+            "./checker/inventory_gate.py":b"marker='inert'\n",
+            "./checker/inventory_controls.py":b"# Inert authentication-only member.\n",
+            "./checker/build_symbols.py":builder_source.encode()}
+        member_sets = {"rosters-v4":roster_files,"supplement-v4":supplement_files,"bundle-v6":bundle_files}
+        raws = {"rosters-v4":archive(roster_files),"supplement-v4":supplement_raw,"bundle-v6":archive(bundle_files)}
+        pins = {name:{"bytes":len(raw),"sha256":sha256(raw),
+                      "members":{m:(len(b),sha256(b)) for m,b in member_sets[name].items()}}
+                for name,raw in raws.items()}
+        paths = {name:root/(name+".tgz") for name in raws}
+        for name,path in paths.items():
+            path.write_bytes(raws[name])
+        arguments = [paths[n] for n in ("rosters-v4","supplement-v4","bundle-v6")]
+        before_commit,after_commit = "7d3ebc4d11e4f551fee378bb125e94700820f347","274af5bd3188081ce2ec94e523947500c876f033"
+        bins = {"before":{"oracle_main":"a"*64,"bet_grade":"b"*64,"rocq_check":"c"*64},
+                "after":{"oracle_main":"d"*64,"bet_grade":"e"*64,"rocq_check":"f"*64}}
+        overlay = {"tar":{"sha256":"3c675603a6dba2c35a81fea42e21f60a09cd6382d2d355bd8bd2ef65e3049439"},
+                   "manifest":{"sha256":"2"*64}}
+        seal = dict(plan_version=23,plan_sha256="c17fbb638aebe0816e46bab66818203cba32cc3f2afa58a428733287495b2c0d",
+                    harness_sha256="3"*64,overlay=overlay,consumer_head=after_commit,
+                    supplement_archive_sha256=sha256(supplement_raw),
+                    supplement_member_sha256=sha256(supplement_files["proof-supplement-v4/supplement-roster.json"]),
+                    symbols_sha256=sha256(bundle_files["./checker/symbols.json"]),
+                    unchanged_table_v5_sha256=sha256(bundle_files["./expectations/expectations.json"]),
+                    checker_sha256=sha256(bundle_files["./checker/resolve_check.py"]),
+                    leaves_sha256=sha256(bundle_files["./checker/leaves.json"]))
+        packet_files = {"seal.json":encode(seal)}
+        junit_paths = {}
+        for stage,commit in (("before",before_commit),("after",after_commit)):
+            params = dict(stage=stage,commit=commit,overlay=overlay,
+                          binaries={name:{"sha256":digest} for name,digest in bins[stage].items()},
+                          binary_provenance={name:{"commit":commit} for name in bins[stage]})
+            packet_files[stage+"-params.json"] = encode(params)
+            for group in ("C","isolated","real-beta","rocq-check"):
+                tree = ET.Element("testsuites")
+                suite = ET.SubElement(tree,"testsuite")
+                for row in all_rows:
+                    cid = row["node"]+"["+row["case"]+"]"
+                    if row_groups[cid]!=group:
+                        continue
+                    path,function = row["node"].split("::")
+                    tc = ET.SubElement(suite,"testcase",classname=path[:-3].replace("/","."),name=function+"["+row["case"]+"]")
+                    if stage=="before" and check._consumer_changed(row):
+                        ET.SubElement(tc,"failure",message="assert actual == expected").text = path+":40: AssertionError"
+                    binary_map = {}
+                    if group=="C" and row["node"]==nodes["C"]:
+                        binary_map = {"bet-grade":bins[stage]["bet_grade"],"formal-oracle":bins[stage]["oracle_main"]}
+                    elif group=="real-beta" and not row["case"].startswith("PY-SCAFFOLD-"):
+                        binary_map = {"bet-grade":bins[stage]["bet_grade"]}
+                    elif group=="rocq-check":
+                        binary_map = {"rocq-check":bins[stage]["rocq_check"]}
+                    payload = dict(schema_version=1,case_id=cid,producer_sha=F,consumer_sha=commit,
+                                   harness_sha256="3"*64,binary_sha256=binary_map,
+                                   observations=row["observations"][stage])
+                    ET.SubElement(ET.SubElement(tc,"properties"),"property",name="scanner_observed",value=json.dumps(payload))
+                name = "final-"+stage+"-seal8/collected/inert/"+group+".xml"
+                junit_paths[stage,group] = name
+                packet_files[name] = ET.tostring(tree)
+            for group,selector in zip(("controls-isolated","controls-oracle","controls-bet-grade"),existing["selectors"]):
+                tree = ET.Element("testsuite")
+                path,function = selector["function"].split("::")
+                for case in selector["cases"]:
+                    ET.SubElement(tree,"testcase",classname=path[:-3].replace("/","."),name=function+"["+case["id"]+"]")
+                name = "final-"+stage+"-seal8/collected/inert/"+group+".xml"
+                junit_paths[stage,group] = name
+                packet_files[name] = ET.tostring(tree)
+        packet = root/"packet.tgz"
+
+        def run_packet(files=None, unsafe=None, **kwargs):
+            raw = archive(packet_files if files is None else files,unsafe)
+            packet.write_bytes(raw)
+            return check.validate_consumer_packet(packet,*arguments,packet_sha256=sha256(raw),
+                                                  packet_bytes=len(raw),**kwargs)
+
+        def alter_case(stage,group,edit):
+            files = dict(packet_files)
+            name = junit_paths[stage,group]
+            tree = ET.fromstring(files[name])
+            edit(tree)
+            files[name] = ET.tostring(tree)
+            return files
+
+        def first_changed(tree):
+            return next(tc for tc in tree.iter("testcase")
+                        if ordinary_changes[json.loads(tc.find("./properties/property").get("value"))["case_id"]])
+
+        def first_preserved(tree):
+            return next(tc for tc in tree.iter("testcase")
+                        if not ordinary_changes[json.loads(tc.find("./properties/property").get("value"))["case_id"]])
+
+        def change_payload(tc,key,value):
+            prop = tc.find("./properties/property")
+            payload = json.loads(prop.get("value"))
+            payload[key] = value
+            prop.set("value",json.dumps(payload))
+
+        inert_sites = {}
+        for node in nodes.values():
+            filename,function = node.split("::")
+            inert_sites.setdefault(filename,{})[function] = (40,)
+        with mock.patch.object(check,"CONSUMER_AUTHORITIES",pins),mock.patch.object(check,"CONSUMER_AFTER_ASSERTIONS",inert_sites):
+            auth = check.authenticate_consumer_authorities(*arguments)
+            self.assertEqual(auth["authority_hashes"],{k:sha256(v) for k,v in raws.items()})
+            self.assertEqual(len(check.consumer_keys(frozen,existing,supplement)["proposed"]),2756)
+            for fault in ("missing","duplicate","colliding","extra","79-row-subset"):
+                changed_auth = dict(auth,supplement=copy.deepcopy(supplement))
+                cases = changed_auth["supplement"]["cases"]
+                if fault=="missing":
+                    cases.pop()
+                elif fault=="duplicate":
+                    cases.append(copy.deepcopy(cases[0]))
+                elif fault=="colliding":
+                    cases[0] = copy.deepcopy(frozen["cases"][0])
+                elif fault=="extra":
+                    cases.append(dict(cases[0],case="unregistered-extra"))
+                else:
+                    changed_auth["supplement"]["cases"] = cases[:79]
+                with self.subTest(authority_population=fault),self.assertRaises(check.RecordError):
+                    check._consumer_population(changed_auth)
+            for name in raws:
+                for fault in ("missing","empty","wrong-size","wrong-hash","unreadable"):
+                    with self.subTest(authority=name,fault=fault):
+                        if fault=="missing":
+                            paths[name].unlink()
+                        elif fault=="unreadable":
+                            paths[name].unlink()
+                            paths[name].mkdir()
+                        else:
+                            raw = raws[name]
+                            paths[name].write_bytes(b"" if fault=="empty" else raw+b"x" if fault=="wrong-size" else bytes([raw[0]^1])+raw[1:])
+                        with self.assertRaises(check.RecordError):
+                            check.authenticate_consumer_authorities(*arguments)
+                        if fault=="unreadable":
+                            paths[name].rmdir()
+                        paths[name].write_bytes(raws[name])
+            # Rebind only the inert archive pin to exercise each inner-member refusal.
+            for authority,members in member_sets.items():
+                for name in members:
+                    for fault in ("missing","empty","size","hash"):
+                        with self.subTest(member=name,fault=fault):
+                            changed = dict(members)
+                            raw = changed.pop(name)
+                            if fault!="missing":
+                                changed[name] = b"" if fault=="empty" else raw+b"x" if fault=="size" else bytes([raw[0]^1])+raw[1:]
+                            altered_raw = archive(changed)
+                            altered_pins = copy.deepcopy(pins)
+                            altered_pins[authority].update(bytes=len(altered_raw),sha256=sha256(altered_raw))
+                            paths[authority].write_bytes(altered_raw)
+                            with mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                                with self.assertRaises(check.RecordError):
+                                    check.authenticate_consumer_authorities(*arguments)
+                            paths[authority].write_bytes(raws[authority])
+            for bad_name,kind in (("../escape",tarfile.REGTYPE),("/escape",tarfile.REGTYPE),
+                                  ("link",tarfile.SYMTYPE),("hard",tarfile.LNKTYPE)):
+                member = tarfile.TarInfo(bad_name)
+                member.type,member.linkname = kind,"../escape"
+                with self.subTest(unsafe=bad_name):
+                    altered = archive(roster_files,member)
+                    altered_pins = copy.deepcopy(pins)
+                    altered_pins["rosters-v4"].update(bytes=len(altered),sha256=sha256(altered))
+                    paths["rosters-v4"].write_bytes(altered)
+                    with mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                        with self.assertRaisesRegex(check.RecordError,"^unsafe tar member"):
+                            check.authenticate_consumer_authorities(*arguments)
+                    paths["rosters-v4"].write_bytes(raws["rosters-v4"])
+            for version in (3,5,True,4.0,"4",None):
+                changed = dict(supplement,version=version)
+                altered_members = dict(supplement_files,**{"proof-supplement-v4/supplement-roster.json":encode(changed)})
+                changed_supplement = archive(altered_members)
+                changed_bundle = dict(bundle_files,**{"./source-authorities/proof-supplement-rosters-v4.tgz":changed_supplement})
+                changed_sets = {"supplement-v4":altered_members,"bundle-v6":changed_bundle}
+                altered_pins = copy.deepcopy(pins)
+                for name,members in changed_sets.items():
+                    raw = changed_supplement if name=="supplement-v4" else archive(members)
+                    paths[name].write_bytes(raw)
+                    altered_pins[name] = dict(bytes=len(raw),sha256=sha256(raw),
+                                              members={k:(len(v),sha256(v)) for k,v in members.items()})
+                with self.subTest(supplement_version=version),mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                    with self.assertRaisesRegex(check.RecordError,"^supplement version"):
+                        check.authenticate_consumer_authorities(*arguments)
+                for name in changed_sets:
+                    paths[name].write_bytes(raws[name])
+            for field,value,reason in (("table_version",4,"table_version"),("table_version",True,"table_version"),
+                                       ("table_version",5.0,"table_version"),("schema_version",2,"schema_version"),
+                                       ("rows",typed["rows"][:-1],"population")):
+                members = dict(bundle_files)
+                members["./expectations/expectations.json"] = encode(dict(typed,**{field:value}))
+                raw = archive(members)
+                altered_pins = copy.deepcopy(pins)
+                altered_pins["bundle-v6"] = dict(bytes=len(raw),sha256=sha256(raw),
+                                                members={k:(len(v),sha256(v)) for k,v in members.items()})
+                paths["bundle-v6"].write_bytes(raw)
+                with self.subTest(table_field=field,value=value),mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                    with self.assertRaisesRegex(check.RecordError,reason):
+                        check.authenticate_consumer_authorities(*arguments)
+                paths["bundle-v6"].write_bytes(raws["bundle-v6"])
+            mismatched = dict(bundle_files,**{"./source-authorities/proof-supplement-rosters-v4.tgz":b"different inert bytes"})
+            raw = archive(mismatched)
+            altered_pins = copy.deepcopy(pins)
+            altered_pins["bundle-v6"] = dict(bytes=len(raw),sha256=sha256(raw),
+                                            members={k:(len(v),sha256(v)) for k,v in mismatched.items()})
+            paths["bundle-v6"].write_bytes(raw)
+            with mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                with self.assertRaisesRegex(check.RecordError,"^embedded supplement archive differs$"):
+                    check.authenticate_consumer_authorities(*arguments)
+            paths["bundle-v6"].write_bytes(raws["bundle-v6"])
+
+            class InertResolver:
+                def value(self,value,row,stage):
+                    return value
+            changed_row = {"node":"inert/test_isolated.py::test_isolated","case":"inert",
+                           "observations":{"before":{"value":0},"after":{"value":1}}}
+            preserved_row = dict(changed_row,observations={"before":{"value":0},"after":{"value":0}})
+            self.assertTrue(check._consumer_changed(changed_row,None,InertResolver()))
+            self.assertFalse(check._consumer_changed(preserved_row,None,InertResolver()))
+            binding = {"case_id":"inert","changed":False,"fields":[{"name":"value","before":0,"after":1}]}
+            self.assertTrue(check._consumer_changed(changed_row,binding,InertResolver()))
+            binding = {"case_id":"inert","changed":True,"fields":[{"name":"value","before":0,"after":0}]}
+            self.assertFalse(check._consumer_changed(preserved_row,binding,InertResolver()))
+            with self.assertRaisesRegex(check.RecordError,"^non-Boolean typed changed binding"):
+                check._consumer_changed(changed_row,dict(binding,changed=1),InertResolver())
+            unknown = dict(changed_row,node="inert/test_c.py::test_unknown")
+            with self.assertRaisesRegex(check.RecordError,"^unknown C consumer node"):
+                check._consumer_binaries(unknown,"C",bins["before"])
+            self.assertEqual(check._consumer_control_id({"function":"inert/test_controls.py::test_control"},
+                {"id":"name-?-False","id_printable":False,"inputs":{
+                    "name":{"source":"'name'"},"proc":{"source":"InertProcess()"},"flag":{"source":"False"}}},7),
+                "inert.test_controls::test_control[name-proc7-False]")
+            self.assertEqual(check._consumer_control_id({"function":"inert/test_controls.py::test_control"},
+                {"id":"","id_printable":True,"inputs":{}},0),"inert.test_controls::test_control")
+            for symbol_value in ({"_doc":{"schema_version":True}},{"_doc":{}},{"_doc":[]}):
+                members = dict(bundle_files,**{"./checker/symbols.json":encode(symbol_value)})
+                raw = archive(members)
+                altered_pins = copy.deepcopy(pins)
+                altered_pins["bundle-v6"] = dict(bytes=len(raw),sha256=sha256(raw),
+                                                members={k:(len(v),sha256(v)) for k,v in members.items()})
+                paths["bundle-v6"].write_bytes(raw)
+                with mock.patch.object(check,"CONSUMER_AUTHORITIES",altered_pins):
+                    with self.assertRaisesRegex(check.RecordError,"^symbols schema_version"):
+                        check.authenticate_consumer_authorities(*arguments)
+                paths["bundle-v6"].write_bytes(raws["bundle-v6"])
+            saved_modules = {k:sys.modules.get(k) for k in ("build_symbols","inventory_gate","resolve_check")}
+            saved_path,saved_argv,saved_bytecode = sys.path[:],sys.argv,sys.dont_write_bytecode
+            report = run_packet(out_dir=root/"report")
+            self.assertEqual((report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),(0,"PASS","PASS"))
+            self.assertEqual(report["full_c_comparison"],"separate-awaiting-candidate-C")
+            self.assertEqual(report["baseline"]["counts"]["cohorts"],{"frozen-v4":2073,"supplement-v4":683})
+            self.assertEqual(report["repair"]["counts"]["typed_fields_equal"],3682)
+            self.assertEqual(json.loads((root/"report/consumer-packet-report.json").read_text()),report)
+            self.assertEqual({k:sys.modules.get(k) for k in saved_modules},saved_modules)
+            self.assertEqual((sys.path,sys.argv,sys.dont_write_bytecode),(saved_path,saved_argv,saved_bytecode))
+            # Outer packet authority is independent, including the default reviewed descriptor.
+            checker_root = root/"checker-cleanup"
+            checker_root.mkdir()
+            with self.assertRaisesRegex(check.RecordError,"^inert setup failure$"):
+                with check._consumer_checker(auth,checker_root):
+                    raise check.RecordError("inert setup failure")
+            self.assertEqual({k:sys.modules.get(k) for k in saved_modules},saved_modules)
+            self.assertEqual((sys.path,sys.argv,sys.dont_write_bytecode),(saved_path,saved_argv,saved_bytecode))
+            self.assertEqual(run_packet(after_head=None)["exit_code"],2)
+            files = dict(packet_files)
+            for name in ("seal.json","before-params.json","after-params.json"):
+                value = json.loads(files[name])
+                value["overlay"] = {"tar":{"sha256":"0"*64},"manifest":{"sha256":"2"*64}}
+                files[name] = encode(value)
+            self.assertEqual(run_packet(files)["exit_code"],2)
+            for kwargs in ({},{"packet_sha256":"0"*64,"packet_bytes":packet.stat().st_size},
+                           {"packet_sha256":sha256(packet.read_bytes()),"packet_bytes":1},
+                           {"packet_sha256":sha256(packet.read_bytes()),"packet_bytes":True}):
+                self.assertEqual(check.validate_consumer_packet(packet,*arguments,**kwargs)["exit_code"],2)
+            for fault in ("missing","empty","not-tar"):
+                if fault=="missing":
+                    packet.unlink()
+                    bad = check.validate_consumer_packet(packet,*arguments)
+                else:
+                    raw = b"" if fault=="empty" else b"not a tarball"
+                    packet.write_bytes(raw)
+                    bad = check.validate_consumer_packet(packet,*arguments,packet_sha256=sha256(raw),packet_bytes=len(raw))
+                self.assertEqual(bad["exit_code"],2)
+            for missing in ("seal.json","before-params.json","after-params.json",junit_paths["before","C"]):
+                files = dict(packet_files)
+                del files[missing]
+                self.assertEqual(run_packet(files)["exit_code"],2)
+            files = dict(packet_files)
+            files["final-before-seal8/collected/other/C.xml"] = files[junit_paths["before","C"]]
+            self.assertEqual(run_packet(files)["exit_code"],2)
+            for bad_name,kind in (("../escape",tarfile.REGTYPE),("link",tarfile.SYMTYPE)):
+                member = tarfile.TarInfo(bad_name)
+                member.type,member.linkname = kind,"../escape"
+                self.assertEqual(run_packet(unsafe=member)["exit_code"],2)
+            for stage in ("before","after"):
+                for field in ("stage","commit","provenance","binary","overlay"):
+                    files = dict(packet_files)
+                    params = json.loads(files[stage+"-params.json"])
+                    if field=="stage":
+                        params["stage"] = "other"
+                    elif field=="commit":
+                        params["commit"] = "c8688e308ae91c42f06195b757e66d3f2f0f2834"
+                    elif field=="provenance":
+                        params["binary_provenance"]["bet_grade"]["commit"] = "0"*40
+                    elif field=="binary":
+                        params["binaries"]["oracle_main"]["sha256"] = "BAD"
+                    else:
+                        params["overlay"] = {"tar":{"sha256":"0"*64}}
+                    files[stage+"-params.json"] = encode(params)
+                    with self.subTest(stage=stage,identity=field):
+                        self.assertEqual(run_packet(files)["exit_code"],2)
+            for stage in ("before","after"):
+                for binary in ("oracle_main","bet_grade","rocq_check"):
+                    for fault in ("provenance","digest","missing-provenance","missing-binary"):
+                        files = dict(packet_files)
+                        params = json.loads(files[stage+"-params.json"])
+                        if fault=="provenance":
+                            params["binary_provenance"][binary]["commit"] = "0"*40
+                        elif fault=="digest":
+                            params["binaries"][binary]["sha256"] = "invalid"
+                        elif fault=="missing-provenance":
+                            del params["binary_provenance"][binary]
+                        else:
+                            del params["binaries"][binary]
+                        files[stage+"-params.json"] = encode(params)
+                        with self.subTest(stage=stage,binary=binary,fault=fault):
+                            self.assertEqual(run_packet(files)["exit_code"],2)
+            for field in ("harness_sha256","plan_sha256","supplement_archive_sha256","supplement_member_sha256",
+                          "symbols_sha256","unchanged_table_v5_sha256","checker_sha256","leaves_sha256"):
+                files = dict(packet_files)
+                files["seal.json"] = encode(dict(seal,**{field:"BAD"}))
+                self.assertEqual(run_packet(files)["exit_code"],2)
+            files = dict(packet_files)
+            files["seal.json"] = encode(dict(seal,plan_version=True))
+            self.assertEqual(run_packet(files)["exit_code"],2)
+            self.assertEqual(run_packet(after_head="0"*40)["exit_code"],2)
+
+            mutations = []
+            mutations.append(("baseline-changed-passes","before","isolated",
+                              lambda tree:first_changed(tree).remove(first_changed(tree).find("failure"))))
+            for tag in ("error","skipped"):
+                def replace_failure(tree,tag=tag):
+                    tc = first_changed(tree)
+                    tc.remove(tc.find("failure"))
+                    ET.SubElement(tc,tag)
+                mutations.append(("baseline-"+tag,"before","isolated",replace_failure))
+            mutations.append(("baseline-preserved-fails","before","isolated",
+                              lambda tree:ET.SubElement(first_preserved(tree),"failure")))
+            for tag in ("failure","skipped","error"):
+                mutations.append(("repair-"+tag,"after","isolated",lambda tree,tag=tag:ET.SubElement(next(tree.iter("testcase")),tag)))
+            mutations.append(("control-fails","after","controls-isolated",
+                              lambda tree:ET.SubElement(next(tree.iter("testcase")),"failure")))
+            mutations.append(("control-missing","after","controls-isolated",
+                              lambda tree:tree.remove(next(tree.iter("testcase")))))
+            for label,stage,group,change in mutations:
+                with self.subTest(status=label):
+                    report = run_packet(alter_case(stage,group,change))
+                    self.assertEqual(report["exit_code"],1)
+                    self.assertEqual(report["baseline" if stage=="before" else "repair"]["verdict"],"FAIL")
+                    self.assertEqual(report["repair" if stage=="before" else "baseline"]["verdict"],"PASS")
+            for group,index,binary_map in (
+                    ("C",1,{}),("C",0,{"bet-grade":"b"*64}),
+                    ("real-beta",1,{}),("real-beta",0,{"bet-grade":"b"*64}),
+                    ("rocq-check",0,{}),("isolated",0,{"bet-grade":"b"*64}),
+                    ("real-beta",1,{"bet-grade":"0"*64}),("C",1,{"bet-grade":"b"*64,"formal-oracle":"a"*64,"extra":"c"*64})):
+                files = alter_case("before",group,lambda tree,index=index,binary_map=binary_map:
+                                   change_payload(list(tree.iter("testcase"))[index],"binary_sha256",binary_map))
+                with self.subTest(binary_group=group,index=index,map=binary_map):
+                    report = run_packet(files)
+                    self.assertEqual((report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),(1,"FAIL","PASS"))
+            for key,value in (("producer_sha","0"*40),("consumer_sha","0"*40),("harness_sha256","0"*64),
+                              ("schema_version",True),("observations",[])):
+                files = alter_case("after","isolated",lambda tree,key=key,value=value:
+                                   change_payload(next(tree.iter("testcase")),key,value))
+                self.assertEqual(run_packet(files)["exit_code"],1)
+            wrong_values = alter_case("after","isolated",lambda tree:
+                                      change_payload(next(tree.iter("testcase")),"observations",{"value":999}))
+            wrong_report = run_packet(wrong_values)
+            self.assertEqual((wrong_report["exit_code"],wrong_report["baseline"]["verdict"],
+                              wrong_report["repair"]["verdict"]),(1,"PASS","FAIL"))
+            self.assertEqual(len(wrong_report["repair"]["resolution"]["mismatch_groups"]),1)
+            files = alter_case("after","isolated",lambda tree:next(tree.iter("testcase")).set("name","unrelated"))
+            self.assertEqual(run_packet(files)["exit_code"],1)
+            for fault in ("missing","duplicate","colliding","extra","supplement-subset"):
+                def population_fault(tree,fault=fault):
+                    suite = tree.find("testsuite")
+                    tcs = list(tree.iter("testcase"))
+                    if fault=="missing":
+                        suite.remove(tcs[0])
+                    elif fault=="duplicate":
+                        suite.append(copy.deepcopy(tcs[0]))
+                    elif fault=="colliding":
+                        first = json.loads(tcs[0].find("./properties/property").get("value"))["case_id"]
+                        change_payload(tcs[1],"case_id",first)
+                    elif fault=="extra":
+                        change_payload(tcs[0],"case_id","inert/test_extra.py::test_extra[unknown]")
+                    else:
+                        kept = 0
+                        for tc in tcs:
+                            cid = json.loads(tc.find("./properties/property").get("value"))["case_id"]
+                            if "[supplement-" in cid:
+                                kept += 1
+                                if kept>79:
+                                    suite.remove(tc)
+                with self.subTest(population=fault):
+                    self.assertEqual(run_packet(alter_case("after","isolated",population_fault))["exit_code"],1)
+            # Malformed XML/JSON is a read error, not a semantic pass or an intended assertion.
+            for raw in (b"<broken",b"<testsuite/>"):
+                files = dict(packet_files)
+                files[junit_paths["before","C"]] = raw
+                self.assertEqual(run_packet(files)["exit_code"],2)
+            for value in ('{"schema_version":1,"schema_version":1}', '{"x":NaN}'):
+                files = alter_case("before","C",lambda tree,value=value:
+                                   next(tree.iter("testcase")).find("./properties/property").set("value",value))
+                self.assertEqual(run_packet(files)["exit_code"],2)
+            # A 79-ID typed subset cannot stand in for the entire 683-ID supplement.
+            files,kept = dict(packet_files),0
+            for group in ("C","isolated","real-beta","rocq-check"):
+                name = junit_paths["after",group]
+                tree = ET.fromstring(files[name])
+                suite = tree.find("testsuite")
+                for tc in list(tree.iter("testcase")):
+                    cid = json.loads(tc.find("./properties/property").get("value"))["case_id"]
+                    if "supplement-" in cid:
+                        kept += 1
+                        if kept>79:
+                            suite.remove(tc)
+                files[name] = ET.tostring(tree)
+            self.assertEqual(kept,683)
+            self.assertEqual(run_packet(files)["exit_code"],1)
+            for stage in ("before","after"):
+                for group in ("controls-isolated","controls-oracle","controls-bet-grade"):
+                    for tag in ("failure","error","skipped"):
+                        bad = alter_case(stage,group,lambda tree,tag=tag:ET.SubElement(next(tree.iter("testcase")),tag))
+                        self.assertEqual(run_packet(bad)["exit_code"],1)
+            # Every fresh checker deciding field is required, even when its exit status is zero.
+            resolution = report["repair"]["resolution"]
+            for trace in ("", "inert/test_isolated.py:40: KeyError",
+                          "inert/test_isolated.py:39: AssertionError",
+                          "inert/test_unrelated.py:40: AssertionError"):
+                def wrong_failure(tree,trace=trace):
+                    first_changed(tree).find("failure").text = trace
+                failed = run_packet(alter_case("before","isolated",wrong_failure))
+                self.assertEqual((failed["exit_code"],failed["baseline"]["verdict"],failed["repair"]["verdict"]),
+                                 (1,"FAIL","PASS"))
+            for key,value in (("exit_status",4),("reader_exit_status",3),("table_lint",{"defect":["x"]}),
+                              ("mismatch_groups",[{}]),("not_emitted_at_seal3",[{}]),
+                              ("unbound_emitted_keys",[{}]),("unobserved_rows",{"supplement-v4":1}),
+                              ("binding",{"failures":[{}],"unbound":[]}),
+                              ("binding",{"failures":[],"unbound":[{}]}),
+                              ("per_section",{"all":{"typed_fields_equal":3681}}),
+                              ("per_section",{"all":{"typed_fields_equal":3682,"typed_fields_mismatching":1}}),
+                              ("per_section",{"all":{"typed_fields_equal":3682,"typed_fields_not_emitted":1}})):
+                with self.subTest(checker_field=key,value=value):
+                    self.assertTrue(check._consumer_resolution_findings(dict(resolution,**{key:value})))
+
+    def consumer_seal9_packet(self):
+        """Small synthetic transport for profile checks, not retained runtime evidence.
+
+        Authority and resolver integration have their own full-population test above.
+        This fixture keeps the real packet reader and stage/status adapter, with one
+        inert case per group and a source-only resolver result for those cases.
+        """
+        check,root = self.check(),self.tmpdir()
+        seal = {
+            "consumer_head":"466464fc22c1a447ca4c2362054abc0bf194c322",
+            "consumer_tree":"bcf6727a7a112ae09d2db038b32a4558866586a4",
+            "before_base":"869aa3eda1590419ae48be6fd3fee98eb252e3a2",
+            "before_tree":"f1923eb0a5df771687f3c4b896b7171a1aa64e6d",
+            "plan_version":23,
+            "plan_sha256":"c17fbb638aebe0816e46bab66818203cba32cc3f2afa58a428733287495b2c0d",
+            "assertion_fix_authority":"dispatch://BET-2533/comment/8adddae7-8f36-4cd9-b27b-9d9d2cc90e4b",
+            "drift_authority":"dispatch://BET-2533/comment/fad0d67d-bac7-4a73-9fb7-b689727907d6",
+            "binary_reuse_authority":"dispatch://BET-2533/comment/485cb67d-cd70-44aa-85d9-36c06c5d9e9e",
+            "corrected_reuse_authority":"dispatch://BET-2533/comment/9e5f94e1-e153-45ad-8883-f393abdfab9e",
+            "harness_sha256":"db7d13c2d6b5a6d6939fac7a6d27e543c766f534b95963e900b88b30b51bb5de",
+            "harness_file_count":88,
+            "harness_file_map_sha256":"9c7d786a875e4237671b8801f86ac87cddd8a43b3206f23e7c8124e280d3d1d4",
+            "changed_harness_files_from_seal8":["bet-grader/tests/test_be_binding_beside_gate.py"],
+            "overlay":{
+                "tar":{
+                    "url":"gs://theorem-build-io/in/BET-2533/overlay-final-seal9-9c7d786a-7f8a2ff5/overlay.tar.gz",
+                    "generation":"1796791784337279",
+                    "sha256":"bc4c9f559e812124bbfba544d2c3d5a89c15be66ba03e5f5252f7915b465dae1"},
+                "manifest":{
+                    "url":"gs://theorem-build-io/in/BET-2533/overlay-final-seal9-9c7d786a-7f8a2ff5/overlay-manifest.json",
+                    "generation":"1796791784472723",
+                    "sha256":"7f8a2ff5debb6d7eaea45dd761e7996e2081a79150087aea2220ecf183cc5ff6"}},
+            "binary_source_binding":{
+                "approval":"dispatch://BET-2533/comment/485cb67d-cd70-44aa-85d9-36c06c5d9e9e",
+                "build_source":{
+                    "commit":"a8ada1f9ab20592092ff9fe2b8df3566a89c02fe",
+                    "tree":"f766b5ec5d2777a1ae72f517556b971e67f921ab"},
+                "execution_source":{
+                    "commit":"466464fc22c1a447ca4c2362054abc0bf194c322",
+                    "tree":"bcf6727a7a112ae09d2db038b32a4558866586a4"},
+                "delta":{
+                    "bet-grader/tests/test_be_binding_beside_gate.py":{
+                        "build_blob":"efe31d4f519a604349e94b85f8f4bea76108f953",
+                        "execution_blob":"1d7e529a14f97bf803ed4491f9c90202f2b11fb8"},
+                    "formal/README.md":{
+                        "build_blob":"4cd298c26faf6201c8d5fd319834462ef38e9c52",
+                        "execution_blob":"c95e8debab1b64bedc4d92bd4d65d294c6d92ab3"}},
+                "tracked_worktree_clean":True,
+                "source_root":"/legion/workspaces/theorem-labs/grading-tools/bet-2533",
+                "equivalence_basis":"Exact reviewed commit/tree objects and complete two-file Git blob delta; "
+                                    "--source-root HEAD is the execution commit and its tracked working tree is clean."},
+            "source_population":{
+                "frozen":2073,"supplement":683,"existing_controls":454,"separate_policy_selections":[8,7]},
+            "rendered_jobs":17,
+            "runtime_evidence_claimed":False,
+            "old_seal8_baseline_status_evidence":"Rejected and preserved unchanged at "
+                "dispatch://BET-2533/artifact/paired-evidence-seal8-274af5bd-tgz",
+            "new_status_rule":"The same frozen AFTER assertion remains; missing literal keys project to the exact ABSENT "
+                              "marker, not null. No observation or expectation changed."}
+        after_records = {
+            "oracle_main":{
+                "url":"gs://theorem-build-io/out/BET-2533/current-a8ada1f9-oracle-kjhuoxa3/"
+                      "bet2533-cand-oracle-cpf8z-4z9b8/build-identity.json",
+                "generation":"1796790267553553",
+                "sha256":"2b8eaf53eacaa5ec9ee9f284e7cc316e66cd0935fc9ab5cc1d51d4de90555687"},
+            "bet_grade":{
+                "url":"gs://theorem-build-io/out/BET-2533/current-a8ada1f9-lean-kjhuoxa3/"
+                      "bet2533-cand-lean-brkr9-lwqfs/build-identity.json",
+                "generation":"1796789999444808",
+                "sha256":"fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3"},
+            "rocq_check":{
+                "url":"gs://theorem-build-io/out/BET-2533/current-a8ada1f9-lean-kjhuoxa3/"
+                      "bet2533-cand-lean-brkr9-lwqfs/build-identity.json",
+                "generation":"1796789999444808",
+                "sha256":"fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3"}}
+        nodes = {
+            "C":"inert/test_c.py::test_scanner_table_uses_all_three_readers",
+            "isolated":"inert/test_isolated.py::test_isolated",
+            "real-beta":"inert/test_real.py::test_real",
+            "rocq-check":"inert/test_rocq.py::test_rocq"}
+        rows = {node+"[inert]":{"node":node,"case":"inert","section":"C" if group=="C" else "A",
+                               "observations":{"before":{"value":0},"after":{"value":0}}}
+                for group,node in nodes.items()}
+        controls = {"inert.test_controls::test_"+group.replace("-","_"):group for group in
+                    ("controls-isolated","controls-oracle","controls-bet-grade")}
+        population = dict(rows=rows,controls=controls,node_groups={node:g for g,node in nodes.items()},
+                          cohorts={cid:"frozen-v4" for cid in rows})
+        resolution = dict(reader_exit_status=0,exit_status=0,binding=dict(failures=[],unbound=[]),table_lint={},
+                          mismatch_groups=[],not_emitted_at_seal3=[],unbound_emitted_keys=[],unobserved_rows={},
+                          per_section={"inert":{"typed_fields_equal":4}})
+        for name,value in (
+                ("authenticate_consumer_authorities",mock.Mock(return_value={"authority_hashes":{"inert":"0"*64}})),
+                ("_consumer_population",mock.Mock(return_value=population)),
+                ("_consumer_resolve",mock.Mock(return_value=(resolution,{cid:False for cid in rows}))),
+                ("CONSUMER_PROPOSED_COUNTS",{g:1 for g in nodes}),
+                ("CONSUMER_CONTROL_COUNTS",{g:1 for g in controls.values()}),
+                ("CONSUMER_TYPED_FIELDS",4)):
+            patcher = mock.patch.object(check,name,value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        files = {"seal.json":json.dumps(seal).encode()}
+        for stage in ("before","after"):
+            commit,tree = ((seal["before_base"],seal["before_tree"]) if stage=="before" else
+                           (seal["consumer_head"],seal["consumer_tree"]))
+            source = {"commit":commit,"tree":tree} if stage=="before" else seal["binary_source_binding"]["build_source"]
+            binaries = {name:{"sha256":char*64} for name,char in
+                        (("oracle_main","a"),("bet_grade","b"),("rocq_check","c"))}
+            provenance = {name:dict(source,build_record=copy.deepcopy(after_records[name]) if stage=="after" else
+                                   {"url":"gs://inert/"+name+"/build-identity.json","generation":"123","sha256":"d"*64})
+                          for name in binaries}
+            params = dict(stage=stage,commit=commit,tree=tree,overlay=seal["overlay"],binaries=binaries,
+                          binary_provenance=provenance,run_label="final-"+stage+"-seal9-"+commit[:8])
+            files[stage+"-params.json"] = json.dumps(params).encode()
+            for group,node in nodes.items():
+                filename,function = node.split("::")
+                suite = ET.Element("testsuite")
+                tc = ET.SubElement(suite,"testcase",classname=filename[:-3].replace("/","."),name=function+"[inert]")
+                binary_map = ({"bet-grade":"b"*64,"formal-oracle":"a"*64} if group=="C" else
+                              {"bet-grade":"b"*64} if group=="real-beta" else
+                              {"rocq-check":"c"*64} if group=="rocq-check" else {})
+                payload = dict(schema_version=1,case_id=node+"[inert]",producer_sha=F,consumer_sha=commit,
+                               harness_sha256=seal["harness_sha256"],binary_sha256=binary_map,observations={"value":0})
+                ET.SubElement(ET.SubElement(tc,"properties"),"property",name="scanner_observed",value=json.dumps(payload))
+                files["final-"+stage+"-seal9/collected/inert/"+group+".xml"] = ET.tostring(suite)
+            for cid,group in controls.items():
+                suite = ET.Element("testsuite")
+                classname,function = cid.split("::")
+                ET.SubElement(suite,"testcase",classname=classname,name=function)
+                files["final-"+stage+"-seal9/collected/inert/"+group+".xml"] = ET.tostring(suite)
+
+        def run_packet(changed=None, profile="seal9", **kwargs):
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream,mode="w") as archive:
+                for name,raw in (files if changed is None else changed).items():
+                    member = tarfile.TarInfo(name)
+                    member.size = len(raw)
+                    archive.addfile(member,io.BytesIO(raw))
+            raw = gzip.compress(stream.getvalue(),mtime=0)
+            packet = root/"packet.tgz"
+            packet.write_bytes(raw)
+            if profile is not None:
+                kwargs["profile"] = profile
+            return check.validate_consumer_packet(packet,root/"rosters.tgz",root/"supplement.tgz",root/"bundle.tgz",
+                                                  packet_sha256=sha256(raw),packet_bytes=len(raw),**kwargs)
+
+        return check,files,run_packet
+
+    def test_consumer_seal9_profile_packet(self):
+        check,files,run_packet = self.consumer_seal9_packet()
+        pins = check.CONSUMER_PROFILES["seal9"]
+        self.assertEqual((pins["packet_bytes"],pins["packet_sha256"]),
+                         (2278291,"1209a2878967886787d93b417c7449a92b8c2f61eb0ddefcea394dc4c5059fd9"))
+        self.assertEqual((pins["before_base"],pins["after_head"]),
+                         ("869aa3eda1590419ae48be6fd3fee98eb252e3a2","466464fc22c1a447ca4c2362054abc0bf194c322"))
+        self.assertEqual(dict(pins["stage_dirs"]),
+                         {"baseline":"final-before-seal9/collected/","repair":"final-after-seal9/collected/"})
+        for target,key in ((check.CONSUMER_PROFILES,"seal9"),(pins,"packet_bytes"),
+                           (pins["seal"]["binary_source_binding"]["delta"],"formal/README.md")):
+            with self.subTest(immutable=key),self.assertRaises(TypeError):
+                target[key] = None
+        self.assertIsInstance(pins["seal"]["changed_harness_files_from_seal8"],tuple)
+        destination = self.tmpdir()/"report"
+        report = run_packet(out_dir=destination)
+        self.assertEqual((report["profile"],report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),
+                         ("seal9",0,"PASS","PASS"))
+        self.assertEqual(report["findings"]+report["baseline"]["findings"]+report["repair"]["findings"],[])
+        self.assertEqual(json.loads((destination/"consumer-packet-report.json").read_text()),report)
+        name = "final-after-seal9/collected/inert/isolated.xml"
+        tree = ET.fromstring(files[name])
+        ET.SubElement(tree.find("testcase"),"failure",type="AssertionError")
+        semantic = run_packet(dict(files,**{name:ET.tostring(tree)}))
+        self.assertEqual((semantic["exit_code"],semantic["baseline"]["verdict"],semantic["repair"]["verdict"]),
+                         (1,"PASS","FAIL"))
+        # Descriptor overrides do not alter the selected seal or provenance rule.
+        params = json.loads(files["after-params.json"])
+        for name in params["binary_provenance"]:
+            params["binary_provenance"][name].update(commit=params["commit"],tree=params["tree"])
+        changed = dict(files,**{"after-params.json":json.dumps(params).encode()})
+        bad = run_packet(changed,before_base=pins["before_base"],after_head=pins["after_head"])
+        self.assertEqual(bad["findings"],["READ ERROR consumer seal9 after binary provenance commit oracle_main"])
+
+    def test_consumer_seal9_provenance_bindings(self):
+        check,original,run_packet = self.consumer_seal9_packet()
+        record_faults = {"record-sha256":("sha256","0"*64),"record-not-hex":("sha256","g"*64),
+                         "record-url":("url","changed"),"record-generation":("generation",123)}
+        for stage in ("before","after"):
+            for binary in ("oracle_main","bet_grade","rocq_check"):
+                for fault in ("commit","tree","execution-head" if stage=="after" else "build-source",
+                              "record-sha256","record-not-hex","record-url","record-generation","binary-not-hex"):
+                    files = dict(original)
+                    member = stage+"-params.json"
+                    params = json.loads(files[member])
+                    provenance = params["binary_provenance"][binary]
+                    if fault in ("commit","tree"):
+                        provenance[fault] = "0"*40
+                        reason = "binary provenance "+fault+" "+binary
+                    elif fault in ("execution-head","build-source"):
+                        source = ({"commit":params["commit"],"tree":params["tree"]} if stage=="after" else
+                                  json.loads(files["seal.json"])["binary_source_binding"]["build_source"])
+                        provenance.update(source)
+                        reason = "binary provenance commit "+binary
+                    elif fault=="binary-not-hex":
+                        params["binaries"][binary]["sha256"] = "g"*64
+                        reason = None
+                    else:
+                        key,value = record_faults[fault]
+                        provenance["build_record"][key] = value
+                        if fault=="record-not-hex":
+                            reason = "build record sha256 "+binary
+                        elif key=="generation":
+                            reason = "build record generation "+binary
+                        else:
+                            reason = "after build_record "+binary+"."+key+" binding"
+                    files[member] = json.dumps(params).encode()
+                    with self.subTest(stage=stage,binary=binary,fault=fault):
+                        report = run_packet(files)
+                        if stage=="before" and fault in ("record-sha256","record-url"):
+                            self.assertEqual(report["exit_code"],0)  # BEFORE records have format checks, not AFTER pins.
+                        elif fault=="binary-not-hex":
+                            self.assertEqual(report["findings"],["READ ERROR consumer "+stage+" binary sha256 "+binary])
+                        else:
+                            prefix = "" if reason.startswith("after build_record ") else stage+" "
+                            self.assertEqual((report["exit_code"],report["findings"]),
+                                             (2,["READ ERROR consumer seal9 "+prefix+reason]))
+
+    def test_consumer_seal9_source_binding_controls(self):
+        check,original,run_packet = self.consumer_seal9_packet()
+        path = "bet-grader/tests/test_be_binding_beside_gate.py"
+        for fault in ("third-path","missing-path","build-blob","execution-blob","clean-false","clean-integer","clean-string",
+                      "approval","build-commit","build-tree","execution-commit","execution-tree","source-root","basis",
+                      "extra-binding-key"):
+            files = dict(original)
+            seal = json.loads(files["seal.json"])
+            binding = seal["binary_source_binding"]
+            suffix = "delta keys"
+            if fault=="third-path":
+                binding["delta"]["extra.py"] = dict(binding["delta"][path])
+            elif fault=="missing-path":
+                del binding["delta"]["formal/README.md"]
+            elif fault in ("build-blob","execution-blob"):
+                key = fault.replace("-","_")
+                binding["delta"][path][key] = "0"*40
+                suffix = "delta."+path+"."+key+" binding"
+            elif fault.startswith("clean-"):
+                binding["tracked_worktree_clean"] = {"clean-false":False,"clean-integer":1,"clean-string":"true"}[fault]
+                suffix = "tracked_worktree_clean binding"
+            elif fault in ("approval","source-root","basis"):
+                key = {"approval":"approval","source-root":"source_root","basis":"equivalence_basis"}[fault]
+                binding[key] = "changed"
+                suffix = key+" binding"
+            elif fault=="extra-binding-key":
+                binding["extra"] = True
+                suffix = "keys"
+            else:
+                source,key = fault.split("-")
+                binding[source+"_source"][key] = "0"*40
+                suffix = source+"_source."+key+" binding"
+            files["seal.json"] = json.dumps(seal).encode()
+            with self.subTest(source_binding=fault):
+                report = run_packet(files)
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR consumer seal9 seal.binary_source_binding"+("." if suffix!="keys" else " ")+suffix]))
+
+    def test_consumer_seal9_descriptor_controls(self):
+        check,original,run_packet = self.consumer_seal9_packet()
+        seal_fields = {
+            "consumer_head":"0"*40,"consumer_tree":"0"*40,"before_base":"0"*40,"before_tree":"0"*40,
+            "plan_version":23.0,"plan_sha256":"0"*64,"harness_sha256":"0"*64,"harness_file_map_sha256":"0"*64,
+            "harness_file_count":87,"changed_harness_files_from_seal8":[],
+            "assertion_fix_authority":"changed","drift_authority":"changed","binary_reuse_authority":"changed",
+            "corrected_reuse_authority":"changed","rendered_jobs":True,"runtime_evidence_claimed":0,
+            "old_seal8_baseline_status_evidence":"changed","new_status_rule":"changed"}
+        for field,value in seal_fields.items():
+            files = dict(original)
+            seal = json.loads(files["seal.json"])
+            seal[field] = value
+            files["seal.json"] = json.dumps(seal).encode()
+            with self.subTest(seal_field=field):
+                report = run_packet(files)
+                suffix = " list" if field=="changed_harness_files_from_seal8" else " binding"
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR consumer seal9 seal."+field+suffix]))
+        for field in ("frozen","supplement","existing_controls","separate_policy_selections"):
+            files = dict(original)
+            seal = json.loads(files["seal.json"])
+            seal["source_population"][field] = [8,8] if field=="separate_policy_selections" else 0
+            files["seal.json"] = json.dumps(seal).encode()
+            with self.subTest(population=field):
+                report = run_packet(files)
+                suffix = "[1]" if field=="separate_policy_selections" else ""
+                self.assertEqual(report["findings"],
+                                 ["READ ERROR consumer seal9 seal.source_population."+field+suffix+" binding"])
+        for fault in ("missing-key","extra-key"):
+            files = dict(original)
+            seal = json.loads(files["seal.json"])
+            if fault=="missing-key":
+                del seal["rendered_jobs"]
+            else:
+                seal["extra"] = False
+            files["seal.json"] = json.dumps(seal).encode()
+            with self.subTest(seal_keys=fault):
+                self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal9 seal keys"])
+        for member in ("seal.json","before-params.json","after-params.json"):
+            for kind in ("tar","manifest"):
+                for field in ("sha256","url","generation"):
+                    files = dict(original)
+                    descriptor = json.loads(files[member])
+                    descriptor["overlay"][kind][field] = "0"*64 if field=="sha256" else "changed"
+                    files[member] = json.dumps(descriptor).encode()
+                    with self.subTest(overlay_member=member,kind=kind,field=field):
+                        reason = ("seal.overlay."+kind+"."+field if member=="seal.json" else
+                                  member.split("-")[0]+" overlay")
+                        self.assertEqual(run_packet(files)["findings"],["READ ERROR consumer seal9 "+reason+" binding"])
+        for stage,field,seal_field in (("before","commit","before_base"),("before","tree","before_tree"),
+                                      ("after","commit","consumer_head"),("after","tree","consumer_tree")):
+            files = dict(original)
+            member = stage+"-params.json"
+            params = json.loads(files[member])
+            params[field] = "0"*40
+            if stage=="before":
+                for provenance in params["binary_provenance"].values():
+                    provenance[field] = params[field]
+            files[member] = json.dumps(params).encode()
+            kwargs = {("before_base" if stage=="before" else "after_head"):"0"*40} if field=="commit" else {}
+            with self.subTest(params_stage=stage,field=field):
+                self.assertEqual(run_packet(files,**kwargs)["findings"],
+                                 ["READ ERROR consumer seal9 "+seal_field+" params binding"])
+
+    def test_consumer_seal9_stage_prefixes(self):
+        check,original,run_packet = self.consumer_seal9_packet()
+        files = {name.replace("-seal9/","-seal8/"):raw for name,raw in original.items()}
+        report = run_packet(files)
+        self.assertEqual((report["exit_code"],report["findings"]),
+                         (2,["READ ERROR consumer baseline requires exactly one C.xml"]))
+        for stage,label in (("before","baseline"),("after","repair")):
+            name = "final-"+stage+"-seal9/collected/inert/C.xml"
+            for fault in ("missing","duplicate"):
+                files = dict(original)
+                if fault=="missing":
+                    del files[name]
+                else:
+                    files[name.replace("/inert/","/other/")] = files[name]
+                with self.subTest(stage=stage,group_xml=fault):
+                    self.assertEqual(run_packet(files)["findings"],
+                                     ["READ ERROR consumer "+label+" requires exactly one C.xml"])
+
+    def test_consumer_profile_selection(self):
+        check,files,run_packet = self.consumer_seal9_packet()
+        report = run_packet(profile=None)
+        self.assertEqual((report["profile"],report["exit_code"],report["findings"]),
+                         ("seal8",2,["READ ERROR consumer before commit/stage binding"]))
+        report = run_packet(profile=None,before_base="869aa3eda1590419ae48be6fd3fee98eb252e3a2",
+                            after_head="466464fc22c1a447ca4c2362054abc0bf194c322")
+        self.assertEqual((report["profile"],report["exit_code"],report["findings"]),
+                         ("seal8",2,["READ ERROR consumer after binary provenance oracle_main"]))
+        # The same small transport still accepts historical seal8 under the default rules.
+        historical = {}
+        seal = json.loads(files["seal.json"])
+        seal["consumer_head"] = check.CONSUMER_AFTER_HEAD
+        seal["overlay"]["tar"]["sha256"] = check.CONSUMER_OVERLAY_SHA256
+        members = check.CONSUMER_AUTHORITIES["bundle-v6"]["members"]
+        seal.update(supplement_archive_sha256=check.CONSUMER_AUTHORITIES["supplement-v4"]["sha256"],
+                    supplement_member_sha256=check.CONSUMER_AUTHORITIES["supplement-v4"]["members"][
+                        "proof-supplement-v4/supplement-roster.json"][1],
+                    symbols_sha256=members["./checker/symbols.json"][1],
+                    unchanged_table_v5_sha256=members["./expectations/expectations.json"][1],
+                    checker_sha256=members["./checker/resolve_check.py"][1],
+                    leaves_sha256=members["./checker/leaves.json"][1])
+        historical["seal.json"] = json.dumps(seal).encode()
+        for stage,commit in (("before",check.CONSUMER_BEFORE_BASE),("after",check.CONSUMER_AFTER_HEAD)):
+            name = stage+"-params.json"
+            params = json.loads(files[name])
+            params.update(commit=commit,overlay=seal["overlay"])
+            for provenance in params["binary_provenance"].values():
+                provenance["commit"] = commit
+            historical[name] = json.dumps(params).encode()
+            for name,raw in files.items():
+                if not name.startswith("final-"+stage+"-seal9/"):
+                    continue
+                tree = ET.fromstring(raw)
+                for prop in tree.iter("property"):
+                    payload = json.loads(prop.get("value"))
+                    payload["consumer_sha"] = commit
+                    prop.set("value",json.dumps(payload))
+                historical[name.replace("-seal9/","-seal8/")] = ET.tostring(tree)
+        report = run_packet(historical,profile=None)
+        self.assertEqual((report["profile"],report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),
+                         ("seal8",0,"PASS","PASS"))
+        report = run_packet(profile="unknown")
+        self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR unknown consumer profile unknown"]))
+
+    def test_consumer_profile_cli(self):
+        check = self.check()
+        argv = ["consumer-packet","--packet","p","--rosters","r","--supplement","s","--bundle","b"]
+        for selection,profile in (([],"seal8"),(["--profile","seal9"],"seal9")):
+            for overrides in ([],["--before-base","1"*40,"--after-head","2"*40,
+                                  "--packet-sha256","3"*64,"--packet-bytes","123"]):
+                with self.subTest(profile=profile,overrides=bool(overrides)),contextlib.redirect_stdout(io.StringIO()):
+                    with mock.patch.object(check,"validate_consumer_packet",return_value={"exit_code":0}) as validate:
+                        self.assertEqual(check.main(argv+selection+overrides),0)
+                    kwargs = validate.call_args.kwargs
+                    self.assertEqual(kwargs["profile"],profile)
+                    for key,value in (("before_base","1"*40),("after_head","2"*40),
+                                      ("packet_sha256","3"*64),("packet_bytes",123)):
+                        self.assertEqual(kwargs[key],value if overrides else check._CONSUMER_MISSING)
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr),mock.patch.object(check,"validate_consumer_packet") as validate:
+            with self.assertRaises(SystemExit) as error:
+                check.main(argv+["--profile","unknown"])
+        self.assertEqual(error.exception.code,2)
+        self.assertIn("invalid choice: 'unknown'",stderr.getvalue())
+        validate.assert_not_called()
 
     # ================================================================== k3 publication and production (701-755)
 

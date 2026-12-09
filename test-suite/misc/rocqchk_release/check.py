@@ -1,11 +1,38 @@
 #!/usr/bin/env python3
 """Release-evidence predicates and the authenticated capture CLI (standard library only).
 
-Pure APIs take normalized values and INDEPENDENT expectations. CLI input is not
-those values: it is a v1 bundle of record.py captures, actual retained files and
+Pure APIs take normalized values and INDEPENDENT expectations. The k1/k2/k3/k4
+CLI input is not those values: it is a v1 bundle of record.py captures, retained files and
 a native collector recipe. Header expectations come from the independent Job
 request, source/T exports, post-build measurements and reviewed dispositions.
 No fixture mode or facts-only input can produce a release pass.
+
+Consumer observations have a separate authenticated input command in this validator:
+  consumer-packet --packet P.tgz --rosters R.tgz --supplement S.tgz --bundle V.tgz
+    [--profile {seal8,seal9}] [--before-base SHA] [--after-head SHA] [--producer-sha SHA]
+    [--packet-sha256 SHA256] [--packet-bytes N] [--out DIR]
+The default seal8 profile retains the historical seal-8 packet and 274af5bd input
+head for diagnostics only. Explicit seal9 selects the architect-designated successor
+under dispatch://BET-2522/comment/14903a09-11f5-4476-864f-7c5fc6a36625.
+Profile selection is not acceptance of runtime claims; no successor pin is inferred.
+The report separates baseline acceptance from repair, and leaves candidate-C
+comparison open. Exit 1 means semantic/status findings; exit 2 means a read,
+authentication or setup error. Packet summaries are never comparison inputs.
+
+Catalog authority and public CI. The expanded B/C rosters and the original-assertion
+target map are authenticated, before any parse, by CATALOG_ORIGINALS: the COMPLETE
+private originals' names, sizes and SHA-256. Only a private checking surface stages
+those originals, at their logical fixtures/catalog/ paths; a missing, empty, changed
+or merely projected file is a RecordError and no public file is substituted. The
+public tree holds three reviewed projections (*.public.json: the same documents
+with each runtime image reduced to its sha256 digest). Only a test may select them,
+by setting CATALOG_FIXTURES on its own fresh module instance; imports, the CLI and
+every other caller keep it empty, and no environment variable, file or command-line
+option sets it. Importing this module reads no catalog. The catalogs supply
+identities and metadata only: no native verdict, applicability approval or runtime
+placement, crafted, original-judgment or build-profile result comes from them.
+Image and OCaml identity checks do not measure native word size or constructor
+tag limit; native profile enforcement is a separate required check.
 
 One wire format (paths below are relative to the bundle, never '..'):
   schema_version: 1; check: k1|k2|k3|k4
@@ -61,7 +88,9 @@ k1/R1 additionally carry:
 Profiles/bindings/mutant results are COLLECTED from those real executions, never
 supplied as a second recipe. Behavior invocations consume a retained input
 release-case.json containing exactly {"key":"BEHAVIOR/<frozen key>"}.
-Full k1 requires pair scope, both 950/1485-key roles and all 46 mutant outcomes.
+Full k1 requires pair scope, both complete source-catalog roles (1393 baseline and
+2486 candidate rows) and all 46 mutant outcomes; static catalog validation does
+not establish a runtime pass.
 r1 --records DIR reads DIR/k1.json and accepts baseline or candidate scope for
 that role without demanding unrelated roles/mutants. A baseline-only report is
 never a full k1 release PASS. Each real native unit/Make target log must be retained;
@@ -93,12 +122,15 @@ preflight; the root argv/stdout/stderr/status/record retain the actual planted
 validator run. A preparation failure is explicitly not a validator refusal.
 """
 import argparse
+import ast
 import collections
 import copy
+import contextlib
 import csv
 import gzip
 import hashlib
 import io
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -106,13 +138,218 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 from datetime import datetime, timezone
+from types import MappingProxyType
 import xml.etree.ElementTree as ET
 
 B = 'a21277fb70e55ae59fa6df524377bce8befcedb1'
 BT = 'f8fd3e66140972109d3083500d2733966f8e3bb1'
 O = '07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72'
 F = 'f89a66dc2071a95fcac37358103271d32f099b9d'
+
+# Plan v40 consumer authority. These pins are independent of Rocq's B/H/C identities.
+CONSUMER_BEFORE_BASE = '7d3ebc4d11e4f551fee378bb125e94700820f347'
+CONSUMER_AFTER_HEAD = '274af5bd3188081ce2ec94e523947500c876f033'
+CONSUMER_PACKET_BYTES = 2639096
+CONSUMER_PACKET_SHA256 = 'dc727ff8bf97aad5160accfe57f307c4738f4cd39f721b8652b822434ed2b2ca'
+CONSUMER_OVERLAY_SHA256 = '3c675603a6dba2c35a81fea42e21f60a09cd6382d2d355bd8bd2ef65e3049439'
+CONSUMER_PLAN_SHA256 = 'c17fbb638aebe0816e46bab66818203cba32cc3f2afa58a428733287495b2c0d'
+
+
+def _consumer_profile_pins(value):
+    """Keep profile descriptors immutable, including nested seal objects and lists."""
+    if type(value) is dict:
+        return MappingProxyType({key:_consumer_profile_pins(pin) for key,pin in value.items()})
+    if type(value) is list:
+        return tuple(_consumer_profile_pins(pin) for pin in value)
+    return value
+
+
+CONSUMER_SEAL9 = _consumer_profile_pins({
+ 'consumer_head':'466464fc22c1a447ca4c2362054abc0bf194c322',
+ 'consumer_tree':'bcf6727a7a112ae09d2db038b32a4558866586a4',
+ 'before_base':'869aa3eda1590419ae48be6fd3fee98eb252e3a2',
+ 'before_tree':'f1923eb0a5df771687f3c4b896b7171a1aa64e6d',
+ 'plan_version':23, 'plan_sha256':CONSUMER_PLAN_SHA256,
+ 'assertion_fix_authority':'dispatch://BET-2533/comment/8adddae7-8f36-4cd9-b27b-9d9d2cc90e4b',
+ 'drift_authority':'dispatch://BET-2533/comment/fad0d67d-bac7-4a73-9fb7-b689727907d6',
+ 'binary_reuse_authority':'dispatch://BET-2533/comment/485cb67d-cd70-44aa-85d9-36c06c5d9e9e',
+ 'corrected_reuse_authority':'dispatch://BET-2533/comment/9e5f94e1-e153-45ad-8883-f393abdfab9e',
+ 'harness_sha256':'db7d13c2d6b5a6d6939fac7a6d27e543c766f534b95963e900b88b30b51bb5de',
+ 'harness_file_count':88,
+ 'harness_file_map_sha256':'9c7d786a875e4237671b8801f86ac87cddd8a43b3206f23e7c8124e280d3d1d4',
+ 'changed_harness_files_from_seal8':['bet-grader/tests/test_be_binding_beside_gate.py'],
+ 'overlay':{
+  'tar':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal9-9c7d786a-7f8a2ff5/overlay.tar.gz',
+   'generation':'1796791784337279',
+   'sha256':'bc4c9f559e812124bbfba544d2c3d5a89c15be66ba03e5f5252f7915b465dae1'},
+  'manifest':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal9-9c7d786a-7f8a2ff5/overlay-manifest.json',
+   'generation':'1796791784472723',
+   'sha256':'7f8a2ff5debb6d7eaea45dd761e7996e2081a79150087aea2220ecf183cc5ff6'}},
+ 'binary_source_binding':{
+  'approval':'dispatch://BET-2533/comment/485cb67d-cd70-44aa-85d9-36c06c5d9e9e',
+  'build_source':{
+   'commit':'a8ada1f9ab20592092ff9fe2b8df3566a89c02fe',
+   'tree':'f766b5ec5d2777a1ae72f517556b971e67f921ab'},
+  'execution_source':{
+   'commit':'466464fc22c1a447ca4c2362054abc0bf194c322',
+   'tree':'bcf6727a7a112ae09d2db038b32a4558866586a4'},
+  'delta':{
+   'bet-grader/tests/test_be_binding_beside_gate.py':{
+    'build_blob':'efe31d4f519a604349e94b85f8f4bea76108f953',
+    'execution_blob':'1d7e529a14f97bf803ed4491f9c90202f2b11fb8'},
+   'formal/README.md':{
+    'build_blob':'4cd298c26faf6201c8d5fd319834462ef38e9c52',
+    'execution_blob':'c95e8debab1b64bedc4d92bd4d65d294c6d92ab3'}},
+  'tracked_worktree_clean':True,
+  'source_root':'/legion/workspaces/theorem-labs/grading-tools/bet-2533',
+  'equivalence_basis':'Exact reviewed commit/tree objects and complete two-file Git blob delta; '
+                      '--source-root HEAD is the execution commit and its tracked working tree is clean.'},
+ 'source_population':{'frozen':2073,'supplement':683,'existing_controls':454,'separate_policy_selections':[8,7]},
+ 'rendered_jobs':17, 'runtime_evidence_claimed':False,
+ 'old_seal8_baseline_status_evidence':'Rejected and preserved unchanged at '
+  'dispatch://BET-2533/artifact/paired-evidence-seal8-274af5bd-tgz',
+ 'new_status_rule':'The same frozen AFTER assertion remains; missing literal keys project to the exact ABSENT marker, '
+                   'not null. No observation or expectation changed.'})
+
+CONSUMER_PROFILES = _consumer_profile_pins({
+ 'seal8':{
+  'stage_dirs':{'baseline':'final-before-seal8/collected/','repair':'final-after-seal8/collected/'},
+  'before_base':CONSUMER_BEFORE_BASE, 'after_head':CONSUMER_AFTER_HEAD,
+  'packet_bytes':CONSUMER_PACKET_BYTES, 'packet_sha256':CONSUMER_PACKET_SHA256,
+  'overlay':{'tar':{'sha256':CONSUMER_OVERLAY_SHA256},'manifest':None},
+  'plan_version':23, 'plan_sha256':CONSUMER_PLAN_SHA256,
+  'harness_sha256':None, 'harness_file_map_sha256':None,
+  'seal_checker':'seal8', 'binary_provenance':'stage-commit'},
+ 'seal9':{
+  'stage_dirs':{'baseline':'final-before-seal9/collected/','repair':'final-after-seal9/collected/'},
+  'before_base':CONSUMER_SEAL9['before_base'], 'after_head':CONSUMER_SEAL9['consumer_head'],
+  'packet_bytes':2278291, 'packet_sha256':'1209a2878967886787d93b417c7449a92b8c2f61eb0ddefcea394dc4c5059fd9',
+  'overlay':CONSUMER_SEAL9['overlay'],
+  'plan_version':CONSUMER_SEAL9['plan_version'], 'plan_sha256':CONSUMER_SEAL9['plan_sha256'],
+  'harness_sha256':CONSUMER_SEAL9['harness_sha256'],
+  'harness_file_map_sha256':CONSUMER_SEAL9['harness_file_map_sha256'],
+  'seal_checker':'seal9', 'binary_provenance':'reviewed-build-source', 'seal':CONSUMER_SEAL9,
+  'after_build_records':{
+   'oracle_main':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-a8ada1f9-oracle-kjhuoxa3/'
+          'bet2533-cand-oracle-cpf8z-4z9b8/build-identity.json',
+    'generation':'1796790267553553',
+    'sha256':'2b8eaf53eacaa5ec9ee9f284e7cc316e66cd0935fc9ab5cc1d51d4de90555687'},
+   'bet_grade':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-a8ada1f9-lean-kjhuoxa3/'
+          'bet2533-cand-lean-brkr9-lwqfs/build-identity.json',
+    'generation':'1796789999444808',
+    'sha256':'fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3'},
+   'rocq_check':{
+    'url':'gs://theorem-build-io/out/BET-2533/current-a8ada1f9-lean-kjhuoxa3/'
+          'bet2533-cand-lean-brkr9-lwqfs/build-identity.json',
+    'generation':'1796789999444808',
+    'sha256':'fab23b7aeb9bd9072df2fb5bb18c041c2f3db7800b666179d2ebb03258744ce3'}}}})
+
+CONSUMER_AUTHORITIES = {
+ 'rosters-v4': {
+  'bytes':217265, 'sha256':'ed723112ea5d77a07d3a3fac1afe4381ee841afc4f057e78448207b4cd510a5a',
+  'members':{
+   'proposed-cases-roster.json':(10317285,'592fdbb6ad9231c7b6d70e4fedb6d0b47ff302c25b2069d4608e0f84bfe817f0'),
+   'existing-controls-roster.json':(500497,'2d545f15ff9d5c34577d123d494c2911e779fa02669d9d1d92177e0baf9c5ce3'),
+   'execution-plan.json':(3601,'78a5a2464e20ed85453750daead8a29195285f86cf9cfff9f5bde99ab00b9569')}},
+ 'supplement-v4': {
+  'bytes':258334, 'sha256':'fc5dae542fe9ae860f405a86e9893902b62f4c368f91f72d790bd36c602b86e6',
+  'members':{
+   'proof-supplement-v4/supplement-roster.json':(5036269,'1941eea8377cd4c3aeb682b1fa7eb03defef773b9e4ca3fe2f3052d9d59f9868')}},
+ 'bundle-v6': {
+  'bytes':932132, 'sha256':'436000bf9380fb7cd9ae67fefaa764c469effc980a7d338871f0e2ab746bd7ac',
+  'members':{
+   './source-authorities/proof-supplement-rosters-v4.tgz':(258334,'fc5dae542fe9ae860f405a86e9893902b62f4c368f91f72d790bd36c602b86e6'),
+   './checker/symbols.json':(160588,'e2ede41416634fa56232ac660b9293b5ac041fdfb503593acead2db3fe117c8c'),
+   './expectations/expectations.json':(4538098,'e0a18c058656782a4dff11e3b0789abb2b8e1b1d4a0deadafeb1277b14af0b59'),
+   './checker/leaves.json':(22629106,'61d2684cafcb3ed069b2d96fab72d3efbcd21e9c3d4904a23876320845568b55'),
+   './checker/resolve_check.py':(68149,'285b1fbc1d9bdc713fb2aa4b74629108646afdc366f2cea7d7a368fd428fe12c'),
+   './checker/inventory_gate.py':(13351,'bad592915bb7648bdbe7c3dcd0c1f2ab380b3147e126678d75ddf0257faad515'),
+   './checker/inventory_controls.py':(13225,'78812011d960697532ab8a8882266c6ead0545545447520f25947b9e1301addc'),
+   './checker/build_symbols.py':(33714,'4ebaabfa3b90c7834a701f6a24f7fe2aef2aa8907a70611f432a5364f4ec9a89')}}}
+CONSUMER_SECTIONS = {
+ 'frozen-v4':{'A':113,'B':116,'C':36,'E':68,'G':30,'N':1710},
+ 'supplement-v4':{'A':55,'B':38,'C':2,'E':8,'G':10,'N':570}}
+CONSUMER_ENVIRONMENTS = {
+ 'frozen-v4':{'C':36,'isolated':1455,'real-beta':492,'rocq-check':90},
+ 'supplement-v4':{'C':2,'isolated':489,'real-beta':162,'rocq-check':30}}
+CONSUMER_PROPOSED_COUNTS = {'C':38,'isolated':1944,'real-beta':654,'rocq-check':120}
+CONSUMER_CONTROL_COUNTS = {'controls-isolated':434,'controls-oracle':15,'controls-bet-grade':5}
+CONSUMER_TYPED_ROWS = 359
+CONSUMER_TYPED_FIELDS = 3682
+# Source locations of AFTER assertions following observation emission in the sealed
+# overlay above. These are source metadata, not locations learned from a run.
+CONSUMER_AFTER_ASSERTIONS = {
+ 'bet-grader/tests/test_be_binding_beside_gate.py':{
+  'test_bet2522_scanner_reread_ends_the_python_gate_only_where_settlement_keeps_it':
+   (2270,2272,2276,2277,2278,2279,2282,2283,2284,2286,2287,2288,2289,2291,2293,2294)},
+ 'bet-grader/tests/test_be_comparator_challenge.py':{
+  'test_scanner_challenge_refusal_obeys_selected_caller_policy':(728,729,730,731,732,736,739,740,741)},
+ 'bet-grader/tests/test_be_comparator_shipped.py':{
+  'test_scanner_shipped_refusal_obeys_selected_caller_policy':(1071,1072,1073,1074,1075,1079,1082,1083,1084)},
+ 'bet-grader/tests/test_be_cut_floor_faults.py':{
+  'test_scanner_packaging_refusal_obeys_selected_caller_policy':(409,410,411,412,416,419,420,421,422,423,424,425)},
+ 'bet-grader/tests/test_be_vt_scaffold_env_differential.py':{
+  'test_scanner_scaffold_recheck_obeys_selected_caller_policy':(1246,1247,1248,1249,1253,1262,1263,1264,1265,1266,1267,1269,1271)},
+ 'bet-grader/tests/test_bet977_object_reread.py':{
+  'test_bet2522_scanner_rereads_reach_python_gate_and_outside_records':
+   (2630,2631,2632,2633,2634,2639,2640,2641,2642,2643,2644,2645,2646,2647,2648,2649,2651,2655,2656,2658,2662,2663,2664,2666,2667,2668,2669),
+  'test_bet2522_scanner_wide_memory_run_preserves_reread_suppression':
+   (2384,2385,2386,2388,2389,2390,2391,2392,2393,2394,2396,2397,2398,2399,2400,2402,2403,2404,2405,2407,2408,2409,2410,2411,2412,2414,2415,2417,2418),
+  'test_scanner_outside_after_refused_gate_obeys_selected_caller_policy':(2839,2840,2841,2842,2843,2847,2850,2851,2852,2870)},
+ 'bet-grader/tests/test_lean_driver_binding_beside_reread.py':{
+  'test_bet2522_scanner_object_reread_obeys_gate_settlement':
+   (750,751,752,753,754,758,760,761,762,763,764,765,767,768,769,770,771,772,773,775,776,777,778,779,780,781,783,784,786,787,788,789,790,792,793,794,795,796),
+  'test_bet2522_scanner_vm_off_reread_keeps_its_records':(970,971,972,973,974,975,977,978,979,980,981,983,984,985,986,987,988,989,990,991)},
+ 'bet-grader/tests/test_lean_driver_universe_witness.py':{
+  'test_bet2522_scanner_refusal_keeps_the_witness_error_grammar':(4002,4003,4005,4008,4014,4016,4018)},
+ 'bet-grader/tests/test_lean_vendor_carried_reuse.py':{
+  'test_bet2522_scanner_refusal_is_not_a_stale_object_recovery':(2598,2606,2607,2608,2609,2610,2611,2612,2615,2616)},
+ 'bet-grader/tests/test_lean_vendor_comparator_differential.py':{
+  'test_a_scanner_scaffold_flag_result_keeps_the_comparator_refusal':(2261,2262,2263,2264,2265,2279,2280,2295,2297,2298,2299,2301,2302,2318,2319,2320,2323,2324,2326,2327,2328),
+  'test_a_scanner_scaffold_flag_result_keeps_the_original_checker_refusal':(2144,2147,2148,2149,2151,2152,2153,2154,2155,2156,2157,2158,2159)},
+ 'bet-grader/tests/test_lean_vt_real_binary.py':{
+  'test_bet2522_a_deferred_scanner_gate_raises_only_where_bet_grade_keeps_it':(7555,7556,7557,7558,7560,7561),
+  'test_bet2522_scanner_refusals_keep_real_bet_grade_records':(7674,7675,7676,7677,7678,7679,7680,7681,7682,7683,7738,7739,7740,7741,7745,7746,7778,7779,7780,7781,7782,7783,7784,7785,7786,7787,7788,7789,7790,7791),
+  'test_scanner_outside_after_refused_gate_obeys_selected_caller_policy':(7913,7914,7915,7916,7919,7920,7921,7928,7929,7930)},
+ 'bet-grader/tests/test_rocq_check_cli.py':{
+  'test_scanner_rocq_check_refusal_obeys_selected_caller_policy':(1513,1515,1516,1517,1518,1521,1522,1523,1524,1525,1527)},
+ 'formal/tests/test_scanner_refusal_readers.py':{
+  'test_scanner_table_rejects_what_it_cannot_prove':(764,765),
+  'test_scanner_table_uses_all_three_readers':(495,514)},
+ 'grading-tools/tests/test_compare.py':{
+  'test_bet2522_scanner_refusal_preserves_comparator_ending':(1510,1511,1513,1514,1519,1526,1529,1530,1532,1533,1535,1536)},
+ 'grading-tools/tests/test_coqchk_object_reread.py':{
+  'test_bet2522_captured_scan_diagnostics_keep_object_attribution':(1535,1537,1542,1543,1544,1545,1546,1547,1548,1549,1550,1556,1558,1571,1577,1583),
+  'test_bet2522_scanner_partition_counts_refusing_processes':(1410,1411,1413,1414,1415,1416,1423,1424,1425),
+  'test_bet2522_scanner_refusal_extracts_the_checked_tree_path':(1028,1029,1030,1031,1032,1033,1034,1037,1038,1039,1040,1042,1043,1044,1045,1051,1052),
+  'test_bet2522_scanner_reread_keeps_the_existing_outcome_rule':(1272,1273,1274,1275,1276,1277,1278,1281,1282,1283,1289,1290,1293,1295,1296,1297,1298,1299,1300,1301,1302,1303,1306,1307,1313,1314,1320,1322,1323,1324,1325,1326,1329,1330,1332,1334,1335,1337,1339,1341,1343)},
+ 'grading-tools/tests/test_coqchk_vm_off_shape.py':{
+  'test_bet2522_scanner_partition_keeps_the_vm_off_refusal_target':(985,987,988,989,994,996,997,998)},
+ 'rlt-grader/tests/test_pipeline_direct.py':{
+  'test_bet2522_scanner_reread_capacity_zero_stays_in_its_variant':(2625,2627,2628,2631,2633)},
+ 'rlt-grader/tests/test_rlt_vo_reverification.py':{
+  'test_bet2522_scanner_object_rereads_keep_the_rlt_gate_decision':(1472,1474,1475,1476,1477,1478,1481,1482,1484,1490,1492,1493,1494,1499,1501,1502,1503,1512)}}
+CONSUMER_RECORD_CHANGE_TESTS = frozenset((
+ 'test_scanner_challenge_refusal_obeys_selected_caller_policy',
+ 'test_scanner_shipped_refusal_obeys_selected_caller_policy',
+ 'test_scanner_packaging_refusal_obeys_selected_caller_policy',
+ 'test_scanner_scaffold_recheck_obeys_selected_caller_policy',
+ 'test_bet2522_scanner_rereads_reach_python_gate_and_outside_records',
+ 'test_scanner_outside_after_refused_gate_obeys_selected_caller_policy',
+ 'test_bet2522_scanner_refusal_is_not_a_stale_object_recovery',
+ 'test_bet2522_scanner_refusals_keep_real_bet_grade_records',
+ 'test_scanner_rocq_check_refusal_obeys_selected_caller_policy',
+ 'test_scanner_table_uses_all_three_readers',
+ 'test_bet2522_captured_scan_diagnostics_keep_object_attribution',
+ 'test_bet2522_scanner_reread_capacity_zero_stays_in_its_variant',
+ 'test_bet2522_scanner_object_rereads_keep_the_rlt_gate_decision'))
 V60_SHA256 = '98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f'
 K7_SHA256 = '7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9'
 DELIVERY_SHA256 = '1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3'
@@ -177,8 +414,22 @@ PINS = {
  'consumer/existing-controls-roster.json':'2d545f15ff9d5c34577d123d494c2911e779fa02669d9d1d92177e0baf9c5ce3',
  'consumer/execution-plan.json':'78a5a2464e20ed85453750daead8a29195285f86cf9cfff9f5bde99ab00b9569',
  'audit/historical-object-gap-v1.json':AUDIT_SHA256,
+ 'catalog/placement-selector-completeness-v2.json':'1e718ca9111e6b22ade6199d6058cad6aa504e16ce7a2d5d39d0dcc92388a911',
+ 'catalog/bet2469-kit-v7-inventory.tsv':'c6049ba7a629703b9551a59547dd9daa75b4ee38fdf7d9eaceb7dfafd5b42fc4',
+ 'catalog/bet2483-kit-v17-inventory.tsv':'b5bd5b66c1e54735c4dfed83eab19e12c6c5e0848b8419caa1add4c1da3a42b3',
  # The public excerpt of the three selected rows of the REGISTER_SHA256 document (MANIFEST provenance).
  'register/spec-v1240-rows.md':'6a7bcca813d8f36c627fe370b2d9cca3f3ba17efcae17711c4e527695ab5a723'}
+
+# The complete private originals: logical fixture path -> (bytes, SHA-256). The public tree never holds them.
+CATALOG_ORIGINALS = {
+ 'catalog/expanded-release-baseline-v2.json':(375830,'5658ed5a636a62db7e7357830947f69f091bd3a693679adcc66d70500a292efc'),
+ 'catalog/expanded-release-candidate-v3.json':(769539,'ae18d22f30fae589a944869db11de6801b48c2166ef1830cee65cf700dd415e2'),
+ 'catalog/original-assertion-targets-v4.json':(936742,'dc21c5c3df410c307854cf0b102d6f38710baf1b4600ba75417bdbc8c0a644b0')}
+# Public-CI test context, empty in every ordinary import and CLI run. A test sets it on its own fresh module
+# instance: logical original path -> (path under FIXTURES, bytes, SHA-256) of that original's reviewed public
+# projection. An entry authenticates the projection alone, never as the original, and a missing or damaged
+# projection never falls back to the original path.
+CATALOG_FIXTURES = {}
 
 
 class RecordError(Exception):
@@ -227,10 +478,20 @@ def _json(data, label='JSON'):
         raise RecordError('malformed ' + str(label) + ': ' + str(exc)) from exc
 
 
+def _source_identity(name):
+    """Where one logical source lives (a path under FIXTURES) and the size/hash that authenticate its bytes."""
+    if name in CATALOG_FIXTURES:
+        return CATALOG_FIXTURES[name]
+    if name in CATALOG_ORIGINALS:
+        return (name,)+CATALOG_ORIGINALS[name]
+    return name,None,PINS[name]
+
+
 def _frozen(name):
-    raw = _bytes(FIXTURES / name)
-    if sha256(raw) != PINS[name]:
-        raise RecordError('source authentication ' + name)
+    path,size,digest = _source_identity(name)
+    raw = _bytes(FIXTURES / path)
+    if sha256(raw) != digest or (size is not None and len(raw) != size):
+        raise RecordError('source authentication ' + path)
     if name.endswith('.gz'):
         raw = gzip.decompress(raw)
     return _text(raw, name)
@@ -240,8 +501,22 @@ def _source_json(name):
     return _json(_frozen(name), name)
 
 
-def _tsv(name):
-    return list(csv.DictReader(io.StringIO(_frozen(name)), delimiter='\t'))
+def _tsv(name, fieldnames=None):
+    return list(csv.DictReader(io.StringIO(_frozen(name)), fieldnames=fieldnames, delimiter='\t'))
+
+
+def expanded_roster(role):
+    """Full ordered source rows of the authenticated B1393/C2486 catalog; every read re-authenticates its bytes."""
+    if role not in ('baseline','candidate'):
+        raise ValueError('unknown role '+str(role))
+    name = {'baseline':'expanded-release-baseline-v2.json',
+            'candidate':'expanded-release-candidate-v3.json'}[role]
+    return _source_json('catalog/'+name)['rows']
+
+
+def original_assertion_targets():
+    """All ordered source-map rows, including metadata and repeated target memberships."""
+    return _source_json('catalog/original-assertion-targets-v4.json')['rows']
 
 
 def _same(a, b):
@@ -263,16 +538,50 @@ def _inventory(name, observed, expected):
     return findings
 
 
+def _ordered_source_rows(name, rows, expected_keys, identity_fields):
+    """Check typed row identities before counting or comparing their source order."""
+    if type(rows) is not list:
+        return [name+' malformed rows'],[]
+    findings,entries = [],[]
+    for index,row in enumerate(rows):
+        if type(row) is not dict:
+            findings.append(name+' malformed row '+str(index+1))
+            continue
+        invalid = [field for field in identity_fields
+                   if type(row.get(field)) is not str or not row[field]]
+        if invalid:
+            findings += [name+' malformed row '+str(index+1)+' '+field for field in invalid]
+            continue
+        key = '/'.join(row[field] for field in identity_fields)
+        entries.append((key,row))
+        if index < len(expected_keys) and key != expected_keys[index]:
+            findings.append(name+' order '+str(index+1)+' expected '+expected_keys[index]+' got '+key)
+    findings += _inventory(name,[key for key,_ in entries],expected_keys)
+    return findings,entries
+
+
 def _lazy_key(r):
     return '{group}/{selection}/{mutation}/j{j}/{debug}'.format(**r)
 
 
-def consumer_keys(proposed_roster, existing_roster):
-    return {'proposed':[r['node'] + '[' + r['case'] + ']' for r in proposed_roster['cases']],
+def consumer_keys(proposed_roster, existing_roster, supplement_roster=None):
+    proposed = [r['node'] + '[' + r['case'] + ']' for r in proposed_roster['cases']]
+    if supplement_roster is not None:
+        proposed += [r['node'] + '[' + r['case'] + ']' for r in supplement_roster['cases']]
+    return {'proposed':proposed,
             'existing':[r['function'] + '[' + c['id'] + ']' for r in existing_roster['selectors'] for c in r['cases']]}
 
 
 def manifest(name):
+    if name == 'original-assertions' or name.startswith('original-assertions:'):
+        sources = (('BET-2469','catalog/bet2469-kit-v7-inventory.tsv'),
+                   ('BET-2483','catalog/bet2483-kit-v17-inventory.tsv'))
+        selected = [entry for entry in sources if name == 'original-assertions' or
+                    name == 'original-assertions:'+entry[0]]
+        if not selected:
+            raise ValueError('unknown manifest '+name)
+        return [issue+'/'+row['case_id'] for issue,path in selected
+                for row in _tsv(path,('case_id','requirements'))]
     literal = [l.split('\t') for l in _frozen('derived/f-cyclic-inventory.tsv').splitlines()]
     primary = [r[0] for r in literal if len(r) < 3 or r[2] != 'tag-above-limit']
     behavior = [k for k in primary if k.startswith('S') and k != 'S16-vm']
@@ -327,6 +636,62 @@ def manifest(name):
 
 def validate_inventory(name, observed_keys):
     return _inventory(name, observed_keys, manifest(name))
+
+
+def validate_expanded_roster(role, rows):
+    """Static ordered key/path/kind/stage/runtime identity, not a native execution verdict."""
+    if role not in ('baseline','candidate'):
+        return ['expanded roster unknown role '+str(role)]
+    source = expanded_roster(role)
+    expected = {row['key']:row for row in source}
+    label = 'expanded roster '+role
+    findings,entries = _ordered_source_rows(label,rows,[row['key'] for row in source],('key',))
+    for key,row in entries:
+        if key not in expected:
+            continue
+        for field in ('path','kind','stage','runtime_profile'):
+            if not _same(row.get(field),expected[key][field]):
+                findings.append(label+' '+key+' '+field+' mismatch')
+    return findings
+
+
+def validate_original_assertion_map(rows):
+    """Static inventory/map integrity and candidate target resolution, not runtime judgment."""
+    source = original_assertion_targets()
+    expected = {row['issue']+'/'+row['case_id']:row for row in source}
+    candidate = {row['key']:row for row in expanded_roster('candidate')}
+    findings,entries = _ordered_source_rows('original assertion',rows,manifest('original-assertions'),
+                                           ('issue','case_id'))
+    for identity,row in entries:
+        if identity not in expected:
+            continue
+        target = expected[identity]
+        label = 'original assertion '+identity
+        for field,value in target.items():
+            if field == 'expanded_assertions':
+                continue
+            if field not in row or not _same(row[field],value):
+                findings.append(label+' '+field+' expected '+repr(value)+' got '+repr(row.get(field)))
+        findings += [label+' unexpected field '+str(field) for field in row if field not in target]
+        targets = target['expanded_assertions']
+        target_by_key = {entry['key']:entry for entry in targets}
+        problems,observed = _ordered_source_rows(label+' expanded_assertions',row.get('expanded_assertions'),
+                                                [entry['key'] for entry in targets],('key',))
+        findings += problems
+        for key,entry in observed:
+            if key in target_by_key:
+                for field,value in target_by_key[key].items():
+                    if not _same(entry.get(field),value):
+                        findings.append(label+' '+key+' '+field+' mismatch')
+                findings += [label+' '+key+' unexpected field '+str(field)
+                             for field in entry if field not in target_by_key[key]]
+            if key not in candidate:
+                findings.append(label+' unresolved target '+key)
+                continue
+            for field in ('stage','runtime_profile'):
+                if not _same(entry.get(field),candidate[key][field]):
+                    findings.append(label+' '+key+' candidate '+field+' mismatch')
+    return findings
 
 
 def _source_constant(load):
@@ -780,29 +1145,9 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
     return findings
 
 
-def r1_required(role, rosters=None):
-    get = (lambda name:rosters[name]) if rosters is not None else manifest
-    groups = [('BEHAVIOR','behavior','checker/marshalScan.ml','behavior')]
-    if role == 'candidate':
-        groups += [('CY','cyclic-strict','checker/marshalScan.ml','regression'),
-          ('UNIT','unit-marshalScan','checker/marshalScan.ml','regression'),
-          ('DIFF','diff','test-suite/misc/rocqchk_cyclic/diff.ml','regression'),
-          ('PY','python-judges','test-suite/misc/rocqchk_cyclic/judges.py','regression'),
-          ('FIXTURE','honest-fixtures','test-suite/misc/rocqchk_cyclic/run.py','regression'),
-          ('LAZY','lazy-full','test-suite/misc/rocqchk_lazyopaque.sh','regression')]
-    groups += [('CMP','compare','test-suite/misc/compare.sh','regression'),
-               ('GRADE','forge','dev/ci/forge-check.sh','regression')]
-    rows = [dict(key=p+'/'+k,path=path,kind=kind) for p,n,path,kind in groups for k in get(n)]
-    rows += [dict(key='GUARD/bug_guard_filter_stack_env',path='test-suite/bugs/bug_guard_filter_stack_env.v',kind='regression')]
-    rows += [dict(key='SUPPORT/'+k,path='test-suite/misc/'+k.split('/')[0]+'.sh',kind='regression') for k in get('support-records')]
-    rows += [dict(key='BUG/'+b,path='test-suite/bugs/'+b+'.v',kind='regression') for b in KERNEL_BUGS]
-    if role == 'candidate':
-        rows += [dict(key='MISC/'+p,path='test-suite/'+p.removesuffix('.log')+'.sh',kind='regression') for p in CONSUMER_MISC_LOGS]
-        rows += [dict(key='UNIT/'+u+'/'+k,path='test-suite/unit-tests/checker/'+u+'.ml',kind='regression')
-                 for u in CONSUMER_UNITS for k in get('consumer:'+u)]
-        rows += [dict(key='VOTOUR/cyclic-summary',path='checker/votour.ml',kind='regression')]
-        rows += [dict(key='EXT/'+p,path='checker/analyze.ml',kind='regression') for p in VO_FILES]
-    return rows
+def r1_required(role):
+    """The one R1 required-row projection of the authenticated expanded source roster."""
+    return [{field:row[field] for field in ('key','path','kind')} for row in expanded_roster(role)]
 
 
 def profile_verdict(facts):
@@ -836,7 +1181,7 @@ def collect_profile(job_dir):
 
 
 def validate_r1_rows(facts, expected):
-    want = r1_required(facts.get('role'),expected.get('rosters'))
+    want = r1_required(facts.get('role'))
     rows = facts.get('rows',[])
     findings = _inventory('row',[r.get('key') for r in rows],[r['key'] for r in want])
     if [r.get('key') for r in rows] != [r['key'] for r in want]:
@@ -897,7 +1242,7 @@ def validate_baseline_pair(baseline, candidate, expected):
 
 
 def r1_stdout_problems(text, role, expected):
-    rows = r1_required(role,expected.get('rosters'))
+    rows = r1_required(role)
     bindings = {k:role_expectation(expected,role)[k] for k in CAPTURE_FIELDS[role]}
     facts = dict(role=role,bindings=bindings,stages=[],rows=[dict(r,status='ok',reason='') for r in rows])
     lines = text.splitlines()
@@ -1681,7 +2026,8 @@ def _observations_match(observed, expected):
     return type(observed) is dict and type(expected) is dict and _same(observed,expected)
 
 
-def scanner_observation_findings(record, expected):
+def _scanner_observation_identity_findings(record, expected):
+    """Validate the seven-key schema and independent identities, not observation values."""
     keys = ('schema_version','case_id','producer_sha','consumer_sha','harness_sha256','binary_sha256','observations')
     if not isinstance(record,dict):
         return ['scanner_observed malformed object']
@@ -1698,7 +2044,15 @@ def scanner_observation_findings(record, expected):
     if (not isinstance(binaries,dict) or not _same(binaries,expected['binary_sha256']) or
         any(type(k) is not str or type(v) is not str or not re.fullmatch('[0-9a-f]{64}',v) for k,v in (binaries.items() if isinstance(binaries,dict) else []))):
         findings.append('binary_sha256')
-    if not _observations_match(record.get('observations'),expected['observations']):
+    if type(record.get('observations')) is not dict:
+        findings.append('observations')
+    return findings
+
+
+def scanner_observation_findings(record, expected):
+    findings = _scanner_observation_identity_findings(record,expected)
+    if (isinstance(record,dict) and type(record.get('observations')) is dict and
+        not _observations_match(record['observations'],expected['observations'])):
         findings.append('observations')
     return findings
 
@@ -1722,7 +2076,8 @@ def validate_consumer_observations(facts, expected, stage):
                 findings.append('consumer-observation-missing '+key)
             else:
                 findings += [key+' '+f for f in scanner_observation_findings(row['scanner_observed'],want)]
-            changed = not _same(source[key]['observations']['before'],source[key]['observations']['after'])
+            changed = _consumer_changed(source[key],expected.get('typed_rows',{}).get(key),
+                                        expected.get('resolver'),expected.get('reader'))
             status = 'failed' if stage=='baseline' and changed else 'passed'
             if row.get('status')!=status:
                 findings.append(('consumer-baseline-all-pass-no-change' if stage=='baseline' else 'consumer-repair-behavior-failure')+' '+key)
@@ -1731,6 +2086,822 @@ def validate_consumer_observations(facts, expected, stage):
         if row.get('status') in ('skipped','not run'):
             findings.append('consumer-required-skip '+key)
     return findings
+
+
+def _consumer_digest(raw, size, digest, label):
+    if not raw:
+        raise RecordError('empty '+label)
+    if len(raw)!=size:
+        raise RecordError('wrong size '+label)
+    if sha256(raw)!=digest:
+        raise RecordError('wrong hash '+label)
+
+
+def _consumer_archive(raw, label, pins=None, select=None):
+    """Read selected regular members without extracting any archive-supplied path."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(raw),mode='r:gz') as archive:
+            names, originals = {}, {}
+            for member in archive:
+                path = Path(member.name)
+                if (not member.name or path.is_absolute() or '..' in path.parts or
+                    '\\' in member.name or not (member.isfile() or member.isdir())):
+                    raise RecordError('unsafe tar member '+label+': '+member.name)
+                name = path.as_posix()
+                if name in names:
+                    raise RecordError('duplicate tar member '+label+': '+name)
+                names[name] = member
+                originals[member.name] = member
+            result = {}
+            if pins is not None:
+                chosen = []
+                for name in pins:
+                    if name not in originals or not originals[name].isfile():
+                        raise RecordError('missing tar member '+label+': '+name)
+                    chosen.append((name,originals[name]))
+            else:
+                chosen = [(name,m) for name,m in names.items() if m.isfile() and select(name)]
+            for name,member in chosen:
+                with archive.extractfile(member) as stream:
+                    data = stream.read()
+                if not data:
+                    raise RecordError('empty tar member '+label+': '+name)
+                if pins is not None:
+                    _consumer_digest(data,*pins[name],label+'/'+name)
+                result[name] = data
+            return result
+    except (tarfile.TarError,OSError,EOFError) as exc:
+        raise RecordError('unreadable tarball '+label+': '+str(exc)) from exc
+
+
+def authenticate_consumer_authorities(rosters_path, supplement_path, bundle_path):
+    """Authenticate the complete v4/v6 byte tuple before parsing data or loading code."""
+    archives = {}
+    for name,path in (('rosters-v4',rosters_path),('supplement-v4',supplement_path),('bundle-v6',bundle_path)):
+        raw = _bytes(path)
+        pin = CONSUMER_AUTHORITIES[name]
+        _consumer_digest(raw,pin['bytes'],pin['sha256'],name)
+        archives[name] = raw
+    members = {}
+    for name,raw in archives.items():
+        members.update(_consumer_archive(raw,name,CONSUMER_AUTHORITIES[name]['members']))
+    if members['./source-authorities/proof-supplement-rosters-v4.tgz']!=archives['supplement-v4']:
+        raise RecordError('embedded supplement archive differs')
+    # Parse only after every archive and every required member has passed its byte pin.
+    parsed = {name:_json(raw,name) for name,raw in members.items() if name.endswith('.json')}
+    proposed = parsed['proposed-cases-roster.json']
+    existing = parsed['existing-controls-roster.json']
+    execution = parsed['execution-plan.json']
+    supplement = parsed['proof-supplement-v4/supplement-roster.json']
+    symbols = parsed['./checker/symbols.json']
+    table = parsed['./expectations/expectations.json']
+    if any(type(value) is not dict for value in parsed.values()):
+        raise RecordError('consumer authority JSON must be an object')
+    if type(supplement.get('version')) is not int or supplement['version']!=4:
+        raise RecordError('supplement version must be integer 4')
+    if (type(symbols.get('_doc')) is not dict or
+        type(symbols['_doc'].get('schema_version')) is not int or symbols['_doc']['schema_version']!=1):
+        raise RecordError('symbols schema_version must be integer 1')
+    if type(table.get('schema_version')) is not int or table['schema_version']!=1:
+        raise RecordError('expectations schema_version must be integer 1')
+    if type(table.get('table_version')) is not int or table['table_version']!=5:
+        raise RecordError('expectations table_version must be integer 5')
+    if (type(table.get('rows')) is not list or len(table['rows'])!=CONSUMER_TYPED_ROWS or
+        any(type(r) is not dict or type(r.get('fields')) is not list for r in table['rows']) or
+        sum(len(r['fields']) for r in table['rows'])!=CONSUMER_TYPED_FIELDS):
+        raise RecordError('expectations population must be 359 rows / 3682 fields')
+    result = dict(members=members,proposed=proposed,existing=existing,execution=execution,
+                  supplement=supplement,symbols=symbols,table=table,
+                  authority_hashes={name:sha256(raw) for name,raw in archives.items()})
+    _consumer_population(result)
+    return result
+
+
+def _consumer_junit_id(node, parameter=None):
+    filename,function = node.split('::',1)
+    if not filename.endswith('.py'):
+        raise RecordError('unknown consumer node '+node)
+    name = filename[:-3].replace('/','.')+'::'+function
+    return name+('['+parameter+']' if parameter else '')
+
+
+def _consumer_control_id(selector, case, index):
+    """Resolve the roster's nonliteral pytest parameter descriptors, never wildcard them."""
+    parameter = case['id']
+    if not case['id_printable']:
+        parts,descriptors = [],[]
+        for name,spec in case['inputs'].items():
+            try:
+                value = ast.literal_eval(spec['source'])
+            except (SyntaxError,ValueError):
+                parts.append(name+str(index))
+                descriptors.append('?')
+                continue
+            if value is not None and type(value) not in (str,int,float,bool):
+                raise RecordError('unsupported control parameter '+selector['function'])
+            text = str(value)
+            if type(value) is str:
+                text = value.encode('unicode_escape').decode('ascii')
+            parts.append(text)
+            descriptors.append(str(value))
+        if '-'.join(descriptors)!=parameter:
+            raise RecordError('unresolved control descriptor '+selector['function']+'['+parameter+']')
+        parameter = '-'.join(parts)
+    return _consumer_junit_id(selector['function'],parameter)
+
+
+def _consumer_population(authorities):
+    groups = authorities['execution']['groups']
+    if set(groups)!=set(CONSUMER_PROPOSED_COUNTS):
+        raise RecordError('consumer execution environments')
+    node_groups = {}
+    for group,nodes in groups.items():
+        for node in nodes:
+            if node in node_groups:
+                raise RecordError('colliding consumer environment node '+node)
+            node_groups[node] = group
+    rows,cohorts,sections,environments = {},{},{},{}
+    for cohort,roster in (('frozen-v4',authorities['proposed']),('supplement-v4',authorities['supplement'])):
+        sections[cohort],environments[cohort] = collections.Counter(),collections.Counter()
+        for row in roster['cases']:
+            cid = row['node']+'['+row['case']+']'
+            if cid in rows:
+                raise RecordError('duplicate or colliding proposed ID '+cid)
+            if row['node'] not in node_groups:
+                raise RecordError('unknown consumer node '+row['node'])
+            rows[cid],cohorts[cid] = row,cohort
+            sections[cohort][row['section']] += 1
+            environments[cohort][node_groups[row['node']]] += 1
+        if dict(sections[cohort])!=CONSUMER_SECTIONS[cohort]:
+            raise RecordError('consumer section population '+cohort)
+        if dict(environments[cohort])!=CONSUMER_ENVIRONMENTS[cohort]:
+            raise RecordError('consumer environment population '+cohort)
+    controls = {}
+    for selector in authorities['existing']['selectors']:
+        for index,case in enumerate(selector['cases']):
+            native = _consumer_control_id(selector,case,index)
+            cid = selector['function']+'['+case['id']+']'
+            if native in controls:
+                raise RecordError('duplicate or colliding control ID '+cid)
+            controls[native] = cid
+    if len(controls)!=sum(CONSUMER_CONTROL_COUNTS.values()):
+        raise RecordError('consumer existing-control population')
+    if set(controls)&{_consumer_junit_id(r['node'],r['case']) for r in rows.values()}:
+        raise RecordError('proposed/control ID collision')
+    return dict(rows=rows,cohorts=cohorts,node_groups=node_groups,controls=controls)
+
+
+def _consumer_hex(value, width):
+    return type(value) is str and re.fullmatch('[0-9a-f]{%d}'%width,value) is not None
+
+
+def _consumer_stage_identity(params, stage, before_base, after_head, profile=CONSUMER_PROFILES['seal8']):
+    commit = params['commit']
+    if (params['stage']!=stage or not _consumer_hex(commit,40) or
+        (stage=='before' and commit!=before_base) or
+        (stage=='after' and (commit==before_base or (after_head is not None and commit!=after_head)))):
+        raise RecordError('consumer '+stage+' commit/stage binding')
+    binaries = {}
+    for name in ('oracle_main','bet_grade','rocq_check'):
+        provenance = params['binary_provenance'][name]
+        if profile['binary_provenance']=='stage-commit':
+            if provenance['commit']!=commit:
+                raise RecordError('consumer '+stage+' binary provenance '+name)
+        else:
+            if not _consumer_hex(params.get('tree'),40):
+                raise RecordError('consumer seal9 '+stage+' tree binding')
+            source = (profile['seal']['binary_source_binding']['build_source'] if stage=='after' else
+                      {'commit':commit,'tree':params['tree']})
+            for key in ('commit','tree'):
+                if provenance.get(key)!=source[key]:
+                    raise RecordError('consumer seal9 '+stage+' binary provenance '+key+' '+name)
+            record = provenance.get('build_record')
+            if type(record) is not dict:
+                raise RecordError('consumer seal9 '+stage+' build record '+name)
+            if type(record.get('url')) is not str or not record['url']:
+                raise RecordError('consumer seal9 '+stage+' build record url '+name)
+            if type(record.get('generation')) is not str or re.fullmatch('[0-9]+',record['generation']) is None:
+                raise RecordError('consumer seal9 '+stage+' build record generation '+name)
+            if not _consumer_hex(record.get('sha256'),64):
+                raise RecordError('consumer seal9 '+stage+' build record sha256 '+name)
+            if stage=='after':
+                _consumer_profile_binding(record,profile['after_build_records'][name],'after build_record '+name)
+        digest = params['binaries'][name]['sha256']
+        if not _consumer_hex(digest,64):
+            raise RecordError('consumer '+stage+' binary sha256 '+name)
+        binaries[name] = digest
+    return commit,binaries
+
+
+def _consumer_profile_binding(value, pin, path):
+    """Compare immutable profile pins with typed JSON, naming the mismatched field."""
+    if isinstance(pin,MappingProxyType):
+        if type(value) is not dict or value.keys()!=pin.keys():
+            raise RecordError('consumer seal9 '+path+' keys')
+        for key,child in pin.items():
+            _consumer_profile_binding(value[key],child,path+'.'+key)
+    elif type(pin) is tuple:
+        if type(value) is not list or len(value)!=len(pin):
+            raise RecordError('consumer seal9 '+path+' list')
+        for index,child in enumerate(pin):
+            _consumer_profile_binding(value[index],child,path+'['+str(index)+']')
+    elif not _same(value,pin):
+        raise RecordError('consumer seal9 '+path+' binding')
+
+
+def _consumer_seal9(seal, before, after, profile):
+    _consumer_profile_binding(seal,profile['seal'],'seal')
+    for key,params,field in (('consumer_head',after,'commit'),('consumer_tree',after,'tree'),
+                             ('before_base',before,'commit'),('before_tree',before,'tree')):
+        if not _same(seal[key],params.get(field)):
+            raise RecordError('consumer seal9 '+key+' params binding')
+    for stage,params in (('before',before),('after',after)):
+        if not _same(seal['overlay'],params.get('overlay')):
+            raise RecordError('consumer seal9 '+stage+' overlay binding')
+
+
+def _consumer_seal(seal, before, after, profile=CONSUMER_PROFILES['seal8']):
+    if profile['seal_checker']=='seal9':
+        return _consumer_seal9(seal,before,after,profile)
+    if (not isinstance(before['overlay'],dict) or not before['overlay'] or
+        not _same(before['overlay'],after['overlay']) or not _same(seal['overlay'],before['overlay'])):
+        raise RecordError('consumer sealed harness overlay mismatch')
+    if seal['overlay']['tar']['sha256']!=CONSUMER_OVERLAY_SHA256:
+        raise RecordError('consumer assertion-source overlay binding')
+    if not _consumer_hex(seal['harness_sha256'],64):
+        raise RecordError('consumer harness_sha256')
+    if type(seal['plan_version']) is not int or seal['plan_version']!=23 or seal['plan_sha256']!=CONSUMER_PLAN_SHA256:
+        raise RecordError('consumer plan v23 binding')
+    members = CONSUMER_AUTHORITIES['bundle-v6']['members']
+    pins = {
+     'supplement_archive_sha256':CONSUMER_AUTHORITIES['supplement-v4']['sha256'],
+     'supplement_member_sha256':CONSUMER_AUTHORITIES['supplement-v4']['members']['proof-supplement-v4/supplement-roster.json'][1],
+     'symbols_sha256':members['./checker/symbols.json'][1],
+     'unchanged_table_v5_sha256':members['./expectations/expectations.json'][1],
+     'checker_sha256':members['./checker/resolve_check.py'][1],
+     'leaves_sha256':members['./checker/leaves.json'][1]}
+    for key,value in pins.items():
+        if seal[key]!=value:
+            raise RecordError('consumer seal '+key)
+
+
+def _consumer_binaries(row, group, binaries):
+    node = row['node'].split('::')[-1]
+    if group=='C':
+        if node=='test_scanner_table_uses_all_three_readers':
+            return {'bet-grade':binaries['bet_grade'],'formal-oracle':binaries['oracle_main']}
+        if node=='test_scanner_table_rejects_what_it_cannot_prove':
+            return {}
+        raise RecordError('unknown C consumer node '+row['node'])
+    if group=='real-beta':
+        if (node=='test_scanner_scaffold_recheck_obeys_selected_caller_policy' and
+            row['case'].startswith('PY-SCAFFOLD-')):
+            return {}
+        return {'bet-grade':binaries['bet_grade']}
+    if group=='rocq-check':
+        return {'rocq-check':binaries['rocq_check']}
+    if group=='isolated':
+        return {}
+    raise RecordError('unknown consumer environment '+group)
+
+
+def _consumer_intended_failure(row, native):
+    filename,function = row['node'].split('::',1)
+    sites = CONSUMER_AFTER_ASSERTIONS.get(filename,{}).get(function,())
+    frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',native['failure_traceback'],re.M)
+    if not frames:
+        return False
+    path,line,kind = frames[-1]
+    line = int(line)
+    declared = native.get('failure_type')
+    if declared is not None and (type(declared) is not str or declared.split('.')[-1]!=kind):
+        return False
+    if kind=='EvidenceError':
+        if (filename!='formal/tests/test_scanner_refusal_readers.py' or
+            function!='test_scanner_table_uses_all_three_readers' or path!=filename or line!=514 or line not in sites):
+            return False
+        # The aggregation site also handles setup failures. Only reader differences
+        # and missing AFTER location fields are defect-sensitive failures there.
+        message = re.sub(r'^[\w.]*EvidenceError: ','',native['failure_message'])
+        allowed = (
+         r'the (?:Python|Rocq|Lean|python|rocq|lean) reader does not read the frozen row: .+',
+         r'the Lean parse_coqchk answer has no fatal_(?:library|constant)(?: or fatal_constant)?: .+',
+         r"the oracle's answer is not the answer the registry encodes for Python's report")
+        return bool(message) and all(any(re.fullmatch(pattern,part) for pattern in allowed) for part in message.splitlines())
+    if kind!='AssertionError':
+        return False
+    if path==filename and line in sites:
+        return True
+    return (path=='grading-tools/tests/scanner_refusal_cases.py' and line in (306,308) and
+            bool(row.get('record_change')) and function in CONSUMER_RECORD_CHANGE_TESTS and bool(sites))
+
+
+def _consumer_junit(raw, label):
+    try:
+        tree = ET.fromstring(_text(raw,label))
+    except ET.ParseError as exc:
+        raise RecordError('malformed JUnit '+label) from exc
+    rows = []
+    for node in tree.iter('testcase'):
+        properties = [p.get('value') for p in node.findall('./properties/property') if p.get('name')=='scanner_observed']
+        if len(properties)>1:
+            raise RecordError('contradictory duplicate scanner_observed')
+        if properties and type(properties[0]) is not str:
+            raise RecordError('missing scanner_observed JSON value '+label)
+        observation = _json(properties[0],label) if properties else None
+        states = [s for s in ('error','failure','skipped') for _ in node.findall(s)]
+        if len(states)>1:
+            raise RecordError('contradictory JUnit outcomes '+label)
+        status = {'failure':'failed','error':'error','skipped':'skipped'}[states[0]] if states else 'passed'
+        failure = node.find('failure')
+        rows.append(dict(collected_id=node.get('classname','')+'::'+node.get('name',''),
+                         status=status,scanner_observed=observation,
+                         failure_type=failure.get('type') if failure is not None else None,
+                         failure_message=failure.get('message','') if failure is not None else '',
+                         failure_traceback=(failure.text or '') if failure is not None else ''))
+    if not rows:
+        raise RecordError('empty JUnit execution '+label)
+    return rows
+
+
+@contextlib.contextmanager
+def _consumer_checker(authorities, root):
+    """Load pinned modules under their required import names, restoring the caller on exit."""
+    root = Path(root)
+    for name,raw in authorities['members'].items():
+        destination = root/Path(name).name
+        destination.write_bytes(raw)
+    saved_modules = {name:sys.modules.get(name) for name in ('build_symbols','inventory_gate','resolve_check')}
+    saved_path,saved_argv,saved_bytecode = sys.path[:],sys.argv,sys.dont_write_bytecode
+    modules = {}
+    try:
+        sys.path.insert(0,str(root))
+        sys.dont_write_bytecode = True
+        for name in saved_modules:
+            spec = importlib.util.spec_from_file_location(name,root/(name+'.py'))
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+            modules[name] = module
+            if name=='build_symbols':
+                module.FROZEN = root/'proposed-cases-roster.json'
+                module.SUPPLEMENT = root/'supplement-roster.json'
+                module.OUT = root
+                module.FIX = root
+                module.all_rows.cache_clear()
+                module.read_json = lambda path:_json(_bytes(path),str(path))
+        checker,builder = modules['resolve_check'],modules['build_symbols']
+        checker.OUT,checker.FIX,checker.DEFAULT_TABLE = root,root,root/'expectations.json'
+        checker.read_json = builder.read_json
+        yield checker,builder
+    finally:
+        for name,previous in saved_modules.items():
+            if previous is None:
+                sys.modules.pop(name,None)
+            else:
+                sys.modules[name] = previous
+        sys.path[:] = saved_path
+        sys.argv = saved_argv
+        sys.dont_write_bytecode = saved_bytecode
+
+
+_CONSUMER_MISSING = object()
+
+
+def _consumer_predicate_use(value):
+    return (type(value) is dict and type(value.get('predicate')) is str and
+            set(value)<= {'predicate','operands'})
+
+
+def _consumer_field_path(typed, field):
+    """Use the declared pointer base, or one literal emitted key; dots never create a path."""
+    if 'pointer' not in field:
+        return (field['name'],)
+    pointer = field['pointer']
+    if type(pointer) is not str or not pointer.startswith('/') or re.search(r'~(?![01])',pointer):
+        raise RecordError('malformed consumer field pointer '+str(pointer))
+    parts = tuple(_pointer_parts(pointer))
+    if typed.get('part') in ('engine','callers'):
+        if not parts or parts[0]!='observations':
+            raise RecordError('consumer field pointer outside observations '+pointer)
+        parts = parts[1:]
+    if not parts:
+        raise RecordError('empty consumer field pointer')
+    return parts
+
+
+def _consumer_source_at(value, path):
+    for key in path:
+        if _same(value,{'$absent':True}):
+            return value
+        if type(value) is dict and key in value:
+            value = value[key]
+        elif type(value) is list and type(key) is str and re.fullmatch(r'0|[1-9][0-9]*',key) and int(key)<len(value):
+            value = value[int(key)]
+        else:
+            return _CONSUMER_MISSING
+    return value
+
+
+def _consumer_source_overlap(raw, resolved, bound, row, reader, resolver, stage, payload, path=()):
+    """Compare source assertions; E binds literal keys and authenticated templates without context selection."""
+    engine = row.get('section')=='E'
+    if engine and type(raw) is str:
+        if raw not in getattr(reader,'SYMBOLS',()):
+            return _same(resolved,bound)
+        if type(bound) is not str:
+            return False
+        table = getattr(resolver,'table',{})
+        entries = table.get(raw,()) if type(table) is dict else ()
+        if type(entries) not in (list,tuple):
+            return False
+        for entry in entries:
+            if type(entry) is not dict or type(entry.get('text')) is not str:
+                continue
+            text = entry['text']
+            if bound==text:
+                return True
+            applies = entry.get('applies_to')
+            source_path = applies.get('path') if type(applies) is dict else None
+            if type(source_path) is str and source_path:
+                quoted = '"'+source_path+'"'
+                if quoted in text:
+                    prefix,suffix = text.split(quoted,1)
+                    if re.fullmatch(re.escape(prefix)+r'"[^"]+"'+re.escape(suffix),bound):
+                        return True
+        return False
+    if not engine and reader is not None and type(raw) is str:
+        if reader.classify(row['section'],path,raw)[0] in ('prose','compound'):
+            return True
+    if not engine and _consumer_predicate_use(raw) and not _same(resolved,bound):
+        if reader is None:
+            raise RecordError('unresolved consumer predicate source '+row['case'])
+        return not list(reader.compare(resolved,bound,payload))
+    if type(raw) is dict and raw and '$absent' not in raw and not _consumer_predicate_use(raw):
+        if type(resolved) is not dict or type(bound) is not dict:
+            return False
+        for name,child in raw.items():
+            key = (resolver.key(name,row,path,stage.upper())
+                   if not engine and resolver is not None and hasattr(resolver,'key') else name)
+            if key not in resolved:
+                raise RecordError('ambiguous consumer source key '+row['case']+' '+name)
+            if not _consumer_source_overlap(child,resolved[key],bound.get(key,_CONSUMER_MISSING),
+                                             row,reader,resolver,stage,payload,path+(name,)):
+                return False
+        return True
+    return _same(resolved,bound)
+
+
+def _consumer_changed(row, typed=None, resolver=None, reader=None):
+    """Classify ordinary AFTER assertions from independent declarations and resolved source values.
+
+    Typed fields supplement source values, not the ordinary assertion population. Their changed/why_changed
+    annotations never select a pytest outcome. The pinned reader still compares every bound observation.
+    Every assertion leaf is visited. Any definite change decides the row; otherwise an undecidable predicate
+    relation requires review, and all-definitely-unchanged rows are preserved. Missing keys and contradictory
+    sources remain errors regardless of other changed leaves.
+    """
+    cid = str(row.get('node','?'))+'['+str(row.get('case','?'))+']'
+    observations = row.get('observations')
+    if (type(observations) is not dict or
+        any(stage not in observations for stage in ('before','after'))):
+        raise RecordError('missing consumer assertion source '+cid)
+    declaration = observations.get('changed_fields',_CONSUMER_MISSING)
+    if declaration is not _CONSUMER_MISSING and (
+        type(declaration) is not list or any(type(name) is not str or not name for name in declaration) or
+        len(set(declaration))!=len(declaration)):
+        raise RecordError('malformed consumer changed_fields '+cid)
+    fields = []
+    if typed is not None:
+        if type(typed) is not dict or type(typed.get('changed')) is not bool:
+            raise RecordError('non-Boolean typed changed binding '+cid)
+        fields = typed.get('fields')
+        if (type(fields) is not list or not fields or
+            any(type(field) is not dict or type(field.get('name')) is not str or not field['name'] or
+                'before' not in field or 'after' not in field for field in fields)):
+            raise RecordError('malformed consumer typed fields '+cid)
+    ordinary,raw_stages = {},{}
+    for stage in ('before','after'):
+        raw = observations[stage]
+        if type(raw) is not dict:
+            if type(raw) is not str or not raw or not fields or declaration is not _CONSUMER_MISSING:
+                raise RecordError('unresolved consumer '+stage+' assertions '+cid)
+            # A whole-projection prose binding uses the table's actual fields, never the prose or its flag.
+            ordinary[stage] = {field['name']:field[stage] for field in fields}
+            raw_stages[stage] = ordinary[stage]
+            continue
+        if not raw:
+            raise RecordError('empty consumer '+stage+' assertions '+cid)
+        resolved = (resolver.value(raw,row,stage=stage.upper())
+                    if row.get('section')!='E' and resolver is not None else raw)
+        if type(resolved) is not dict or not resolved:
+            raise RecordError('unresolved consumer '+stage+' assertions '+cid)
+        raw_stages[stage] = resolved
+        ordinary[stage] = copy.deepcopy(resolved)
+        for field in fields:
+            path = _consumer_field_path(typed,field)
+            have = _consumer_source_at(resolved,path)
+            if have is _CONSUMER_MISSING:
+                continue  # An emitted-only typed field creates no ordinary assertion.
+            original = _consumer_source_at(raw,path)
+            if original is _CONSUMER_MISSING:
+                raise RecordError('ambiguous consumer source binding '+cid+' '+stage+' '+field['name'])
+            if not _consumer_source_overlap(original,have,field[stage],row,reader,resolver,stage,
+                                            {'observations':resolved},path):
+                raise RecordError('consumer source conflict '+cid+' '+stage+' '+field['name'])
+            if not _same(_consumer_source_at(ordinary[stage],path[:-1]),{'$absent':True}):
+                _replace_pointer(ordinary[stage],path,field[stage])
+
+    def contains_predicate(value):
+        if type(value) is dict:
+            return _consumer_predicate_use(value) or any(contains_predicate(child) for child in value.values())
+        return type(value) is list and any(contains_predicate(child) for child in value)
+
+    undecidable = []
+
+    def unresolved(path, reason):
+        undecidable.append((path,reason))
+        return False
+
+    def finish(changed):
+        if not changed and undecidable:
+            path,reason = undecidable[0]
+            raise RecordError('ambiguous consumer '+reason+' '+cid+' '+repr(path))
+        return changed
+
+    def changed_after(before, after, path=()):
+        if _same(before,after):
+            return False
+        if (type(before) is dict and type(after) is dict and before and after and
+            '$absent' not in before and '$absent' not in after and
+            not _consumer_predicate_use(before) and not _consumer_predicate_use(after)):
+            changed = False
+            for key,value in after.items():
+                if key not in before:
+                    raise RecordError('missing consumer BEFORE assertion '+cid+' '+repr(path+(key,)))
+                changed = changed_after(before[key],value,path+(key,)) or changed
+            return changed
+        if type(before) is list and type(after) is list and len(before)==len(after):
+            changed = False
+            for index,(old,new) in enumerate(zip(before,after)):
+                changed = changed_after(old,new,path+(index,)) or changed
+            return changed
+        before_predicate,after_predicate = _consumer_predicate_use(before),_consumer_predicate_use(after)
+        if before_predicate or after_predicate:
+            if reader is None or (before_predicate and after_predicate):
+                return unresolved(path,'predicate assertions')
+            predicate,literal = (before,after) if before_predicate else (after,before)
+            if type(literal) in (dict,list) and not _same(literal,{'$absent':True}):
+                return unresolved(path,'predicate subtree')
+            source_stage = 'after' if before_predicate else 'before'
+            differences = list(reader.compare(predicate,literal,{'observations':ordinary[source_stage]}))
+            if after_predicate or differences:
+                return bool(differences)
+            return unresolved(path,'predicate assertions')
+        if contains_predicate(before) or contains_predicate(after):
+            return unresolved(path,'predicate subtree')
+        return True
+
+    if declaration is not _CONSUMER_MISSING:
+        changed = False
+        for name in declaration:
+            if name not in ordinary['after'] or name not in ordinary['before']:
+                raise RecordError('unresolved consumer changed_fields '+cid+' '+name)
+            pending = len(undecidable)
+            field_changed = changed_after(ordinary['before'][name],ordinary['after'][name],(name,))
+            if not field_changed and len(undecidable)==pending:
+                raise RecordError('unchanged consumer changed_fields '+cid+' '+name)
+            changed = field_changed or changed
+        if not declaration and changed_after(raw_stages['before'],raw_stages['after']):
+            raise RecordError('consumer source conflict '+cid+' empty changed_fields')
+        return finish(changed)
+    return finish(changed_after(ordinary['before'],ordinary['after']))
+
+
+def _consumer_resolve(authorities, stage, junits=None):
+    """Resolve captured values, or return (None, changes) for a source-only census without JUnit."""
+    with tempfile.TemporaryDirectory(prefix='rocqchk-consumer-') as directory:
+        root = Path(directory)
+        with _consumer_checker(authorities,root) as (checker,builder):
+            def source_changes():
+                resolver = checker.Resolver(authorities['symbols'])
+                typed = {r['case_id']:r for r in authorities['table']['rows']}
+                changes = {}
+                for row in authorities['proposed']['cases']+authorities['supplement']['cases']:
+                    cid = row['node']+'['+row['case']+']'
+                    changes[cid] = _consumer_changed(row,typed.get(cid),resolver,checker)
+                return changes
+            if junits is None:
+                return None,source_changes()
+            paths = []
+            for group,raw in junits.items():
+                path = root/(group+'.xml')
+                path.write_bytes(raw)
+                paths.append((group,path))
+            checker.select_junits = builder.select_junits = lambda:paths
+            builder.all_rows.cache_clear()
+            # The strict reader above owns XML/JSON parsing, including duplicate keys and NaN.
+            def emitted(path):
+                for row in _consumer_junit(_bytes(path),str(path)):
+                    yield None,row['scanner_observed'],row['status']
+            checker.emitted_records = builder.emitted_records = emitted
+            sys.argv = ['resolve_check.py','--expectations',str(root/'expectations.json'),
+                        '--inventory',str(root/'leaves.json'),'--output-dir',str(root),'--stage',stage]
+            stdout,stderr = io.StringIO(),io.StringIO()
+            with contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
+                status = checker.main()
+            result = _json(_bytes(root/'resolve-results.json'),'fresh resolve-results.json')
+            result['reader_exit_status'] = status
+            result['reader_stdout'],result['reader_stderr'] = stdout.getvalue(),stderr.getvalue()
+            return result,source_changes()
+
+
+def _consumer_resolution_findings(result):
+    findings = []
+    for key in ('reader_exit_status','exit_status'):
+        if type(result[key]) is not int or result[key]!=0:
+            findings.append('consumer checker '+key+' '+str(result[key]))
+    binding = result['binding']
+    for key in ('failures','unbound'):
+        if type(binding[key]) is not list:
+            raise RecordError('malformed consumer binding '+key)
+        if binding[key]:
+            findings.append('consumer binding '+key+' '+str(len(binding[key])))
+    if type(result['table_lint']) is not dict:
+        raise RecordError('malformed consumer table_lint')
+    if any(result['table_lint'].values()):
+        findings.append('consumer table_lint')
+    for key in ('mismatch_groups','not_emitted_at_seal3','unbound_emitted_keys'):
+        if type(result[key]) is not list:
+            raise RecordError('malformed consumer checker '+key)
+        if result[key]:
+            findings.append('consumer '+key+' '+str(len(result[key])))
+    if result['unobserved_rows']!={}:
+        findings.append('consumer unobserved_rows')
+    totals = collections.Counter()
+    for counts in result['per_section'].values():
+        totals.update({key:counts.get(key,0) for key in
+                       ('typed_fields_equal','typed_fields_mismatching','typed_fields_not_emitted')})
+    if totals['typed_fields_equal']!=CONSUMER_TYPED_FIELDS:
+        findings.append('consumer typed_fields_equal '+str(totals['typed_fields_equal']))
+    for key in ('typed_fields_mismatching','typed_fields_not_emitted'):
+        if totals[key]!=0:
+            findings.append('consumer '+key+' '+str(totals[key]))
+    return findings
+
+
+def _consumer_packet_stage(authorities, population, stage, commit, binaries, harness, producer, files):
+    findings,proposed_ids,control_ids = [],[],[]
+    counts = dict(proposed={},existing={},sections={},cohorts={},statuses={})
+    status_counts,section_counts,cohort_counts = collections.Counter(),collections.Counter(),collections.Counter()
+    pending = []
+    for group in CONSUMER_PROPOSED_COUNTS:
+        rows = _consumer_junit(files[group],group+'.xml')
+        counts['proposed'][group] = len(rows)
+        if len(rows)!=CONSUMER_PROPOSED_COUNTS[group]:
+            findings.append('consumer environment count '+group)
+        for native in rows:
+            payload = native['scanner_observed']
+            cid = payload.get('case_id') if isinstance(payload,dict) else None
+            if type(cid) is not str:
+                findings.append('consumer-observation-missing '+native['collected_id'])
+                continue
+            proposed_ids.append(cid)
+            row = population['rows'].get(cid)
+            if row is None:
+                continue
+            section_counts[row['section']] += 1
+            cohort_counts[population['cohorts'][cid]] += 1
+            status_counts[native['status']] += 1
+            if population['node_groups'][row['node']]!=group:
+                findings.append(cid+' group')
+            if native['collected_id']!=_consumer_junit_id(row['node'],row['case']):
+                findings.append(cid+' JUnit identity')
+            expected = dict(case_id=cid,producer_sha=producer,consumer_sha=commit,harness_sha256=harness,
+                            binary_sha256=_consumer_binaries(row,group,binaries))
+            findings += [cid+' '+f for f in _scanner_observation_identity_findings(payload,expected)]
+            pending.append((cid,native))
+    findings += _inventory('consumer proposed',proposed_ids,list(population['rows']))
+    for group,required in CONSUMER_CONTROL_COUNTS.items():
+        rows = _consumer_junit(files[group],group+'.xml')
+        counts['existing'][group] = len(rows)
+        if len(rows)!=required:
+            findings.append('consumer existing environment count '+group)
+        for native in rows:
+            control_ids.append(native['collected_id'])
+            if native['status']!='passed':
+                findings.append('consumer control '+native['collected_id']+' '+native['status'])
+    findings += _inventory('consumer existing controls',control_ids,list(population['controls']))
+    counts.update(sections=dict(section_counts),cohorts=dict(cohort_counts),statuses=dict(status_counts))
+    if findings:
+        return dict(verdict='FAIL',commit=commit,counts=counts,findings=findings,resolution=None)
+    result,changes = _consumer_resolve(authorities,'before' if stage=='baseline' else 'after',
+                                     {g:files[g] for g in CONSUMER_PROPOSED_COUNTS})
+    findings += _consumer_resolution_findings(result)
+    for cid,native in pending:
+        status = native['status']
+        wanted = 'failed' if stage=='baseline' and changes[cid] else 'passed'
+        if status!=wanted:
+            findings.append('consumer '+stage+' status '+cid+': expected '+wanted+', observed '+status)
+        elif stage=='baseline' and wanted=='failed' and not _consumer_intended_failure(population['rows'][cid],native):
+            findings.append('consumer baseline unintended failure '+cid)
+    counts.update(sections=dict(section_counts),cohorts=dict(cohort_counts),statuses=dict(status_counts),
+                  changed=sum(changes.values()),preserved=len(changes)-sum(changes.values()),
+                  typed_fields_equal=sum(s.get('typed_fields_equal',0) for s in result['per_section'].values()))
+    return dict(verdict='FAIL' if findings else 'PASS',commit=commit,counts=counts,findings=findings,
+                resolution=result)
+
+
+def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_path,
+                             before_base=_CONSUMER_MISSING, after_head=_CONSUMER_MISSING,
+                             producer_sha=F, out_dir=None, packet_sha256=_CONSUMER_MISSING,
+                             packet_bytes=_CONSUMER_MISSING, profile='seal8'):
+    """Read the explicitly selected consumer profile, defaulting to historical seal8.
+
+    Return one report with an exit_code: 0 accepted pair, 1 semantic findings,
+    2 read/authentication/setup error. Packet summaries never supply a deciding value.
+    """
+    report = dict(profile=profile,authority_hashes={},packet_sha256=None,full_c_comparison='separate-awaiting-candidate-C',
+                  baseline=dict(verdict='FAIL',commit=None,counts={},findings=[]),
+                  repair=dict(verdict='FAIL',commit=None,counts={},findings=[]),findings=[],exit_code=2)
+    try:
+        if type(profile) is not str or profile not in CONSUMER_PROFILES:
+            raise RecordError('unknown consumer profile '+str(profile))
+        pins = CONSUMER_PROFILES[profile]
+        if before_base is _CONSUMER_MISSING:
+            before_base = pins['before_base']
+        if after_head is _CONSUMER_MISSING:
+            after_head = pins['after_head']
+        if packet_sha256 is _CONSUMER_MISSING:
+            packet_sha256 = pins['packet_sha256']
+        if packet_bytes is _CONSUMER_MISSING:
+            packet_bytes = pins['packet_bytes']
+        if (not _consumer_hex(before_base,40) or not _consumer_hex(producer_sha,40) or
+            not _consumer_hex(after_head,40)):
+            raise RecordError('consumer expected commit must be 40 lowercase hex')
+        authorities = authenticate_consumer_authorities(rosters_path,supplement_path,bundle_path)
+        report['authority_hashes'] = authorities['authority_hashes']
+        population = _consumer_population(authorities)
+        raw = _bytes(packet_path)
+        if type(packet_bytes) is not int or packet_bytes<=0 or not _consumer_hex(packet_sha256,64):
+            raise RecordError('consumer expected packet descriptor')
+        _consumer_digest(raw,packet_bytes,packet_sha256,'consumer packet')
+        report['packet_sha256'] = sha256(raw)
+        stage_dirs = pins['stage_dirs']
+        filenames = {g+'.xml' for g in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS)}
+        required = ('seal.json','before-params.json','after-params.json')
+        selected = lambda n:n in required or (any(n.startswith(p) for p in stage_dirs.values()) and Path(n).name in filenames)
+        members = _consumer_archive(raw,'consumer packet',select=selected)
+        for name in required:
+            if name not in members:
+                raise RecordError('missing consumer packet '+name)
+        seal,before,after = (_json(members[n],n) for n in required)
+        identities = {
+         'baseline':_consumer_stage_identity(before,'before',before_base,after_head,pins),
+         'repair':_consumer_stage_identity(after,'after',before_base,after_head,pins)}
+        _consumer_seal(seal,before,after,pins)
+        if seal['consumer_head']!=after['commit']:
+            raise RecordError('consumer seal AFTER head mismatch')
+        stage_files = {}
+        for stage,prefix in stage_dirs.items():
+            stage_files[stage] = {}
+            for group in (*CONSUMER_PROPOSED_COUNTS,*CONSUMER_CONTROL_COUNTS):
+                matches = [raw for name,raw in members.items() if name.startswith(prefix) and Path(name).name==group+'.xml']
+                if len(matches)!=1:
+                    raise RecordError('consumer '+stage+' requires exactly one '+group+'.xml')
+                stage_files[stage][group] = matches[0]
+        for stage,(commit,binaries) in identities.items():
+            report[stage]['commit'] = commit
+            try:
+                report[stage] = _consumer_packet_stage(authorities,population,stage,commit,binaries,
+                                                      seal['harness_sha256'],producer_sha,stage_files[stage])
+            except (RecordError,OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,
+                    RuntimeError,StopIteration,AssertionError,ImportError,SystemExit) as exc:
+                report[stage]['findings'].append('READ ERROR '+str(exc))
+        read_error = any(f.startswith('READ ERROR ') for s in stage_dirs for f in report[s]['findings'])
+        report['exit_code'] = 2 if read_error else (0 if all(report[s]['verdict']=='PASS' for s in stage_dirs) else 1)
+    except (RecordError,OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,AssertionError,ImportError) as exc:
+        report['findings'].append('READ ERROR '+str(exc))
+    if out_dir is not None:
+        try:
+            destination = Path(out_dir)
+            destination.mkdir(parents=True,exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode='w',dir=destination,prefix='.consumer-packet-',delete=False) as stream:
+                temporary = Path(stream.name)
+                try:
+                    json.dump(report,stream,indent=2,sort_keys=True)
+                    stream.write('\n')
+                except BaseException:
+                    temporary.unlink()
+                    raise
+            try:
+                temporary.replace(destination/'consumer-packet-report.json')
+            finally:
+                temporary.unlink(missing_ok=True)
+        except OSError as exc:
+            report['findings'].append('READ ERROR report output '+str(exc))
+            report['exit_code'] = 2
+    return report
 
 
 def published_identity_findings(commit, tag, tag_refs, branch_ref, expected):
@@ -2240,8 +3411,8 @@ def validate_evidence_facts(check_name, facts, expected):
     return findings
 
 
-def plant_fault(check_name, case, facts):
-    """Return an isolated semantic mutation; raw-file faults are planted by CLI."""
+def plant_fault(check_name, case, facts, expected=None):
+    """Plant one semantic fault; consumer selection requires the independent assertion sources."""
     data = copy.deepcopy(facts)
     def first_nonpositive():
         return next(r for r in data['carriage']['candidate']['reports'] if r['exit']==3)
@@ -2452,10 +3623,21 @@ def plant_fault(check_name, case, facts):
             else:
                 raise ValueError('unknown k2 case '+case)
         elif case.startswith('consumer-'):
+            if expected is None or 'consumer' not in expected:
+                raise RecordError('missing independent consumer control sources')
+            wanted = expected['consumer']['repair']
             repair = data['consumer']['repair']['rows']
-            proposed = [r for r in repair if 'scanner_observed' in r]
+            proposed = [r for r in repair if r['case_id'] in wanted['cases']]
+            sources = {r['node']+'['+r['case']+']':r for r in wanted['proposed_roster']['cases']}
+            def ordinary_changed(key):
+                return _consumer_changed(sources[key],wanted.get('typed_rows',{}).get(key),
+                                         wanted.get('resolver'),wanted.get('reader'))
             if case=='consumer-baseline-all-pass-no-change':
-                for row in data['consumer']['baseline']['rows']:
+                changed = [r for r in data['consumer']['baseline']['rows']
+                           if r['case_id'] in sources and ordinary_changed(r['case_id'])]
+                if not changed:
+                    raise RecordError('no changed ordinary consumer assertion for '+case)
+                for row in changed:
                     row['status']='passed'
             elif case=='consumer-repair-behavior-failure':
                 repair[0]['status']='failed'
@@ -2472,9 +3654,11 @@ def plant_fault(check_name, case, facts):
                 observations = row['scanner_observed']['observations']
                 del observations[next(k for k,v in observations.items() if v is None)]
             elif case=='consumer-observation-wrong-stage':
-                before = {r['case_id']:r for r in data['consumer']['baseline']['rows'] if 'scanner_observed' in r}
-                row = next(r for r in proposed if r['scanner_observed']['observations']!=before[r['case_id']]['scanner_observed']['observations'])
-                row['scanner_observed']['observations']=copy.deepcopy(before[row['case_id']]['scanner_observed']['observations'])
+                row = next((r for r in proposed if ordinary_changed(r['case_id'])),None)
+                if row is None:
+                    raise RecordError('no changed ordinary consumer assertion for '+case)
+                row['scanner_observed']['observations']=copy.deepcopy(
+                    expected['consumer']['baseline']['cases'][row['case_id']]['observations'])
             elif case=='consumer-control-rejection-unobserved':
                 row = next(r for r in proposed if '::test_scanner_table_rejects_what_it_cannot_prove[' in r['case_id'])
                 row['scanner_observed']['observations']['node_result']='pass'
@@ -2593,6 +3777,9 @@ RUN_STAGES = ('tool','job','module','compile','forge','readback','reference')
 KNIVES_SHA256 = '343e583d4af642f9af819b0311fb40824b51cf03205b114fab3e245c46765a93'
 CAPTURE_FIELDS['baseline-build'] = tuple(k for k in CAPTURE_FIELDS['baseline'] if k!='binary_sha256')
 CAPTURE_FIELDS['candidate-build'] = tuple(k for k in CAPTURE_FIELDS['candidate'] if k!='binary_sha256')
+# The independently frozen primary runtime image (OCaml 4.14.2, 64-bit, tag limit 245): every bundle's image
+# identity must equal this digest, whatever baseline and candidate share.
+PRIMARY_IMAGE = 'sha256:2106f3c76138bce327972a9941cf35aae1c7ab138bc1e86790bcdf66904f75c5'
 
 
 def bundle_identities(header):
@@ -2620,6 +3807,8 @@ def bundle_identities(header):
             raise RecordError('binding '+role+' baseline')
         if identities[role]['ocaml']!='4.14.2':
             raise RecordError('no reviewed inventory for ocaml '+identities[role]['ocaml'])
+        if identities[role]['image']!=PRIMARY_IMAGE:
+            raise RecordError('binding '+role+' image')
     if scope=='pair':
         for field in COMMON_RUN_FIELDS:
             if identities['baseline'][field]!=identities['candidate'][field]:
@@ -3154,11 +4343,15 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
             if row['collected_id'] not in existing:
                 raise RecordError('new JUnit identity inverse requires an actual collected case')
             node = copy.deepcopy(existing[row['collected_id']])
+            failure = node.find('failure')
             for element in list(node):
                 if element.tag in ('failure','error','skipped'):
                     node.remove(element)
             if row['status']!='passed':
-                ET.SubElement(node,{'failed':'failure','error':'error','skipped':'skipped'}[row['status']])
+                if row['status']=='failed' and failure is not None:
+                    node.append(copy.deepcopy(failure))
+                else:
+                    ET.SubElement(node,{'failed':'failure','error':'error','skipped':'skipped'}[row['status']])
             props = [p for p in node.findall('./properties/property') if p.get('name')=='scanner_observed']
             if row['scanner_observed'] is not None:
                 if not props:
@@ -4197,13 +5390,17 @@ def authenticate_consumer(header, captures, facts, expected):
         if problems:
             raise RecordError(problems[0])
         normalized_rows = _identity_index(facts['consumer'][stage]['rows'],'case_id','normalized consumer row')
+        sources = {r['node']+'['+r['case']+']':r for r in wanted['proposed_roster']['cases']}
         for group in wanted['groups']:
             run = runs[stage][group]
             execution = captures[run['execution']]
             collection = captures[run['collection']]
             if execution['record']['exit'] not in (0,1) or collection['record']['exit']!=0:
                 raise RecordError('consumer setup '+stage+'/'+group)
-            native = _capture_value(execution,'junit:'+run['junit'])
+            filename = run['junit']
+            if filename not in execution['outputs']:
+                raise RecordError('missing authenticated JUnit '+filename)
+            native = _consumer_junit(execution['outputs'][filename],filename)
             runtime = expected['consumer_runtime'][stage]
             required_digests = [runtime['harness_sha256']]+list(runtime['binary_sha256_by_group'][group].values())
             if any(d not in execution['record']['inputs'].values() for d in required_digests):
@@ -4211,6 +5408,16 @@ def authenticate_consumer(header, captures, facts, expected):
             collection_lines = collections.Counter(_text(collection['stdout'],'consumer collection').splitlines())
             all_rows.update(authenticate_consumer_group(group,collected[stage],native,collection_lines,
                                                        normalized_rows,wanted['cases']))
+            if stage=='baseline':
+                native_rows = {r['collected_id']:r for r in native}
+                for key,binding in collected[stage].items():
+                    if binding['group']!=group or key not in sources:
+                        continue
+                    changed = _consumer_changed(sources[key],wanted.get('typed_rows',{}).get(key),
+                                                wanted.get('resolver'),wanted.get('reader'))
+                    actual = native_rows[binding['junit_id']]
+                    if changed and actual['status']=='failed' and not _consumer_intended_failure(sources[key],actual):
+                        raise RecordError('consumer baseline unintended failure '+key)
         if set(all_rows)!=set(keys):
             raise RecordError('partial consumer execution '+stage)
 
@@ -4586,7 +5793,8 @@ def _prepare_control_copy(check_name, case, source, destination):
                 record['status']='skipped'
                 _save_json(path,record)
     else:
-        _plant_captured_facts(copyroot,header,before,plant_fault(check_name,case,before))
+        expected = _bundle_expected(header) if check_name=='k2' and case.startswith('consumer-') else None
+        _plant_captured_facts(copyroot,header,before,plant_fault(check_name,case,before,expected))
     _refresh_copy(copyroot,header,target)
     return target
 
@@ -4635,12 +5843,33 @@ def main(argv=None):
     r1.add_argument('--head',required=True)
     r1.add_argument('--plant',choices=('missing-file','empty','silence','partial','skipped'))
     r1.add_argument('--without')
+    consumer = sub.add_parser('consumer-packet',help='Validate authenticated BEFORE/AFTER raw JUnit observations',
+                              description='seal8 is historical diagnostic input; explicitly select seal9 for the '
+                              'architect-designated successor. Selecting a profile accepts no runtime claim.')
+    consumer.add_argument('--profile',choices=tuple(CONSUMER_PROFILES),default='seal8',
+                          help='Descriptor, seal and binary-provenance rules (default: seal8; never inferred)')
+    for name in ('packet','rosters','supplement','bundle'):
+        consumer.add_argument('--'+name,required=True)
+    consumer.add_argument('--before-base',default=_CONSUMER_MISSING,help='Override the selected profile BEFORE commit')
+    consumer.add_argument('--after-head',default=_CONSUMER_MISSING,help='Override the selected profile AFTER commit')
+    consumer.add_argument('--producer-sha',default=F)
+    consumer.add_argument('--packet-sha256',default=_CONSUMER_MISSING,help='Override only the selected packet SHA-256')
+    consumer.add_argument('--packet-bytes',type=int,default=_CONSUMER_MISSING,help='Override only the selected packet size')
+    consumer.add_argument('--out')
     args = parser.parse_args(argv)
     try:
         if args.command in ('k1','k2','k3','k4'):
             return _emit_validation(args.bundle,args.command)
         if args.command=='mutate':
             return mutate_bundle(args.check,args.case,args.bundle,args.out)
+        if args.command=='consumer-packet':
+            report = validate_consumer_packet(args.packet,args.rosters,args.supplement,args.bundle,
+                                             before_base=args.before_base,after_head=args.after_head,
+                                             producer_sha=args.producer_sha,out_dir=args.out,
+                                             packet_sha256=args.packet_sha256,packet_bytes=args.packet_bytes,
+                                             profile=args.profile)
+            print(json.dumps(report,indent=2,sort_keys=True))
+            return report['exit_code']
         path = Path(args.records)/'k1.json'
         if not path.is_file():
             profile = collect_profile(args.records)
