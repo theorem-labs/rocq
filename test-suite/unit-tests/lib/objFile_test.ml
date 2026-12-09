@@ -11,8 +11,9 @@
      turns into an axiom (Check_closure.reported_as_axiom);
    - UT-cut: escaped, bounded texts (System.bounded_text,
      System.bounded_quote);
-   - UT-refusal: the refusal's text (LoadRefusal, CheckLibrary.cycle_reason,
-     CheckLibrary.missing_table_reason);
+   - UT-refusal: the refusal's text (MarshalScan.refuse in the context
+     CheckLibrary.library_context gives, CheckNames.text,
+     CheckLibrary.cycle_reason, CheckLibrary.missing_table_reason);
    - UT-w1: an opaque proof index outside its table
      (CheckLibrary.outside_table_reason);
    - UT-w2: an opaque proof whose table no loaded library holds
@@ -21,7 +22,8 @@
 
 open OUnit
 
-module LoadRefusal = Coq_checklib.LoadRefusal
+module MarshalScan = Coq_checklib.MarshalScan
+module CheckNames = Coq_checklib.CheckNames
 module CheckLibrary = Coq_checklib.CheckLibrary
 module Check_closure = Coq_checklib.Check_closure
 
@@ -177,7 +179,7 @@ let ut_handler = "UT-handler" >::: [
    as every critical exception does; a non-critical exception becomes a
    warning and an axiom. *)
 
-let refusal = { LoadRefusal.r_file = file; r_library = "T.X"; r_segment = "opaques"; r_reason = "r" }
+let refusal = { MarshalScan.r_file = file; r_library = "T.X"; r_segment = "opaques"; r_reason = "r" }
 
 let catch (name, e, expected) =
   name >:: fun () ->
@@ -185,7 +187,7 @@ let catch (name, e, expected) =
       (Check_closure.reported_as_axiom e)
 
 let ut_catch = "UT-catch" >::: List.map catch [
-    "load-refused", LoadRefusal.Load_refused refusal, false;
+    "load-refused", MarshalScan.Load_refused refusal, false;
     "user-error", CErrors.UserError (Pp.str "Cannot access opaque delayed proof."), true;
     "not-found", Not_found, true;
     "failure", Failure "x", true;
@@ -225,13 +227,16 @@ let ut_cut = "UT-cut" >::: List.map cut [
     "bad8", text ~escape:true 4 "\255\254\255\254\255", "\\255\\254\\255\\254 [... 5 bytes]";
   ]
 
-(* UT-refusal. Each reason goes through [LoadRefusal.refuse], which keeps
-   it as given. *)
+(* UT-refusal. Each reason goes through [MarshalScan.refuse], in the
+   context that [CheckLibrary.library_context] gives the segment, which
+   renders the library through [CheckNames.text] once; the reason is kept
+   as given. *)
 
 let refused ~library ~segment reason =
-  match LoadRefusal.refuse ~file ~library ~segment reason with
-  | _ -> assert_failure "LoadRefusal.refuse returned"
-  | exception LoadRefusal.Load_refused r -> r
+  let ctx = CheckLibrary.library_context ~route:MarshalScan.Rec ~file library segment in
+  match MarshalScan.refuse ctx reason with
+  | _ -> assert_failure "MarshalScan.refuse returned"
+  | exception MarshalScan.Load_refused r -> r
 
 (* The refusal of the library [library] (printed [shown]) and the segment
    [segment] for [reason]: it keeps the reason whole, and its text is
@@ -239,11 +244,11 @@ let refused ~library ~segment reason =
    Try to rebuild it.] *)
 let assert_refusal ~library ~shown ~segment reason =
   let r = refused ~library ~segment reason in
-  assert_string ~msg:"the reason of the refusal" reason r.LoadRefusal.r_reason;
-  assert_string ~msg:"LoadRefusal.refusal_text"
+  assert_string ~msg:"the reason of the refusal" reason r.MarshalScan.r_reason;
+  assert_string ~msg:"MarshalScan.refusal_text"
     (Printf.sprintf "Corrupted file \"F.vo\": library %s, segment %s: %s. Try to rebuild it."
        shown segment reason)
-    (LoadRefusal.refusal_text r)
+    (MarshalScan.refusal_text r)
 
 (* A cycle [A; B; A] whose chain, the names joined with " -> ", is [n]
    bytes long: A is 500 bytes, B [n - 1008]. *)
@@ -272,11 +277,11 @@ let ut_refusal = "UT-refusal" >::: [
     "text" >:: (fun () ->
         let r = refused ~library:(dirpath "T.X") ~segment:"summary" "r" in
         assert_string "Corrupted file \"F.vo\": library T.X, segment summary: r. Try to rebuild it."
-          (LoadRefusal.refusal_text r));
+          (MarshalScan.refusal_text r));
     "library-escaped" >:: (fun () ->
         let r = refused ~library:(dirpath "T.\206\177") ~segment:"summary" "r" in
         assert_string "Corrupted file \"F.vo\": library T.\\206\\177, segment summary: r. Try to rebuild it."
-          (LoadRefusal.refusal_text r));
+          (MarshalScan.refusal_text r));
     chain_row "chain-1023" 1023;
     chain_row "chain-1024" 1024;
     chain_row "chain-1025" 1025;
@@ -303,8 +308,8 @@ let ut_refusal = "UT-refusal" >::: [
           reason;
         assert_refusal ~library:(dirpath "T.X") ~shown:"T.X" ~segment:"opaques" reason);
     "reason-escape-once" >:: (fun () ->
-        let piece = LoadRefusal.text "a\\b\027c" in
-        assert_string ~msg:"LoadRefusal.text" "a\\\\b\\027c" piece;
+        let piece = CheckNames.text "a\\b\027c" in
+        assert_string ~msg:"CheckNames.text" "a\\\\b\\027c" piece;
         assert_refusal ~library:(dirpath "T.X") ~shown:"T.X" ~segment:"summary" piece);
   ]
 

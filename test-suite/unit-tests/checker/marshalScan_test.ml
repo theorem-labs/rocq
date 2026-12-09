@@ -1,6 +1,7 @@
 (* Unit tests UT1-UT10 for MarshalScan, the checker's scan of the marshalled
    value of a .vo segment, for the forward blocks that Analyze.instantiate
-   builds, and for Analyze's entry points with their stock signatures.
+   builds, and for Analyze's entry points with their stock signatures and
+   its functor over a byte input.
 
    Every expectation comes from MarshalScan's documented contract or from
    OCaml itself (Marshal.to_string, Marshal.from_channel,
@@ -1226,13 +1227,66 @@ let ut9 ut =
         (if cs.analyze then both else [S.Marshal]))
     (ut1_cases ())
 
-(* UT10: Analyze.parse_channel and Analyze.parse_string, whose stock
-   signatures a reader of .vo files outside the checker is built against,
-   on a value with sharing, which they read back, and on a cyclic one,
-   which they refuse in a context of placeholders. *)
+(* UT10: Analyze's stock API, whose signatures a reader of .vo files
+   outside the checker is built against: the functor Make over an input of
+   three members (its type, input_byte, input_binary_int), whose result
+   has the unary parse of S, and parse_channel and parse_string. Each route
+   reads a value with sharing back, the shared string one string, and
+   refuses a cyclic one in a context of placeholders. Make, and
+   parse_channel on a channel that is not a regular file (a pipe), store
+   one marshal frame, the header and the data bytes it declares, from the
+   bytes the input gives, and require the value to take that whole frame:
+   a declared data length one byte short or one byte long is refused
+   there, where parse_string and parse_channel on a regular file ignore it,
+   as the counted routes of UT3 do. Those two routes read the frame alone,
+   so a trailer after it stays unread; an input's own exception escapes
+   as it is, with no read after it; and a huge declaration with few bytes
+   allocates for the bytes read only. *)
 
 let (_ : in_channel -> Analyze.data * Analyze.obj Analyze.LargeArray.t) = Analyze.parse_channel
 let (_ : string -> Analyze.data * Analyze.obj Analyze.LargeArray.t) = Analyze.parse_string
+
+(* The input and the parser of a functor consumer of Analyze, member for
+   member: Make must take an input of these three members alone, and give
+   a parser of this unary parse. *)
+module type Byte_input = sig
+  type t
+  val input_byte : t -> int
+  val input_binary_int : t -> int
+end
+
+module type Unary_parser = sig
+  type input
+  val parse : input -> Analyze.data * Analyze.obj Analyze.LargeArray.t
+end
+
+(* An input of the bytes of [c_src] before [c_stop], from [c_at]: a read at
+   [c_stop] raises [Source_end] with the cursor. [c_calls] counts the reads,
+   the raising one included. Its input_binary_int, which no parse calls,
+   raises [Binary_int_called]. *)
+type cursor = { c_src : string; c_stop : int; mutable c_at : int; mutable c_calls : int }
+
+exception Source_end of int
+exception Binary_int_called
+
+let cursor ?stop s =
+  { c_src = s; c_stop = (match stop with Some k -> k | None -> String.length s); c_at = 0; c_calls = 0 }
+
+module Cursor_input : Byte_input with type t = cursor = struct
+  type t = cursor
+  let input_byte c =
+    c.c_calls <- c.c_calls + 1;
+    if c.c_at >= c.c_stop then raise (Source_end c.c_at);
+    let b = Char.code c.c_src.[c.c_at] in
+    c.c_at <- c.c_at + 1;
+    b
+  let input_binary_int _ = raise Binary_int_called
+end
+
+module Legacy : Unary_parser with type input = cursor = Analyze.Make (Cursor_input)
+
+(* The same parser, under Analyze's own S. *)
+module Legacy_s : Analyze.S with type input = cursor = Legacy
 
 let ut10 ut =
   (* [at_value bytes f]: [f ic], [ic] at the value [bytes] of a file that
@@ -1244,12 +1298,32 @@ let ut10 ut =
         seek_in ic (String.length junk);
         f ic)) in
   let stop bytes = Int64.of_int (String.length junk + String.length bytes) in
+  (* [with_pipe bytes f]: [f ic], [ic] reading a pipe that holds [bytes],
+     fewer than a pipe's capacity, its writer closed *)
+  let with_pipe bytes f =
+    let r, w = Unix.pipe ~cloexec:true () in
+    let ic = Unix.in_channel_of_descr r in
+    Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+        Fun.protect ~finally:(fun () -> Unix.close w) (fun () ->
+            let n = String.length bytes in
+            let rec put k = if k < n then put (k + Unix.write_substring w bytes k (n - k)) in
+            put 0);
+        set_binary_mode_in ic true;
+        f ic) in
+  (* the bytes a channel has left *)
+  let rest ic =
+    let b = Buffer.create 16 in
+    (try while true do Buffer.add_channel b ic 1 done with End_of_file -> ());
+    Buffer.contents b in
+  let placeholders file = { (ctx S.Analyze) with S.file; library = "<unknown>"; segment = "<unknown>" } in
   let s = String.make (opaque 3) 's' in
   let honest = (s, s, [1; 2; 3], opaque 1.5) in
   let hbytes = Marshal.to_string honest [] in
   let rebuilt what r =
     let v : string * string * int list * float = Obj.obj (Analyze.instantiate r) in
-    if v <> honest then failf "%s: the value built is not the one marshalled" what in
+    if v <> honest then failf "%s: the value built is not the one marshalled" what;
+    let (a, b, _, _) = v in
+    if a != b then failf "%s: the string shared in the value marshalled is two strings in the value built" what in
   check ut "UT10 parse_channel on a value with sharing" (fun () ->
       at_value hbytes (fun ic ->
           let r = Analyze.parse_channel ic in
@@ -1259,6 +1333,163 @@ let ut10 ut =
           rebuilt "parse_channel" r));
   check ut "UT10 parse_string on a value with sharing" (fun () ->
       rebuilt "parse_string" (Analyze.parse_string hbytes));
+  (* The functor over a three-member input *)
+  check ut "UT10 Make over a three-member input, on a value with sharing" (fun () ->
+      let c = cursor hbytes in
+      rebuilt "Make" (Legacy.parse c);
+      eq_int "the bytes Make read" (String.length hbytes) c.c_at;
+      eq_int "the reads Make made" (String.length hbytes) c.c_calls);
+  let t2 = String.make (opaque 2) 't' in
+  let second = (t2, [t2; t2]) in
+  let sbytes = Marshal.to_string second [] in
+  check ut "UT10 Make on two concatenated values, then a trailer it does not read" (fun () ->
+      let first_end = String.length hbytes in
+      let second_end = first_end + String.length sbytes in
+      (* a read of the trailer raises Source_end *)
+      let c = cursor ~stop:second_end (hbytes ^ sbytes ^ trailing) in
+      rebuilt "Make, the first value" (Legacy_s.parse c);
+      eq_int "the cursor after the first value" first_end c.c_at;
+      let v : string * string list = Obj.obj (Analyze.instantiate (Legacy_s.parse c)) in
+      eq_int "the cursor after the second value" second_end c.c_at;
+      if v <> second then failf "Make, the second value: the value built is not the one marshalled";
+      match v with
+      | a, [b; d] -> if a != b || b != d then failf "Make, the second value: its shared string is not one string"
+      | _ -> failf "Make, the second value: not a string and a list of two");
+  let source_end what ~stop:k bytes =
+    check ut (sprintf "UT10 Make, the input ends %s" what) (fun () ->
+        let c = cursor ~stop:k bytes in
+        match Legacy.parse c with
+        | _ -> failf "Make returned a value"
+        | exception Source_end at ->
+          eq_int "the byte where the input's exception was raised" k at;
+          eq_int "the reads, the one that raised included" (k + 1) c.c_calls
+        | exception e -> failf "Make raised %s, not the input's own exception" (Printexc.to_string e)) in
+  source_end "before the header" ~stop:0 hbytes;
+  source_end "inside the small header" ~stop:10 hbytes;
+  source_end "inside the big header" ~stop:25 (l123 ~big:true ());
+  source_end "inside the data" ~stop:(String.length hbytes - 1) hbytes;
+  check ut "UT10 Make on a bad magic number reads the 20 bytes of a header" (fun () ->
+      let c = cursor ("BAD!" ^ String.sub (l123 ()) 4 23 ^ trailing) in
+      match Legacy.parse c with
+      | _ -> failf "Make returned a value"
+      | exception Failure m ->
+        eq_str "the failure" "input_value: bad object" m;
+        eq_int "the bytes Make read" 20 c.c_at
+      | exception e -> failf "Make raised %s, expected stock's Failure" (Printexc.to_string e));
+  check ut "UT10 Make on an item no library holds" (fun () ->
+      expect_refused "Make" (placeholders "<input>") (t_codeptr 20)
+        (fun () -> Legacy.parse (cursor (mk ~nobj:0 ~words:0 ("\x10" ^ be 4 0 ^ String.make 16 '\x00')))));
+  (* The pipe: no length, no seek *)
+  check ut "UT10 parse_channel on a pipe: the value, then the trailer unread" (fun () ->
+      with_pipe (hbytes ^ trailing) (fun ic ->
+          rebuilt "parse_channel on a pipe" (Analyze.parse_channel ic);
+          eq_str "the bytes after the value" trailing (rest ic)));
+  check ut "UT10 parse_channel on a pipe with a buffered prefix" (fun () ->
+      with_pipe (junk ^ hbytes ^ trailing) (fun ic ->
+          eq_str "the prefix" junk (really_input_string ic (String.length junk));
+          rebuilt "parse_channel on a pipe after a buffered prefix" (Analyze.parse_channel ic);
+          eq_str "the bytes after the value" trailing (rest ic)));
+  check ut "UT10 parse_channel on a regular file with a buffered prefix" (fun () ->
+      with_temp_file (junk ^ hbytes ^ trailing) (fun path -> with_in path (fun ic ->
+          eq_str "the prefix" junk (really_input_string ic (String.length junk));
+          let r = Analyze.parse_channel ic in
+          if not (Int64.equal (stop hbytes) (LargeFile.pos_in ic)) then
+            failf "the channel is at byte %Ld, not at the value's end, byte %Ld"
+              (LargeFile.pos_in ic) (stop hbytes);
+          eq_str "the bytes after the value" trailing (rest ic);
+          rebuilt "parse_channel after a buffered prefix" r)));
+  check ut "UT10 parse_channel on a pipe that ends inside the data" (fun () ->
+      with_pipe (String.sub hbytes 0 (String.length hbytes - 1)) (fun ic ->
+          match Analyze.parse_channel ic with
+          | _ -> failf "parse_channel returned a value"
+          | exception End_of_file -> ()
+          | exception e -> failf "parse_channel raised %s, not the channel's End_of_file" (Printexc.to_string e)));
+  (* A file that ends inside the value: the counted route's refusal, with
+     the bytes the file has as its bound, and no other route after it *)
+  check ut "UT10 parse_channel on a regular file that ends inside the value" (fun () ->
+      with_temp_file (junk ^ String.sub (l123 ()) 0 26) (fun path -> with_in path (fun ic ->
+          seek_in ic (String.length junk);
+          expect_refused "parse_channel" (placeholders "<channel>") (t_fields 24 2 1)
+            (fun () -> Analyze.parse_channel ic))));
+  (* Changed acceptance on the frame routes: a declared data length one
+     byte short (LIST123 in a frame of 26 bytes: its third cell needs 2
+     bytes, 1 is left) or one byte long (the value ends 1 byte before its
+     frame) is refused there; the bounded routes ignore it. *)
+  let list_value r : int list = Obj.obj (Analyze.instantiate r) in
+  List.iter (fun (what, bytes, reason) ->
+      check ut (sprintf "UT10 Make refuses a data_len one byte %s" what) (fun () ->
+          expect_refused "Make" (placeholders "<input>") reason (fun () -> Legacy.parse (cursor bytes)));
+      check ut (sprintf "UT10 parse_channel on a pipe refuses a data_len one byte %s" what) (fun () ->
+          with_pipe bytes (fun ic ->
+              expect_refused "parse_channel on a pipe" (placeholders "<channel>") reason
+                (fun () -> Analyze.parse_channel ic)));
+      check ut (sprintf "UT10 parse_string ignores a data_len one byte %s" what) (fun () ->
+          if list_value (Analyze.parse_string bytes) <> [1; 2; 3] then
+            failf "parse_string: the value built is not [1; 2; 3]");
+      check ut (sprintf "UT10 parse_channel on a regular file ignores a data_len one byte %s" what) (fun () ->
+          at_value bytes (fun ic ->
+              let v = list_value (Analyze.parse_channel ic) in
+              let value_end = Int64.of_int (String.length junk + 20 + String.length list123) in
+              if not (Int64.equal value_end (LargeFile.pos_in ic)) then
+                failf "the channel is at byte %Ld, not at the value's end, byte %Ld"
+                  (LargeFile.pos_in ic) value_end;
+              if v <> [1; 2; 3] then failf "parse_channel: the value built is not [1; 2; 3]")))
+    [ "short", l123 ~data_len:6 (), t_fields 24 2 1;
+      "long, with a byte after the value", l123 ~data_len:8 () ^ "\x00", t_ends 8 7 ];
+  (* Allocation: a frame is stored from the bytes the input gives, never
+     from its declaration, and the scan's bound is the bytes stored *)
+  let limit = 1 lsl 20 in
+  let bounded what f =
+    let before = Gc.allocated_bytes () in
+    let outcome = match f () with v -> Ok v | exception e -> Error e in
+    let used = Gc.allocated_bytes () -. before in
+    if used > float_of_int limit then failf "%s: %.0f bytes allocated, more than %d" what used limit;
+    outcome in
+  let huge what ~stop:k bytes =
+    check ut (sprintf "UT10 Make, %s, with %d bytes" what k) (fun () ->
+        match bounded "Make" (fun () -> Legacy.parse (cursor ~stop:k bytes)) with
+        | Ok _ -> failf "Make returned a value"
+        | Error (Source_end at) -> eq_int "the byte where the input's exception was raised" k at
+        | Error e -> failf "Make raised %s, not the input's own exception" (Printexc.to_string e)) in
+  huge "a data_len of 2^32 - 1" ~stop:21 (mk ~data_len:0xFFFFFFFF ~nobj:1 ~words:1 "\x40");
+  huge "a big header's data_len of 2^40" ~stop:33 (mk ~big:true ~data_len:(1 lsl 40) ~nobj:1 ~words:1 "\x40");
+  let t_frame d =
+    sprintf "its marshal header declares %Lu data bytes, whose frame length this runtime cannot represent" d in
+  let unrepresentable what bytes d =
+    check ut (sprintf "UT10 Make, %s" what) (fun () ->
+        let c = cursor bytes in
+        (match bounded "Make" (fun () -> Legacy.parse c) with
+         | Ok _ -> failf "Make returned a value"
+         | Error e -> expect_refused "Make" (placeholders "<input>") (t_frame d) (fun () -> raise e));
+        eq_int "the bytes Make read, the header's" 32 c.c_at) in
+  unrepresentable "a big header's data_len past max_int less the header"
+    (mk ~big:true ~data_len:(max_int - 31) ~nobj:1 ~words:1 "\x40") (Int64.of_int (max_int - 31));
+  unrepresentable "a big header's data_len of 2^64 - 1"
+    (big_magic ^ be 4 0 ^ String.make 8 '\xFF' ^ be 8 1 ^ be 8 1 ^ "\x40") (-1L);
+  let refused_bounded what bytes reason =
+    check ut (sprintf "UT10 Make, %s" what) (fun () ->
+        match bounded "Make" (fun () -> Legacy.parse (cursor bytes)) with
+        | Ok _ -> failf "Make returned a value"
+        | Error e -> expect_refused "Make" (placeholders "<input>") reason (fun () -> raise e)) in
+  refused_bounded "an object count of 2^31 in a frame of 21 bytes"
+    (mk ~nobj:(1 lsl 31) ~words:1 "\x40") (t_nobj_after (1 lsl 31) 1);
+  refused_bounded "a block of 2^22 - 1 fields in a frame of 26 bytes"
+    (mk ~nobj:1 ~words:(1 lsl 22) (blk32 0 (1 lsl 22 - 1) ^ "\x41")) (t_fields 20 (1 lsl 22 - 1) 1);
+  refused_bounded "a string of 2^31 bytes in a frame of 29 bytes"
+    (mk ~nobj:1 ~words:1 ("\x0A" ^ be 4 (1 lsl 31) ^ "abcd")) (t_bytes 20 (1 lsl 31) 4);
+  (* The pool: a frame buffer that an earlier frame filled is bounded by the
+     new frame's bytes, and a graph keeps none of it *)
+  check ut "UT10 Make after a warmed pool: the frame's bytes bound it, not the buffer's" (fun () ->
+      let long_string = String.make (opaque 60_000) 'x' in
+      let v : string = Obj.obj (Analyze.instantiate (Legacy.parse (cursor (Marshal.to_string long_string [])))) in
+      eq_int "the long string's length" 60_000 (String.length v);
+      (* the buffer now holds 'x' from byte 25 on: a string item of 200
+         bytes with 3 bytes left in its frame must not read them *)
+      expect_refused "Make" (placeholders "<input>") (t_bytes 20 200 3)
+        (fun () -> Legacy.parse (cursor (mk ~nobj:1 ~words:2 "\x09\xC8abc")));
+      rebuilt "Make after a refused frame" (Legacy.parse (cursor hbytes));
+      if not (String.equal v long_string) then
+        failf "the long string built first changed when later frames were read");
   let rec cyclic = 1 :: 2 :: cyclic in
   let cbytes = Marshal.to_string cyclic [] in
   (* the cell of 1, the cell of 2, then the shared item at byte 24, which
@@ -1272,7 +1503,14 @@ let ut10 ut =
         let expected = { (ctx S.Analyze) with S.file; library = "<unknown>"; segment = "<unknown>" } in
         expect_refused what expected reason parse) in
   refused "parse_channel" "<channel>" (fun () -> at_value cbytes Analyze.parse_channel);
-  refused "parse_string" "<string>" (fun () -> Analyze.parse_string cbytes)
+  refused "parse_string" "<string>" (fun () -> Analyze.parse_string cbytes);
+  refused "Make" "<input>" (fun () -> Legacy.parse (cursor cbytes));
+  refused "parse_channel on a pipe" "<channel>" (fun () -> with_pipe cbytes Analyze.parse_channel);
+  (* the counted route with cycles=false, votour's, admits the same graph *)
+  check ut "UT10 the cyclic list through the counted route with cycles=false" (fun () ->
+      let _, counts = Analyze.parse_string_with_counts { (ctx S.Analyze) with S.cycles = false } cbytes in
+      eq_int "the bytes read" (String.length cbytes) counts.S.bytes;
+      eq_int "the shared items" 1 counts.S.lookups)
 
 let () =
   if Array.length Sys.argv = 2 && String.equal Sys.argv.(1) ut8_flag then
