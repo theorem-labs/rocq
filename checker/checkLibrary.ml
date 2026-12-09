@@ -507,13 +507,16 @@ let missing_table_reason ~constant ~table ~index =
 let outside_table_reason ~index ~length =
   "opaque proof index " ^ index_text index ^ " is outside the table of length " ^ string_of_int length
 
+let unloaded_library_file dp =
+  "no file of library " ^ CheckNames.text (DirPath.to_string dp) ^ " is loaded"
+
 let refusal_file_from ~recorded ~locate dp =
   match recorded dp with
   | Some f -> f
   | None ->
     match locate dp with
     | Some f -> f
-    | None -> "no file of library " ^ CheckNames.text (DirPath.to_string dp) ^ " is loaded"
+    | None -> unloaded_library_file dp
 
 (* The table of [dp], read on first use and kept for this process, or [None]
    when no library this process interned is [dp]. A [dp] that is not a
@@ -725,15 +728,11 @@ let try_locate_absolute_library dir =
 
 let library_file dir = snd (try_locate_absolute_library dir)
 
-(* The file a refusal of the opaque proofs of [dp] names, looked up only when
-   the refusal is built: the file this process read [dp] from, else the one
-   the load path gives it. *)
+(* The load-path fallback for a library with no recorded loader context,
+   used only when the refusal is built. *)
 let refusal_file dp =
-  let recorded dp =
-    Option.map (fun ctx -> ctx.MarshalScan.file) (LibraryMap.find_opt dp !library_files)
-  in
-  let locate dp = try Some (library_file dp) with e when CErrors.noncritical e -> None in
-  refusal_file_from ~recorded ~locate dp
+  try library_file dp
+  with e when CErrors.noncritical e -> unloaded_library_file dp
 
 (* The context of the refusal of a handle into the table of [dp]: the
    context of [dp]'s [opaques] segment as this process read [dp]
@@ -938,12 +937,12 @@ let intern_opaques ~ctx ~mode ~(segment : seg_proofs ObjFile.segment) ch =
       | Some (counts, len, digest) ->
         let () = print_scan ~mode ~at:At_intern scan_ctx counts in
         let () = trace_opaques ~range:(pos, len) seg_ctx "scanned at intern" in
-        Some (Hashed { src_ctx = seg_ctx; src_mode = mode; src_pos = pos; src_len = len;
-                       src_hash = segment.ObjFile.hash; src_digest = digest })
+        Some { src_ctx = seg_ctx; src_mode = mode; src_pos = pos; src_len = len;
+               src_hash = segment.ObjFile.hash; src_digest = digest }
     end
   in
   match hashed with
-  | Some h -> h
+  | Some src -> Hashed src
   | None ->
     let t = marshal_in_at ~ctx ~mode ~value:Values.v_opaquetable ~segment ch in
     let () = CheckWorkers.note_table_read ~bytes:(bytes_from ch pos) in

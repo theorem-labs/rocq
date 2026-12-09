@@ -856,17 +856,25 @@ scanned or read each table of opaque proofs, and the lines
 ``challenge load begin`` and ``challenge load end`` around the reading of
 the challenge libraries of ``-compare``.
 
-The checker's library module ``Analyze``, which tools other than
-``rocqchk`` can use to read one marshalled value, reads it with the scan of
-a library that ``rocqchk`` validates. Its functor ``Analyze.Make``, and
-``Analyze.parse_channel`` on a channel that is not a regular file whose end
-it can measure and then put back (such as a pipe), first read the value's
-marshal frame, the header and the data bytes it declares, and refuse the
-frame when the value does not take exactly those bytes: a declared data
-length shorter or longer than the value. This changes what they accept:
-earlier versions ignored the declared data length there.
-``Analyze.parse_string``, ``Analyze.parse_channel`` on such a regular file,
-and ``rocqchk``'s reads of a library that it validates still ignore it.
+The checker's library module ``Analyze`` can also be used by tools other
+than ``rocqchk``.
+Its ``Analyze.parse_string``, ``Analyze.parse_channel`` and ``Analyze.Make``
+entry points now use the validated scan.
+They refuse cycles.
+They refuse invalid object references.
+They refuse block tags above ``Obj.last_non_constant_constructor_tag``
+(245 on OCaml 4.14), except valid forward blocks.
+A valid forward block has size 1.
+Its field must be a float or another valid forward block.
+``Analyze.Make`` first stores one marshal frame.
+``Analyze.parse_channel`` uses this frame route when its capability check
+returns no regular-file bound, as on a pipe.
+These frame routes additionally refuse a declared data length shorter or
+longer than the value.
+Earlier versions ignored the declared data length on these routes.
+``Analyze.parse_string`` still ignores the declared data length.
+``Analyze.parse_channel`` still ignores it on measurable regular files.
+``rocqchk`` still ignores it when reading a library with validation.
 
 This tool can be used for several purposes. One is to check that a
 compiled library provided by a third-party has not been forged and
