@@ -36,6 +36,21 @@ val parse_channel : in_channel -> (data * obj LargeArray.t)
     moved the descriptor's offset and could not put it back raises
     [Sys_error], and nothing is read. *)
 
+val regular_file_end_with :
+  seek:(Unix.file_descr -> int64 -> Unix.seek_command -> int64) -> in_channel -> int64 option
+(** The seek seam of [regular_file_end], the decision that [parse_channel]
+    makes before it reads anything, with no other use: [regular_file_end]
+    is [regular_file_end_with ~seek:Unix.LargeFile.lseek], and a test gives
+    its own [seek] to make the put-back fail or return another offset; no
+    other caller calls it. [regular_file_end_with ~seek ch] is [Some size]
+    when [Unix.LargeFile.fstat] finds the descriptor of [ch] a regular file,
+    and [seek] gives its offset, then its end at [size], then puts the
+    offset back and gives that offset again; [None], with no [seek] called,
+    when the descriptor is not a regular file or [fstat] fails, and [None]
+    when the first or the second [seek] raises [Unix.Unix_error]. When the
+    put-back raises [Unix.Unix_error] or gives another offset, it raises
+    [Sys_error] before anything is read from [ch]. *)
+
 val parse_string : string -> (data * obj LargeArray.t)
 (** [parse_string s] is [fst (parse_string_with_counts ctx s)], where [ctx]
     names the file ["<string>"] and the library and the segment

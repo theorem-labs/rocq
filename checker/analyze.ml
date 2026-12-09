@@ -310,27 +310,32 @@ end
    [LargeFile.in_channel_length], which raises the same [Sys_error] whether
    or not it moved the offset, cannot tell those cases apart, and [st_size]
    alone does not measure a regular file of a pseudo file system, which can
-   give 0 while it has bytes. *)
-let regular_file_end ch =
+   give 0 while it has bytes. [regular_file_end_with ~seek] makes that
+   decision with [seek] as the descriptor's seek, which is
+   [Unix.LargeFile.lseek] in [regular_file_end]: the seam exists so that a
+   test can make the put-back fail or return another offset. *)
+let regular_file_end_with ~seek ch =
   let fd = Unix.descr_of_in_channel ch in
   let open Unix.LargeFile in
   match fstat fd with
   | exception Unix.Unix_error _ -> None
   | { st_kind = Unix.S_REG; _ } ->
-    (match lseek fd 0L Unix.SEEK_CUR with
+    (match seek fd 0L Unix.SEEK_CUR with
      | exception Unix.Unix_error _ -> None
      | offset ->
-       match lseek fd 0L Unix.SEEK_END with
+       match seek fd 0L Unix.SEEK_END with
        | exception Unix.Unix_error _ -> None
        | size ->
          let restored =
-           try Int64.equal (lseek fd offset Unix.SEEK_SET) offset
+           try Int64.equal (seek fd offset Unix.SEEK_SET) offset
            with Unix.Unix_error _ -> false
          in
          if not restored then
            raise (Sys_error "Analyze.parse_channel: the offset of the channel's descriptor could not be put back");
          Some size)
   | _ -> None
+
+let regular_file_end ch = regular_file_end_with ~seek:Unix.LargeFile.lseek ch
 
 let parse_channel ch =
   let ctx = default_context "<channel>" in
