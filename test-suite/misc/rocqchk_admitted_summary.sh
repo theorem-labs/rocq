@@ -10,8 +10,19 @@ export PATH="$BIN:$PATH"
 
 . misc/rocqchk_summary_common.bash
 
+. misc/rocqchk_names/lib.sh --release-capture-only
+
 d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
+trap rocqchk_capture_cleanup EXIT
+
+# Under set -e a failed checker must be retained before its status exits.
+summary_check() {
+  local id=$1 rc=0
+  shift
+  rocqchk "$@" > "$d/$id.log" 2>&1 || rc=$?
+  rocqchk_capture_record "$id" 'checker target assertion' "$rc" "$d/$id.log" - "$PWD" rocqchk "$@"
+  return "$rc"
+}
 
 cat > "$d/Lib.v" <<'EOF'
 Module Type T. Parameter tgt : 1 = 2. End T.
@@ -24,12 +35,12 @@ echo 'Require Lib. Definition use : 1 = 2 := Lib.Seal.tgt.' > "$d/Use.v"
 rocq c -native-compiler no -R "$d" "" "$d/Lib.v"
 rocq c -native-compiler no -R "$d" "" "$d/Use.v"
 
-rocqchk -o -silent -R "$d" "" -admit Lib Use > "$d/admitted.log" 2>&1
+summary_check admitted -o -silent -R "$d" "" -admit Lib Use
 section 'Constants/Inductives relying on unsafe (co)fixpoints' "$d/admitted.log" \
   | grep -q 'unsafe (co)fixpoints: <none>'
 section 'Libraries admitted without checking' "$d/admitted.log" | grep -qx '    Lib'
 
-rocqchk -o -silent -R "$d" "" Use > "$d/checked.log" 2>&1
+summary_check checked -o -silent -R "$d" "" Use
 section 'Constants/Inductives relying on unsafe (co)fixpoints' "$d/checked.log" \
   | grep -qx '    Lib.Seal.loop'
 if grep -q 'Libraries admitted without checking' "$d/checked.log"; then
@@ -39,6 +50,6 @@ fi
 # A global -indices-matter must not clear what is stored with an admitted
 # library: -norec admits Corelib.Init.Logic without checking it again, so eq,
 # which relies on indices not mattering there, must still be listed.
-rocqchk -o -silent -indices-matter -norec Corelib.Init.Prelude > "$d/indices.log" 2>&1
+summary_check indices -o -silent -indices-matter -norec Corelib.Init.Prelude
 section 'Inductives relying on indices not mattering' "$d/indices.log" \
   | grep -qx '    Corelib.Init.Logic.eq'

@@ -11,6 +11,7 @@
 . misc/rocqchk_names/lib.sh
 
 compile_plain "$d/base" zqxlib
+rocqchk_capture_fixture "$d/base/zqxlib.vo" base/zqxlib.compiled.vo
 ocaml "$R" "$d/base/zqxlib.vo" library zqxlib $'zqx\nib'
 
 msg='contains compiled library "BadNames.zqx\nib" and not library BadNames.zqxlib.'

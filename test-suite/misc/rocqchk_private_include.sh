@@ -44,8 +44,10 @@
 set -u
 export PATH="$BIN:$PATH"
 
+. misc/rocqchk_names/lib.sh --release-capture-only
+
 d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
+trap rocqchk_capture_cleanup EXIT
 
 cat > "$d/Ctl.v" <<'V'
 Module M.
@@ -139,7 +141,11 @@ V
 
 for m in Ctl Lib Stay Univ Opq OpqC KP Bound; do
   rocq c -R "$d" PI "$d/$m.v" || { echo "rocq c refused the honest $m.v"; exit 1; }
-  if ! rocqchk -o -bytecode-compiler yes -R "$d" PI -norec "PI.$m" > "$d/$m.honest.log" 2>&1; then
+  rc=0
+  rocqchk -o -bytecode-compiler yes -R "$d" PI -norec "PI.$m" > "$d/$m.honest.log" 2>&1 || rc=$?
+  rocqchk_capture_record "honest/$m" 'honest checker setup/control' "$rc" "$d/$m.honest.log" - "$PWD" \
+    rocqchk -o -bytecode-compiler yes -R "$d" PI -norec "PI.$m"
+  if [ "$rc" -ne 0 ]; then
     echo "rocqchk refused the honest $m.vo"
     cat "$d/$m.honest.log"
     exit 1
@@ -149,13 +155,16 @@ done
 failed=0
 # check <case> <library> <accept|regex> [edit...]
 check() {
-  local c=$1 m=$2 want=$3
+  local c=$1 m=$2 want=$3 rc=0
   shift 3
   mkdir "$d/$c"
   if ! ocaml misc/rocqchk-private-include/forge.ml "$d/$m.vo" "$d/$c/$m.vo" I "$@" > "$d/$c/forge.log" 2>&1; then
     echo "case $c: the forge failed"; cat "$d/$c/forge.log"; failed=1; return
   fi
-  if rocqchk -o -bytecode-compiler yes -R "$d/$c" PI -norec "PI.$m" > "$d/$c/out.log" 2>&1; then
+  rocqchk -o -bytecode-compiler yes -R "$d/$c" PI -norec "PI.$m" > "$d/$c/out.log" 2>&1 || rc=$?
+  rocqchk_capture_record "target/$c" 'checker target assertion' "$rc" "$d/$c/out.log" - "$PWD" \
+    rocqchk -o -bytecode-compiler yes -R "$d/$c" PI -norec "PI.$m"
+  if [ "$rc" -eq 0 ]; then
     if [ "$want" != accept ]; then
       echo "case $c: rocqchk accepted the forged $m.vo ($*)"; cat "$d/$c/out.log"; failed=1
     else
