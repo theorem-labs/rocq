@@ -1,4 +1,4 @@
-Require Import ListDef FloatClass PrimInt63 PrimFloat.
+Require Import FloatClass PrimInt63 PrimFloat.
 
 Notation "[ x ; y ; .. ; z ]" := (cons x (cons y .. (cons z nil) ..))
   (format "[ '[' x ; '/' y ; '/' .. ; '/' z ']' ]") : list_scope.

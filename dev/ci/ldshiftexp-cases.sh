@@ -46,19 +46,19 @@ check_log() {
     return
   fi
   if [ "$kind" = chk ]; then
-    if ! grep -qxF 'Modules were successfully checked' "$file"; then
+    if ! grep -qxF -e 'Modules were successfully checked' -- "$file"; then
       fail "no-chk-success $relative"
       log_bad=1
     fi
-  elif ! grep -qxF '==========> SUCCESS <==========' "$file"; then
+  elif ! grep -qxF -e '==========> SUCCESS <==========' -- "$file"; then
     fail "no-success $relative"
     log_bad=1
   fi
-  if grep -qxF '==========> FAILURE <==========' "$file"; then
+  if grep -qxF -e '==========> FAILURE <==========' -- "$file"; then
     fail "failure-marker $relative"
     log_bad=1
   fi
-  if grep -qF 'Error!' "$file"; then
+  if grep -qF -e 'Error!' -- "$file"; then
     fail "error-line $relative"
     log_bad=1
   fi
@@ -88,11 +88,13 @@ check_cases() {
     esac
     own_count=0
     other_count=0
-    if [ -f "$directory/$own" ]; then
-      own_count=$(grep -cxF "CASE $id ok" "$directory/$own")
+    if [ -f "$directory/$own" ] && [ -r "$directory/$own" ]; then
+      own_count=$(grep -cxF -e "CASE $id ok" -- "$directory/$own")
+      own_count=${own_count:-0}
     fi
-    if [ -f "$directory/$other" ]; then
-      other_count=$(grep -cxF "CASE $id ok" "$directory/$other")
+    if [ -f "$directory/$other" ] && [ -r "$directory/$other" ]; then
+      other_count=$(grep -cxF -e "CASE $id ok" -- "$directory/$other")
+      other_count=${other_count:-0}
     fi
     if [ "$own_count" -eq 1 ] && [ "$other_count" -eq 0 ]; then
       cases_passed=$((cases_passed + 1))
@@ -179,7 +181,7 @@ if [ "$command" = run ]; then
   fi
   # A successful make can leave failed test logs, and cached logs can be stale.
   # Remove both the targets and their checker/prerequisite logs before making.
-  if ! (cd "$directory" && rm -f -- "${remove_logs[@]}" prerequisite/*.v.log); then
+  if ! (cd -- "$directory" && rm -f -- "${remove_logs[@]}" prerequisite/*.v.log); then
     fail log-cleanup
     exit 1
   fi
