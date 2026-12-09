@@ -56,10 +56,11 @@ One wire format (paths below are relative to the bundle, never '..'):
   full_suite_run: {record,receipt,inventory} when C's complete suite is captured.
     record selects its capture; receipt/inventory are exactly {ref,sha256}, with an immutable
     Dispatch @vN or generation-pinned gs://...#N reference. Baseline collections claim no C suite.
-  expected: independent semantic bindings; include_optional is a Boolean for
-    candidate/release scopes, optional_port is separately bound when included.
+  expected: independent semantic bindings. The release composition is fixed (no optional member).
     k3's expected.I is an independently supplied promoted-image result binding,
     NOT a prerequisite measurement in a pre-publication command's input.
+    k3's expected.whole_suite_receipt is the selected S_acc that accepted_c must bind, and
+    expected.k3_tester_session is the native k3 recording tester, never a notice writer.
     k2's expected.consumer_base and consumer_head are the reviewed consumer
     execution binding's baseline and repair source pins, two distinct 40-hex
     commits; a frozen roster's source_commit is census provenance, not a pin.
@@ -106,7 +107,7 @@ Profiles/bindings/mutant results are COLLECTED from those real executions, never
 supplied as a second recipe. Behavior invocations consume a retained input
 release-case.json containing exactly {"key":"BEHAVIOR/<frozen key>"}.
 Full k1 requires pair scope, both complete source-catalog roles (1393 baseline and
-2486 candidate rows) and all 46 mutant outcomes; static catalog validation does
+2486 candidate rows) and all 76 mutant outcomes; static catalog validation does
 not establish a runtime pass.
 r1 --records DIR reads DIR/k1.json and accepts baseline or candidate scope for
 that role without demanding unrelated roles/mutants. A baseline-only report is
@@ -119,6 +120,13 @@ reads the captured --input file or native field flags, NEVER its response.
 dispatch api --path is a native JSON reader; arbitrary facts scripts and output
 transformations are refused. k2's historical allowance is always derived from
 the immutable AUDIT_SHA256 source; caller-provided expected.audit is refused.
+k2's parent_readers record v60 k1/k2/k4/k5 and the separately staged v61 root k3, whose
+--provenance-owner-sessions input must be the pinned R3_OWNERS_SHA256 bytes (reader parser).
+k3's reconciliation is two child-keyed receipts, reconciliation.BET-2469 and .BET-2483, each collected
+through ordinary leaves: the native Dispatch comment response (json), its body/comment transport digests,
+the original and port gh pr records, the completion command's record (argv, exit, pre-command inputs),
+the image observation that command consumed (its retained output sha256 and parsed state) and the
+independent k3 tester judgment. reconciliation_notice_findings owns the per-child rule.
 
 Example after the REAL recorder runs knives audit rocq --json:
   evidence.audit.report = {"capture":"audit","parser":"json","pointer":""}
@@ -160,6 +168,26 @@ k1_check_sha256, H and current k1 words. Its one bundle locator must match expec
 retain that exact bundle as an authenticated input to the standing-result capture. That bundle
 selects the same receipt/inventory and C-source/test composition. No future result ID is required
 in a tester's own k1 collection, and no later formal approval is a prerequisite of either check.
+
+Full-suite protocol (schema 1, no additional collection-header fields):
+  authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
+  The inventory's exact bytes must be an input of the selected make capture, frozen before execution.
+  The complete receipt's exact bytes must be retained in that graph and consumed by the later judgment.
+  JSON kinds are rocq-full-suite-receipt and rocq-full-suite-inventory; their closed fields live in
+  validate_full_suite. source_export retains generation-pinned C archive bytes/hash and the kit source.py
+  source/extraction and tests manifests. Every selected T member and the complete C/H test tree must agree.
+  Retain the generated config, Rocq config, C test-suite/Makefile and resolved Make database by immutable hash.
+  The database includes root MAIN_TARGETS, final suite variable assignments, subsystem dependencies and the
+  resolved recipe for every primary log. Companion obligations come from those recipes, not category counts.
+  Each completion is {target,run_id,primary,checker}; each non-null stage is
+  {exit,output:{ref,bytes,sha256}}. TEST/CHECK command-stage evidence and fresh per-target logs are required.
+  Successful companion logs may be empty. Utest records and their exact native summaries must all succeed.
+  Retain the three ordered command argv/status/raw-stream tuples, complete build/profile/dependency identities,
+  effective MAKEFLAGS/selection, source-defined omissions and the native terminal Job manifest/UID/pinned image.
+  The independent applicability block additionally has full_suite equal to the receipt's source_export, build,
+  configuration, inventory, binary_sha256 and omissions fields. That separately authenticated block must name
+  the finished whole_suite_receipt hash; it is never included in the receipt itself. k1 and k2 use the same owner.
+  _plant_full_suite_control changes these native bytes in the existing private mutation-copy path only.
 """
 import argparse
 import ast
@@ -191,6 +219,8 @@ B = 'a21277fb70e55ae59fa6df524377bce8befcedb1'
 BT = 'f8fd3e66140972109d3083500d2733966f8e3bb1'
 O = '07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72'
 F = 'f89a66dc2071a95fcac37358103271d32f099b9d'
+G = '4c6ca87e1a0d1c372d410747d8f139cdfbf3a98b'
+DROPPED_SOURCE_PATHS = ('checker/loadRefusal.ml','checker/loadRefusal.mli')
 
 # Plan v40 consumer authority. These pins are independent of Rocq's B/H/C identities.
 CONSUMER_BEFORE_BASE = '7d3ebc4d11e4f551fee378bb125e94700820f347'
@@ -470,9 +500,22 @@ CONSUMER_RECORD_CHANGE_TESTS = frozenset((
  'test_bet2522_scanner_reread_capacity_zero_stays_in_its_variant',
  'test_bet2522_scanner_object_rereads_keep_the_rlt_gate_decision'))
 V60_SHA256 = '98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f'
+# Plan v40 lines 1506-1509: v61 is staged separately for root R3 only, with its explicit provenance-owner input.
+V61_SHA256 = 'ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e'
+R3_OWNERS_SHA256 = '1be49b91fdc1776c124f3a311dbb33a8268ef6efa277fc9157a15073aed7529d'
 K7_SHA256 = '7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9'
+# The staged file names of the pinned readers; a reader record has exactly one of them as an input.
+READER_FILES = ('bet790_reads.py','bet790_reads_r3_v61.py','bet790_reads_delivery_candidate.py')
+# Parent reader -> (staged file, pinned SHA-256). v60 keeps k1, k2, k4 and k5; v61 serves root k3 only.
+PARENT_READERS = {name:('bet790_reads_r3_v61.py',V61_SHA256) if name=='k3' else ('bet790_reads.py',V60_SHA256)
+                  for name in ('k1','k2','k3','k4','k5')}
+PARENT_READER_CONTROLS = ('parent-reader-k3-v60','parent-reader-v61-outside-k3',
+                          'parent-reader-provenance-owners-missing','parent-reader-provenance-owners-wrong')
 DELIVERY_SHA256 = '1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3'
-REGISTER_SHA256 = 'c757b6d9b63e5c611cecf440d537381ae91f6818c8a0f6e8cc12bf308c8d90fb'
+# Plan v40 lines 1513 and 1517: the pinned protected-field snapshot dispatch://BET-783/spec@v1268 (1,026,401
+# bytes). The earlier v1240 two-row snapshot (c757b6d9...) is historical provenance only.
+REGISTER_SHA256 = 'ff0ca964a10ff7b199ef1a15865609d619492443c288479f19feb0345f7c11a1'
+REGISTER_VERSION = 1268
 AUDIT_SHA256 = '6b7a72ca9ab25078274d22988ff155606147346832c41207099f300b89d18a09'
 TABLE_ID = 'ab088bc7-cdca-4a74-adff-341eea9c70ce'
 DELIVERY_MARKER = 'Release delivery dispatch://BET-2522'
@@ -480,7 +523,7 @@ DELIVERY_ROWS = (
  ('3b680668-ef87-4b09-8b5f-ef922c2e7088','a482dba7-0674-479a-a80b-200a10326e37','0bbffb90-14df-4b6c-ac83-0c2d529d68bf','BET-2469'),
  ('be050065-bdfb-4cde-b5fe-a28b36145f41','3a65e93a-d86b-4306-9781-78a0ce900742','5f9720d5-8034-474f-90e3-56f4a2a36e3e','BET-2469'),
  ('162f53af-ac3b-4d10-ad1c-ea0fccaaef67','3158436d-a585-434b-9905-c8a195f40688','e75570ff-9eab-4cd4-92fb-58fcb38ad7ef','BET-2483'))
-# Plan v32 "Register delivery": the protected cells pinned at BET-783/spec v1240, keyed by stable row ID.
+# Plan v40 lines 1515-1525: protected cells, unchanged from v1240 through the v1268 snapshot, keyed by stable row ID.
 DELIVERY_PINNED_CELLS = {
  '3b680668-ef87-4b09-8b5f-ef922c2e7088':dict(Kind='other',Owner='BET-790',Fixed='\u2014'),
  'be050065-bdfb-4cde-b5fe-a28b36145f41':dict(Kind='other',Owner='BET-790',Fixed='\u2014'),
@@ -524,6 +567,13 @@ PINS = {
  'derived/o-f-name-status.txt':'3ebcaba2932f3eed9cee77bb9aff31e1f4aa08e9484897055f20af68338d8298',
  'derived/o-f-hunks.json':'80f60124cb2692a957282f728cbb374b6058a94ee558fa1663a24bd8185da5cb',
  'derived/kit-v7-mutants.tsv':'d3967d084d273366c5be9026585b21afaeeb62337ac71685b9f50a4833cd12dd',
+ 'derived/o-g-hunks.json':'966d8ce4518d1245c6f91bbcca31b7967f9c89a5194d5c3bbef87f3ca7bb789e',
+ 'derived/g-crafted-refusals.txt':'99aa8c56dbd4057214f7af1cfdfce6886b1e72e23ceb52c0c776a3f523dd2fff',
+ 'derived/kit-v17-mutants.tsv':'665c8e84713bbf64991828c1bf088f55768d86f01b7df249642b9c968592579a',
+ 'derived/kit-v17-unit-rows.json':'69a450845c40fb420a0ac633159d1c4b88c07b715cbdb53ab6ab601ecea7e06f',
+ 'derived/b-inherited-ls-tree.txt':'e6f28bdb993c3c3fdee11a00ab2eb081338cbb0d4256d911b20429a94cf3f29d',
+ 'baseline-content/source-ls-tree.txt':'e891d16234cf832a1a2686de36bb6f8a5d0e6a316f11ed3e57a16575d3762c88',
+ 'baseline-content/source-g-ls-tree.txt':'939d7be792e27fdb12f5f7f586a713db59fbd500e7b0483226505ec23e421edb',
  'audited-reaching-map/misc-support-cases.tsv':'69fa0b574819dc9441ffa828f0e0b343b0ec362bcc1f62c1713dd7b53dcd4edd',
  'audited-reaching-map/misc-support-roster.json':'f462acfca4f2e1947ca7832651946b1ca0852f048ddbabf34bfe0787a0bb8735',
  'audited-reaching-map/audited-reaching-map.json':'15ecff1d6a8353af448c96973e7c59285f3627c47647fca8cb773d337ddbd42b',
@@ -539,7 +589,7 @@ PINS = {
  'catalog/bet2469-kit-v7-geninventory-h1-targets.py.txt':'db1ceda81eb8a92ea5f2d31a9a2f9c0796db41ffd42bdc7cd45b0f5274919207',
  'catalog/bet2483-kit-v17-r1judge-h1-targets.py.txt':'bd2f7bf7f0514afa3cec13220c9f3f304e4447085f108fe13103a2a6ffa2282f',
  # The public excerpt of the three selected rows of the REGISTER_SHA256 document (MANIFEST provenance).
- 'register/spec-v1240-rows.md':'6a7bcca813d8f36c627fe370b2d9cca3f3ba17efcae17711c4e527695ab5a723'}
+ 'register/spec-v1268-rows.md':'29eed393217a0952f79868ed0cab0d4683fe5dcc1f38140bb9a9cb26b9ebd757'}
 
 # The complete private originals: logical fixture path -> (bytes, SHA-256). The public tree never holds them.
 CATALOG_ORIGINALS = {
@@ -699,6 +749,11 @@ def consumer_keys(proposed_roster, existing_roster, supplement_roster=None):
 
 
 def manifest(name):
+    if name in ('source-kept-paths','known-source-paths'):
+        return [row['path'] for row in source_hunk_census()['paths'] if name=='known-source-paths' or
+                row['disposition']=='kept']
+    if name=='source-paths-g':
+        return original_source_paths('derived/o-g-hunks.json')
     if name == 'original-assertions' or name.startswith('original-assertions:'):
         sources = (('BET-2469','catalog/bet2469-kit-v7-inventory.tsv'),
                    ('BET-2483','catalog/bet2483-kit-v17-inventory.tsv'))
@@ -951,6 +1006,617 @@ def _immutable_descriptor(value):
                          r'gs://[^/#\s]+/[^#\s]+#[1-9][0-9]*)',value['ref']) is not None)
 
 
+FULL_SUITE_CONTROLS = tuple('full-suite-'+name for name in (
+    'wrong-source','wrong-tree','wrong-parents','source-archive','reduced-build','wrong-binary',
+    'disabled-subsystem','unit-noop','partial-selection','empty-inventory','missing-target',
+    'missing-checker-stage','stale-logs','unexplained-omission','nonzero-status','hidden-failure',
+    'unit-failure','missing-receipt','empty-output','silent-zero','job-incomplete','truncated-output',
+    'unbound-ci','judgment-missing','judgment-producer','judgment-stale-receipt-hash',
+    'implementer-receipt-substituted','selected-receipt-mismatch','rerun-review-stale',
+    'judgment-negative','judgment-other-composition','deadline','cancelled','oom','running'))
+FULL_SUITE_IDENTITIES = ('H','C','C_tree','C_parents','source_sha256','tests_sha256','tests_generation','image','ocaml')
+FULL_SUITE_JUDGMENT = ('source_export','build','configuration','inventory','binary_sha256','omissions')
+FULL_SUITE_MAIN = ('rocq-runtime.install','coq-core.install','rocq-core.install',
+                   'coqide-server.install','rocq-devtools.install')
+
+
+def _full_suite_object(value, fields, label):
+    if type(value) is not dict or set(value)!=set(fields):
+        raise RecordError('full-suite malformed '+label+' fields')
+    return value
+
+
+def _full_suite_strings(value, label, empty=False):
+    if (type(value) is not list or (not empty and not value) or
+            any(type(item) is not str or not item for item in value)):
+        raise RecordError('full-suite malformed '+label)
+    return value
+
+
+def _full_suite_output(spec, outputs, label, allow_empty=False, path=None):
+    """Authenticate retained native bytes, not a log total or a producer's success flag."""
+    _full_suite_object(spec,('ref','sha256','bytes'),label)
+    if (not _immutable_descriptor({key:spec[key] for key in ('ref','sha256')}) or
+            type(spec['bytes']) is not int or spec['bytes']<0):
+        raise RecordError('full-suite malformed '+label+' descriptor')
+    raw = outputs.get(path) if path is not None else outputs.get(spec['sha256'])
+    if type(raw) is not bytes or len(raw)!=spec['bytes'] or sha256(raw)!=spec['sha256']:
+        raise RecordError('full-suite missing/contradictory '+label+' raw output')
+    if not allow_empty and not raw.strip():
+        raise RecordError('full-suite empty '+label+' raw output')
+    return _text(raw,label)
+
+
+def _full_suite_make_targets(raw, variables):
+    """Resolve primary/companion obligations from C's frozen Make database, never a category/count guess."""
+    text = _text(raw,'full-suite resolved Make data')
+    rules,recipes,observed = {},{},{}
+    current = []
+    for line in text.splitlines():
+        if line.startswith('\t'):
+            for target in current:
+                recipes.setdefault(target,[]).append(line)
+            continue
+        assignment = re.fullmatch(r'([A-Z_]+)\s*:?=\s*(.*)',line)
+        if assignment:
+            current = []
+            if assignment[1] in variables and type(variables[assignment[1]]) is list:
+                if assignment[1] in observed:
+                    raise RecordError('full-suite duplicate resolved Make variable '+assignment[1])
+                observed[assignment[1]] = assignment[2].split()
+        rule = re.fullmatch(r'([^\s#:=][^:=]*):(?:\s+(.*))?',line)
+        if rule:
+            current = [target.removeprefix('./') for target in rule[1].split()]
+            for target in current:
+                if '%' not in target:
+                    rules.setdefault(target,[]).extend((rule[2] or '').split())
+    for name,value in variables.items():
+        if type(value) is list and name not in ('primitive_wildcard','inherited_profiles'):
+            if not _same(observed.get(name),value):
+                raise RecordError('full-suite resolved Make variable mismatch '+name)
+    found,seen = {},set()
+    def visit(target):
+        target = target.removeprefix('./')
+        if target in seen or target=='|':
+            return
+        seen.add(target)
+        if target.endswith('.log'):
+            recipe = '\n'.join(recipes.get(target,()))
+            if not recipe:
+                raise RecordError('full-suite missing resolved primary recipe '+target)
+            # The native checker recipe writes this side-effect log; success need not put a marker in it.
+            checked = '.chk.log' in recipe
+            if checked and not target.endswith('.v.log'):
+                raise RecordError('full-suite unknown companion recipe '+target)
+            found[target] = target.removesuffix('.v.log')+'.chk.log' if checked else None
+        else:
+            for prerequisite in rules.get(target,()):
+                visit(prerequisite)
+    for subsystem in variables['SUBSYSTEMS']:
+        visit(subsystem)
+    return found
+
+
+def _full_suite_sources(export, retained, receipt):
+    """Read the kit source.py manifests; compare every selected T member and the complete C/H test trees."""
+    manifests = []
+    for name,kind in (('extraction_manifest','source'),('tests_manifest','tests')):
+        descriptor = export[name]
+        if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
+            raise RecordError('full-suite-source-archive missing '+name)
+        doc = _json(retained[descriptor['sha256']],'full-suite '+name)
+        fields = ('schema_version','kind','commit','raw_commit','tree','parents','files','file_count','archive')
+        _full_suite_object(doc,fields+(('selections','origin') if kind=='tests' else ()),name)
+        if (type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!=kind or
+                type(doc['files']) is not dict or not doc['files'] or
+                type(doc['file_count']) is not int or doc['file_count']!=len(doc['files'])):
+            raise RecordError('full-suite-source-archive malformed '+name)
+        for path,entry in doc['files'].items():
+            _full_suite_object(entry,('mode','blob','bytes','sha256'),'extracted file')
+            if (type(path) is not str or path.startswith('/') or '..' in path.split('/') or
+                    entry['mode'] not in ('100644','100755','120000') or
+                    not _identity_type_ok('C',entry['blob']) or not _identity_type_ok('source_sha256',entry['sha256']) or
+                    type(entry['bytes']) is not int or entry['bytes']<0):
+                raise RecordError('full-suite-source-archive malformed extracted file')
+        manifests.append(doc)
+    source,tests = manifests
+    if (source['commit']!=receipt['C'] or source['tree']!=receipt['C_tree'] or
+            not _same(source['parents'],receipt['C_parents']) or
+            not _same(source['archive'],dict(bytes=export['bytes'],sha256=receipt['source_sha256'])) or
+            tests['commit']!=receipt['H'] or tests['archive'].get('sha256')!=receipt['tests_sha256'] or
+            type(tests['origin']) is not dict or not tests['origin']):
+        raise RecordError('full-suite-source-archive source/test export mismatch')
+    def test_tree(files):
+        return {path:{field:entry[field] for field in ('mode','blob')} for path,entry in files.items()
+                if path.startswith('test-suite/')}
+    if not _same(test_tree(source['files']),test_tree(tests['origin'])):
+        raise RecordError('full-suite-source-archive complete C/H test-tree mismatch')
+    for path,entry in tests['files'].items():
+        if not path.startswith('test-suite/') or not _same(source['files'].get(path),entry):
+            raise RecordError('full-suite-source-archive selected T member mismatch '+path)
+    return source['files']
+
+
+def validate_full_suite(facts, expected):
+    """The exact-C whole-suite predicate; all native bytes enter through the ordinary required-record reader.
+
+    Receipt/inventory schema 1 is closed below. The inventory is a pre-command input, the receipt a completed
+    retained output/input. Its whole-byte hash excludes the later, separately authenticated judgment.
+    Counts come only from C's resolved Make database and frozen per-target inventory, never another checkout.
+    """
+    if type(facts) is not dict or type(expected) is not dict:
+        return ['full-suite malformed facts/expectations']
+    findings = []
+    try:
+        suite = facts.get('full_suite')
+        _full_suite_object(suite,('receipt','inventory','receipt_raw','inventory_raw','record','bindings',
+                                 'stdout','stderr','logs','retained'), 'required receipt')
+        if _same(suite['receipt'],expected.get('implementer_receipt')):
+            findings.append('full-suite-implementer-receipt-substituted')
+        for field in ('receipt','inventory'):
+            if not _immutable_descriptor(suite[field]) or type(suite[field+'_raw']) is not bytes:
+                raise RecordError('full-suite missing/unreadable '+field)
+            if sha256(suite[field+'_raw'])!=suite[field]['sha256']:
+                raise RecordError('full-suite contradictory '+field+' hash')
+        if not _same(suite['receipt'],expected.get('whole_suite_receipt')):
+            findings.append('full-suite-selected-receipt-mismatch')
+        receipt = _json(suite['receipt_raw'],'full-suite receipt')
+        inventory = _json(suite['inventory_raw'],'full-suite inventory')
+        _full_suite_object(receipt,FULL_SUITE_IDENTITIES+('schema_version','kind','status','binary_sha256',
+            'build_jobs','run_id','fresh_outputs','source_export','build','configuration','inventory',
+            'completions','omissions','commands','job','report'),'receipt')
+        _full_suite_object(inventory,('schema_version','kind','C','source_sha256','config_sha256',
+            'source_rules','resolved_make','variables','targets'),'inventory')
+        for doc,kind in ((receipt,'receipt'),(inventory,'inventory')):
+            if type(doc['schema_version']) is not int or doc['schema_version']!=1 or doc['kind']!='rocq-full-suite-'+kind:
+                raise RecordError('full-suite unknown '+kind+' version/kind')
+        if receipt['status']!='complete' or receipt['fresh_outputs'] is not True:
+            findings.append('full-suite-job-incomplete not a fresh completed run')
+        for field in FULL_SUITE_IDENTITIES:
+            if not _identity_type_ok(field,receipt[field]) or not _same(receipt[field],expected.get(field)):
+                findings.append('full-suite binding '+field)
+        if receipt['H'] not in receipt['C_parents']:
+            findings.append('full-suite-wrong-parents H member missing')
+        if receipt['C']==receipt['H']:
+            findings.append('source-field-relabelled-h')
+        for field in ('C','source_sha256'):
+            if not _same(inventory[field],receipt[field]):
+                findings.append('full-suite inventory binding '+field)
+        if not _same(receipt['inventory'],suite['inventory']):
+            findings.append('full-suite inventory descriptor mismatch')
+        export = _full_suite_object(receipt['source_export'],
+            ('C','tree','parents','archive','bytes','extraction_manifest','tests_manifest'),'source export')
+        if (not _immutable_descriptor(export['archive']) or not export['archive']['ref'].startswith('gs://') or
+                export['archive']['sha256']!=receipt['source_sha256'] or type(export['bytes']) is not int or
+                export['bytes']<=0 or not _immutable_descriptor(export['extraction_manifest']) or
+                export['C']!=receipt['C'] or export['tree']!=receipt['C_tree'] or
+                not _same(export['parents'],receipt['C_parents'])):
+            findings.append('full-suite-source-archive')
+        profile = expected.get('full_suite_profile')
+        if type(profile) is not dict:
+            raise RecordError('full-suite missing independent complete-suite-developer profile')
+        binaries = profile.get('binary_sha256')
+        if (not _identity_type_ok('binary_sha256',binaries) or
+                not {'rocq','rocqchk','timelog2html'}<=set(binaries) or
+                not _same(receipt['binary_sha256'],binaries)):
+            findings.append('full-suite-wrong-binary')
+        binding = suite['bindings']
+        for field in FULL_SUITE_IDENTITIES+('binary_sha256',):
+            want = binaries if field=='binary_sha256' else expected.get(field)
+            if type(binding) is not dict or not _same(binding.get(field),want):
+                findings.append('full-suite actual run binding '+field)
+        build = _full_suite_object(receipt['build'],('profile','recipe_source','runtime_identity','main_targets',
+                                                   'installed_targets','timelog2html'),'build')
+        if (build['profile']!='complete-suite-developer' or binding.get('build_profile')!=build['profile'] or
+                not _recipe_source_ok(build['recipe_source'],build['profile']) or
+                not _runtime_identity_ok(build['runtime_identity'])):
+            findings.append('full-suite-reduced-build profile')
+        for field in ('recipe_source','runtime_identity'):
+            if not _same(build[field],profile.get(field)) or not _same(binding.get(field),build[field]):
+                findings.append('full-suite build '+field)
+        main = _full_suite_strings(build['main_targets'],'MAIN_TARGETS')
+        installed = _full_suite_strings(build['installed_targets'],'installed targets')
+        if not set(FULL_SUITE_MAIN)<=set(main) or set(main)!=set(installed) or len(installed)!=len(set(installed)):
+            findings.append('full-suite-reduced-build missing server/plugins/devtools install')
+        tool = _full_suite_object(build['timelog2html'],('path','target','sha256'),'timelog2html')
+        if (tool['path']!='_build/install/default/lib/rocq-devtools/timelog2html' or
+                tool['target']!='_build/default/dev/bench/rocqtimelog2html.exe' or
+                tool['sha256']!=binaries.get('timelog2html')):
+            findings.append('full-suite-wrong-binary timelog2html resolution')
+        config = _full_suite_object(receipt['configuration'],
+            ('MAKEFLAGS','generated','rocq','effective_flags','libraries'),'configuration')
+        if (type(config['MAKEFLAGS']) is not str or
+                re.search(r'(?:MAIN_TARGETS|SUBSYSTEMS|VSUBSYSTEMS|UNIT_TESTS|INTERACTIVE|COMPLEXITY)\s*=|'
+                          r'DISABLED_SUBSYSTEMS\s*=\S+|(?:^|\s)(?:--just-print|--dry-run|--question|--touch|-[a-zA-Z]*[nqt][a-zA-Z]*)(?:\s|$)',
+                          config['MAKEFLAGS']) or type(config['effective_flags']) is not dict or
+                any(name in config['effective_flags'] for name in
+                    ('MAIN_TARGETS','SUBSYSTEMS','VSUBSYSTEMS','UNIT_TESTS','INTERACTIVE','COMPLEXITY','profile'))):
+            findings.append('full-suite partial/reduced inherited Make configuration')
+        for name in ('generated','rocq'):
+            if not _immutable_descriptor(config[name]):
+                findings.append('full-suite missing configuration '+name)
+        if inventory['config_sha256']!=config['generated'].get('sha256'):
+            findings.append('full-suite configuration inventory mismatch')
+        libraries = _full_suite_object(config['libraries'],('ounit2','yojson','camlzip','zlib'),'libraries')
+        for name,library in libraries.items():
+            _full_suite_object(library,('version','path','sha256'),name+' dependency')
+            if (type(library['version']) is not str or not library['version'] or
+                    type(library['path']) is not str or not library['path'] or
+                    not _identity_type_ok('source_sha256',library['sha256']) or
+                    (name in ('ounit2','yojson','camlzip') and
+                     library['version']!={'ounit2':'2.2.7','yojson':'2.2.2','camlzip':'1.11'}[name])):
+                findings.append('full-suite dependency '+name)
+        variables = _full_suite_object(inventory['variables'],('SUBSYSTEMS','VSUBSYSTEMS','DISABLED_SUBSYSTEMS',
+            'INTERACTIVE','UNIT_TESTS','COMPLEXITY','primitive_wildcard','MAIN_TARGETS','overrides','inherited_profiles'),
+            'resolved Make variables')
+        for name,value in variables.items():
+            if name!='overrides':
+                _full_suite_strings(value,name,empty=name in ('DISABLED_SUBSYSTEMS','COMPLEXITY','inherited_profiles'))
+        if variables['DISABLED_SUBSYSTEMS'] or variables['overrides']!={} or variables['inherited_profiles']:
+            findings.append('full-suite-disabled-subsystem selection override/profile')
+        if variables['UNIT_TESTS']!=['unit-tests'] or variables['INTERACTIVE']!=['interactive']:
+            findings.append('full-suite-unit-noop interactive/unit default changed')
+        primitive = variables['primitive_wildcard']
+        if any(not re.fullmatch(r'primitive/[^/\s]+',name) for name in primitive):
+            findings.append('full-suite invalid C primitive wildcard expansion')
+        vsubsystems = ('prerequisite success failure bugs bugs-nocoqchk output output-coqtop output-modulo-time'.split()+
+            variables['INTERACTIVE']+variables['COMPLEXITY']+['modules','stm','coqdoc','ssr']+primitive+['ltac2','coqchk'])
+        subsystems = list(dict.fromkeys(vsubsystems+['misc','ide','ide','coqchk','output-coqchk','coqwc',
+            'coq-makefile','precomputed-time-tests','tools']+variables['UNIT_TESTS']))
+        if (list(dict.fromkeys(variables['VSUBSYSTEMS']))!=vsubsystems or
+                list(dict.fromkeys(variables['SUBSYSTEMS']))!=subsystems or variables['MAIN_TARGETS']!=main):
+            findings.append('full-suite-partial-selection C resolved subsystems')
+        retained = suite['retained']
+        if not isinstance(retained,dict):
+            raise RecordError('full-suite missing retained Make/source/config evidence')
+        for descriptor in (inventory['source_rules'],inventory['resolved_make'],config['generated'],config['rocq'],
+                           export['extraction_manifest']):
+            if not _immutable_descriptor(descriptor) or descriptor['sha256'] not in retained:
+                findings.append('full-suite missing retained source/config/Make evidence')
+        source_files = _full_suite_sources(export,retained,receipt)
+        if source_files.get('test-suite/Makefile',{}).get('sha256')!=inventory['source_rules']['sha256']:
+            findings.append('full-suite-source-archive C Make rules mismatch')
+        resolved = retained.get(inventory['resolved_make'].get('sha256'))
+        selected = _full_suite_make_targets(resolved,variables)
+        targets = inventory['targets']
+        problems,entries = _ordered_source_rows('full-suite target',targets,
+            [row.get('target') for row in targets] if type(targets) is list else [],('target',))
+        findings += problems
+        if not entries:
+            findings.append('full-suite-empty-inventory')
+        if {key for key,_ in entries}!=set(selected):
+            findings.append('full-suite-partial-selection resolved target inventory mismatch')
+        completions = receipt['completions']
+        problems,completed = _ordered_source_rows('full-suite completion',completions,[key for key,_ in entries],('target',))
+        findings += problems
+        by_target = dict(completed)
+        stdout,stderr = (_text(suite[field],'full-suite '+field) for field in ('stdout','stderr'))
+        if not stdout.strip():
+            findings.append('full-suite-empty-output')
+        if not re.search(r'^\s*TEST\s+\S+',stdout,re.M):
+            findings.append('full-suite-silent-zero')
+        stages = {(stage,source.removeprefix('./')) for stage,source in
+                  re.findall(r'^\s*(TEST|CHECK)\s+(\S+)',stdout,re.M)}
+        logs = suite['logs']
+        if isinstance(logs,CaptureBytes):
+            paths = {digest:dict.__getitem__(logs,name) for name,digest in logs.digests.items()}
+            outputs = CaptureBytes(paths,{digest:digest for digest in paths})
+        else:
+            outputs = {sha256(raw):raw for raw in logs.values() if type(raw) is bytes}
+        def failed(text):
+            return re.search(r'Error!|==========> FAILURE <==========|^\s*(?:FAILED(?:\s|$)|FAILURES\s*$)|'
+                             r'TEST (?:FAILED|DID NOT SUCCEED):',text,re.M) is not None
+        if failed(stdout+'\n'+stderr):
+            findings.append('full-suite-hidden-failure')
+        for key,target in entries:
+            _full_suite_object(target,('target','source','subsystem','kind','checker'),'target')
+            source = target['source']
+            primary = source.removesuffix('/run.sh')+'.log' if target['kind']=='run' else source+'.log'
+            extension = {'v':'.v','sh':'.sh','fake':'.fake','unit':'.ml','run':'/run.sh'}.get(target['kind'])
+            if (type(source) is not str or source.startswith('/') or '..' in source.split('/') or
+                    target['subsystem'] not in subsystems or not source.startswith(target['subsystem']+'/') or
+                    extension is None or not source.endswith(extension) or key!=primary or
+                    (target['kind']=='unit' and (not source.startswith('unit-tests/') or '/src/' in source))):
+                findings.append('full-suite malformed selected target '+key)
+            if 'test-suite/'+source not in source_files:
+                findings.append('full-suite-source-archive selected source missing '+source)
+            if target['checker']!=selected.get(key):
+                findings.append('full-suite-missing-checker-stage inventory '+key)
+            completion = by_target.get(key)
+            if completion is None:
+                continue
+            _full_suite_object(completion,('target','run_id','primary','checker'),'completion')
+            if completion['run_id']!=receipt['run_id']:
+                findings.append('full-suite-stale-logs '+key)
+            for stage,path in (('primary',key),('checker',target['checker'])):
+                if path is None:
+                    if completion[stage] is not None:
+                        findings.append('full-suite unexpected checker stage '+key)
+                    continue
+                outcome = _full_suite_object(completion[stage],('exit','output'),stage+' stage '+key)
+                if type(outcome['exit']) is not int or outcome['exit']!=0:
+                    findings.append('full-suite-nonzero-status '+key+'/'+stage)
+                text = _full_suite_output(outcome['output'],suite['logs'],key+'/'+stage,stage=='checker',path)
+                if failed(text):
+                    findings.append('full-suite-hidden-failure '+key+'/'+stage)
+                marker = 'CHECK' if stage=='checker' else 'TEST'
+                command_source = source.removesuffix('/run.sh') if target['kind']=='run' else source
+                if (marker,command_source) not in stages:
+                    findings.append('full-suite missing '+stage+' command stage '+key)
+                if target['kind']=='unit' and stage=='primary':
+                    records = parse_native_unit_log(text)
+                    summaries = UNIT_SUMMARY.findall(text)
+                    if (not records or len({label for label,_ in records})!=len(records) or len(summaries)!=1 or
+                            any(status!='succeeded' for _,status in records) or
+                            tuple(map(int,summaries[0]))!=(len(records),len(records),0) or
+                            '==========> SUCCESS <==========' not in text):
+                        findings.append('full-suite-unit-failure '+key)
+        omissions = receipt['omissions']
+        if type(omissions) is not list:
+            raise RecordError('full-suite malformed omissions')
+        conditions = []
+        for omission in omissions:
+            _full_suite_object(omission,('condition','branch','observed','targets','executed'),'conditional omission')
+            branch = _full_suite_object(omission['branch'],('path','line','sha256','expression'),'omission branch')
+            if (omission['condition'] not in ('complexity-bogomips','native-compiler','pdflatex') or
+                    omission['executed'] is not False or type(omission['observed']) is not dict or
+                    not omission['observed'] or type(branch['path']) is not str or
+                    not branch['path'].startswith('test-suite/') or '..' in branch['path'].split('/') or
+                    type(branch['line']) is not int or branch['line']<=0 or
+                    not _identity_type_ok('source_sha256',branch['sha256']) or
+                    type(branch['expression']) is not str or not branch['expression']):
+                findings.append('full-suite-unexplained-omission')
+            file = source_files.get(branch['path'],{})
+            lines = _text(retained.get(branch['sha256'],b''),'full-suite omission branch').splitlines()
+            if (file.get('sha256')!=branch['sha256'] or not 1<=branch['line']<=len(lines) or
+                    branch['expression'] not in lines[branch['line']-1]):
+                findings.append('full-suite-unexplained-omission exact C branch mismatch')
+            observed = omission['observed']
+            prerequisite = {'complexity-bogomips':'bogomips','native-compiler':'native_compiler',
+                            'pdflatex':'pdflatex'}.get(omission['condition'])
+            if (observed.get('configuration_sha256')!=config['generated']['sha256'] or
+                    prerequisite not in observed or not any(_same(observed[prerequisite],value) for value in (None,False,'','no')) or
+                    observed.get('ocaml',receipt['ocaml'])!=receipt['ocaml']):
+                findings.append('full-suite-unexplained-omission observed prerequisite/configuration mismatch')
+            omitted = _full_suite_strings(omission['targets'],'omitted targets')
+            if set(omitted)&set(by_target):
+                findings.append('full-suite omitted target claimed as executed')
+            conditions.append(omission['condition'])
+        if (len(conditions)!=len(set(conditions)) or
+                bool(variables['COMPLEXITY'])==('complexity-bogomips' in conditions)):
+            findings.append('full-suite-unexplained-omission conditional selection')
+        jobs = receipt['build_jobs']
+        if type(jobs) is not int or not 1<=jobs<=16 or binding.get('build_jobs')!=jobs:
+            findings.append('full-suite malformed build CPU budget')
+        commands = receipt['commands']
+        argv = (['ocamlfind','query','ounit2','yojson','camlzip'],['make','world','DUNEOPT=-j '+str(jobs)],
+                ['make','-j',str(jobs),'-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS='])
+        if type(commands) is not list or len(commands)!=len(argv):
+            raise RecordError('full-suite partial native command records')
+        for index,(command,want) in enumerate(zip(commands,argv)):
+            _full_suite_object(command,('argv','exit','stdout','stderr'),'native command')
+            if not _same(command['argv'],want) or type(command['exit']) is not int or command['exit']!=0:
+                findings.append('full-suite-nonzero-status or reduced native command '+str(index))
+            for field in ('stdout','stderr'):
+                text = _full_suite_output(command[field],outputs,'command '+str(index)+'/'+field,field=='stderr')
+                if failed(text):
+                    findings.append('full-suite-hidden-failure command '+str(index))
+        if (not _same(suite['record'].get('argv'),argv[-1]) or type(suite['record'].get('exit')) is not int or
+                suite['record']['exit']!=0 or commands[-1]['stdout']['sha256']!=sha256(suite['stdout']) or
+                commands[-1]['stderr']['sha256']!=sha256(suite['stderr'])):
+            findings.append('full-suite actual command/status/raw streams mismatch')
+        report = _full_suite_object(receipt['report'],('completed','summary'),'report')
+        summary = _full_suite_output(report['summary'],outputs,'full report')
+        if report['completed'] is not True or 'NO FAILURES' not in stdout.splitlines() or failed(summary):
+            findings.append('full-suite-truncated-output or failed report')
+        job = _full_suite_object(receipt['job'],('uid','name','image','manifest','state'),'Job')
+        if (job['state']!='Complete' or type(job['uid']) is not str or not job['uid'] or
+                receipt['run_id']!=job['uid'] or type(job['name']) is not str or not job['name'] or
+                job['image']!=receipt['image'] or not _immutable_descriptor(job['manifest'])):
+            findings.append('full-suite-job-incomplete')
+        manifest = job['manifest']
+        if not _immutable_descriptor(manifest) or manifest['sha256'] not in retained:
+            raise RecordError('full-suite-job-incomplete missing native Job manifest')
+        native_job = _json(retained[manifest['sha256']],'full-suite Job manifest')
+        status = native_job.get('status',{})
+        containers = native_job.get('spec',{}).get('template',{}).get('spec',{}).get('containers')
+        if (native_job.get('kind')!='Job' or
+                native_job.get('metadata',{}).get('uid')!=job['uid'] or
+                native_job.get('metadata',{}).get('name')!=job['name'] or
+                type(containers) is not list or not containers or
+                any(type(row) is not dict or type(row.get('image')) is not str or
+                    row['image'].split('@')[-1]!=receipt['image'] for row in containers) or
+                type(status.get('succeeded')) is not int or status['succeeded']!=1 or
+                any(type(status.get(name,0)) is not int or status.get(name,0)!=0 for name in ('active','failed')) or
+                type(status.get('completionTime')) is not str or not status['completionTime'] or
+                type(status.get('conditions')) is not list or
+                sum(_same(row.get('type'),'Complete') and _same(row.get('status'),'True')
+                    for row in status['conditions'])!=1 or
+                any(row.get('type')=='Failed' and row.get('status')=='True' for row in status['conditions'])):
+            findings.append('full-suite-job-incomplete native terminal state/UID/image')
+        judgment = facts.get('composition_applicability',{})
+        binding = {field:receipt[field] for field in FULL_SUITE_JUDGMENT}
+        if type(judgment) is not dict or not _same(judgment.get('full_suite'),binding):
+            findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
+    except (RecordError,TypeError,ValueError,KeyError,AttributeError,IndexError) as exc:
+        findings.append(exc.reason if isinstance(exc,RecordError) else 'full-suite malformed required evidence')
+    findings += validate_composition_applicability(facts,expected)
+    return findings
+
+
+def authenticate_full_suite(header, captures, facts):
+    """Collect receipt/inventory from the SAME authenticated capture graph; no normalized evidence input."""
+    if 'full_suite' in facts:
+        raise RecordError('full-suite is collected from required records, not a second recipe')
+    metadata = header.get('full_suite_run')
+    if metadata is None:
+        return
+    _full_suite_object(metadata,('record','receipt','inventory'),'full_suite_run')
+    if _same(metadata['receipt'],header.get('expected',{}).get('implementer_receipt')):
+        raise RecordError('full-suite-implementer-receipt-substituted')
+    capture = captures.get(metadata['record'])
+    if capture is None:
+        raise RecordError('full-suite missing required record')
+    paths = {}
+    for run in captures.values():
+        for group in ('inputs','outputs'):
+            values = run.get(group,{})
+            digests = (run['record']['inputs'] if group=='inputs' else
+                       {name:spec['sha256'] for name,spec in run['record']['files'].items()})
+            for name,digest in digests.items():
+                if name in values:
+                    paths[digest] = dict.__getitem__(values,name)
+    retained = CaptureBytes(paths,{digest:digest for digest in paths})
+    def required(name):
+        raw = retained.get(metadata[name]['sha256'])
+        if raw is None:
+            raise RecordError('full-suite missing required '+name+' bytes')
+        return raw
+    inventory = required('inventory')
+    if metadata['inventory']['sha256'] not in capture['record']['inputs'].values():
+        raise RecordError('full-suite inventory was not frozen before execution')
+    facts['full_suite'] = dict(receipt=copy.deepcopy(metadata['receipt']),inventory=copy.deepcopy(metadata['inventory']),
+        receipt_raw=required('receipt'),inventory_raw=inventory,record=copy.deepcopy(capture['record']),
+        bindings=copy.deepcopy(capture['bindings']),stdout=capture['outputs']['stdout.txt'],
+        stderr=capture['outputs']['stderr.txt'],logs=capture['outputs'],retained=retained)
+
+
+def _plant_full_suite_control(root, header, case):
+    """Change retained deciding bytes in a private mutation copy, then rebind transport separately."""
+    metadata = header.get('full_suite_run')
+    if type(metadata) is not dict:
+        raise RecordError('full-suite control requires the actual selected receipt')
+    if case=='full-suite-missing-receipt':
+        del header['full_suite_run']
+        return
+    node = header.get('evidence',{}).get('composition_applicability')
+    if type(node) is not dict or node.get('capture') not in header['records']:
+        raise RecordError('full-suite control requires the actual independent applicability capture')
+    review = _mutable_capture(root,header,node['capture'])
+    if case=='full-suite-judgment-missing':
+        plant_capture_leaf(review,node['parser'],node['pointer'],{})
+        return
+    judgment = capture_leaf(review,node['parser'],node['pointer'])
+    if case in ('full-suite-judgment-producer','full-suite-judgment-negative','full-suite-judgment-other-composition',
+                'full-suite-judgment-stale-receipt-hash','full-suite-rerun-review-stale','source-field-relabelled-h'):
+        if case=='full-suite-judgment-producer':
+            producers = header['expected'].get('producer_sessions')
+            if type(producers) is not list or not producers:
+                raise RecordError('full-suite control missing independent producer binding')
+            judgment['session'] = producers[0]
+            native = capture_leaf(review,'json')
+            comment = native.get('comment',native)
+            comment['author'] = dict(kind='session',id=producers[0])
+            plant_capture_leaf(review,'json','',native)
+        elif case=='full-suite-judgment-negative':
+            judgment['verdict'] = 'fail'
+        elif case in ('full-suite-judgment-other-composition','source-field-relabelled-h'):
+            judgment['C'] = judgment['H']
+        else:
+            judgment['whole_suite_receipt']['sha256'] = '0'*64
+            if case=='full-suite-rerun-review-stale':
+                ref = judgment['whole_suite_receipt']['ref']
+                version = re.search(r'(@v|#)([1-9][0-9]*)$',ref)
+                if version is None:
+                    raise RecordError('full-suite control requires an immutable selected reference')
+                number = int(version[2])
+                judgment['whole_suite_receipt']['ref'] = ref[:version.start()]+version[1]+str(number-1 if number>1 else 2)
+        plant_capture_leaf(review,node['parser'],node['pointer'],judgment)
+        return
+    if case=='full-suite-implementer-receipt-substituted':
+        historical = header['expected'].get('implementer_receipt')
+        if not _immutable_descriptor(historical):
+            raise RecordError('full-suite control requires historical S_impl descriptor')
+        metadata['receipt'] = copy.deepcopy(historical)
+        return
+    if case=='full-suite-selected-receipt-mismatch':
+        metadata['receipt']['ref'] = 'gs://inert/diagnostic-suite-receipt#1'
+        return
+    def retained(descriptor):
+        matches = [_relative(root,name) for name,spec in header['files'].items()
+                   if spec['sha256']==descriptor['sha256']]
+        if not matches:
+            raise RecordError('full-suite control missing retained document')
+        return matches
+    receipt_paths,inventory_paths = retained(metadata['receipt']),retained(metadata['inventory'])
+    receipt,inventory = (_json(_bytes(paths[0]),'full-suite control document') for paths in (receipt_paths,inventory_paths))
+    suite = _mutable_capture(root,header,metadata['record'])
+    def replace_output(descriptor, data):
+        for name,spec in suite['record']['files'].items():
+            if spec['sha256']==descriptor['sha256']:
+                path = suite['directory']/name
+                path.write_bytes(data)
+                suite['outputs'][name] = data
+        descriptor.update(sha256=sha256(data),bytes=len(data))
+    name = case.removeprefix('full-suite-')
+    if name in ('wrong-source','unbound-ci'):
+        receipt['C'] = receipt['H'] if name=='wrong-source' else F
+    elif name=='wrong-tree':
+        receipt['C_tree'] = '0'*40
+    elif name=='wrong-parents':
+        receipt['C_parents'].reverse()
+    elif name=='source-archive':
+        receipt['source_export']['archive']['sha256'] = '0'*64
+    elif name=='reduced-build':
+        receipt['build']['installed_targets'].remove('rocq-devtools.install')
+    elif name=='wrong-binary':
+        receipt['binary_sha256']['timelog2html'] = '0'*64
+    elif name=='disabled-subsystem':
+        inventory['variables']['DISABLED_SUBSYSTEMS'] = ['misc']
+    elif name=='unit-noop':
+        inventory['variables']['UNIT_TESTS'] = []
+    elif name=='partial-selection':
+        inventory['variables']['SUBSYSTEMS'].remove('success')
+    elif name=='empty-inventory':
+        inventory['targets'] = []
+    elif name=='missing-target':
+        receipt['completions'].pop()
+    elif name=='missing-checker-stage':
+        row = next((row for row in receipt['completions'] if row['checker'] is not None),None)
+        if row is None:
+            raise RecordError('full-suite control missing actual companion stage')
+        row['checker'] = None
+    elif name=='stale-logs':
+        receipt['completions'][0]['run_id'] = 'inert-earlier-run'
+    elif name=='unexplained-omission':
+        receipt['omissions'].append(dict(condition='unexplained'))
+    elif name=='nonzero-status':
+        receipt['commands'][0]['exit'] = 1
+    elif name in ('empty-output','silent-zero','truncated-output'):
+        raw = b'' if name=='empty-output' else b'NO FAILURES\n' if name=='silent-zero' else \
+              suite['outputs']['stdout.txt'].replace(b'NO FAILURES',b'INERT unfinished report')
+        replace_output(receipt['commands'][-1]['stdout'],raw)
+    elif name in ('hidden-failure','unit-failure'):
+        if name=='hidden-failure':
+            descriptor = receipt['report']['summary']
+            raw = b'Error!\n'
+        else:
+            target = next((row['target'] for row in inventory['targets'] if row['kind']=='unit'),None)
+            row = next((row for row in receipt['completions'] if row['target']==target),None)
+            if row is None:
+                raise RecordError('full-suite control missing actual unit log')
+            descriptor = row['primary']['output']
+            raw = b'TEST FAILED: neutral\n*** Ran 1 tests, with 0 successes and 1 failures ***\n'
+        replace_output(descriptor,raw)
+    elif name in ('job-incomplete','running','deadline','cancelled','oom'):
+        receipt['job']['state'] = {'deadline':'DeadlineExceeded','cancelled':'Cancelled','oom':'OOMKilled'}.get(name,'Running')
+    else:
+        raise RecordError('unknown full-suite control '+case)
+    inventory_raw = (json.dumps(inventory,sort_keys=True)+'\n').encode()
+    metadata['inventory']['sha256'] = sha256(inventory_raw)
+    receipt['inventory'] = copy.deepcopy(metadata['inventory'])
+    receipt_raw = (json.dumps(receipt,sort_keys=True)+'\n').encode()
+    metadata['receipt']['sha256'] = sha256(receipt_raw)
+    for paths,raw in ((inventory_paths,inventory_raw),(receipt_paths,receipt_raw)):
+        for path in paths:
+            path.write_bytes(raw)
+    if 'whole_suite_receipt' in header['expected']:
+        header['expected']['whole_suite_receipt'] = copy.deepcopy(metadata['receipt'])
+    judgment['whole_suite_receipt'] = copy.deepcopy(metadata['receipt'])
+    judgment['full_suite'] = {field:copy.deepcopy(receipt[field]) for field in FULL_SUITE_JUDGMENT}
+    plant_capture_leaf(review,node['parser'],node['pointer'],judgment)
+
+
 def validate_composition_applicability(facts, expected):
     """One exact-receipt, source/build/test/map and H/C rule, shared by originals and k2 item 8.
 
@@ -1035,7 +1701,42 @@ def _source_constant(load):
         raise
 
 
-INHERITED_RESOLUTION = _source_constant(lambda: {r['path']:r['kind'] for r in _tsv('derived/inherited-conflicts.tsv')})
+def _inherited_resolution():
+    # The old 24-path roster stays immutable. A path changed by either kept port is ADAPT, not EQ.
+    changed = {row['path'] for label in ('f','g') for row in _source_json('derived/o-'+label+'-hunks.json')['paths']
+               if row['path'] not in DROPPED_SOURCE_PATHS}
+    return {row['path']:'ADAPT' if row['path'] in changed else 'EQ'
+            for row in _tsv('derived/inherited-conflicts.tsv')}
+
+
+INHERITED_RESOLUTION = _source_constant(_inherited_resolution)
+
+
+def source_hunk_census():
+    """Authenticated 97 kept + 2 dropped + 17 EQ path records, with both source origins preserved."""
+    paths = {}
+    for label,commit in (('F',F),('G',G)):
+        source = _source_json('derived/o-'+label.lower()+'-hunks.json')
+        if source.get('O')!=O or source.get(label)!=commit:
+            raise RecordError('source census origin '+label)
+        for row in source['paths']:
+            path = row['path']
+            merged = paths.setdefault(path,dict(path=path,O_blob=row['O_blob'],hunks=[],
+                disposition='dropped-by-resolution' if path in DROPPED_SOURCE_PATHS else 'kept'))
+            if merged['O_blob']!=row['O_blob']:
+                raise RecordError('source census contradictory O blob '+path)
+            merged[label+'_blob'] = row[label+'_blob']
+            for hunk in row['hunks']:
+                item = dict(hunk,origin=commit)
+                if label=='G':
+                    item['id']='G:'+item['id']
+                merged['hunks'].append(item)
+    blobs = {line.split('\t')[1]:line.split()[2]
+             for line in _frozen('derived/b-inherited-ls-tree.txt').splitlines()}
+    for path,kind in INHERITED_RESOLUTION.items():
+        if kind=='EQ':
+            paths[path]=dict(path=path,B_blob=blobs[path],hunks=[],disposition='byte-equal')
+    return dict(O=O,F=F,G=G,paths=[paths[path] for path in sorted(paths)])
 
 
 def read_record(path, kind):
@@ -1112,8 +1813,8 @@ def read_record(path, kind):
         raise RecordError('contradictory argv ' + str(meta))
     if streams['status.txt'] != ('%d\n' % record['exit']).encode():
         raise RecordError('contradictory status ' + str(meta))
-    if record.get('skipped') or record.get('status') in ('skipped','partial','not run'):
-        raise RecordError('skipped or partial ' + str(meta))
+    if record.get('skipped') or ('status' in record and record['status']!='ok'):
+        raise RecordError('skipped or partial/unknown record state ' + str(meta))
     if kind == 'tool' and record['exit'] != 0:
         raise RecordError('tool failure exit %d %s' % (record['exit'], meta))
     if kind == 'reader' and record['exit'] not in range(4):
@@ -1720,71 +2421,164 @@ def validate_support_runs(facts, expected):
     return findings
 
 
+def _map_rows(rows, label, identity='path'):
+    """Validate a map's row identities before indexing or comparing any member."""
+    if type(rows) is not list:
+        return [label+' malformed rows'],[]
+    findings,valid = [],[]
+    for row in rows:
+        key = None
+        if type(row) is dict:
+            if identity=='hunk':
+                source = row.get('source')
+                if type(source) is dict:
+                    key = source.get('id')
+            else:
+                key = row.get(identity)
+        if type(key) is not str or not key:
+            findings.append(label+' malformed identity')
+        else:
+            valid.append((key,row))
+    return findings,valid
+
+
+def _map_strings(values, label, expected):
+    if type(values) is not list or any(type(value) is not str or not value for value in values):
+        return [label+' malformed population']
+    return _inventory(label,values,expected)
+
+
 def validate_path_map(facts, expected):
-    findings = []
-    want = [r['path'] for r in expected['evidence']]
-    for field,keys in (('candidate_paths',want),('conflicts',list(expected['inherited'])),('harness_paths',list(HARNESS_PATHS))):
-        findings += _inventory(field,facts.get(field,[]),keys)
-    findings += ['unmapped '+p for p in facts.get('candidate_paths',[]) if p not in want]
-    evidence = facts.get('evidence',[])
-    findings += _inventory('path evidence',[r['path'] for r in evidence],want)
-    targets = {r['path']:r for r in expected['evidence']}
-    for row in evidence:
-        path = row['path']
+    findings,entries = _map_rows(expected.get('evidence'),'expected path evidence')
+    targets = dict(entries)
+    known = {row['path'] for row in source_hunk_census()['paths']
+             if row['disposition']!='dropped-by-resolution'} | set(HARNESS_PATHS)
+    findings += ['unmapped expected '+path for path in sorted(known-set(targets))]
+    want = list(targets)
+    for field,keys in (('candidate_paths',want),
+                       ('conflicts',expected.get('conflicts',list(INHERITED_RESOLUTION))),
+                       ('harness_paths',expected.get('harness_paths',list(HARNESS_PATHS)))):
+        values = facts.get(field)
+        findings += _map_strings(values,field,keys)
+        if type(values) is list:
+            findings += ['unmapped '+str(path) for path in values if type(path) is str and path not in targets]
+    problems,rows = _map_rows(facts.get('evidence'),'path evidence')
+    findings += problems + _inventory('path evidence',[path for path,_ in rows],want)
+    for path,row in rows:
         if path not in targets:
             findings.append('unmapped '+path)
             continue
+        kind = ('build/API' if path.endswith('.mli') else 'claim-review' if path.endswith(('.md','.rst')) else
+                'support' if path=='.gitignore' else 'runtime')
+        if row.get('kind')!=kind or targets[path].get('kind')!=kind:
+            findings.append(path+' kind required '+kind)
         for key in ('kind','entry','call_chain','required'):
-            if not row.get(key) or row[key] != targets[path][key]:
-                findings.append(path+' '+key+' required '+str(targets[path][key]))
+            if type(row.get(key)) is not str or not row[key].strip() or row[key]!=targets[path].get(key):
+                findings.append(path+' '+key+' required '+str(targets[path].get(key)))
+        if kind=='claim-review':
+            sentences = row.get('sentences')
+            if type(sentences) is not list or not sentences or not _same(sentences,targets[path].get('sentences')):
+                findings.append(path+' sentence-level claim-review missing/changed')
+                continue
+            seen = set()
+            for sentence in sentences:
+                if (type(sentence) is not dict or type(sentence.get('sentence')) is not str or
+                        not sentence['sentence'].strip() or type(sentence.get('source')) is not str or
+                        not sentence['source'].strip() or sentence.get('reviewed') is not True or
+                        type(sentence.get('cases')) is not list or not sentence['cases'] or
+                        any(type(case) is not str or not case for case in sentence['cases'])):
+                    findings.append(path+' invalid sentence review')
+                elif sentence['sentence'] in seen:
+                    findings.append(path+' duplicate sentence review')
+                else:
+                    seen.add(sentence['sentence'])
     return findings
 
 
 def validate_hunk_map(facts, expected):
-    want = expected['source_census']['paths']
-    findings = _inventory('source paths',[r['path'] for r in facts.get('paths',[])],[r['path'] for r in want])
-    by_path = {r['path']:r for r in want}
-    for row in facts.get('paths',[]):
-        if row != by_path.get(row['path']):
-            findings.append(row['path']+' source census changed')
+    census = source_hunk_census()
+    want = {row['path']:row for row in census['paths']}
+    findings,rows = _map_rows(facts.get('paths'),'source paths')
+    findings += _inventory('source paths',[path for path,_ in rows],want)
+    for path,row in rows:
+        if not _same(row,want.get(path)):
+            findings.append(path+' source census changed')
+    alleged = expected.get('source_census',{})
+    if not _same(alleged,census):
+        findings.append('source census expected immutable O/F/G mismatch')
+        if type(alleged) is dict:
+            _,entries = _map_rows(alleged.get('paths'),'expected source paths')
+            findings += _inventory('expected source paths',[path for path,_ in entries],want)
     return findings
 
 
 def _review_findings(review, expected):
-    if not isinstance(review,dict):
+    if type(review) is not dict:
         return ['review missing']
+    wanted = expected.get('review')
+    if type(wanted) is not dict:
+        return ['review expected record missing']
     keys = ('B','H','C','C_tree','C_parents','approved','hunk_ids','target_sha256')
-    return ['review '+k for k in keys if k in expected and not _same(review.get(k),expected[k])]
+    findings = ['review '+key for key in keys if key not in wanted or not _same(review.get(key),wanted[key])]
+    findings += ['review binding '+key for key in keys[:5] if not _same(review.get(key),expected.get(key))]
+    if review.get('approved') is not True:
+        findings.append('review unapproved')
+    if (type(review.get('hunk_ids')) is not list or not review['hunk_ids'] or
+            any(type(key) is not str or not key for key in review['hunk_ids'])):
+        findings.append('review missing hunk_ids')
+    if (type(review.get('target_sha256')) is not str or
+            re.fullmatch('[0-9a-f]{64}',review['target_sha256']) is None):
+        findings.append('review missing target_sha256')
+    return findings
 
 
 def validate_inherited_resolution(facts, expected):
-    rows = facts.get('resolutions',[])
-    findings = _inventory('resolution',[r['path'] for r in rows],expected['inherited'])
-    for row in rows:
-        path = row['path']
-        if path not in expected['inherited']:
+    findings,rows = _map_rows(facts.get('resolutions'),'resolution')
+    findings += _inventory('resolution',[path for path,_ in rows],INHERITED_RESOLUTION)
+    blobs = {line.split('\t')[1]:line.split()[2]
+             for line in _frozen('derived/b-inherited-ls-tree.txt').splitlines()}
+    for path,row in rows:
+        if path not in INHERITED_RESOLUTION:
             continue
-        kind = expected['inherited'][path]
-        blob = expected['resolution_blobs'][path]
-        if row.get('kind')!=kind or row.get('B_blob')!=expected['B_blobs'][path]:
+        kind = INHERITED_RESOLUTION[path]
+        blob = blobs[path] if kind=='EQ' else expected.get('resolution_blobs',{}).get(path)
+        if row.get('kind')!=kind or row.get('B_blob')!=blobs[path]:
             findings.append(path+' resolution kind/B_blob')
-        if row.get('C_blob') != blob:
-            findings.append(path+' C_blob '+str(row.get('C_blob'))+' expected '+blob)
-        if row.get('disposition') != ('byte-equal' if kind=='EQ' else 'reviewed-adaptation'):
+        if type(blob) is not str or re.fullmatch('[0-9a-f]{40}',blob) is None or row.get('C_blob')!=blob:
+            findings.append(path+' C_blob '+str(row.get('C_blob'))+' expected '+str(blob))
+        if row.get('disposition')!=('byte-equal' if kind=='EQ' else 'reviewed-adaptation'):
             findings.append(path+' disposition')
-        findings += [path+' '+f for f in _review_findings(row.get('review'),expected['review'])]
+        findings += [path+' '+f for f in _review_findings(row.get('review'),expected)]
     return findings
 
 
 def validate_port_hunks(facts, expected):
-    rows = facts.get('hunks',[])
-    wanted = {r['source']['id']:r for r in expected['target_hunks']}
-    findings = _inventory('hunk',[r['source']['id'] for r in rows],wanted)
-    for row in rows:
-        key = row['source']['id']
-        if row != wanted.get(key):
+    source = {hunk['id']:(row['path'],hunk) for row in source_hunk_census()['paths'] for hunk in row['hunks']}
+    findings,targets = _map_rows(expected.get('target_hunks'),'expected hunk','hunk')
+    wanted = dict(targets)
+    findings += _inventory('expected hunk',[key for key,_ in targets],source)
+    problems,rows = _map_rows(facts.get('hunks'),'hunk','hunk')
+    findings += problems + _inventory('hunk',[key for key,_ in rows],source)
+    for key,row in rows:
+        if not _same(row,wanted.get(key)):
             findings.append(key+' hunk correspondence')
-    findings += _review_findings(facts.get('review'),expected['review'])
+        if key not in source:
+            continue
+        path,hunk = source[key]
+        if row.get('path')!=path or not _same(row['source'],hunk):
+            findings.append(key+' immutable source hunk correspondence')
+        dropped = path in DROPPED_SOURCE_PATHS
+        target = row.get('target')
+        disposition = row.get('disposition')
+        if dropped:
+            if disposition!='dropped-by-resolution' or target is not None:
+                findings.append(key+' dropped-by-resolution correspondence')
+        elif (disposition not in ('ported','adapted','already-present') or type(target) is not dict or
+              type(target.get('path')) is not str or not target['path'] or
+              any(type(target.get(field)) is not int or target[field]<0 for field in ('start','count')) or
+              type(target.get('body_sha256')) is not str or re.fullmatch('[0-9a-f]{64}',target['body_sha256']) is None):
+            findings.append(key+' invalid target hunk correspondence')
+    findings += _review_findings(facts.get('review'),expected)
     findings += validate_path_map(facts,expected)
     return findings
 
@@ -1800,6 +2594,57 @@ def _expand(text):
         prefix = first[:first.rindex('-')+1]
         out.extend(prefix+alt for alt in rest)
     return out
+
+
+def _crafted_mutants():
+    """Materialize plan28 T1-T4/T9 and W1-W14 selectors from the immutable v17 case coordinates."""
+    inventory = _tsv('catalog/bet2483-kit-v17-inventory.tsv',('case_id','requirements'))
+    cases = [row['case_id'] for row in inventory if not row['case_id'].startswith(('UT-','H1-','H2-'))]
+    by_path = lambda path: [row['case_id'] for row in inventory if path in row['requirements'].split(',') and
+                           row['case_id'] in cases]
+    unit = lambda group,names: [group+':'+name for name in names.split()]
+    rows = {
+      # UT-w1's reason-builder row belongs to mu-w2-index, not the mutated accessor guard.
+      'mu-w1':by_path('W1'),
+      'mu-w2':by_path('W2'),
+      'mu-w2-table':['O5-notaname-j1','O5-notaname-j2','UT-w2:w2-table-imm','UT-w2:w2-table-block'],
+      'mu-w2-lookup-guard':['O5-notaname-j1'],'mu-w2-ready-guard':['O5-notaname-j2'],
+      'mu-w2-index':['UT-w1:w1-index-block','UT-w2:w2-index-block'],
+      'mu-w2-canonical':['UT-w2:w2-library-dual'],'mu-w2-nosuffix':['UT-w2:w2-reason-dual'],
+      'mu-w2-caller-canonize':['O5-dual-report-j1','O5-dual-report-j2'],
+      'mu-w3':by_path('W3')+['UT-catch:load-refused'],
+      'mu-w3-noncritical':unit('UT-catch','assert-failure anomaly match-failure break out-of-memory stack-overflow'),
+      'mu-w4-report':by_path('W4'),'mu-w4-explain':_frozen('derived/g-crafted-refusals.txt').splitlines(),
+      'mu-w5':by_path('W5'),'mu-w6':by_path('W6'),'mu-w7':by_path('W7'),
+      'mu-w7-maxeof':[cid for cid in cases if cid.startswith('S7-maxpos-') or
+                      (cid.startswith('S7-maxeof-') and '-dep-' in cid)],
+      # EOF, read-error and hash-fallback cases added later to W8 reach separate decision sites.
+      'mu-w8':[cid for cid in by_path('W8') if cid.startswith('S6-')],
+      'mu-w8-hole':[cid for cid in cases if cid.startswith('S7-hole-') and '-dep-' in cid],
+      'mu-w8-intern-fallback':['S7-hole-opa-j2'],
+      'mu-w9-left':[cid for cid in cases if cid.startswith(('T3-','T12-'))]+
+                   unit('UT-namelen','left+1 max-past bit30-past left-0'),
+      'mu-w9-convert':['UT-namelen:bit31-small-32'],
+      # The original patch explicitly preserves Bad_vo; T7-hdr is not a catchall killer.
+      'mu-w9-catchall':[cid for cid in cases if cid.startswith(('T5-','T6-','T7-','T8-','T13-')) and
+                        '-hdr-' not in cid]+unit('UT-handler','eof failure sys-error'),
+      'mu-w9-magic':[cid for cid in cases if cid.startswith(('T10-','T11-'))]+unit('UT-handler','magic version'),
+      'mu-w10':by_path('W10'),
+      'mu-w11':[cid for cid in by_path('W11') if cid not in ('WK-1023-j2','WK-1024-j2')]+
+                unit('UT-cut','esc-over esc-over-ctl raw-over v65 n1025 quote-over bad8')+
+                unit('UT-refusal','chain-1025 table-library-long constant-long'),
+      'mu-refusal-twice':unit('UT-refusal','chain-1025 table-library-long reason-escape-once'),
+      'mu-w12':by_path('W12'),'mu-w13':by_path('W13'),'mu-w14-worker-sys-error':by_path('W14')}
+    names = [row['mutant'] for row in _tsv('derived/kit-v17-mutants.tsv')]
+    unit_rows = _source_json('derived/kit-v17-unit-rows.json')
+    known = set(cases) | {group+':'+name for group,subtests in unit_rows.items() for name in subtests}
+    for name,red in rows.items():
+        if not red or len(red)!=len(set(red)) or any(cid not in known for cid in red):
+            raise RecordError('unknown/empty/duplicate crafted mutant red selector '+name)
+    problems = _inventory('crafted source mutants',list(rows),names)
+    if problems:
+        raise RecordError(problems[0])
+    return {name:dict(kind='runtime',red=['crafted/'+cid for cid in rows[name]]) for name in names}
 
 
 def _mutants():
@@ -1832,30 +2677,111 @@ def _mutants():
                 extra = ', U3-custom-_bigarr02, U3-custom-_zz'
             rows['w10-'+group+'-'+mode] = text+extra
         rows['w3-'+group+'-scan'] = text + (', U3-custom-_bigarr02, U3-custom-_zz' if group=='u3' else '')
-    return {'mu-'+name:{'red':_expand(text),'kind':'compile' if name=='port-stock-signature' else 'runtime'}
-            for name,text in rows.items()}
+    bindings = {'mu-'+name:{'red':_expand(text),'kind':'compile' if name=='port-stock-signature' else 'runtime'}
+                for name,text in rows.items()}
+    bindings.update(_crafted_mutants())
+    return bindings
 
 
 MUTANT_BINDINGS = _source_constant(_mutants)
 
 
+def validate_mutant_inventory(bindings):
+    if type(bindings) is not dict:
+        return ['mutant malformed inventory']
+    findings = _inventory('mutant',list(bindings),MUTANT_BINDINGS)
+    for name,row in bindings.items():
+        if name not in MUTANT_BINDINGS:
+            continue
+        want = MUTANT_BINDINGS[name]
+        if type(row) is not dict:
+            findings.append('mutant malformed binding '+name)
+            continue
+        findings += _map_strings(row.get('red'),'mutant '+name+' required red',want['red'])
+        if row.get('kind')!=want['kind']:
+            findings.append('mutant '+name+' kind required '+want['kind'])
+    return findings
+
+
 def validate_mutant_red(facts, expected):
-    observed = facts.get('bindings',{})
+    observed = facts.get('bindings')
+    if type(observed) is not dict:
+        return ['binding malformed mutant']
     findings = ['binding '+f for f in ('name','head','patch_sha256') if observed.get(f)!=expected[f]]
-    stages = facts.get('stages',[])
-    findings += _inventory('setup stages',[s['name'] for s in stages],('setup','apply','build'))
-    findings += ['setup '+s['name'] for s in stages if s.get('status')!='ok']
-    rows = facts.get('results',[])
-    findings += _inventory('required red',[r['id'] for r in rows],expected['required_red'])
-    for row in rows:
+    name = expected['name']
+    contract = MUTANT_BINDINGS.get(name)
+    if contract is None or not _same(contract,dict(red=expected.get('required_red'),kind=expected.get('kind'))):
+        findings.append('mutant expected required red/kind '+name)
+    problems,stages = _map_rows(facts.get('stages'),'setup stages','name')
+    findings += problems+_inventory('setup stages',[key for key,_ in stages],('setup','apply','build'))
+    findings += ['setup '+key for key,row in stages if row.get('status')!='ok']
+    problems,rows = _map_rows(facts.get('results'),'required red','id')
+    findings += problems+_inventory('required red',[key for key,_ in rows],expected['required_red'])
+    for key,row in rows:
         compile_only = expected['kind']=='compile'
         status = 'compile-failed' if compile_only else 'assertion-failed'
         kind = 'type-compatibility' if compile_only else 'behavior-assertion'
         assertion = ('consumer-compile' if compile_only else
-                     'guided-display' if expected['name']=='mu-port-votour-cycles' else 'behavior')
-        if row.get('status')!=status or row.get('failure_kind')!=kind or row.get('assertion')!=assertion:
-            findings.append(row['id']+' required red assertion (setup failure is not red): '+str(row))
+                     'guided-display' if name=='mu-port-votour-cycles' else 'behavior')
+        if (row.get('status')!=status or row.get('failure_kind')!=kind or row.get('assertion')!=assertion or
+                type(row.get('reason')) is not str or not row['reason'].strip()):
+            findings.append(key+' required red assertion (setup failure is not red): '+str(row))
     return findings
+
+
+def _mutant_assertion_text(key, capture):
+    if key.startswith('crafted/UT-') and ':' in key:
+        logs = [value for path,value in capture.get('outputs',{}).items()
+                if path in ('unit-tests/lib/objFile_test.ml.log','objFile_test.ml.log')]
+        if logs:
+            if len(logs)!=1:
+                raise RecordError('duplicate crafted mutant unit logs '+key)
+            return _text(logs[0],key)
+    return _text(capture['stdout']+capture['stderr'],key)
+
+
+def mutant_assertion_red(key, capture, kind='runtime'):
+    """A named assertion failed after native prerequisites; missing/setup/aggregate-only input is not red."""
+    try:
+        code = capture['record']['exit']
+        text = _mutant_assertion_text(key,capture)
+        if type(code) is not int:
+            return False
+        if kind=='compile':
+            return (code>0 and code not in (124,126,127) and
+                    bool(re.search(r'This expression has type|Values do not match|Signature mismatch',text,re.I)) and
+                    not re.search(r'command not found|No such file|Unbound module',text,re.I))
+        if kind!='runtime' or code not in (0,1):
+            return False
+        if key.startswith('crafted/'):
+            cid = key.removeprefix('crafted/')
+            if ':' in cid:
+                group,name = cid.split(':',1)
+                if name not in CRAFTED_UNIT_ROWS.get(group,()):
+                    return False
+                labels = [g+':'+str(i)+':'+n for g,names in CRAFTED_UNIT_ROWS.items() for i,n in enumerate(names)]
+                rows = parse_native_unit_log(text,labels)
+                if (_inventory('crafted mutant OUnit',[label for label,_ in rows],labels) or
+                        any(status not in ('succeeded','failed') for _,status in rows)):
+                    return False
+                failed = sum(status=='failed' for _,status in rows)
+                summary = [(str(len(labels)),str(len(labels)-failed),str(failed))]
+                selected = group+':'+str(CRAFTED_UNIT_ROWS[group].index(name))+':'+name
+                return UNIT_SUMMARY.findall(text)==summary and rows.count((selected,'failed'))==1
+            # Identity authentication has already bound this capture to the patched C build.
+            # Reuse the candidate *semantic* predicate without changing the native record or its identity.
+            view = dict(capture,purpose='candidate')
+            status,reasons = crafted_execution(key,[view],'candidate')
+            return status=='fail' and bool(reasons)
+        if key.startswith('UT'):
+            return (parse_unit_log(text).count((key,'failed'))==1 and
+                    not native_unit_findings('marshalScan_test',text,require_success=False))
+        if key=='VOTOUR/cyclic-summary':
+            return 'FAIL VOTOUR/cyclic-summary' in text and 'not run' not in text
+        matches = [row for row in parse_cyclic_log(text) if row[0]==key]
+        return len(matches)==1 and matches[0][1]=='FAIL' and matches[0][3]!='not run'
+    except (RecordError,KeyError,TypeError,ValueError,AttributeError,IndexError):
+        return False
 
 
 def mutant_red_verdict(mutant, job_dir, head):
@@ -1885,25 +2811,76 @@ def mutant_red_verdict(mutant, job_dir, head):
     return 'red',mutant+' required assertions red'
 
 
-def native_carriage_verdict(text, exit, member, target):
+# Plan v40 "Paired original-parent carriage rule": knives 653c7f23 src/carriage.rs CarryVerdict (kebab-case),
+# each spelling with the one native exit it pairs with. Bare rewritten/rebased and `missing` are no spellings.
+NATIVE_CARRIAGE = {'carried-exact':(0,'positive'),'carried-rewritten':(0,'positive'),'carried-rebased':(0,'positive'),
+                   'merged-then-edited':(3,'non-positive'),'not-carried':(1,'diagnostic'),'conflicted':(1,'diagnostic')}
+NATIVE_CARRIAGE_FIELDS = ('repo','revision','checks','notes','problems')
+# The negative rows of the shared carriage matrix: each plants one native fault in a normalized report.
+NATIVE_CARRIAGE_CONTROLS = ('native-bare-alias','native-positive-nonzero','native-status-type','native-carriage-binding',
+                            'native-carriage-checks','native-carriage-problems','native-unknown-verdict',
+                            'native-nonexistent-missing','native-diagnostic-status')
+NEW_PORT_RAW_CONTROLS = ('new-port-raw-missing','new-port-raw-binding')
+
+
+def native_carriage_verdict(text, exit, member, target, target_name):
+    """The one native --carries rule at the raw, normalized-parent and new-port boundaries.
+
+    text is the complete native --json stdout; exit is the out-of-band process status, never a JSON field.
+    The pinned knives envelope is exactly repo/revision/checks/notes/problems: repo rocq, revision
+    `<member> @ <member[:12]>`, one check naming target_name and its resolved commit target, and problems
+    present as []. role, evidence, notes and further check fields stay in text unchanged. Returns
+    (classification, findings): positive (an exact carried-* spelling at integer exit 0), non-positive
+    (merged-then-edited/3), diagnostic (not-carried/1, conflicted/1), else operational naming each native-* rule.
+    """
+    if type(text) is not str:
+        return 'operational',['native-carriage-unreadable missing report text']
     try:
-        record = _json(text)
+        record = _json(text,'native carriage report')
     except RecordError as exc:
-        return 'operational',[exc.reason]
-    if (not isinstance(record,dict) or record.get('problems') or
-        record.get('revision','').split(' ')[0]!=member or len(record.get('checks',[]))!=1):
-        return 'operational',['carriage missing/misbound/problemed '+member]
-    row = record['checks'][0]
-    if row.get('commit')!=target:
-        return 'operational',['carriage target '+str(row.get('commit'))+' expected '+target]
-    verdict = row.get('verdict')
-    if exit==0 and verdict in ('carried-exact','rewritten','rebased'):
-        return 'positive',[]
-    if exit==3 and verdict=='merged-then-edited':
-        return 'non-positive',[]
-    if exit==1 and verdict in ('conflicted','not-carried','missing'):
-        return 'diagnostic',[]
-    return 'operational',['carriage exit/verdict '+str(exit)+' '+str(verdict)]
+        return 'operational',['native-carriage-unreadable '+exc.reason]
+    if type(record) is not dict:
+        return 'operational',['native-carriage-shape non-object report']
+    findings = ['native-carriage-shape unknown field '+field for field in sorted(set(record)-set(NATIVE_CARRIAGE_FIELDS))]
+    if type(record.get('notes')) is not list:
+        findings.append('native-carriage-shape notes')
+    if record.get('repo')!='rocq':
+        findings.append('native-carriage-binding repo')
+    if type(member) is not str or record.get('revision')!=member+' @ '+member[:12]:
+        findings.append('native-carriage-binding revision')
+    if 'problems' not in record or type(record['problems']) is not list or record['problems']:
+        findings.append('native-carriage-problems '+(json.dumps(record['problems']) if 'problems' in record else 'absent'))
+    if type(exit) is not int:
+        findings.append('native-status-type '+repr(exit))
+    checks = record.get('checks')
+    if type(checks) is not list or len(checks)!=1 or type(checks[0]) is not dict:
+        findings.append('native-carriage-checks '+(str(len(checks))+' entries' if type(checks) is list else 'malformed'))
+        return 'operational',findings
+    check = checks[0]
+    if any(type(check.get(field)) is not str for field in ('role','evidence')):
+        findings.append('native-carriage-checks malformed role/evidence')
+    if check.get('target')!=target_name:
+        findings.append('native-carriage-binding target name')
+    if check.get('commit')!=target:
+        findings.append('native-carriage-binding target commit')
+    verdict = check.get('verdict')
+    if type(verdict) is not str or verdict not in NATIVE_CARRIAGE:
+        # Name the two retired acceptances: a bare alias of a carried-* spelling and the nonexistent `missing`.
+        retired = ('native-bare-alias ' if type(verdict) is str and 'carried-'+verdict in NATIVE_CARRIAGE else
+                   'native-nonexistent-missing ' if verdict=='missing' else '')
+        findings.append(retired+'native-unknown-verdict '+(json.dumps(verdict) if 'verdict' in check else 'absent'))
+    elif type(exit) is int and exit!=NATIVE_CARRIAGE[verdict][0]:
+        cls = NATIVE_CARRIAGE[verdict][1]
+        findings.append(('native-positive-nonzero ' if cls=='positive' else 'native-diagnostic-status ')+verdict+'/'+str(exit))
+    return ('operational',findings) if findings else (NATIVE_CARRIAGE[verdict][1],[])
+
+
+def native_carriage_capture(capture, member, target, target_name):
+    """One retained --carries capture through native_carriage_verdict: (class, findings, text, record exit)."""
+    text = _text(capture['stdout'],'native carriage stdout')
+    exit = capture['record']['exit']
+    cls,findings = native_carriage_verdict(text,exit,member,target,target_name)
+    return cls,findings,text,exit
 
 
 def parse_own_lines(text):
@@ -1941,7 +2918,7 @@ def validate_baseline_carriage(roster, reports, audit):
         if not isinstance(report,dict) or not isinstance(report.get('text'),str):
             findings.append('parent-report-unreadable '+parent)
             continue
-        cls,errors = native_carriage_verdict(report['text'],report.get('exit'),parent,B)
+        cls,errors = native_carriage_verdict(report['text'],report.get('exit'),parent,B,frozen['target']['name'])
         findings += ['parent-report-unreadable '+parent+' '+f for f in errors]
         if cls!=row['class']:
             findings.append(parent+' frozen carriage classification')
@@ -2149,68 +3126,136 @@ def audit_verdict(text, exit, argv):
     return not findings,findings
 
 
+# k2 items 1 and 3: BET-2469's O..F and BET-2483's O..G source censuses, in that order, with B's direct reads.
+ORIGINAL_SOURCES = ((F,'derived/o-f-hunks.json','baseline-content/source-ls-tree.txt'),
+                    (G,'derived/o-g-hunks.json','baseline-content/source-g-ls-tree.txt'))
+# BET-2483 plan-md@v28 "The release resolution" items 1-6 (plan v40 inputs A31).
+RESOLUTION_PLAN_SHA256 = 'f16405e908077ac9700d3129e22b81de60b9896369653f4690666130d521ec41'
+# O's typing-switch files that F and G inherit and the port excludes (k2 item 5 keeps them absent).
+LEGACY_SWITCH_PATHS = ('kernel/indmerge.ml','kernel/indmerge.mli')
+# The sole-active-member disposition leaves both originals' branches and tips untouched.
+PROVENANCE_UNTOUCHED = ('bet-2469/base',F,'bet-2483/base',G)
+DEPENDENCY_HISTORY = (('dependency-old-release',('release/',O[:12])),
+                      ('dependency-pr26-history',(F[:12],'bet-2469','sjawhar/rocq#26')),
+                      ('dependency-pr27-history',(G[:12],'bet-2483','sjawhar/rocq#27')))
+
+
+def original_source_paths(hunks_source):
+    """One original's complete ordered O..tip source paths from its authenticated hunk source."""
+    return [row['path'] for row in _source_json(hunks_source)['paths']]
+
+
 def validate_baseline_content(facts, expected):
+    """k2 item 1: direct published-B censuses of both complete O..F (44) and O..G (63; 2 dropped) paths."""
     row = facts.get('baseline_content',{})
     findings = []
-    if row.get('B')!=expected['B'] or row.get('original')!=expected['F'] or row.get('comparison_base')!=O or row.get('direct_read') is not True:
+    if row.get('B')!=expected['B'] or row.get('comparison_base')!=O or row.get('direct_read') is not True:
         findings.append('baseline content binding')
-    findings += ['content-path-missing '+f for f in _inventory('content paths',row.get('source_paths',[]),expected['source_paths'])]
-    census = {l.split('\t')[1]:l.split()[2] for l in _bytes(FIXTURES/'baseline-content/source-ls-tree.txt').decode().splitlines()}
-    for path,blob in census.items():
-        if row.get('blob_census',{}).get(path)!=blob:
-            findings.append('content-hunk-missing '+path)
-    if set(row.get('blob_census',{}))!=set(census):
-        findings.append('content-hunk-missing blob population')
+    censuses = row.get('censuses')
+    if (type(censuses) is not list or
+            [census.get('original') if type(census) is dict else None for census in censuses]!=[F,G]):
+        return findings+['content-original-missing censuses must be exactly O..F then O..G']
+    for census,(original,hunks_source,blob_source) in zip(censuses,ORIGINAL_SOURCES):
+        paths = original_source_paths(hunks_source)
+        findings += ['content-path-missing '+original+' '+f for f in
+                     _map_strings(census.get('source_paths'),'content paths',paths)]
+        if census.get('dropped_paths')!=[path for path in paths if path in DROPPED_SOURCE_PATHS]:
+            findings.append('content-dropped-paths '+original)
+        blobs = {line.split('\t')[1]:line.split()[2] for line in _frozen(blob_source).splitlines()}
+        observed = census.get('blob_census')
+        if type(observed) is not dict:
+            findings.append('content-hunk-missing malformed blob census '+original)
+            continue
+        findings += ['content-hunk-missing '+path for path,blob in blobs.items() if observed.get(path)!=blob]
+        if set(observed)!=set(blobs):
+            findings.append('content-hunk-missing blob population '+original)
     return findings
 
 
 def validate_dependencies(facts, expected):
+    """k2 item 2: exact compatible flat branches; no old release, PR26 or PR27 history."""
     row = facts.get('dependencies',{})
     findings = []
     wanted = expected['required_dependencies']
     actual = row.get('requirements',[])
-    findings += ['dependency-missing '+f for f in _inventory('dependencies',actual,wanted)]
-    if any('release/' in r for r in actual):
-        findings.append('dependency-old-release')
-    if F in actual or any('BET-2469' in r or 'bet-2469' in r for r in actual):
-        findings.append('dependency-pr26-history')
+    findings += ['dependency-missing '+f for f in _map_strings(actual,'dependencies',wanted)]
+    for requirement in actual if type(actual) is list else ():
+        text = str(requirement).lower()
+        findings += [code+' '+str(requirement) for code,tokens in DEPENDENCY_HISTORY if any(t in text for t in tokens)]
     if row.get('subject')!='legion/BET-2522':
         findings.append('dependency subject')
     return findings
 
 
 def validate_provenance(facts, expected):
+    """k2 item 3: one H notch binding F and G, both hunk maps, plan28 items 1-6, legacy exclusions,
+    the sole-active disposition and its review."""
     row = facts.get('provenance',{})
     findings = []
     if row.get('subject')!='legion/BET-2522':
         findings.append('provenance-wrong-subject')
-    if row.get('kind')!='note' or row.get('anchor')!=expected['H'] or row.get('original')!=expected['F']:
+    if row.get('kind')!='note' or row.get('anchor')!=expected['H']:
         findings.append('provenance note identity')
-    findings += ['provenance-hunk-missing '+f for f in _inventory('source paths',row.get('source_paths',[]),expected['source_paths'])]
-    hunks = row.get('hunk_map',{})
-    findings += ['provenance-hunk-missing '+f for f in _inventory('hunk map',list(hunks),expected['source_paths'])]
-    for path,hunk in hunks.items():
-        if hunk.get('original')!=expected['F'] or hunk.get('comparison_base')!=O or hunk.get('target')!=path or not hunk.get('evidence') or hunk.get('disposition') not in ('ported','adapted','already-present'):
-            findings.append('provenance-hunk-missing '+path)
-    if row.get('sole_active_member')!=expected['H'] or row.get('exclusions')!=[expected['F']]:
+    evidence = row.get('evidence')
+    if row.get('originals')!=[F,G] or type(evidence) is not list or any(x not in evidence for x in (expected['H'],F,G)):
+        findings.append('provenance-original-missing note must bind H, F and G')
+    maps,legacy = row.get('hunk_maps'),row.get('legacy_exclusions')
+    if type(maps) is not dict or set(maps)!={F,G}:
+        findings.append('provenance-hunk-missing both hunk maps')
+        maps = {}
+    if type(legacy) is not dict or set(legacy)!={F,G}:
+        findings.append('provenance-legacy-exclusion both originals')
+        legacy = {}
+    for original,hunks_source,_ in ORIGINAL_SOURCES:
+        paths = original_source_paths(hunks_source)
+        hunks = maps.get(original,{})
+        if type(hunks) is not dict:
+            findings.append('provenance-hunk-missing malformed map '+original)
+            hunks = {}
+        findings += ['provenance-hunk-missing '+original+' '+f for f in _inventory('hunk map',list(hunks),paths)]
+        for path,hunk in hunks.items():
+            dropped = path in DROPPED_SOURCE_PATHS
+            if (type(hunk) is not dict or hunk.get('original')!=original or hunk.get('comparison_base')!=O or
+                    hunk.get('target')!=(None if dropped else path) or not hunk.get('evidence') or
+                    hunk.get('disposition') not in (('dropped-by-resolution',) if dropped else ('ported','adapted','already-present'))):
+                findings.append('provenance-hunk-missing '+original+' '+path)
+        entry = legacy.get(original)
+        excluded = entry.get('paths') if type(entry) is dict else None
+        if (type(excluded) is not list or any(type(path) is not str for path in excluded) or entry.get('base')!=O or
+                any(path not in excluded for path in LEGACY_SWITCH_PATHS) or
+                set(excluded)&{path for path in paths if path not in DROPPED_SOURCE_PATHS}):
+            findings.append('provenance-legacy-exclusion '+original)
+    resolution = row.get('release_resolution')
+    if (type(resolution) is not list or any(type(item) is not dict for item in resolution) or
+            [item.get('item') for item in resolution]!=list(range(1,7)) or
+            any(item.get('plan_sha256')!=RESOLUTION_PLAN_SHA256 or not item.get('evidence') for item in resolution)):
+        findings.append('provenance-resolution-missing BET-2483 plan v28 items 1-6')
+    if (row.get('sole_active_member')!=expected['H'] or row.get('exclusions')!=[F,G] or
+            row.get('untouched')!=list(PROVENANCE_UNTOUCHED)):
         findings.append('provenance sole active member/exclusions')
+    review = row.get('review')
+    if type(review) is not dict or review.get('head')!=expected['H'] or review.get('verdict')!='pass':
+        findings.append('provenance-review-missing')
     return findings
 
 
 def validate_flat_parents(facts, expected):
+    """k2 item 4: B's 37 ordered parents then the one combined H; F, G, B and O are never direct parents."""
     row = facts.get('flat_parents',{})
     actual = row.get('candidate',[])
-    findings = []
+    wanted = list(expected['B_parents'])+[expected['H']]
+    findings = [] if expected['C_parents']==wanted else ['binding fixed ordered release composition']
     if row.get('baseline')!=expected['B_parents']:
         findings.append('baseline parent binding')
-    if actual!=expected['C_parents']:
-        findings += ['parent-missing '+f for f in _inventory('parents',actual,expected['C_parents'])]
+    if actual!=wanted:
+        findings += ['parent-missing '+f for f in _map_strings(actual,'parents',wanted)]
         findings.append('parent-reordered')
-    if expected['F'] in actual:
-        findings.append('original-fix-direct-parent')
-    if expected['B'] in actual:
-        findings.append('old-release-direct-parent')
-    if row.get('new_ports')!=[p for p in expected['C_parents'] if p not in expected['B_parents']]:
+    for sha,code in ((F,'original-fix-direct-parent original-fix-direct-parent-pr26'),
+                     (G,'original-fix-direct-parent original-fix-direct-parent-pr27'),
+                     (B,'old-release-direct-parent'),(O,'old-release-direct-parent')):
+        if type(actual) is list and sha in actual:
+            findings.append(code+' '+sha)
+    if row.get('new_ports')!=[expected['H']]:
         findings.append('new-port-missing')
     return findings
 
@@ -2258,9 +3303,9 @@ def validate_parent_carriage(facts, expected):
         member = members.get(parent,{})
         if row.get('target')!=expected['C'] or row.get('target_tree')!=expected['C_tree'] or row.get('ordered_parents')!=expected['C_parents'] or row.get('fork_point')!=member.get('fork_point'):
             findings.append('parent-report-misbound '+str(parent))
-        if row.get('verdict') not in ('carried-exact','rewritten','rebased','merged-then-edited','conflicted'):
-            findings.append('unknown-carriage-shape '+str(parent))
-        elif original['class']=='positive' and (row.get('exit')!=0 or row.get('verdict') not in ('carried-exact','rewritten','rebased')):
+        cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),parent,expected['C'],expected.get('release_branch'))
+        findings += ['unknown-carriage-shape '+str(parent)+' '+problem for problem in problems]
+        if original['class']=='positive' and cls!='positive':
             findings.append('positive-without-baseline-positive-candidate '+str(parent))
         witnesses = {k:member.get(k) for k in ('lost','held_by_words')}
         if row.get('witnesses')!=witnesses:
@@ -2277,15 +3322,27 @@ def validate_parent_carriage(facts, expected):
                                  'accepted-resolution-changed-unreviewed')+' '+str(parent)+' '+field)
         if disposition.get('witnesses')!=member:
             findings.append('disposition-review-other-diagnostic adapted-disposition-wrong-hunks '+str(parent))
+    # H's own report at C: the inherited-disposition rule never applies to a new port.
     new = data.get('new_ports',[])
-    wanted = [p for p in expected['C_parents'] if p not in expected['B_parents']]
-    findings += _inventory('new ports',[r.get('member') for r in new],wanted)
+    findings += _inventory('new ports',[r.get('member') for r in new],[expected['H']])
     for row in new:
-        if row.get('exit')!=0 or row.get('verdict') not in ('carried-exact','rewritten','rebased') or row.get('target')!=expected['C']:
-            findings.append('port-not-carried optional-port-not-carried '+str(row.get('member')))
-    probe = data.get('original_probe',{})
-    if probe.get('member')!=F or probe.get('target')!=expected['C']:
-        findings.append('original probe binding')
+        cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),expected['H'],expected['C'],
+                                               expected.get('release_branch'))
+        if cls!='positive':
+            findings.append('port-not-carried '+str(row.get('member'))+' '+cls+''.join(' '+p for p in problems))
+    # Optional diagnostic --carries F/G probes stay separate: never paired reports, never H's positive.
+    probes = data.get('original_probes',[])
+    probe_members = ([row.get('member') if type(row) is dict else None for row in probes]
+                     if type(probes) is list else [None])
+    if len(probe_members)!=len(set(probe_members)) or any(member not in (F,G) for member in probe_members):
+        findings.append('original-probe-binding '+repr(probe_members))
+    else:
+        if set(probe_members)&(set(ids)|{row.get('member') for row in new}):
+            findings.append('original-probe-not-separate')
+        for row in probes:
+            cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),row['member'],expected['C'],
+                                                   expected.get('release_branch'))
+            findings += ['original-probe-unreadable '+row['member']+' '+problem for problem in problems]
     guard = facts.get('no_restored_defect',{})
     if guard.get('forge_candidate')!=guard.get('forge_baseline'):
         findings.append('d2-comment-restored')
@@ -2308,21 +3365,43 @@ def validate_audit_and_resolution(facts, expected):
 
 
 def validate_cross_family_review(facts, expected):
+    """k2 item 8: the actual served-model cross-family review of H (both ports, plan28 items 1-6) at the exact
+    C composition, with the source/test/build/binary identities, the selected whole-suite receipt and both
+    complete mappings the independent applicability judgment covers."""
     row = facts.get('cross_family_review')
     if not isinstance(row,dict):
         return ['review missing']
     findings = []
-    if row.get('author_family')==expected['implementer_family'] or not row.get('author_family'):
+    family = expected['implementer_family']
+    if row.get('author_family')==family or not row.get('author_family'):
         findings.append('review-same-family')
-    if not row.get('served_model') or row.get('served_model','').startswith('anthropic/'):
-        findings.append('review-model-missing')
+    # The completion envelope reports the actual serving; a requested model or session label is no evidence.
+    envelope = row.get('completion_envelope')
+    served = envelope.get('served') if type(envelope) is dict else None
+    if (type(served) is not str or not served or row.get('served_model')!=served or
+            type(envelope.get('requested')) is not str or type(envelope.get('fallback')) is not bool):
+        findings.append('review-model-missing actual served model')
+    elif served.split('/',1)[0]==family:
+        findings.append('review-same-family served '+served)
     for field,want,code in (('head',expected['H'],'review-wrong-head'),
                             ('candidate',expected['C'],'review-wrong-candidate-tree'),
                             ('tree',expected['C_tree'],'review-wrong-candidate-tree'),
                             ('parents',expected['C_parents'],'review-wrong-parents')):
         if row.get(field)!=want:
             findings.append(code)
-    if row.get('verdict')!='pass' or row.get('open_blockers')!=0:
+    if row.get('ports')!=[F,G]:
+        findings.append('review-wrong-ports')
+    if row.get('release_resolution')!=list(range(1,7)):
+        findings.append('review-release-resolution')
+    for field in ('source_sha256','tests_sha256','tests_generation','binary_sha256','whole_suite_receipt'):
+        if field not in expected or not _same(row.get(field),expected[field]):
+            findings.append('review-wrong-composition '+field)
+    judgment = facts.get('composition_applicability')
+    judgment = judgment if type(judgment) is dict else {}
+    for field in ('assertion_mapping','expanded_rosters'):
+        if field not in row or not _same(row[field],judgment.get(field)):
+            findings.append('review-wrong-mapping '+field)
+    if row.get('verdict')!='pass' or type(row.get('open_blockers')) is not int or row['open_blockers']!=0:
         findings.append('review-blocking')
     findings += validate_composition_applicability(facts,expected)
     return findings
@@ -2340,12 +3419,23 @@ def validate_ledger_comparison(facts, expected):
         ('consumer_binary_sha256',expected['consumer_binary_sha256'],'comparison-wrong-consumer-binary')):
         if row.get(field)!=value:
             findings.append(code)
-    if row.get('verdict')!='pass' or row.get('open_blockers')!=0 or not row.get('decisions'):
+    if (row.get('verdict')!='pass' or type(row.get('open_blockers')) is not int or row['open_blockers']!=0 or
+            not row.get('decisions')):
         findings.append('comparison-blocking')
+    decisions = row.get('decisions')
+    if (type(decisions) is not list or any(type(d) is not str or not d for d in decisions) or
+            len(set(decisions))!=len(decisions)):
+        findings.append('comparison-decisions malformed/duplicate grading decisions')
+    # The repaired consumer binary is one the consumer evidence reader actually bound at its repair stage.
+    repair = expected.get('consumer',{}).get('repair')
+    if repair is not None and row.get('consumer_binary_sha256') not in {
+            digest for names in repair['binary_sha256_by_group'].values() for digest in names.values()}:
+        findings.append('comparison-wrong-consumer-binary not a repaired consumer evidence binary')
     return findings
 
 
 def reader_labels():
+    """Section labels the active pinned readers read: v60 k1/k2/k4/k5 and v61 root k3 (the same R3 labels)."""
     return list(PARENT_LABELS[:20])+['R1 carried']
 
 
@@ -2373,14 +3463,53 @@ def parent_record_labels(text):
     return labels
 
 
+def _argv_value(argv, flag):
+    """The one value of flag in a recorded argv; None when it is absent, repeated or has no value."""
+    if type(argv) is not list or argv.count(flag)!=1 or argv.index(flag)+1==len(argv):
+        return None
+    return argv[argv.index(flag)+1]
+
+
+def parent_reader_identity_findings(name, facts):
+    """The one active-pin rule of a parent reader run: its staged file, digest, command and owner inputs.
+
+    v60 keeps k1, k2, k4 and k5. Separately staged v61 serves root k3 only, with the pinned
+    r3-provenance-owner-sessions input, distinct from the ledger --owner-sessions file that k2 and k3 read.
+    A historical v60 k3 output keeps its form but has no current R3 authority.
+    """
+    if name not in PARENT_READERS:
+        return ['unknown parent reader '+str(name)]
+    filename,digest = PARENT_READERS[name]
+    findings = []
+    if facts.get('reader_sha256')!=digest:
+        findings.append('reader digest %s requires %s' % (name,'v61' if digest==V61_SHA256 else 'v60'))
+    argv = facts.get('argv')
+    argv = argv if type(argv) is list and all(type(arg) is str for arg in argv) else []
+    readers = [i for i,arg in enumerate(argv) if Path(arg).name in READER_FILES]
+    if len(readers)!=1 or Path(argv[readers[0]]).name!=filename:
+        findings.append('reader file %s requires %s' % (name,filename))
+    elif readers[0]+1==len(argv) or argv[readers[0]+1]!=name:
+        findings.append('reader command %s' % name)
+    if name in ('k2','k3') and _argv_value(argv,'--owner-sessions') is None:
+        findings.append('ledger owner-sessions missing or repeated %s' % name)
+    if name=='k3':
+        owners = _argv_value(argv,'--provenance-owner-sessions')
+        if owners is None:
+            findings.append('provenance-owner-sessions missing or repeated k3')
+        elif owners==_argv_value(argv,'--owner-sessions'):
+            findings.append('provenance-owner-sessions conflated with owner-sessions k3')
+        if facts.get('provenance_owners_sha256')!=R3_OWNERS_SHA256:
+            findings.append('provenance-owner-sessions digest k3 is not the pinned r3-provenance-owner-sessions input')
+    return findings
+
+
 def parent_reader_verdict(name, facts, expected_head, carry=None):
     findings = []
     if not isinstance(facts,dict) or not facts:
         return 'fail',['missing reader '+name]
     if facts.get('head')!=expected_head:
         findings.append('reader head '+str(facts.get('head')))
-    if facts.get('reader_sha256')!=V60_SHA256:
-        findings.append('reader digest')
+    findings += parent_reader_identity_findings(name,facts)
     stdout = facts.get('stdout')
     if not isinstance(stdout,str) or not stdout.strip():
         return 'fail',findings+['empty reader output']
@@ -2403,12 +3532,24 @@ def validate_parent_reader_runs(facts, expected):
     rows = facts.get('parent_readers',[])
     findings = ['parent-reader-missing '+f for f in _inventory('parent readers',[r['name'] for r in rows],['k%d'%n for n in range(1,6)])]
     for row in rows:
+        name = row.get('name')
         if row.get('head')!=expected['H']:
-            findings.append('parent-reader-wrong-head '+row['name'])
+            findings.append('parent-reader-wrong-head '+str(name))
         if row.get('owner_session')!=expected['ledger_owner_session']:
-            findings.append('parent-reader-wrong-owner-session '+row['name'])
-        if row.get('reader_sha256')!=expected['reader_sha256'] or row.get('exit')!=0 or row.get('verdict')!='PASS':
-            findings.append('parent-reader failed '+row['name'])
+            findings.append('parent-reader-wrong-owner-session '+str(name))
+        if name=='k3' and row.get('reader_sha256')==V60_SHA256:
+            findings.append('parent-reader-k3-v60: root R3 requires the separately staged v61 reader')
+        elif name!='k3' and row.get('reader_sha256')==V61_SHA256:
+            findings.append('parent-reader-v61-outside-k3 %s: v61 serves root R3 only' % name)
+        if (name not in PARENT_READERS or row.get('reader_sha256')!=PARENT_READERS[name][1] or
+                row.get('exit')!=0 or row.get('verdict')!='PASS'):
+            findings.append('parent-reader failed '+str(name))
+        if name=='k3':
+            owners = row.get('provenance_owners_sha256')
+            if owners is None:
+                findings.append('parent-reader-provenance-owners-missing k3')
+            elif owners!=R3_OWNERS_SHA256:
+                findings.append('parent-reader-provenance-owners-wrong k3: '+str(owners))
     return findings
 
 
@@ -3397,13 +4538,30 @@ def published_identity_findings(commit, tag, tag_refs, branch_ref, expected):
     return findings
 
 
+ACCEPTED_C_FIELDS = frozenset(('C','C_tree','C_parents','whole_suite_receipt'))
+
+
 def validate_published_identity(facts, expected):
+    """Published A: verified, branch=A, unsigned annotated tag on A, tree/ordered parents of the ACCEPTED C.
+
+    accepted_c is the C/tree/parents evidence that the selected S_acc receipt binds. It must name the
+    independently expected whole_suite_receipt and C identities; neither a caller's tree nor S_impl decides.
+    """
     row = facts.get('published_identity',{})
     findings = []
     if row.get('commit')!=expected['A'] or row.get('verification',{}).get('verified') is not True:
         findings.append('commit-unverified')
-    if row.get('tree')!=expected['C_tree'] or row.get('parents')!=expected['C_parents']:
-        findings.append('publication tree/parents')
+    accepted = facts.get('accepted_c')
+    receipt = expected.get('whole_suite_receipt')
+    if (type(accepted) is not dict or set(accepted)!=ACCEPTED_C_FIELDS or not _immutable_descriptor(receipt) or
+            not _same(accepted['whole_suite_receipt'],receipt) or
+            any(not _same(accepted[key],expected.get(key)) for key in ('C','C_tree','C_parents'))):
+        findings.append('published-accepted-c-evidence: no accepted C bound to the selected S_acc receipt')
+        accepted = {}
+    if row.get('tree') is None or row.get('tree')!=accepted.get('C_tree'):
+        findings.append('published-tree-not-accepted-c')
+    if row.get('parents') is None or row.get('parents')!=accepted.get('C_parents'):
+        findings.append('published-parents-not-accepted-c')
     if row.get('branch_target')!=expected['A']:
         findings.append('branch-wrong-target')
     if row.get('tag_target')!=expected['A'] or row.get('tag_type')!='tag' or row.get('tag_signature')!='unsigned':
@@ -3436,53 +4594,296 @@ def validate_adoption_handoff(facts, expected):
     return findings
 
 
-def validate_original_issue_reconciliation(facts, expected):
-    row = facts.get('reconciliation')
-    if not isinstance(row,dict):
-        return ['reconciliation-missing']
-    comment = row.get('comment',{}).get('comment',{})
-    body = comment.get('body','')
+# Plan v40 lines 1432-1462: one completed four-link notice per original child, each its own receipt.
+RECONCILIATION_NOTICES = {
+    'BET-2469':dict(letter='F',member=F,pr=26,
+                    roles=('role:legion-bet-bet-2469-architect','role:legion-bet-bet-790-architect')),
+    'BET-2483':dict(letter='G',member=G,pr=27,
+                    roles=('role:legion-bet-bet-2483-architect','role:legion-bet-bet-790-architect'))}
+RECONCILIATION_CONTROLS = ('reconciliation-missing-bet2469','reconciliation-missing-bet2483',
+    'reconciliation-port-labelled-pr26','reconciliation-port-labelled-pr27','reconciliation-second-notice-changed',
+    'reconciliation-second-notice-deleted','reconciliation-wrong-child','reconciliation-wrong-notice',
+    'reconciliation-second-semantic-missing')
+NOTICE_INPUT_CONTROLS = ('notice-self-judged','notice-image-input-missing','notice-image-input-late',
+                         'notice-image-input-wrong')
+NOTICE_FIELDS = frozenset(('comment','body_sha256','comment_sha256','original_pr','port_pr','publication',
+                           'image_observation','semantic_check'))
+NOTICE_OBSERVATION_FIELDS = frozenset(('sha256','status','digest','built_from','authoritative_branch'))
+NOTICE_JUDGMENT_FIELDS = frozenset(('issue','member_tip','comment_id','body_sha256','writer',
+                                    'image_observation_sha256','H','A','I','session','author','verdict'))
+PROVENANCE_BLOCK = re.compile(r'```rocq-release-provenance\n(.*?)\n```',re.S)
+
+
+def _rebind_notice(notice, body=None):
+    """Mutation helper: refresh a receipt's transport digests to its current native comment.
+
+    With body, the completed body is replaced and every binding of that body (the completion command's
+    body input and the judgment) follows it, so the planted content, not a stale digest, decides.
+    """
+    comment = notice['comment']['comment']
+    if body is not None:
+        old,new = sha256(comment['body'].encode()),sha256(body.encode())
+        comment['body'] = body
+        inputs = notice['publication']['inputs']
+        for path,digest in list(inputs.items()):
+            if digest==old:
+                inputs[path] = new
+        notice['semantic_check']['body_sha256'] = new
+    notice['body_sha256'] = sha256(comment['body'].encode())
+    notice['comment_sha256'] = sha256(json.dumps(notice['comment'],sort_keys=True).encode())
+
+
+def reconciliation_notice_findings(child, notice, expected):
+    """One original child's completed four-link notice receipt. Each finding is '<code> <child>: <detail>'.
+
+    The receipt binds the CURRENT native comment (body, /comment/author, role mentions, deletion), its one
+    provenance block, the actual original and port pull request records, the completion command's record.py
+    argv/exit/pre-command inputs (that exact body and a positive current-image observation of the same I)
+    and the independent k3 tester judgment of that exact body. A later edit or deletion invalidates only
+    this receipt. No after_image flag or timestamp is ordering proof; a correct original-PR mention is legal.
+    """
+    want = RECONCILIATION_NOTICES[child]
+    member = want['member']
+    H,A,I = expected['H'],expected['A'],expected['I']
     findings = []
-    if comment.get('issue_key')!='BET-2469' or comment.get('mentions')!=['BET-2469:architect','BET-790:architect']:
-        findings.append('reconciliation-missing mentions/issue')
-    if row.get('body_sha256')!=sha256(body.encode()) or row.get('comment_sha256')!=sha256(json.dumps(row.get('comment'),sort_keys=True).encode()):
-        findings.append('reconciliation body authentication')
-    blocks = re.findall(r'```rocq-release-provenance\n(.*?)\n```',body,re.S)
+    def fail(code, detail):
+        findings.append('%s %s: %s' % (code,child,detail))
+    if type(notice) is not dict:
+        fail('reconciliation-missing','no completed four-link notice receipt')
+        return findings
+    if set(notice)!=NOTICE_FIELDS:
+        fail('reconciliation-malformed','receipt fields '+', '.join(sorted(set(notice)^NOTICE_FIELDS)))
+    response = notice.get('comment')
+    comment = response.get('comment') if type(response) is dict else None
+    if type(comment) is not dict:
+        fail('reconciliation-missing','no native Dispatch comment response')
+        return findings
+    body = comment.get('body')
+    if type(body) is not str:
+        fail('reconciliation-malformed','comment body')
+        body = ''
+    current = sha256(body.encode())
+    if (notice.get('body_sha256')!=current or
+            notice.get('comment_sha256')!=sha256(json.dumps(response,sort_keys=True).encode())):
+        fail('reconciliation-body-authentication','transport digests are not the current native comment')
+    if comment.get('issue_key')!=child:
+        fail('reconciliation-wrong-child','the notice is on '+str(comment.get('issue_key')))
+    if comment.get('deleted_at') is not None or comment.get('deleted_by') is not None:
+        fail('reconciliation-notice-deleted','comment %s was deleted' % comment.get('id'))
+    author = comment.get('author')
+    writer = (type(author) is dict and author.get('kind')=='session' and type(author.get('id')) is str and
+              bool(author['id']))
+    if not writer:
+        fail('reconciliation-writer','native /comment/author is not a session')
+    mentions = comment.get('mentions')
+    targets = ([m['target'] for m in mentions if type(m) is dict and type(m.get('target')) is str]
+               if type(mentions) is list else [])
+    if type(mentions) is not list or len(targets)!=len(mentions) or sorted(targets)!=sorted(want['roles']):
+        fail('reconciliation-mentions','role mentions %s, required %s' % (targets,list(want['roles'])))
+    blocks = PROVENANCE_BLOCK.findall(body)
+    block = None
     if len(blocks)!=1:
-        return findings+['reconciliation-missing provenance block']
-    try:
-        block = _json(blocks[0])
-    except RecordError as exc:
-        return findings+[exc.reason]
-    if type(block.get('schema_version')) is not int or block['schema_version']!=1:
-        findings.append('reconciliation unknown version')
-    for key in ('F','H','A','I'):
-        if block.get(key)!=expected[key]:
-            findings.append('reconciliation '+key)
-    original,port = row.get('original_pr',{}),row.get('port_pr',{})
-    number = expected['port_pr']['number']
-    if original.get('number')!=26 or original.get('headRefOid')!=expected['F']:
-        findings.append('reconciliation original PR binding')
-    if port.get('number')!=number or port.get('headRefOid')!=expected['H'] or port.get('headRefName')!=expected['port_pr']['branch']:
-        findings.append('reconciliation port PR binding')
-    claims = block.get('claims',[])
-    wanted = [
-      {'subject':expected['F'],'relation':'is_commit_of','object':'sjawhar/rocq#26'},
-      {'subject':expected['H'],'relation':'is_commit_of','object':'sjawhar/rocq#'+str(number)},
-      {'subject':expected['H'],'relation':'ports','object':expected['F']}]
-    forbidden = {'subject':expected['H'],'relation':'is_commit_of','object':'sjawhar/rocq#26'}
-    if forbidden in claims:
-        findings.append('port-labelled-original-pr')
-    findings += _inventory('reconciliation claims',[json.dumps(c,sort_keys=True) for c in claims],
-                           [json.dumps(c,sort_keys=True) for c in wanted])
-    if expected['H']==expected['F'] or block.get('links')!=[[expected['F'],expected['H']],[expected['H'],expected['A']],[expected['A'],expected['I']]]:
-        findings.append('reconciliation chain')
-    if block.get('separate_original_acceptance_required') is not True:
-        findings.append('original-reconciliation-waived')
-    semantic = row.get('semantic_check',{})
-    if semantic.get('comment_id')!=comment.get('id') or semantic.get('body_sha256')!=sha256(body.encode()) or semantic.get('verdict')!='pass':
-        findings.append('reconciliation current-body semantic check')
+        fail('reconciliation-provenance','%d rocq-release-provenance blocks, required 1' % len(blocks))
+    else:
+        try:
+            block = _json(blocks[0],'rocq-release-provenance')
+        except RecordError as exc:
+            fail('reconciliation-provenance',exc.reason)
+    if block is not None and type(block) is not dict:
+        fail('reconciliation-provenance','the block is not an object')
+        block = None
+    if block is not None:
+        fields = {'schema_version',want['letter'],'H','A','I','claims','links','separate_original_acceptance_required'}
+        if set(block)!=fields:
+            fail('reconciliation-provenance','block fields '+', '.join(sorted(set(block)^fields)))
+        if type(block.get('schema_version')) is not int or block['schema_version']!=1:
+            fail('reconciliation-provenance','unknown schema_version '+repr(block.get('schema_version')))
+        if block.get(want['letter'])!=member:
+            fail('reconciliation-wrong-child','original member %s, required %s' % (block.get(want['letter']),member))
+        if H in (F,G):
+            fail('reconciliation-chain','port H %s is an original member tip' % H)
+        for key,value in (('H',H),('A',A)):
+            if block.get(key)!=value:
+                fail('reconciliation-chain','%s %s' % (key,block.get(key)))
+        if block.get('I') is None:
+            fail('reconciliation-wrong-notice','a source-only notice without the promoted image I')
+        elif block.get('I')!=I:
+            fail('reconciliation-chain','I %s' % block.get('I'))
+        if block.get('links')!=[[member,H],[H,A],[A,I]]:
+            fail('reconciliation-chain','links are not %s->H->A->I' % want['letter'])
+        claims = block.get('claims')
+        if type(claims) is not list or any(type(claim) is not dict for claim in claims):
+            fail('reconciliation-provenance','claims are not a list of objects')
+            claims = []
+        forbidden = [claim for claim in claims if claim.get('subject')==H and claim.get('relation')=='is_commit_of'
+                     and claim.get('object') in ('sjawhar/rocq#26','sjawhar/rocq#27')]
+        for claim in forbidden:
+            fail('port-labelled-original-pr','H is claimed as a commit of '+claim['object'])
+        number = expected['port_pr']['number']
+        wanted = [{'subject':member,'relation':'is_commit_of','object':'sjawhar/rocq#%d' % want['pr']},
+                  {'subject':H,'relation':'is_commit_of','object':'sjawhar/rocq#'+str(number)},
+                  {'subject':H,'relation':'ports','object':member}]
+        problems = _inventory('claims',[json.dumps(claim,sort_keys=True) for claim in claims if claim not in forbidden],
+                              [json.dumps(claim,sort_keys=True) for claim in wanted])
+        if problems:
+            fail('reconciliation-claims','; '.join(problems))
+        if block.get('separate_original_acceptance_required') is not True:
+            fail('original-reconciliation-waived','the closure limit is not retained')
+    original = notice.get('original_pr')
+    if (type(original) is not dict or original.get('number')!=want['pr'] or original.get('headRefOid')!=member or
+            original.get('state')!='MERGED'):
+        fail('reconciliation-original-pr','sjawhar/rocq#%d must be the merged pull request at %s' % (want['pr'],member))
+    port,bound = notice.get('port_pr'),expected['port_pr']
+    if (type(port) is not dict or port.get('number')!=bound['number'] or port.get('number') in (26,27) or
+            port.get('headRefOid')!=H or port.get('headRefName')!=bound['branch']):
+        fail('reconciliation-port-pr','the actual port PR record must be #%s at H on %s' % (bound['number'],bound['branch']))
+    publication = notice.get('publication')
+    inputs = publication.get('inputs') if type(publication) is dict else None
+    argv = publication.get('argv') if type(publication) is dict else None
+    if (type(inputs) is not dict or type(argv) is not list or not argv or type(argv[0]) is not str or
+            Path(argv[0]).name!='dispatch' or publication.get('exit')!=0):
+        fail('reconciliation-publication','no successful native Dispatch completion command record')
+        inputs = {}
+    digests = set(inputs.values())
+    if inputs and current not in digests:
+        fail('reconciliation-notice-changed','current body %s is not the published completion body' % current)
+    observation = notice.get('image_observation')
+    if (type(observation) is not dict or set(observation)!=NOTICE_OBSERVATION_FIELDS or
+            not _identity_type_ok('source_sha256',observation.get('sha256'))):
+        fail('notice-image-input-missing','no authenticated current-image observation record')
+        observation = None
+    elif observation['sha256'] not in digests:
+        fail('notice-image-input-missing','observation %s is not a pre-command input of the completion'
+             % observation['sha256'])
+    if observation is not None:
+        if observation.get('status')!='current':
+            fail('notice-image-input-late','the completion consumed image status %s, before a positive current I'
+                 % observation.get('status'))
+        elif observation.get('digest')!=I or observation.get('authoritative_branch')!='main':
+            fail('notice-image-input-wrong','the completion consumed %s on %s, not current I on main'
+                 % (observation.get('digest'),observation.get('authoritative_branch')))
+    judgment = notice.get('semantic_check')
+    if type(judgment) is not dict:
+        fail('reconciliation-semantic-missing','no independent current-body judgment of this notice')
+        return findings
+    if set(judgment)!=NOTICE_JUDGMENT_FIELDS:
+        fail('reconciliation-semantic-malformed','judgment fields '+', '.join(sorted(set(judgment)^NOTICE_JUDGMENT_FIELDS)))
+    if judgment.get('issue')!=child or judgment.get('member_tip')!=member:
+        fail('reconciliation-wrong-child','the judgment names %s at %s' % (judgment.get('issue'),judgment.get('member_tip')))
+    if judgment.get('comment_id')!=comment.get('id'):
+        fail('reconciliation-wrong-notice','the judgment names comment %s, the receipt %s'
+             % (judgment.get('comment_id'),comment.get('id')))
+    elif judgment.get('body_sha256')!=current:
+        fail('reconciliation-notice-changed','the judged body %s is not the current body %s'
+             % (judgment.get('body_sha256'),current))
+    if not writer or not _same(judgment.get('writer'),{'kind':'session','id':author['id']}):
+        fail('reconciliation-writer','the judgment does not repeat the native comment author')
+    if observation is not None and judgment.get('image_observation_sha256')!=observation['sha256']:
+        fail('notice-image-input-wrong','the judgment binds another image observation')
+    for key,value in (('H',H),('A',A),('I',I)):
+        if judgment.get(key)!=value:
+            fail('reconciliation-chain','judgment %s %s' % (key,judgment.get(key)))
+    tester = expected.get('k3_tester_session')
+    session,judge = judgment.get('session'),judgment.get('author')
+    if (type(tester) is not str or not tester or session!=tester or type(judge) is not dict or
+            judge.get('kind')!='session' or judge.get('id')!=tester):
+        fail('reconciliation-tester','the judgment is not the native k3 tester session %s' % tester)
+    if writer and author['id'] in (session,tester):
+        fail('notice-self-judged','the k3 tester %s wrote the judged body' % author['id'])
+    if judgment.get('verdict')!='pass':
+        fail('reconciliation-semantic-verdict','judgment verdict %s' % judgment.get('verdict'))
     return findings
+
+
+def validate_original_issue_reconciliation(facts, expected):
+    """Two child-keyed completed notice receipts (BET-2469 F/PR26, BET-2483 G/PR27), never one scalar record."""
+    notices = facts.get('reconciliation')
+    if type(notices) is not dict:
+        return ['reconciliation-missing %s: no child-keyed notice receipts' % child for child in RECONCILIATION_NOTICES]
+    findings = ['reconciliation-unexpected %s: not an original child of this release' % key
+                for key in notices if key not in RECONCILIATION_NOTICES]
+    seen = {}
+    for child in RECONCILIATION_NOTICES:
+        notice = notices.get(child)
+        findings += reconciliation_notice_findings(child,notice,expected)
+        response = notice.get('comment') if type(notice) is dict else None
+        comment = response.get('comment') if type(response) is dict else None
+        identifier = comment.get('id') if type(comment) is dict else None
+        if type(identifier) is str:
+            if identifier in seen:
+                findings.append('reconciliation-wrong-notice %s: the receipt names the same comment as %s'
+                                % (child,seen[identifier]))
+            seen.setdefault(identifier,child)
+    return findings
+
+
+def plant_notice_fault(case, notices):
+    """Plant one reconciliation or notice-input control in a private copy of the two child-keyed receipts.
+
+    Second-notice controls change BET-2483 only and keep BET-2469's notice; notice-input controls change
+    BET-2469 only. Bindings follow the planted value wherever the fault is a wrong binding, not a stale digest.
+    """
+    def reblock(child, edit, rebind=True):
+        entry = notices[child]
+        comment = entry['comment']['comment']
+        match = PROVENANCE_BLOCK.search(comment['body'])
+        block = _json(match[1],'rocq-release-provenance')
+        edit(block)
+        body = comment['body'][:match.start(1)]+json.dumps(block,sort_keys=True)+comment['body'][match.end(1):]
+        if rebind:
+            _rebind_notice(entry,body)
+        else:
+            comment['body'] = body
+            _rebind_notice(entry)
+    def observe(child, **changes):
+        """The completion consumed ANOTHER observation record: its input and the judgment name that record."""
+        entry = notices[child]
+        observation = entry['image_observation']
+        old = observation['sha256']
+        new = sha256((old+json.dumps(changes,sort_keys=True)).encode())
+        observation.update(changes,sha256=new)
+        entry['publication']['inputs'] = {path:(new if digest==old else digest)
+                                          for path,digest in entry['publication']['inputs'].items()}
+        entry['semantic_check']['image_observation_sha256'] = new
+    if case in ('reconciliation-missing-bet2469','reconciliation-missing-bet2483'):
+        del notices['BET-'+case[-4:]]
+    elif case in ('reconciliation-port-labelled-pr26','reconciliation-port-labelled-pr27'):
+        reblock('BET-2469' if case.endswith('26') else 'BET-2483',lambda block: block['claims'].append(
+            {'subject':block['H'],'relation':'is_commit_of','object':'sjawhar/rocq#'+case[-2:]}))
+    elif case=='reconciliation-second-notice-changed':
+        comment = notices['BET-2483']['comment']['comment']
+        comment.update(body=comment['body']+'INERT later edit of the judged body.\n',edited_at='2099-01-02T00:00:00Z')
+        _rebind_notice(notices['BET-2483'])
+    elif case=='reconciliation-second-notice-deleted':
+        comment = notices['BET-2483']['comment']['comment']
+        comment.update(deleted_at='2099-01-02T00:00:00Z',deleted_by=copy.deepcopy(comment.get('author')))
+        _rebind_notice(notices['BET-2483'])
+    elif case=='reconciliation-wrong-child':
+        notices['BET-2483'] = copy.deepcopy(notices['BET-2469'])
+    elif case=='reconciliation-wrong-notice':
+        # The receipt reads the preliminary source-only notice, not the completed notice that was judged.
+        comment = notices['BET-2483']['comment']['comment']
+        comment['id'] = str(comment['id'])+'-source-only'
+        reblock('BET-2483',lambda block: block.update(I=None,links=block['links'][:2]),rebind=False)
+    elif case=='reconciliation-second-semantic-missing':
+        del notices['BET-2483']['semantic_check']
+    elif case=='notice-self-judged':
+        entry = notices['BET-2469']
+        tester = {'kind':'session','id':entry['semantic_check']['session']}
+        entry['comment']['comment']['author'] = dict(tester)
+        entry['semantic_check']['writer'] = dict(tester)
+        _rebind_notice(entry)
+    elif case=='notice-image-input-missing':
+        entry = notices['BET-2469']
+        observed = entry['image_observation']['sha256']
+        entry['publication']['inputs'] = {path:digest for path,digest in entry['publication']['inputs'].items()
+                                          if digest!=observed}
+    elif case=='notice-image-input-late':
+        observe('BET-2469',status='trial')
+    elif case=='notice-image-input-wrong':
+        observe('BET-2469',digest='sha256:'+'0'*64)
+    else:
+        raise ValueError('unknown k3 case '+case)
 
 
 def current_image_findings(entry_path, A, H):
@@ -3549,6 +4950,17 @@ def validate_proposed_k11(facts, expected):
     if row.get('children')!=['BET-2522'] or row.get('closed')!=['BET-2522']:
         findings.append('proposed k11 children')
     return findings
+
+
+def closing_descendant_ok(closing, expected):
+    """A native k3 closing result off M qualifies only at a source descendant with explicit M ancestry and
+    current branch state. H and the flat published A are never closing commits."""
+    commit,ancestry,currency = closing.get('commit'),closing.get('merge_ancestry'),closing.get('branch_currency')
+    return (_identity_type_ok('M',commit) and commit not in (expected['M'],expected['H'],expected['A']) and
+            _same(ancestry,{'ancestor':expected['M'],'descendant':commit,'is_ancestor':True}) and
+            type(currency) is dict and set(currency)=={'branch','head','current'} and
+            type(currency['branch']) is str and bool(currency['branch']) and currency['head']==commit and
+            currency['current'] is True)
 
 
 def validate_publication_transition(before, after, expected):
@@ -3619,7 +5031,8 @@ def validate_publication_transition(before, after, expected):
                 findings.append('regrade-assessment-incomplete')
             if after.get('regrade'):
                 findings.append('fictitious-regrade')
-        if closing.get('commit')!=expected['M'] or closing.get('verdict')!='pass':
+        if ((closing.get('commit')!=expected['M'] and not closing_descendant_ok(closing,expected)) or
+                closing.get('verdict')!='pass'):
             findings.append('closing-result-commit')
         preflight = after.get('preflight') or {}
         if (preflight.get('exit')!=0 or preflight.get('verdict')!='PASS' or preflight.get('pending') is not False or
@@ -3636,8 +5049,14 @@ def validate_publication_transition(before, after, expected):
             live.get('children')!=['BET-2522'] or receipt.get('root')!='BET-790' or
             receipt.get('child')!='BET-2522' or receipt.get('live_sha256')!=sha256(json.dumps(live,sort_keys=True).encode())):
             findings.append('post-close-incomplete')
-    if after.get('original_reconciliation_required') is not True:
-        findings.append('original-reconciliation-waived')
+    # Each original child keeps its own requirement: it closes only after its own Verification update.
+    required = after.get('original_reconciliation_required')
+    if type(required) is not dict:
+        findings.append('original-reconciliation-waived: no separate BET-2469 and BET-2483 requirements')
+    else:
+        for child in sorted(set(required)|set(RECONCILIATION_NOTICES)):
+            if child not in RECONCILIATION_NOTICES or required.get(child) is not True:
+                findings.append('original-reconciliation-waived '+child)
     return findings
 
 
@@ -3664,7 +5083,7 @@ def _fix_primary(fix_cell):
 
 
 def delivery_protected_snapshot():
-    """The pure v1240 protected-field snapshot: {row_id: snapshot row}.
+    """The pure v1268 protected-field snapshot: {row_id: snapshot row}.
 
     Derived from the pinned public excerpt of the REGISTER_SHA256 document's three
     selected rows through delivery_snapshot and DELIVERY_ROWS. Each row must keep
@@ -3672,7 +5091,7 @@ def delivery_protected_snapshot():
     (DELIVERY_PINNED_CELLS by row ID, canonical one-space cell padding). A drifted cell
     or a pin population different from the selected rows fails closed.
     """
-    rows = delivery_snapshot(_frozen('register/spec-v1240-rows.md'),DELIVERY_ROWS)
+    rows = delivery_snapshot(_frozen('register/spec-v1268-rows.md'),DELIVERY_ROWS)
     if set(DELIVERY_PINNED_CELLS)!={row['row_id'] for row in rows}:
         raise RecordError('register protected pin population')
     for row in rows:
@@ -3687,11 +5106,10 @@ def delivery_protected_snapshot():
 DELIVERY_PROTECTED = _source_constant(delivery_protected_snapshot)
 
 
-def delivery_row_findings(rows, include_optional):
-    """Exact roster, markers and protected cells; protected values come from DELIVERY_PROTECTED only."""
-    wanted = DELIVERY_ROWS if include_optional else DELIVERY_ROWS[:2]
+def delivery_row_findings(rows):
+    """Exact three-row roster, markers and protected cells; protected values come from DELIVERY_PROTECTED only."""
     ids = [r['row_id'] for r in rows]
-    findings = _inventory('delivery rows',ids,[r[0] for r in wanted])
+    findings = _inventory('delivery rows',ids,[r[0] for r in DELIVERY_ROWS])
     for row in rows:
         key = row['row_id']
         before = DELIVERY_PROTECTED.get(key)
@@ -3712,12 +5130,17 @@ def delivery_row_findings(rows, include_optional):
     return findings
 
 
-def delivery_control_ids(include_optional):
-    return list(K4_GLOBAL)+[case+'-'+row[0] for row in (DELIVERY_ROWS if include_optional else DELIVERY_ROWS[:2]) for case in K4_ROW]
+def delivery_control_ids():
+    """The complete fixed 46-control ID set: 8 row prefixes x 3 stable row IDs + 22 globals."""
+    return list(K4_GLOBAL)+[case+'-'+row[0] for row in DELIVERY_ROWS for case in K4_ROW]
 
 
-def delivery_children_findings(data, include_optional):
-    wanted = ['BET-2469']+(['BET-2483'] if include_optional else [])+['BET-2522']
+# Plan v40 line 1527: children.txt, one LF-terminated key per line in this exact order.
+DELIVERY_CHILDREN = ('BET-2469','BET-2483','BET-2522')
+
+
+def delivery_children_findings(data):
+    wanted = list(DELIVERY_CHILDREN)
     if type(data) is not bytes:
         return ['children unreadable bytes']
     try:
@@ -3758,7 +5181,7 @@ def delivery_identity_findings(reader_sha256, delivery_sha256, document):
     if delivery_sha256!=DELIVERY_SHA256:
         findings.append('input-digest')
     if (document.get('issue')!='BET-783' or document.get('artifact')!='spec' or
-        type(document.get('version')) is not int or document['version']<1240 or
+        type(document.get('version')) is not int or document['version']<REGISTER_VERSION or
         document.get('snapshot_sha256')!=REGISTER_SHA256):
         findings.append('document-identity')
     return findings
@@ -3770,12 +5193,11 @@ def normal_child_primary_findings(rows, child):
 
 def validate_delivery_rows(facts, expected):
     data = facts.get('delivery',{})
-    optional = expected['include_optional']
     rows = data.get('rows',[])
-    findings = delivery_row_findings(rows,optional)
+    findings = delivery_row_findings(rows)
     # Stable codes annotate the semantic failure, not a mutation marker.
     ids = [r['row_id'] for r in rows]
-    wanted = [r[0] for r in (DELIVERY_ROWS if optional else DELIVERY_ROWS[:2])]
+    wanted = [r[0] for r in DELIVERY_ROWS]
     if set(wanted)-set(ids):
         findings += ['incomplete-roster short-count']
     if len(ids)!=len(set(ids)):
@@ -3799,11 +5221,11 @@ def validate_delivery_rows(facts, expected):
     if data.get('table_id')!=TABLE_ID:
         findings.append('document-identity table')
     raw = data.get('children_bytes','').encode()
-    child_findings = delivery_children_findings(raw,optional)
+    child_findings = delivery_children_findings(raw)
     findings += child_findings
     if child_findings:
         findings += ['children-omits-delivery-child','children-extra-key','children-duplicate-key','children-empty']
-    wanted_children = ['BET-2469']+(['BET-2483'] if optional else [])+['BET-2522']
+    wanted_children = list(DELIVERY_CHILDREN)
     if data.get('children')!=wanted_children:
         findings.append('children population')
     if data.get('sessions_source')!='BET-790 record.architect.session' or data.get('session')!=expected['tree_session']:
@@ -3818,7 +5240,9 @@ def validate_delivery_rows(facts, expected):
             findings.append(child+' body-read-line-missing')
         elif matches[0].get('repo')!='sjawhar/rocq' or matches[0].get('headRefName')!='legion/'+child or not matches[0].get('number'):
             findings.append(child+' body-read-no-pr-yet body-read-via-r7-comment')
-    findings += normal_child_primary_findings(rows,'BET-2469')
+    # Each carried primary keeps its own primary row; a delivery association never replaces it.
+    for child in sorted({row[3] for row in DELIVERY_ROWS}):
+        findings += normal_child_primary_findings(rows,child)
     return findings
 
 
@@ -3850,6 +5274,7 @@ def validate_evidence_facts(check_name, facts, expected):
         if any('unmapped' in f for f in findings):
             findings.append('unmapped-path')
         findings += validate_original_assertions(facts,role_expectation(expected,'candidate'))
+        findings += validate_full_suite(facts,role_expectation(expected,'candidate'))
         return findings
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
@@ -3867,6 +5292,9 @@ def validate_evidence_facts(check_name, facts, expected):
         findings += ['short-count '+f for f in validate_inventory(check_name+'-items',[r['id'] for r in facts.get('items',[])])]
     for owner in owners:
         findings += owner(facts,expected)
+    if check_name=='k2':
+        # The standing tester's same S_acc and its exact content/applicability binding are required here too.
+        findings += validate_full_suite(facts,expected)
     if check_name=='k2' and ('consumer' in facts or 'consumer' in expected):
         for stage in ('baseline','repair'):
             problems = validate_consumer_observations(facts.get('consumer',{}).get(stage,{}),expected['consumer'][stage],stage)
@@ -3888,6 +5316,17 @@ def plant_fault(check_name, case, facts, expected=None):
     data = copy.deepcopy(facts)
     def first_nonpositive():
         return next(r for r in data['carriage']['candidate']['reports'] if r['exit']==3)
+    def first_positive():
+        return next(r for r in data['carriage']['candidate']['reports'] if r['exit']==0)
+    def native_report(row, change, exit=None):
+        """Rewrite one deciding leaf of a normalized native --carries report; the inverse rebinds its capture."""
+        record = _json(row['text'],'planted carriage report')
+        change(record)
+        row['text'] = json.dumps(record,indent=2)+'\n'
+        if exit is not None:
+            row['exit'] = exit
+    def native_verdict(value):
+        return lambda record: record['checks'][0].update(verdict=value)
     if check_name=='r1':
         if case.startswith('without='):
             path = case[len('without='):]
@@ -3981,23 +5420,30 @@ def plant_fault(check_name, case, facts, expected=None):
         if case=='short-count':
             data['items'].pop()
         elif case=='content-path-missing':
-            data['baseline_content']['source_paths'].pop()
+            data['baseline_content']['censuses'][0]['source_paths'].pop()
         elif case=='content-hunk-missing':
-            data['baseline_content']['blob_census'].pop(next(iter(data['baseline_content']['blob_census'])))
+            census = data['baseline_content']['censuses'][0]['blob_census']
+            census.pop(next(iter(census)))
         elif case=='dependency-missing':
             data['dependencies']['requirements'].pop()
         elif case=='dependency-old-release':
             data['dependencies']['requirements'].append('release/old')
         elif case=='dependency-pr26-history':
             data['dependencies']['requirements'].append(F)
+        elif case=='dependency-pr27-history':
+            data['dependencies']['requirements'].append(G)
         elif case=='provenance-hunk-missing':
-            data['provenance']['hunk_map'].pop(next(iter(data['provenance']['hunk_map'])))
+            hunks = data['provenance']['hunk_maps'][F]
+            hunks.pop(next(iter(hunks)))
         elif case=='provenance-wrong-subject':
             data['provenance']['subject']='another-member'
-        elif case in ('original-fix-direct-parent','old-release-direct-parent','parent-missing','parent-reordered','new-port-missing'):
+        elif case in ('original-fix-direct-parent','original-fix-direct-parent-pr26','original-fix-direct-parent-pr27',
+                      'old-release-direct-parent','parent-missing','parent-reordered','new-port-missing'):
             parents = data['flat_parents']['candidate']
-            if case=='original-fix-direct-parent':
+            if case in ('original-fix-direct-parent','original-fix-direct-parent-pr26'):
                 parents.append(F)
+            elif case=='original-fix-direct-parent-pr27':
+                parents.append(G)
             elif case=='old-release-direct-parent':
                 parents.append(B)
             elif case=='parent-missing':
@@ -4011,8 +5457,30 @@ def plant_fault(check_name, case, facts, expected=None):
             data['switch_exclusion']['files'][path]='restored'
         elif case=='indmerge-call-restored':
             data['switch_exclusion']['restored_calls'].append('restored switch')
-        elif case in ('port-not-carried','optional-port-not-carried'):
-            data['carriage']['new_ports'][0].update(verdict='conflicted',exit=1)
+        elif case=='port-not-carried':
+            native_report(data['carriage']['new_ports'][0],native_verdict('conflicted'),exit=1)
+        elif case=='new-port-raw-binding':
+            native_report(data['carriage']['new_ports'][0],lambda record: record.update(revision=F+' @ '+F[:12]))
+        elif case in NATIVE_CARRIAGE_CONTROLS:
+            row = first_nonpositive() if case=='native-diagnostic-status' else first_positive()
+            if case=='native-bare-alias':
+                native_report(row,native_verdict('rewritten'))
+            elif case=='native-positive-nonzero':
+                row['exit']=3
+            elif case=='native-status-type':
+                row['exit']=str(row['exit'])
+            elif case=='native-carriage-binding':
+                native_report(row,lambda record: record.update(revision=F+' @ '+F[:12]))
+            elif case=='native-carriage-checks':
+                native_report(row,lambda record: record['checks'].append(copy.deepcopy(record['checks'][0])))
+            elif case=='native-carriage-problems':
+                native_report(row,lambda record: record.update(problems=['INERT planted native problem']))
+            elif case=='native-unknown-verdict':
+                native_report(row,native_verdict('inert-unknown-verdict'))
+            elif case=='native-nonexistent-missing':
+                native_report(row,native_verdict('missing'),exit=1)
+            else:
+                row['exit']=0
         elif case in ('adapted-disposition-missing','inherited-disposition-missing'):
             first_nonpositive()['disposition']=None
         elif case=='adapted-disposition-wrong-hunks':
@@ -4020,7 +5488,7 @@ def plant_fault(check_name, case, facts, expected=None):
         elif case=='inherited-disposition-wrong-baseline':
             first_nonpositive()['disposition']['baseline']=O
         elif case=='unknown-carriage-shape':
-            first_nonpositive()['verdict']='unknown'
+            native_report(first_nonpositive(),native_verdict('unknown'))
         elif case=='parent-report-unreadable':
             parent = next(iter(data['carriage']['baseline']['reports']))
             data['carriage']['baseline']['reports'][parent]['text']='{'
@@ -4040,7 +5508,7 @@ def plant_fault(check_name, case, facts, expected=None):
         elif case=='rehearsal-target-substituted':
             data['carriage']['baseline']['target']=O
         elif case=='positive-without-baseline-positive-candidate':
-            next(r for r in data['carriage']['candidate']['reports'] if r['exit']==0).update(exit=3,verdict='merged-then-edited')
+            native_report(first_positive(),native_verdict('merged-then-edited'),exit=3)
         elif case=='disposition-review-other-head':
             first_nonpositive()['disposition']['head']=F
         elif case=='disposition-review-other-diagnostic':
@@ -4092,6 +5560,16 @@ def plant_fault(check_name, case, facts, expected=None):
                 data['parent_readers'][0]['head']=F
             elif case=='parent-reader-wrong-owner-session':
                 data['parent_readers'][0]['owner_session']='other-owner'
+            elif case in PARENT_READER_CONTROLS:
+                row = next(r for r in data['parent_readers'] if r['name']==('k1' if case.endswith('outside-k3') else 'k3'))
+                if case=='parent-reader-k3-v60':
+                    row['reader_sha256']=V60_SHA256
+                elif case=='parent-reader-v61-outside-k3':
+                    row['reader_sha256']=V61_SHA256
+                elif case=='parent-reader-provenance-owners-missing':
+                    del row['provenance_owners_sha256']
+                else:
+                    row['provenance_owners_sha256']='0'*64
             else:
                 raise ValueError('unknown k2 case '+case)
         elif case.startswith('consumer-'):
@@ -4146,6 +5624,10 @@ def plant_fault(check_name, case, facts, expected=None):
             data['published_identity']['verification']['verified']=False
         elif case=='tag-wrong-target':
             data['published_identity']['tag_target']=F
+        elif case=='published-tree-not-accepted-c':
+            data['published_identity']['tree']=BT
+        elif case=='published-parents-not-accepted-c':
+            data['published_identity']['parents']=list(reversed(data['published_identity']['parents']))
         elif case=='pointer-written-by-child':
             data['pointer']['child_writes'].append({'target':data['A']})
         elif case=='pointer-writer-missing':
@@ -4156,19 +5638,8 @@ def plant_fault(check_name, case, facts, expected=None):
             data['handoff']['mentions'].pop()
         elif case=='handoff-release-misbound':
             data['handoff']['A']=F
-        elif case=='reconciliation-missing':
-            data['reconciliation']=None
-        elif case=='reconciliation-port-labelled-pr26':
-            notice = data['reconciliation']
-            comment = notice['comment']['comment']
-            match = re.search(r'```rocq-release-provenance\n(.*?)\n```',comment['body'],re.S)
-            block = _json(match[1])
-            block['claims'].append({'subject':data['H'],'relation':'is_commit_of','object':'sjawhar/rocq#26'})
-            comment['body']=comment['body'][:match.start(1)]+json.dumps(block,sort_keys=True)+comment['body'][match.end(1):]
-            digest = sha256(comment['body'].encode())
-            notice['body_sha256']=digest
-            notice['comment_sha256']=sha256(json.dumps(notice['comment'],sort_keys=True).encode())
-            notice['semantic_check']['body_sha256']=digest
+        elif case in RECONCILIATION_CONTROLS+NOTICE_INPUT_CONTROLS:
+            plant_notice_fault(case,data['reconciliation'])
         elif case=='image-not-current':
             data['image']['status']='trial'
         elif case=='image-wrong-ancestry':
@@ -5068,8 +6539,7 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
         _save_json(output,native)
     elif parser.startswith('argv:') or parser=='reader-name':
         if parser=='reader-name':
-            at = next(i for i,arg in enumerate(record['argv']) if Path(arg).name in
-                      ('bet790_reads.py','bet790_reads_delivery_candidate.py'))+1
+            at = next(i for i,arg in enumerate(record['argv']) if Path(arg).name in READER_FILES)+1
         else:
             at = record['argv'].index(parser.partition(':')[2])+1
         record['argv'][at]=wanted
@@ -5083,8 +6553,9 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
                 if '--head' not in record['argv']:
                     raise RecordError('head inverse requires the captured --head command')
                 record['argv'][record['argv'].index('--head')+1]=wanted['head']
-            if wanted.get('reader_sha256')!=value.get('reader_sha256'):
-                raise RecordError('reader digest is a captured input; mutate that file leaf')
+            if (wanted.get('reader_sha256')!=value.get('reader_sha256') or
+                    wanted.get('provenance_owners_sha256')!=value.get('provenance_owners_sha256')):
+                raise RecordError('reader and provenance-owner digests are captured inputs; mutate that file leaf')
         else:
             record['exit']=wanted['exit']
             lines = original.splitlines()
@@ -5341,7 +6812,7 @@ def _capture_value(capture, parser):
             raise RecordError('missing/duplicate argv flag '+flag)
         return argv[argv.index(flag)+1]
     if parser=='reader-name':
-        matches = [i for i,arg in enumerate(argv) if Path(arg).name in ('bet790_reads.py','bet790_reads_delivery_candidate.py')]
+        matches = [i for i,arg in enumerate(argv) if Path(arg).name in READER_FILES]
         if len(matches)!=1 or matches[0]+1==len(argv):
             raise RecordError('missing reader command')
         return argv[matches[0]+1]
@@ -5373,11 +6844,15 @@ def _capture_value(capture, parser):
             raise RecordError('unsupported native JSON reader '+tool)
         return _json(stdout,'native '+tool)
     if parser=='reader':
-        readers = [d for p,d in record['inputs'].items() if Path(p).name in ('bet790_reads.py','bet790_reads_delivery_candidate.py')]
+        readers = [d for p,d in record['inputs'].items() if Path(p).name in READER_FILES]
         if len(readers)!=1:
             raise RecordError('reader identity absent/duplicate')
         head = argv[argv.index('--head')+1] if '--head' in argv else None
-        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,reader_sha256=readers[0])
+        # Root R3's pinned provenance-owner input is read from the authenticated pre-command input index.
+        owners = _argv_value(argv,'--provenance-owner-sessions')
+        owners = record['inputs'].get(_recorded_path(record['cwd'],owners)) if owners is not None else None
+        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,reader_sha256=readers[0],
+                    provenance_owners_sha256=owners)
     if parser=='cyclic':
         return [dict(id=k,status=s,paths=p,reason=r) for k,s,p,r in parse_cyclic_log(stdout)]
     if parser=='unit' or parser.startswith('unit:'):
@@ -5562,7 +7037,7 @@ def collect_bundle(header, captures, blobs):
             raise RecordError('unknown file parser '+str(node['parser']))
         if set(node) in ({'manifest'},{'manifest','indices'}):
             # Frozen source identities are not observed execution inventories.
-            if node['manifest'] not in ('source-paths','k2-items','k3-items'):
+            if node['manifest'] not in ('source-paths','source-paths-g','k2-items','k3-items'):
                 raise RecordError('manifest cannot stand in for executions')
             keys = manifest(node['manifest'])
             if 'indices' in node:
@@ -5588,6 +7063,7 @@ def collect_bundle(header, captures, blobs):
             raise RecordError('profiles/bindings/mutants/original_assertions are collected from executions, not a second recipe')
         authenticate_executions(header,captures,facts)
     authenticate_composition_applicability(header,captures,facts)
+    authenticate_full_suite(header,captures,facts)
     return facts
 
 
@@ -6526,6 +8002,450 @@ def validate_crafted_h1_targets(key, records, role):
     return problems
 
 
+# Plan v40: these source pins and fixed ceilings never come from a measurement's own summary.
+H2_CENSUS_PIN = (318440,'1a63dee0477cb3db512495aa3aaa0108b2cc8c69f792e3c8c613622fa57af560')
+MEASUREMENT_WRAPPER_SHA256 = '10f7bbd8fa2bcd595639336c94660497435ca67c83a1a64ec2e376ece492aa97'
+STD_RSS_CEILINGS = {'p-j1':579222,'p-j16':928019,'h2-j1':902458,'h2-j16':589163}
+H2_SEGMENTS = ('summary','library','opaques')
+H2_SCAN_LINE = re.compile(
+    r'^scan (?P<lib>\S+) (?P<file>.+) (?P<seg>summary|library|opaques) mode=\S+ validated=\S+ '
+    r'grammar=\S+ by=(?P<by>main|worker) at=(?P<at>intern|read) bytes=[0-9]+ objects=(?P<objects>[0-9]+) '
+    r'edges=[0-9]+ lookups=[0-9]+$')
+MEASUREMENT_CONTROLS = (
+    'h2-census-wrong-pin','h2-census-invalid-manifest','h2-census-missing-scan','h2-census-wrong-objects',
+    'h2-census-extra-scan','h2-census-duplicate-scan','h2-census-helper-mismatch','h2-census-malformed-scan',
+    'h2-census-not-run','h2-census-run-failed','h2-census-wrong-image',
+    'h2-census-limit-missing','h2-census-limit-type','h2-census-limit-stack-mismatch',
+    'h2-census-limit-as-cap','h2-census-limit-time-limit-mismatch',
+    'rss-limit-missing','rss-limit-type','rss-stack-mismatch','rss-as-cap','rss-time-limit-mismatch',
+    'std-rss-missing-repeat','std-rss-duplicate-repeat','std-rss-invalid-value','std-rss-run-failed',
+    'std-rss-wrong-units','std-rss-wrong-recipe','std-rss-wrong-source','std-rss-ceiling-substituted',
+    'std-rss-over-ceiling')
+
+
+def _measurement_input(capture, basename):
+    matches = [path for path in capture['inputs'] if Path(path).name==basename]
+    if len(matches)!=1:
+        raise RecordError('measurement missing/duplicate input '+basename)
+    return capture['inputs'][matches[0]]
+
+
+def _measurement_json(capture, name):
+    raw = capture['outputs'].get(name)
+    if type(raw) is not bytes:
+        raise RecordError('measurement missing/unreadable '+name)
+    value = _json(raw,name)
+    if type(value) is not dict:
+        raise RecordError('measurement malformed object '+name)
+    return value
+
+
+def _measurement_census(capture):
+    """Read the native manifest only through retained, authenticated inputs; never stage private corpus names."""
+    raw = _measurement_input(capture,'h2-census.tsv')
+    if type(raw) is not bytes or (len(raw),sha256(raw))!=H2_CENSUS_PIN:
+        raise RecordError('h2-census-wrong-pin')
+    lines = _text(raw,'h2 census').splitlines()
+    if not lines or lines[0]!='file\tsegment\tobjects':
+        raise RecordError('h2-census-invalid-manifest header')
+    census = {}
+    for line in lines[1:]:
+        parts = line.split('\t')
+        if (len(parts)!=3 or not parts[0] or parts[1] not in H2_SEGMENTS or
+                re.fullmatch('[0-9]+',parts[2]) is None):
+            raise RecordError('h2-census-invalid-manifest row')
+        key = (os.path.normpath(parts[0]),parts[1])
+        if key in census:
+            raise RecordError('h2-census-invalid-manifest duplicate normalized key')
+        census[key] = int(parts[2])
+    if len(census)!=3597 or len({file for file,_ in census})!=1199:
+        raise RecordError('h2-census-invalid-manifest 3597 keys / 1199 files')
+    return census
+
+
+def _measurement_limits(result, options, limit, census):
+    """The single native requested/applied-limit rule, shared by both measurement owners."""
+    prefix = 'h2-census-limit-' if census else 'rss-'
+    for field in ('stack_kib','as_kib','limit_s'):
+        if field not in result:
+            raise RecordError(prefix+('missing' if census else 'limit-missing')+' '+field)
+    if type(result['stack_kib']) is not int or type(result['limit_s']) is not int:
+        raise RecordError(prefix+('type' if census else 'limit-type'))
+    if result['stack_kib']!=8192 or options['--stack']!='8192':
+        raise RecordError(prefix+'stack-mismatch')
+    if result['as_kib'] is not None or options['--as']!='none':
+        raise RecordError(prefix+'as-cap')
+    if result['limit_s']!=limit or options['--limit']!=str(limit):
+        raise RecordError(prefix+'time-limit-mismatch')
+
+
+def _measurement_run(key, capture, census_rows=None):
+    """One fresh wrapper, native outcome, corpus/load path and build binding.
+
+    load_bundle has already authenticated the record with read_record and checked independent C/profile pins.
+    result.json is the unmodified v7 runcase result; output.txt is COMPLETE. measurement.json retains the
+    plan's units/owner/ceiling/finite Job allocation. corpus.json is a retained pre-command manifest
+    {image,load_path,libraries:[{name,file,sha256}],helper_file}; no aggregate verdict substitutes for a member.
+    Client0's actual compile transport and both pre-existing hook go files accompany every H2 capture.
+    job.json is the retained native Job object: its image and finite memory limit must match the measurement.
+    """
+    if type(capture) is not dict or type(capture.get('record')) is not dict:
+        raise RecordError('measurement missing/malformed required record')
+    if capture.get('purpose')!='candidate':
+        raise RecordError('measurement wrong stage')
+    record,binding = capture['record'],capture.get('bindings')
+    if (type(record.get('exit')) is not int or record['exit']!=0 or record.get('skipped') or
+            ('status' in record and record['status']!='ok')):
+        raise RecordError('measurement wrapper failed/not run')
+    if (type(binding) is not dict or binding.get('build_profile')!='release-install' or
+            not _recipe_source_ok(binding.get('recipe_source'),'release-install')):
+        raise RecordError('std-rss-wrong-recipe release-install')
+    recipe = _measurement_input(capture,'treebuild.sh')
+    if (type(recipe) is not bytes or sha256(recipe)!=binding['recipe_source']['sha256'] or
+            b'export BET2469_NO_FALLBACK=1' not in recipe):
+        raise RecordError('std-rss-wrong-recipe missing bound no-fallback release recipe')
+    if binding.get('image')!=PRIMARY_IMAGE or not _runtime_identity_ok(binding.get('runtime_identity')):
+        raise RecordError('h2-census-wrong-image std-rss-wrong-recipe')
+    if any(not _identity_type_ok(field,binding.get(field)) for field in CAPTURE_FIELDS['candidate']):
+        raise RecordError('std-rss-wrong-source source/binary identity')
+    if not _same(_json(_measurement_input(capture,'build-identity.json')),binding):
+        raise RecordError('std-rss-wrong-source build binding')
+    census = key.startswith('original2469/H2-corpus-')
+    row = key.removeprefix('original2469/STD-rss-')
+    h2 = census or row.startswith('h2-')
+    limit = 9000 if row=='p-j1' else 3600
+    argv = record.get('argv')
+    if (type(argv) is not list or any(type(arg) is not str or not arg for arg in argv) or len(argv)<3 or
+            Path(argv[0]).name not in ('python','python3') or Path(argv[1]).name!='runcase.py' or '--' not in argv):
+        raise RecordError('measurement requires one fresh runcase.py invocation')
+    wrapper = capture['inputs'].get(argv[1])
+    if type(wrapper) is not bytes or sha256(wrapper)!=MEASUREMENT_WRAPPER_SHA256:
+        raise RecordError('measurement wrong applied-limit/RUSAGE_CHILDREN wrapper source')
+    split = argv.index('--')
+    tokens,options = argv[2:split],{}
+    if len(tokens)%2:
+        raise RecordError('measurement malformed native limit invocation')
+    for option,value in zip(tokens[::2],tokens[1::2]):
+        if option in options or option not in ('--dir','--limit','--stack','--as','--hook-lib'):
+            raise RecordError('measurement duplicate/unknown native limit '+option)
+        options[option] = value
+    if set(options)!={'--dir','--limit','--stack','--as','--hook-lib'}:
+        raise RecordError('measurement missing native limit invocation')
+    directory = _recorded_path(record['cwd'],options['--dir'])
+    result = _measurement_json(capture,'result.json')
+    _measurement_limits(result,options,limit,census)
+    if any(field in result for field in ('not_run','not_run_reason','skipped','status','error','failed')):
+        raise RecordError('measurement skipped/failed/contradictory native outcome')
+    if any(field not in result for field in ('exit','signal','command','cwd','hook_lib','marks','survivors','output_bytes')):
+        raise RecordError('measurement partial outcome')
+    if type(result['exit']) is not int or result['exit']!=0 or result['signal'] is not None:
+        raise RecordError('h2-census-run-failed std-rss-run-failed')
+    if result['survivors']!=[]:
+        raise RecordError('measurement incomplete surviving child')
+    metadata = _measurement_json(capture,'measurement.json')
+    if (set(metadata)!={'schema_version','units','measurement_owner','ceiling_kib','job_memory_kib'} or
+            type(metadata.get('schema_version')) is not int or metadata['schema_version']!=1):
+        raise RecordError('measurement unknown/partial metadata')
+    if metadata['units']!='KiB':
+        raise RecordError('std-rss-wrong-units')
+    if metadata['measurement_owner']!='resource.getrusage(RUSAGE_CHILDREN).ru_maxrss':
+        raise RecordError('std-rss-wrong-source RUSAGE_CHILDREN')
+    ceiling = None if census else STD_RSS_CEILINGS[row]
+    if not _same(metadata['ceiling_kib'],ceiling):
+        raise RecordError('std-rss-ceiling-substituted')
+    if type(metadata['job_memory_kib']) is not int or metadata['job_memory_kib']<=0:
+        raise RecordError('measurement missing finite external Job memory')
+    job = _measurement_json(capture,'job.json')
+    containers = job.get('spec',{}).get('template',{}).get('spec',{}).get('containers')
+    if (job.get('kind')!='Job' or job.get('apiVersion')!='batch/v1' or
+            type(job.get('metadata',{}).get('uid')) is not str or not job['metadata']['uid'] or
+            type(job.get('status',{}).get('succeeded')) is not int or job['status']['succeeded']!=1 or
+            type(containers) is not list or len(containers)!=1):
+        raise RecordError('measurement missing/failed native external Job')
+    container = containers[0]
+    if type(container) is not dict or container.get('image','').rsplit('@',1)[-1]!=PRIMARY_IMAGE:
+        raise RecordError('measurement native Job image mismatch')
+    memory = container.get('resources',{}).get('limits',{}).get('memory')
+    quantity = re.fullmatch(r'([1-9][0-9]*)(Ki|Mi|Gi|Ti)?',memory) if type(memory) is str else None
+    if quantity is None:
+        raise RecordError('measurement missing finite native Job memory')
+    multiplier = {None:1,'Ki':1024,'Mi':1024**2,'Gi':1024**3,'Ti':1024**4}[quantity[2]]
+    if int(quantity[1])*multiplier!=metadata['job_memory_kib']*1024:
+        raise RecordError('measurement disconnected native Job memory')
+    corpus = _json(_measurement_input(capture,'corpus.json'),'measurement corpus')
+    if (type(corpus) is not dict or set(corpus)!={'image','load_path','libraries','helper_file'} or
+            corpus['image']!=PRIMARY_IMAGE or type(corpus['load_path']) is not list or
+            type(corpus['libraries']) is not list or not corpus['libraries']):
+        raise RecordError('measurement wrong image/corpus/load path')
+    load_path = corpus['load_path']
+    if len(load_path)<2 or load_path[0]!='-coqlib':
+        raise RecordError('measurement missing native image load path')
+    pos = 2
+    while pos<len(load_path):
+        if load_path[pos] not in ('-R','-Q') or pos+3>len(load_path):
+            raise RecordError('measurement malformed native load path')
+        pos += 3
+    if any(type(value) is not str or not value for value in load_path):
+        raise RecordError('measurement malformed native load path')
+    names,files = [],[]
+    for lib in corpus['libraries']:
+        if (type(lib) is not dict or set(lib)!={'name','file','sha256'} or
+                type(lib['name']) is not str or re.fullmatch(r'\S+',lib['name']) is None or
+                type(lib['file']) is not str or not lib['file'].endswith('.vo') or
+                not _identity_type_ok('source_sha256',lib['sha256'])):
+            raise RecordError('measurement malformed per-library corpus identity')
+        inputs = capture['inputs']
+        digest = inputs.digests.get(lib['file']) if isinstance(inputs,CaptureBytes) else (
+            sha256(inputs[lib['file']]) if type(inputs.get(lib['file'])) is bytes else None)
+        if digest!=lib['sha256']:
+            raise RecordError('measurement missing/changed corpus member '+lib['file'])
+        names.append(lib['name'])
+        files.append(os.path.normpath(lib['file']))
+    if len(set(names))!=len(names) or len(set(files))!=len(files):
+        raise RecordError('measurement duplicate corpus identity')
+    # The fixed-image census also defines the RSS workload. A smaller manifest AND matching argv is not
+    # std_corpus/h2_corpus, even if every retained member and the resulting low RSS are genuine.
+    table = _measurement_census(capture) if census_rows is None else census_rows
+    expected_libraries,roots = {},set()
+    for file,_ in table:
+        if file in expected_libraries:
+            continue
+        root,marker,relative = file.partition('/theories/')
+        prefix = 'Corelib.'
+        if not marker:
+            root,marker,relative = file.partition('/user-contrib/')
+            prefix = ''
+        if not marker or not relative.endswith('.vo'):
+            raise RecordError('measurement census has an unknown image corpus path')
+        roots.add(root)
+        expected_libraries[file] = prefix+relative[:-3].replace('/','.')
+    if len(roots)!=1 or os.path.normpath(load_path[1])!=next(iter(roots)):
+        raise RecordError('measurement wrong pinned image corpus/load path')
+    if not h2:
+        expected_libraries = {file:name for file,name in expected_libraries.items() if name.startswith('Stdlib.')}
+    if (not expected_libraries or dict(zip(files,names))!=expected_libraries or
+            names!=sorted(expected_libraries.values())):
+        raise RecordError('measurement source-bound corpus identity/order mismatch')
+    checker = argv[split+1:]
+    binary = '/w/release-prefix/bin/rocqchk'
+    want = [binary]+(['-d','checker-scan'] if census else [])
+    want += ['-silent','-o','-bytecode-compiler','yes']+load_path+['-j',key.rsplit('-j',1)[1]]
+    helper = corpus['helper_file']
+    if h2:
+        if type(helper) is not str or not helper.endswith('/Client0.vo') or helper in files:
+            raise RecordError('measurement missing/contradictory Client0 file')
+        want += ['-R',str(Path(helper).parent),'T']+[arg for name in names for arg in ('-admit',name)]
+        want += ['-norec','T.Client0']
+        source = helper.removesuffix('.vo')+'.v'
+        if capture['inputs'].get(source)!=b'Definition use := Prop.\n' or helper not in capture['inputs']:
+            raise RecordError('measurement missing Client0 source/object')
+        required = ('record.json','argv.json','stdout.txt','stderr.txt','status.txt','Client0.vo')
+        if any('client0-compile/'+name not in capture['outputs'] for name in required):
+            raise RecordError('measurement missing native Client0 compile sidecar')
+        native = read_record(capture['directory']/'client0-compile','execution')
+        if not _same(native,_measurement_json(capture,'client0-compile/record.json')):
+            raise RecordError('measurement contradictory Client0 compile record')
+        if native['inputs'].get(next(path for path in capture['inputs'] if Path(path).name=='build-identity.json'))!=sha256(
+                _measurement_input(capture,'build-identity.json')):
+            raise RecordError('measurement Client0 source/build binding')
+        compile_argv = ['/w/release-prefix/bin/rocq','c','-q','-noinit','-R','.','T','Client0.v']
+        if native['exit']!=0 or native['argv']!=compile_argv or native['cwd']!=str(Path(helper).parent):
+            raise RecordError('measurement unsuccessful/wrong Client0 compile')
+        for path in (source,compile_argv[0]):
+            raw = capture['inputs'].get(path)
+            if type(raw) is not bytes or native['inputs'].get(path)!=sha256(raw):
+                raise RecordError('measurement Client0 compiler/source binding')
+        if native['inputs'].get(compile_argv[0])!=binding['binary_sha256'].get('rocq'):
+            raise RecordError('measurement Client0 wrong release compiler')
+        helper_output = native['files'].get('Client0.vo')
+        if (type(helper_output) is not dict or
+                helper_output.get('sha256')!=sha256(capture['inputs'][helper])):
+            raise RecordError('measurement Client0 object not produced by bound compiler')
+    else:
+        if helper is not None or any(not name.startswith('Stdlib.') for name in names):
+            raise RecordError('measurement wrong std_corpus / p hook')
+        want += ['-worker-budget','20']+[arg for name in names for arg in ('-norec',name)]
+    if checker!=want:
+        raise RecordError('measurement native command/corpus/instrumentation mismatch')
+    raw = capture['inputs'].get(binary)
+    if type(raw) is not bytes or sha256(raw)!=binding['binary_sha256'].get('rocqchk'):
+        raise RecordError('std-rss-wrong-source installed binary')
+    env = ['OCAMLRUNPARAM=b']
+    hook = 'T.Client0' if h2 else 'none'
+    if h2:
+        for kind in ('intern','check'):
+            if capture['outputs'].get('hooks/'+kind+'/go')!=b'':
+                raise RecordError('measurement missing non-waiting Client0 hook '+kind)
+            env.append('ROCQCHK_'+kind.upper()+'_AT=before:T.Client0:'+directory+'/hooks/'+kind)
+    full = ['timeout','--foreground',str(limit),'env']+env+[checker[0],'-d','misc']+checker[1:]
+    if (result['command']!=full or result['cwd']!=directory or result['hook_lib']!=hook or
+            options['--hook-lib']!=hook):
+        raise RecordError('measurement disconnected native command/limits/hooks')
+    marks = result['marks']
+    if type(marks) is not dict or set(marks)!={'intern','check'}:
+        raise RecordError('measurement malformed hook marks')
+    for kind in ('intern','check'):
+        if (type(marks[kind]) is not list or
+                any(type(mark) is not str or re.fullmatch('before-[1-9][0-9]*',mark) is None for mark in marks[kind]) or
+                (not h2 and marks[kind])):
+            raise RecordError('measurement wrong hook marks')
+    output = capture['outputs'].get('output.txt')
+    if (type(output) is not bytes or not output or type(result['output_bytes']) is not int or
+            result['output_bytes']!=len(output) or b'bytes of the output not kept' in output):
+        raise RecordError('measurement missing/incomplete whole output')
+    return result,corpus,output,directory
+
+
+def validate_h2_scanner_census(key, records, role='candidate'):
+    """Original judge_h2: pinned per-key objects, main/intern only, plus three separate helper scans."""
+    if (role!='candidate' or type(key) is not str or
+            re.fullmatch(r'original2469/H2-corpus-j(1|16)',key) is None or
+            type(records) is not list or len(records)!=1):
+        return ['h2-census-not-run missing/duplicate/wrong-stage execution']
+    try:
+        census = _measurement_census(records[0])
+        _,corpus,raw,_ = _measurement_run(key,records[0],census_rows=census)
+        if {os.path.normpath(lib['file']) for lib in corpus['libraries']}!={file for file,_ in census}:
+            raise RecordError('h2-census-invalid-manifest bound corpus differs')
+        seen,problems = {},[]
+        for line in raw.decode('utf-8','replace').splitlines():
+            if line.startswith('Fatal Error'):
+                problems.append('h2-census-run-failed fatal')
+            if not line.startswith('scan '):
+                continue
+            match = H2_SCAN_LINE.fullmatch(line)
+            if match is None:
+                problems.append('h2-census-malformed-scan')
+            elif match['by']=='main' and match['at']=='intern':
+                scan = (os.path.normpath(match['file']),match['seg'])
+                seen.setdefault(scan,[]).append((match['lib'],int(match['objects'])))
+        for scan,objects in census.items():
+            values = seen.get(scan,[])
+            if not values:
+                problems.append('h2-census-missing-scan '+repr(scan))
+            elif len(values)!=1:
+                problems.append('h2-census-duplicate-scan '+repr(scan))
+            elif values[0][1]!=objects:
+                problems.append('h2-census-wrong-objects '+repr(scan))
+        helper = os.path.normpath(corpus['helper_file'])
+        for scan in seen:
+            if scan not in census and scan[0]!=helper:
+                problems.append('h2-census-extra-scan '+repr(scan))
+        if any(len(seen.get((helper,segment),[]))!=1 or seen[(helper,segment)][0][0]!='T.Client0'
+               for segment in H2_SEGMENTS):
+            problems.append('h2-census-helper-mismatch')
+        return problems
+    except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+        return ['h2-census-not-run '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
+
+
+def _rss_median(readings):
+    return sorted(readings)[1]
+
+
+def validate_std_rss(key, records, role='candidate', judgment=None):
+    """Original judge_std_rss: three successful distinct fresh wrappers; SORTED middle reading <= fixed ceiling."""
+    row = key.removeprefix('original2469/STD-rss-') if type(key) is str else None
+    if (role!='candidate' or row not in STD_RSS_CEILINGS or type(records) is not list or len(records)!=3):
+        return ['std-rss-missing-repeat missing/extra/wrong-stage execution']
+    try:
+        runs = [_measurement_run(key,capture) for capture in records]
+        directories = [str(Path(capture['directory']).resolve()) for capture in records]
+        if len(set(directories))!=3 or len({run[3] for run in runs})!=3:
+            return ['std-rss-duplicate-repeat reused measurement wrapper']
+        if (any(not _same(runs[0][1],run[1]) for run in runs[1:]) or
+                any(not _same(records[0]['bindings'],capture['bindings']) for capture in records[1:])):
+            return ['std-rss-wrong-source repeat corpus/build mismatch']
+        readings = [run[0].get('peak_rss_kib') for run in runs]
+        if any(type(value) is not int or value<=0 for value in readings):
+            return ['std-rss-invalid-value not run']
+        median = _rss_median(readings)
+        if judgment is not None:
+            judgment.update(readings_kib=readings,median_kib=median,ceiling_kib=STD_RSS_CEILINGS[row],units='KiB',
+                            measurement_owner='resource.getrusage(RUSAGE_CHILDREN).ru_maxrss',
+                            verdict='pass' if median<=STD_RSS_CEILINGS[row] else 'fail',
+                            wrapper_directories=[run[3] for run in runs])
+        return ['std-rss-over-ceiling median '+str(median)+' > '+str(STD_RSS_CEILINGS[row])] if median>STD_RSS_CEILINGS[row] else []
+    except (RecordError,OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
+        return ['std-rss-invalid-value not run: '+(exc.reason if isinstance(exc,RecordError) else str(exc))]
+
+
+def measurement_control(case, key, records):
+    """Mutate deciding native leaves, not a summary. The CLI and inert table tests share this inverse."""
+    if case not in MEASUREMENT_CONTROLS:
+        raise RecordError('unknown measurement control '+case)
+    result = copy.deepcopy(records)
+    if case=='std-rss-missing-repeat':
+        return result[:-1]
+    if case=='std-rss-duplicate-repeat':
+        result[1]['record']['argv'] = list(result[0]['record']['argv'])
+        result[1]['outputs']['result.json'] = result[0]['outputs']['result.json']
+        result[1]['outputs']['output.txt'] = result[0]['outputs']['output.txt']
+        return result
+    capture = result[0]
+    native = _measurement_json(capture,'result.json')
+    metadata = _measurement_json(capture,'measurement.json')
+    if case in ('h2-census-wrong-pin','h2-census-invalid-manifest'):
+        path = next(path for path in capture['inputs'] if Path(path).name=='h2-census.tsv')
+        capture['inputs'][path] = b'wrong pin\n' if case.endswith('wrong-pin') else b'file\tsegment\tobjects\n'
+    elif case=='h2-census-not-run':
+        capture['outputs']['output.txt'] = b''
+    elif case in ('h2-census-run-failed','std-rss-run-failed'):
+        native['exit'] = 1
+    elif case=='h2-census-wrong-image':
+        capture['bindings']['image'] = 'sha256:'+'0'*64
+    elif case=='std-rss-wrong-recipe':
+        capture['bindings']['build_profile'] = 'focused-developer'
+    elif case=='std-rss-wrong-source':
+        metadata['measurement_owner'] = 'cgroup.memory.peak'
+    elif case=='std-rss-wrong-units':
+        metadata['units'] = 'bytes'
+    elif case=='std-rss-ceiling-substituted':
+        metadata['ceiling_kib'] += 1
+    elif case=='std-rss-invalid-value':
+        native['peak_rss_kib'] = True
+    elif case=='std-rss-over-ceiling':
+        for sample in result:
+            value = _measurement_json(sample,'result.json')
+            value['peak_rss_kib'] = STD_RSS_CEILINGS[key.removeprefix('original2469/STD-rss-')]+1
+            sample['outputs']['result.json'] = json.dumps(value).encode()
+        return result
+    elif case.startswith('rss-') or case.startswith('h2-census-limit-'):
+        fault = case.removeprefix('rss-').removeprefix('h2-census-limit-')
+        if fault in ('limit-missing','missing'):
+            native.pop('stack_kib')
+        elif fault in ('limit-type','type'):
+            native['stack_kib'] = True
+        elif fault=='stack-mismatch':
+            native['stack_kib'] = 8191
+        elif fault=='as-cap':
+            native['as_kib'] = 8192
+        elif fault=='time-limit-mismatch':
+            native['limit_s'] -= 1
+    else:
+        lines = capture['outputs']['output.txt'].decode().splitlines()
+        first = next(index for index,line in enumerate(lines) if line.startswith('scan '))
+        if case=='h2-census-missing-scan':
+            lines.pop(first)
+        elif case=='h2-census-wrong-objects':
+            scan = H2_SCAN_LINE.fullmatch(lines[first])
+            lines[first] = re.sub(r'objects=[0-9]+','objects='+str(int(scan['objects'])+1),lines[first])
+        elif case=='h2-census-extra-scan':
+            scan = H2_SCAN_LINE.fullmatch(lines[first])
+            lines.append(lines[first].replace(scan['file'],scan['file']+'.extra',1))
+        elif case=='h2-census-duplicate-scan':
+            lines.append(lines[first])
+        elif case=='h2-census-helper-mismatch':
+            lines = [line for line in lines if not line.startswith('scan T.Client0 ')]
+        elif case=='h2-census-malformed-scan':
+            lines.append('scan malformed')
+        capture['outputs']['output.txt'] = ('\n'.join(lines)+'\n').encode()
+        native['output_bytes'] = len(capture['outputs']['output.txt'])
+    capture['outputs']['result.json'] = json.dumps(native).encode()
+    capture['outputs']['measurement.json'] = json.dumps(metadata).encode()
+    return result
+
+
 def crafted_h2_findings(key, records, role):
     """B supplies one real reference. C compares both complete native outputs, not hashes without bytes."""
     problems = []
@@ -6943,6 +8863,14 @@ def _raw_row(key, records, cache=None, role=None):
     if key.startswith('MISC/'):
         problems = misc_log_findings(key,records,role)
         return not problems,'; '.join(problems)
+    if key.startswith('original2469/'):
+        if key.startswith('original2469/H2-corpus-'):
+            problems = validate_h2_scanner_census(key,records,role)
+        else:
+            judgment = {}
+            problems = validate_std_rss(key,records,role,judgment)
+            cache[('measurement',key)] = judgment
+        return not problems,'; '.join(problems)
     text = '\n'.join(_text(r['stdout']+r['stderr'],key) for r in records)
     suite,case = key.split('/',1)
     if suite=='CY':
@@ -7053,19 +8981,37 @@ def collect_execution_profile(header, captures, role):
     errors = _inventory(role+' raw rows',list(mapping),[r['key'] for r in required])
     if errors:
         raise RecordError(errors[0])
-    stages = [dict(name=name,status='ok' if captures[identifier]['record']['exit']==0 else 'setup',
-                   reason=_text(captures[identifier]['stderr'],name).strip())
-              for name,identifier in header['stages'][role].items()]
+
+    def required_capture(identifier):
+        try:
+            capture = captures[identifier]
+            for field in ('output','bindings','stdout','stderr'):
+                capture[field]
+            record = capture['record']
+            for field in ('argv','exit','files'):
+                record[field]
+            record['files'][capture['output']]['sha256']
+        except KeyError as exc:
+            raise RecordError('missing capture '+str(identifier)+' field '+str(exc.args[0])) from exc
+        except (TypeError,AttributeError) as exc:
+            raise RecordError('malformed capture '+str(identifier)) from exc
+        return capture
+
+    stages = []
+    for name,identifier in header['stages'][role].items():
+        capture = required_capture(identifier)
+        stages.append(dict(name=name,status='ok' if capture['record']['exit']==0 else 'setup',
+                           reason=_text(capture['stderr'],name).strip()))
     for name,entry in header.get('identities',{}).get(role,{}).get('build_profiles',{}).items():
         identifier = entry['build_identity_record']
         if identifier not in header['stages'][role].values():
-            build = captures[identifier]
+            build = required_capture(identifier)
             stages.append(dict(name='build '+name,status='ok' if build['record']['exit']==0 else 'setup',
                                reason=_text(build['stderr'],name).strip()))
     rows,behavior_captures,cache = [],set(),{}
     for row in required:
         ids = mapping[row['key']]
-        records = [captures[identifier] for identifier in ids]
+        records = [required_capture(identifier) for identifier in ids]
         if row['key'].startswith('crafted/'):
             status,problems = crafted_execution(row['key'],records,role,cache)
             passed,reason = status=='pass','; '.join(problems)
@@ -7088,6 +9034,8 @@ def collect_execution_profile(header, captures, role):
         rows.append(dict(row,status='ok' if passed else 'fail',reason='' if passed else reason,
                          raw_outputs=outputs,run_bindings={identifier:copy.deepcopy(captures[identifier]['bindings'])
                                                           for identifier in ids}))
+        if ('measurement',row['key']) in cache:
+            rows[-1]['measurement'] = cache[('measurement',row['key'])]
     first = captures[next(iter(mapping.values()))[0]]
     return dict(role=role,bindings=copy.deepcopy(first['bindings']),stages=stages,rows=rows)
 
@@ -7108,6 +9056,11 @@ def authenticate_executions(header, captures, facts):
         return
     facts['mutants']=[]
     runs = header['mutant_runs']
+    problems = validate_mutant_inventory({
+        name:dict(kind=MUTANT_BINDINGS.get(name,{}).get('kind'),red=list(run.get('results',{})))
+        for name,run in runs.items()})
+    if problems:
+        raise RecordError(problems[0])
     for name,binding in MUTANT_BINDINGS.items():
         run = runs[name]
         stages = run.get('stages',{})
@@ -7132,19 +9085,8 @@ def authenticate_executions(header, captures, facts):
             result = captures[identifier]
             if binding['kind']=='runtime' and result['record']['exit'] not in (0,1):
                 raise RecordError('mutant setup/partial assertion process '+name+'/'+key)
-            text = _text(result['stdout']+result['stderr'],key)
-            if binding['kind']=='compile':
-                red = (result['record']['exit'] not in (0,124,126,127) and
-                       bool(re.search(r'This expression has type|Values do not match|Signature mismatch',text,re.I)) and
-                       not re.search(r'command not found|No such file|Unbound module',text,re.I))
-            elif key.startswith('UT'):
-                red = (parse_unit_log(text).count((key,'failed'))==1 and
-                       not native_unit_findings('marshalScan_test',text,require_success=False))
-            elif key=='VOTOUR/cyclic-summary':
-                red = 'FAIL VOTOUR/cyclic-summary' in text and 'not run' not in text
-            else:
-                matches = [r for r in parse_cyclic_log(text) if r[0]==key]
-                red = len(matches)==1 and matches[0][1]=='FAIL' and matches[0][3]!='not run'
+            text = _mutant_assertion_text(key,result)
+            red = mutant_assertion_red(key,result,binding['kind'])
             compile_only = binding['kind']=='compile'
             results.append(dict(id=key,status=('compile-failed' if compile_only else 'assertion-failed') if red else 'not-red',
                 failure_kind='type-compatibility' if compile_only else 'behavior-assertion',
@@ -7168,16 +9110,13 @@ def _bundle_expected(header):
         if 'whole_suite_receipt' in expected and not _same(expected['whole_suite_receipt'],receipt):
             raise RecordError('full-suite-selected-receipt-mismatch')
         expected['whole_suite_receipt'] = copy.deepcopy(receipt)
+        profile = selected.get('build_profiles',{}).get('complete-suite-developer')
+        if profile is None:
+            raise RecordError('full-suite missing complete-suite-developer build profile')
+        expected['full_suite_profile'] = copy.deepcopy(profile)
     if 'H' in selected:
-        optional=expected.get('include_optional')
-        if type(optional) is not bool:
-            raise RecordError('missing independently expected optional-member boundary')
+        # Plan v40: C is exactly B's 37 ordered parents then the one combined H; F, G and B are never members.
         parents=_frozen('baseline-carriage/parents.txt').splitlines()+[selected['H']]
-        if optional:
-            port=expected.get('optional_port')
-            if not _identity_type_ok('H',port) or port in parents:
-                raise RecordError('missing independently expected optional port')
-            parents.append(port)
         if selected['C_parents']!=parents:
             raise RecordError('binding fixed ordered release composition')
     if header['check']=='k3' and not _identity_type_ok('I',expected.get('I')):
@@ -7195,16 +9134,14 @@ def _bundle_expected(header):
         for unit in CONSUMER_UNITS:
             expected['rosters']['consumer:'+unit]=manifest('consumer:'+unit)
     elif header['check'] in ('k2','k3','k4'):
-        for key in ('F','include_optional'):
-            if key not in expected:
-                raise RecordError('missing expected '+key)
+        if 'F' not in expected:
+            raise RecordError('missing expected F')
         if expected['F']!=F:
             raise RecordError('binding original F')
     if header['check']=='k2':
         if 'audit' in header['expected']:
             raise RecordError('audit expectation is derived from the pinned source, not a caller allowance')
         expected['B_parents']=_frozen('baseline-carriage/parents.txt').splitlines()
-        expected['source_paths']=manifest('source-paths')
         expected['audit']=audit_expectation(expected)
         proposed = _source_json('consumer/proposed-cases-roster.json.gz')
         existing = _source_json('consumer/existing-controls-roster.json')
@@ -7247,11 +9184,81 @@ def _bundle_expected(header):
     return expected
 
 
+def _native_root(raw, captures, key):
+    if raw.get(key) not in captures:
+        raise RecordError('missing native capture '+key)
+    return captures[raw[key]]
+
+
+def authenticate_port_carriage(raw, captures, facts, expected):
+    """H's OWN raw --carries report at C; a normalized new-port positive must equal it exactly."""
+    identifier = raw.get('port_report')
+    if type(identifier) is not str or identifier not in captures:
+        raise RecordError('new-port-raw-missing no authenticated raw H --carries report at C')
+    cls,problems,text,exit = native_carriage_capture(captures[identifier],expected['H'],expected['C'],
+                                                     expected['release_branch'])
+    if cls!='positive':
+        binding = any(problem.startswith('native-carriage-binding') for problem in problems)
+        raise RecordError(('new-port-raw-binding' if binding else 'port-not-carried')+' raw H report '+cls+
+                          ''.join(' '+problem for problem in problems))
+    if facts.get('carriage',{}).get('new_ports')!=[{'member':expected['H'],'text':text,'exit':exit}]:
+        raise RecordError('new-port-raw-binding normalized H report differs from its authenticated raw report')
+
+
+def authenticate_native_carriage(raw, captures, facts, expected):
+    """Bind each normalized carriage report to its raw capture through native_carriage_verdict: the 37 original
+    parents at B and at C, H's own report at C, and the separate optional diagnostic F/G probes."""
+    carriage = facts['carriage']
+    name = _source_json('baseline-carriage/baseline-carriage-roster.json')['target']['name']
+    for role,target,target_name in (('baseline',B,name),('candidate',expected['C'],expected['release_branch'])):
+        verify = _capture_value(_native_root(raw,captures,role+'_verify'),'json')
+        if verify.get('commit')!=target:
+            raise RecordError('binding native '+role+' verify target')
+        report_map = raw.get(role+'_reports',{})
+        problems = _inventory(role+' raw carriage',list(report_map),expected['B_parents'])
+        if problems:
+            raise RecordError(problems[0])
+        for parent,identifier in report_map.items():
+            if identifier not in captures:
+                raise RecordError('missing native parent '+parent)
+            cls,problems,text,exit = native_carriage_capture(captures[identifier],parent,target,target_name)
+            if cls=='operational':
+                raise RecordError('parent-report-unreadable '+parent+' '+'; '.join(problems))
+            if role=='baseline':
+                if carriage[role]['reports'][parent]!={'text':text,'exit':exit}:
+                    raise RecordError('contradictory baseline parent '+parent)
+                continue
+            normalized = next((r for r in carriage[role]['reports'] if r['member']==parent),None)
+            member = next((m for m in verify['audit']['members'] if m['commit']==parent),None)
+            if normalized is None or member is None:
+                raise RecordError('parent-report-missing-candidate '+parent)
+            if (normalized['witnesses']!={k:member[k] for k in ('lost','held_by_words')} or
+                    normalized['text']!=text or normalized['exit']!=exit):
+                raise RecordError('contradictory candidate parent '+parent)
+    authenticate_port_carriage(raw,captures,facts,expected)
+    probes,rows = raw.get('original_probes',{}),carriage.get('original_probes',[])
+    if type(probes) is not dict or set(probes)-{F,G}:
+        raise RecordError('diagnostic probe binding '+repr(probes))
+    observed = {}
+    for member,identifier in probes.items():
+        if identifier not in captures:
+            raise RecordError('missing native diagnostic probe '+member)
+        cls,problems,text,exit = native_carriage_capture(captures[identifier],member,expected['C'],
+                                                         expected['release_branch'])
+        if cls=='operational':
+            raise RecordError('diagnostic probe unreadable '+member+' '+'; '.join(problems))
+        observed[member] = {'member':member,'text':text,'exit':exit}
+    normalized = {row.get('member'):row for row in rows if type(row) is dict} if type(rows) is list else None
+    if normalized is None or len(normalized)!=len(rows) or normalized!=observed:
+        raise RecordError('contradictory diagnostic probes')
+
+
 def authenticate_native_roots(header, captures, blobs, facts, expected):
     """Bind the compound semantic items back to their deciding native reads.
 
     raw is check-specific: k2 audit, baseline_verify, candidate_verify,
-    baseline_reports/candidate_reports maps, parent_readers map; k3 commit,
+    baseline_reports/candidate_reports maps, port_report (H's own report at C),
+    optional original_probes {F|G: capture}, parent_readers map; k3 commit,
     tag, tag_refs, branch, proposed_k11; k4 reader, pr_lists, children and
     protected_snapshot. Values are capture IDs except the two k4 file paths.
     """
@@ -7272,35 +9279,7 @@ def authenticate_native_roots(header, captures, blobs, facts, expected):
         if (facts['audit']['report']!=native or facts['audit']['native_exit']!=audit['record']['exit'] or
             facts['audit']['argv']!=audit['record']['argv']):
             raise RecordError('contradictory native audit')
-        for role in ('baseline','candidate'):
-            verify = _capture_value(capture(role+'_verify'),'json')
-            target = B if role=='baseline' else expected['C']
-            if verify.get('commit')!=target:
-                raise RecordError('binding native '+role+' verify target')
-            report_map = raw.get(role+'_reports',{})
-            problems = _inventory(role+' raw carriage',list(report_map),expected['B_parents'])
-            if problems:
-                raise RecordError(problems[0])
-            for parent,identifier in report_map.items():
-                if identifier not in captures:
-                    raise RecordError('missing native parent '+parent)
-                observed = captures[identifier]
-                text = _text(observed['stdout'],'carriage')
-                cls,problems = native_carriage_verdict(text,observed['record']['exit'],parent,target)
-                if cls=='operational':
-                    raise RecordError('parent-report-unreadable '+parent+' '+'; '.join(problems))
-                if role=='baseline':
-                    normalized = facts['carriage'][role]['reports'][parent]
-                    if normalized!={'text':text,'exit':observed['record']['exit']}:
-                        raise RecordError('contradictory baseline parent '+parent)
-                else:
-                    normalized = next((r for r in facts['carriage'][role]['reports'] if r['member']==parent),None)
-                    member = next((m for m in verify['audit']['members'] if m['commit']==parent),None)
-                    if normalized is None or member is None:
-                        raise RecordError('parent-report-missing-candidate '+parent)
-                    if (normalized['witnesses']!={k:member[k] for k in ('lost','held_by_words')} or
-                        normalized['verdict']!=_json(text)['checks'][0]['verdict'] or normalized['exit']!=observed['record']['exit']):
-                        raise RecordError('contradictory candidate parent '+parent)
+        authenticate_native_carriage(raw,captures,facts,expected)
         readers = raw.get('parent_readers',{})
         if set(readers)!={'k%d'%n for n in range(1,6)}:
             raise RecordError('missing native parent-reader roster')
@@ -7345,7 +9324,7 @@ def authenticate_native_roots(header, captures, blobs, facts, expected):
         children_path = raw.get('children')
         if children_path not in blobs:
             raise RecordError('missing native children file')
-        problems = delivery_children_findings(blobs[children_path],expected['include_optional'])
+        problems = delivery_children_findings(blobs[children_path])
         children = blobs[children_path].decode().splitlines()
         lists = {child:_capture_value(captures[name],'json') for child,name in raw.get('pr_lists',{}).items()}
         problems += delivery_body_read_findings(stdout,children,lists)
@@ -7474,6 +9453,8 @@ def validate_bundle(path, check_name):
     findings = validate_evidence_facts(check_name,facts,expected)
     if check_name=='k1':
         mutants_expected = expected.get('mutants',{})
+        for row in facts.get('source_map',{}).get('evidence',[]):
+            print('PATH '+row['path']+' '+row['kind'])
         for mutant in facts['mutants']:
             name = mutant['bindings']['name']
             if name not in mutants_expected:
@@ -7493,20 +9474,24 @@ def _known_cases(check_name):
     if check_name in ('k1','k2','k3'):
         common.update(PROFILE_CONTROLS+COLLECTION_CONTROLS)
     if check_name=='k1':
-        return common | set(SUPPORT_CONTROLS) | {'unmapped-path','duplicate-case','substituted-case',
+        return common | set(SUPPORT_CONTROLS) | set(MEASUREMENT_CONTROLS) | set(FULL_SUITE_CONTROLS) | {
+            'source-field-relabelled-h','unmapped-path','duplicate-case','substituted-case',
             'failed-unit-with-zero-make-exit','missing-unit-summary','wrong-source','wrong-tests','wrong-runtime','setup-failure'}
     if check_name=='k4':
-        return set(delivery_control_ids(True))
+        return set(delivery_control_ids())
     if check_name=='k3':
-        return common | {'commit-unverified','tag-wrong-target','pointer-written-by-child','pointer-writer-missing',
-            'handoff-missing','handoff-mention-missing','handoff-release-misbound','reconciliation-missing',
-            'reconciliation-port-labelled-pr26','image-not-current','image-wrong-ancestry','assessment-missing',
+        return common | set(RECONCILIATION_CONTROLS+NOTICE_INPUT_CONTROLS) | {'commit-unverified','tag-wrong-target',
+            'published-tree-not-accepted-c','published-parents-not-accepted-c','pointer-written-by-child',
+            'pointer-writer-missing','handoff-missing','handoff-mention-missing','handoff-release-misbound',
+            'image-not-current','image-wrong-ancestry','assessment-missing',
             'assessment-limits-missing','affected-lane-answer-missing','member-tip-deleted','digest-deleted'}
     if check_name=='k2':
-        return common | set(('content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
-            'provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent old-release-direct-parent parent-missing '
+        return common | set(NATIVE_CARRIAGE_CONTROLS+NEW_PORT_RAW_CONTROLS) | set((
+            'content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
+            'dependency-pr27-history provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent '
+            'original-fix-direct-parent-pr26 original-fix-direct-parent-pr27 old-release-direct-parent parent-missing '
             'parent-reordered new-port-missing indmerge-present indmerge-interface-present indmerge-call-restored port-not-carried '
-            'optional-port-not-carried adapted-disposition-missing inherited-disposition-missing adapted-disposition-wrong-hunks '
+            'adapted-disposition-missing inherited-disposition-missing adapted-disposition-wrong-hunks '
             'inherited-disposition-wrong-baseline unknown-carriage-shape parent-report-unreadable parent-report-misbound '
             'parent-report-missing-baseline parent-report-missing-candidate parent-report-extra parent-report-duplicate parent-substituted '
             'rehearsal-target-substituted positive-without-baseline-positive-candidate disposition-review-other-head '
@@ -7516,7 +9501,7 @@ def _known_cases(check_name):
             'comparison-missing comparison-blocking comparison-wrong-owner comparison-wrong-head comparison-wrong-consumer-binary '
             'parent-reader-missing parent-reader-wrong-head parent-reader-wrong-owner-session consumer-baseline-all-pass-no-change '
             'consumer-repair-behavior-failure consumer-required-skip consumer-observation-missing consumer-wrong-source consumer-wrong-binary '
-            'consumer-wrong-harness consumer-null-key-omitted consumer-observation-wrong-stage consumer-control-rejection-unobserved').split())
+            'consumer-wrong-harness consumer-null-key-omitted consumer-observation-wrong-stage consumer-control-rejection-unobserved').split()) | set(PARENT_READER_CONTROLS)
     return set()
 
 
@@ -7847,6 +9832,39 @@ def _plant_collection_control(root, header, case):
     _write_capture(capture)
 
 
+def _plant_measurement_control(root, header, case):
+    """Use the measurement inverse on the actual private-copy leaves before the SAME CLI recollects them."""
+    census = case.startswith('h2-census-')
+    prefix = 'original2469/H2-corpus-' if census else 'original2469/STD-rss-'
+    mapping = header.get('executions',{}).get('candidate',{})
+    key = next((key for key in mapping if key.startswith(prefix)),None)
+    if key is None:
+        raise RecordError('control requires native measurement captures '+case)
+    identifiers = mapping[key]
+    records = [_mutable_capture(root,header,identifier) for identifier in identifiers]
+    changed = measurement_control(case,key,records)
+    by_directory = {capture['directory']:identifier for identifier,capture in zip(identifiers,records)}
+    mapping[key] = [by_directory[capture['directory']] for capture in changed]
+    for identifier in set(identifiers)-set(mapping[key]):
+        if not any(identifier in ids for role in header['executions'].values() for ids in role.values()):
+            header['records'].pop(identifier)
+            header['input_paths'].pop(identifier,None)
+    for capture in changed:
+        identifier = by_directory[capture['directory']]
+        original = records[identifiers.index(identifier)]
+        # CaptureBytes holds paths, not corpus bytes. Only leaves assigned by the inverse are materialized.
+        for name,raw in dict.items(capture['outputs']):
+            if type(raw) is bytes:
+                (capture['directory']/name).write_bytes(raw)
+        for path,raw in dict.items(capture['inputs']):
+            if type(raw) is bytes:
+                capture['input_files'][path].write_bytes(raw)
+        if not _same(capture['bindings'],original['bindings']):
+            _save_json(capture['input_files'][capture['binding_file']],capture['bindings'])
+        _save_json(capture['directory']/'argv.json',capture['record']['argv'])
+        _save_json(capture['directory']/'record.json',capture['record'])
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -7863,6 +9881,19 @@ def _prepare_control_copy(check_name, case, source, destination):
             _save_json(target,header)
         else:
             _refresh_copy(copyroot,header,target)
+        return target
+    if case in FULL_SUITE_CONTROLS or case=='source-field-relabelled-h':
+        _plant_full_suite_control(copyroot,header,case)
+        _refresh_copy(copyroot,header,target)
+        return target
+    if case in MEASUREMENT_CONTROLS:
+        _plant_measurement_control(copyroot,header,case)
+        _refresh_copy(copyroot,header,target)
+        return target
+    if case=='new-port-raw-missing':
+        # The recipe still reads H's report; only its raw-root binding is withheld from the authenticator.
+        header['raw'].pop('port_report',None)
+        _save_json(target,header)
         return target
     before = collect_bundle(header,captures,blobs)
     if case in set(COMMON_FAILURES)-{'short-count'}:
