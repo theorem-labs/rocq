@@ -213,7 +213,10 @@ The interface of check.py that these tests fix (one owner function per rule):
   current_image_findings(entry_path, A, H) -> findings; the public projection preserves the observed
       digest/status/built_from.rocq values and the source hash, never an invented current image.
   proposed_k11_findings(reader_facts, expected) -> findings; plain --closed/--results-file PASS/0 only,
-      never --pending. Reader transport is authenticated upstream, then this predicate checks its facts.
+      never --pending. Reader transport is authenticated upstream, then this predicate checks its facts:
+      the invoked script is bet790_reads_k11_v66.py and both its digest and expected["reader_sha256"] are
+      K11_V66_SHA256. The k3 expected-binding construction binds that pin and refuses a contrary header pin;
+      validate_publication_transition requires the same digest of the preflight and the post-close live run.
   validate_publication_transition(before, after, expected) -> findings. k3 consumes these normalized
       publication/readback records. It checks preserved identities, actual API request fields, allowed
       writes, confirmation/readback receipts and closing/post-close ordering; it generates no action,
@@ -472,6 +475,8 @@ V60_SHA256 = "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f"
 V61_SHA256 = "ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e"
 R3_OWNERS_SHA256 = "1be49b91fdc1776c124f3a311dbb33a8268ef6efa277fc9157a15073aed7529d"
 K7_SHA256 = "7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9"
+# Plan v52 lines 725-729: the separately staged current k11 reader bet790_reads_k11_v66.py (441213 bytes).
+K11_V66_SHA256 = "837a689d9807529c8d7b4cd9a5938bf323326d168358af1b0a210b90700cb709"
 DELIVERY_SHA256 = "1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3"
 # Plan v40 lines 1513 and 1517: the pinned protected-field snapshot BET-783/spec@v1268, 1,026,401 bytes.
 REGISTER_SHA256 = "ff0ca964a10ff7b199ef1a15865609d619492443c288479f19feb0345f7c11a1"
@@ -585,6 +590,9 @@ NO_REAL_CAPTURE = {
     "register-public": ("register/spec-v1268-rows.md", "approved public excerpts of v1268's three selected rows"),
     "x2-live-output": ("preedit/x2-corrected/reader/stdout.txt", "approved public excerpt of corrected X2"),
     "x3-pending-output": ("preedit/x3/stdout.txt", "approved public excerpt of X3's pending k11 output"),
+    # Plan v52 line 744: the distinct current reader v66 X3 capture collected in P3; x3-pending-output stays historical v60.
+    "x3-current-v66-pending-output": ("preedit/x3-current-v66/stdout.txt",
+                                      "approved public excerpt of the current v66 X3 pending k11 output"),
     "k7-positive-output": ("delivery-reader/selected-delivery-positive/stdout.txt",
                            "approved public excerpt of the real k7 PASS output on inert inputs"),
     "k7-failure-output": ("delivery-reader/delivery-child-record-still-required/stdout.txt",
@@ -7960,7 +7968,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 "ledger_owner_session": "inert-ledger-owner", "tree_session": "inert-tree-session",
                 "k3_tester_session": "inert-k3-tester",
                 "implementer_family": "anthropic", "consumer_head": "8" * 40,
-                "consumer_binary_sha256": "9" * 64, "reader_sha256": V60_SHA256,
+                "consumer_binary_sha256": "9" * 64, "reader_sha256": K11_V66_SHA256,
                 "delivery_reader_sha256": K7_SHA256, "delivery_input_sha256": DELIVERY_SHA256,
                 "protected_snapshot_sha256": REGISTER_SHA256,
                 "port_pr": {"number": 999, "head": "1" * 40, "branch": "legion/BET-2522"},
@@ -8066,10 +8074,11 @@ class ReleaseCheckTests(unittest.TestCase):
                          "authoritative_branch": "main", "ancestry": [[a, a], [h, a]]}
         data["regrade"] = {"assessment": "explicit wrong-grade assessment", "affected": False,
                            "source": "inert assessment source", "limits": "inert assessment limits"}
-        data["proposed_k11"] = {"reader_sha256": V60_SHA256, "children": ["BET-2522"], "closed": ["BET-2522"],
+        # The current proposed k11 preflight is the separately staged v66 reader (plan v52 lines 725-729).
+        data["proposed_k11"] = {"reader_sha256": K11_V66_SHA256, "children": ["BET-2522"], "closed": ["BET-2522"],
                                 "member_tip": h, "digest": image, "pending": False, "exit": 0,
                                 "verdict": "PASS", "stdout": "PASS\n",
-                                "argv": ["bet790_reads.py", "k11", "--children", "children.txt", "--closed",
+                                "argv": ["bet790_reads_k11_v66.py", "k11", "--children", "children.txt", "--closed",
                                          "BET-2522", "--results-file", "BET-2522=proposed.json"]}
         if name == "k4":
             rows = self.register_rows(self.check())
@@ -9758,6 +9767,18 @@ class ReleaseCheckTests(unittest.TestCase):
         return {"head": head, "argv": argv, "exit": record["exit"],
                 "stdout": (run / "stdout.txt").read_text(), "stderr": (run / "stderr.txt").read_text(),
                 "reader_sha256": readers[0], "provenance_owners_sha256": None}
+
+    def current_k11_facts(self, check, run, input_paths=None):
+        """The current-v66 k11 row's own narrow extraction, apart from the historical v60 reader_facts helper.
+
+        The existing native reader parser locates the executed script through reader_invocation_index and returns
+        its actual argv, exit and output with the retained pre-command hash of that invoked file. input_paths
+        authenticates retained reader bytes; a public capture without them keeps its recorded input hash.
+        """
+        facts = check.capture_leaf(check.capture_from_record(run, input_paths=input_paths), "reader")
+        index = check.reader_invocation_index(facts["argv"])
+        self.assertEqual((Path(facts["argv"][index]).name, facts["argv"][index + 1]), ("bet790_reads_k11_v66.py", "k11"))
+        return facts
 
     def test_parent_records_inventory(self):
         check = self.check()
@@ -11931,15 +11952,28 @@ class ReleaseCheckTests(unittest.TestCase):
         raw = b"\x1f\x8b\x08\x00" + b"\x00" * 6 + prefix + b"\x07"
         with self.assertRaisesRegex(check.RecordError, "^unreadable tarball ") as error:
             check._consumer_archive(raw, "inert-corrupt", select=lambda name: True)
-        self.assertIsInstance(error.exception.__cause__, zlib.error)
+        # Python 3.13.5 raises zlib.error here; the Python of the sjawhar/rocq CI runner raises
+        # tarfile.ReadError("zlib error: ..."). Either is the corrupt deflate stream, refused the same way.
+        self.assertIsInstance(error.exception.__cause__, (zlib.error, tarfile.ReadError))
         self.assert_consumer_packet_read_error(check, raw)
 
     def test_consumer_nested_json_read_error(self):
         check, files, _ = self.consumer_seal9_packet()
-        deep_json = b"[" * 100000 + b"0" + b"]" * 100000
-        with self.assertRaisesRegex(check.RecordError, "^malformed seal.json: ") as error:
-            check._json(deep_json, "seal.json")
-        self.assertIsInstance(error.exception.__cause__, RecursionError)
+        limit = check.MAX_JSON_DEPTH
+        # The bound is the reader's own: limit-1 and limit parse on every interpreter, limit+1 and far deeper are
+        # malformed whether or not this Python's json module would have raised RecursionError.
+        for depth in (limit - 1, limit):
+            with self.subTest(depth=depth):
+                self.assertEqual(check._json(b"[" * depth + b"0" + b"]" * depth, "seal.json"),
+                                 json.loads("[" * depth + "0" + "]" * depth))
+        quoted = b'["' + b"[" * (2 * limit) + b'"]'
+        self.assertEqual(check._json(quoted, "seal.json"), ["[" * (2 * limit)])
+        for depth in (limit + 1, 100000):
+            with self.subTest(depth=depth):
+                deep_json = b"[" * depth + b"0" + b"]" * depth
+                with self.assertRaisesRegex(check.RecordError,
+                                            "^malformed seal.json: nesting deeper than %d$" % limit):
+                    check._json(deep_json, "seal.json")
         report = self.assert_consumer_packet_read_error(check, self.consumer_test_archive(dict(files, **{"seal.json": deep_json})))
         self.assertIn("malformed seal.json", report["findings"][0])
 
@@ -13776,19 +13810,23 @@ class ReleaseCheckTests(unittest.TestCase):
                                    "author": {"kind": "session", "id": "inert-k3-tester"}, "verdict": "pass"}}
         return notices
 
-    def native_notice_bundle(self, check):
+    def native_notice_bundle(self, check, reader=b"INERT k11 reader source\n", script="bet790_reads_k11_v66.py"):
         """Synthetic complete k3 collection for notice authentication/mutation, not a captured publication.
 
         The context block supplies the unrelated typed item fixtures. Judgments, current notices,
         publication commands and all raw publication/preflight roots have separate native captures.
+        reader is the test-only retained bytes of the proposed k11 script, staged and invoked as script. The
+        header expectation and the normalized proposed/preflight facts claim its digest, which is returned for
+        the calling test's own constant patch (K11_V66_SHA256 for the current v66 stand-in).
         """
         root, header = self.native_slice_header(check, "k3")
         facts = self.inert_facts("k3")
-        reader = b"INERT k11 reader source\n"
-        header["expected"]["reader_sha256"] = sha256(reader)
-        facts["proposed_k11"]["reader_sha256"] = sha256(reader)
+        digest = sha256(reader)
+        header["expected"]["reader_sha256"] = digest
+        facts["proposed_k11"]["reader_sha256"] = digest
+        facts["proposed_k11"]["argv"][0] = script
         for side in ("before", "after"):
-            facts["publication"][side]["preflight"]["reader_sha256"] = sha256(reader)
+            facts["publication"][side]["preflight"]["reader_sha256"] = digest
         context = {"comment": {"issue_key": "BET-2522", "body":
             "```rocq-release-slice-context\n" + json.dumps(facts, sort_keys=True) + "\n```"}}
         self.native_slice_capture(check, root, header, "context", json.dumps(context).encode(),
@@ -13841,16 +13879,26 @@ class ReleaseCheckTests(unittest.TestCase):
             inputs={"/w/api-request.json": json.dumps(request).encode()}, create=True)
         header["raw"]["api_create"] = "api-create"
         self.native_slice_capture(check, root, header, "proposed", b"PASS\n",
-            ["python3", "/kit/bet790_reads.py", "k11", "--children", "children.txt", "--closed", "BET-2522",
-             "--results-file", "BET-2522=proposed.json"], inputs={"/kit/bet790_reads.py": reader})
+            ["python3", "/kit/" + script, "k11", "--children", "children.txt", "--closed", "BET-2522",
+             "--results-file", "BET-2522=proposed.json"], inputs={"/kit/" + script: reader})
         header["raw"]["proposed_k11"] = "proposed"
-        return self.finish_native_slice(check, root, header), header, sha256(reader)
+        return self.finish_native_slice(check, root, header), header, digest
 
     def test_notice_native_authority(self):
         check = self.check()
         path, header, pin = self.native_notice_bundle(check)
-        with mock.patch.object(check, "V60_SHA256", pin):
-            self.assertEqual(check.validate_bundle(path, "k3"), [])
+        pristine = self.tmpdir() / "pristine"
+        shutil.copytree(path.parent, pristine)
+        # The synthetic reader stands in for the current v66 reader inside this test only (plan v52 line 738).
+        with mock.patch.object(check, "K11_V66_SHA256", pin):
+            with self.subTest(row="current-v66-positive"):
+                # The executed script, located by reader_invocation_index, and its retained input hash are v66.
+                _, captures, _ = check.load_bundle(path, "k3")
+                observed = check.capture_leaf(captures[header["raw"]["proposed_k11"]], "reader")
+                self.assertEqual(Path(observed["argv"][check.reader_invocation_index(observed["argv"])]).name,
+                                 "bet790_reads_k11_v66.py")
+                self.assertEqual(observed["reader_sha256"], pin)
+                self.assertEqual(check.validate_bundle(path, "k3"), [])
             child = "BET-2483"
             selector = header["evidence"]["reconciliation"][child]["semantic_check"]["capture"]
             native = check._mutable_capture(path.parent, header, selector)
@@ -13884,6 +13932,75 @@ class ReleaseCheckTests(unittest.TestCase):
                                          ["dispatch", "read", "--issue", child])
                 check._refresh_copy(path.parent, header, path)
                 self.named_findings(check.validate_bundle(path, "k3"), "reconciliation-publication " + child)
+            # Plan v52 line 748: the native k11 input rows, each on its own copy of the intact collection.
+            v60, invoked = b"INERT historical k11 v60 reader\n", "/kit/bet790_reads_k11_v66.py"
+            arguments = ["k11", "--children", "children.txt", "--closed", "BET-2522", "--results-file",
+                         "BET-2522=proposed.json"]
+
+            def fresh():
+                target = self.tmpdir() / "bundle"
+                shutil.copytree(pristine, target)
+                bundle = target / path.name
+                return bundle, json.loads(bundle.read_text())
+
+            with self.subTest(row="k11-v60-preflight"):
+                # Actual v60 bytes replace the invoked file and its transport hashes are recomputed; the fixed
+                # v66 expectation is retained.
+                stale, stale_header = fresh()
+                (stale.parent / stale_header["input_paths"]["proposed"][invoked]).write_bytes(v60)
+                check._refresh_copy(stale.parent, stale_header, stale)
+                self.assertEqual(stale_header["expected"]["reader_sha256"], pin)
+                with mock.patch.object(check, "V60_SHA256", sha256(v60)):
+                    _, captures, _ = check.load_bundle(stale, "k3")
+                    self.assertEqual(check.capture_leaf(captures["proposed"], "reader")["reader_sha256"],
+                                     check.V60_SHA256)
+                    with self.assertRaisesRegex(check.RecordError, "native publication/preflight reader digest"):
+                        check.validate_bundle(stale, "k3")
+            with self.subTest(row="k11-v60-expected-and-reader"):
+                # The current expected header, the normalized proposed/preflight facts and the actual reader all
+                # claim v60. Two equal stale claims are refused before any k3 evidence is accepted.
+                stale, stale_header, claimed = self.native_notice_bundle(check, reader=v60, script="bet790_reads.py")
+                self.assertEqual(stale_header["expected"]["reader_sha256"], claimed)
+                with mock.patch.object(check, "V60_SHA256", claimed):
+                    with self.assertRaisesRegex(check.RecordError, "binding current k11 reader_sha256"):
+                        check.validate_bundle(stale, "k3")
+            for row in ("missing", "empty", "unreadable", "wrong-hash", "unsupported-invocation", "other-staged-file"):
+                with self.subTest(row="k11-reader-binding-" + row):
+                    if row == "other-staged-file":
+                        # The pinned bytes staged and invoked under another reader's file name are not the v66 command.
+                        bound, _, _ = self.native_notice_bundle(check, script="bet790_reads.py")
+                        needle = "native publication/preflight reader file requires bet790_reads_k11_v66.py"
+                    else:
+                        bound, bound_header = fresh()
+                        # The intact authenticated v66 copy is accepted; only this row's one fault differs.
+                        self.assertEqual(check.validate_bundle(bound, "k3"), [])
+                        relative = bound_header["input_paths"]["proposed"][invoked]
+                        retained = bound.parent / relative
+                        if row in ("missing", "unsupported-invocation"):
+                            # missing: the command runs a /work copy, and only the /kit file is a retained input.
+                            argv = (["python3", "/work/bet790_reads_k11_v66.py"] + arguments if row == "missing" else
+                                    ["sh", "-c", " ".join(["python3", invoked] + arguments)])
+                            capture = check._mutable_capture(bound.parent, bound_header, "proposed")
+                            check.plant_capture_leaf(capture, "record", "/argv", argv)
+                            check._refresh_copy(bound.parent, bound_header, bound)
+                            needle = ("missing invoked reader input /work/bet790_reads_k11_v66.py" if row == "missing"
+                                      else "unsupported reader invocation")
+                        elif row == "empty":
+                            retained.write_bytes(b"")
+                            check._refresh_copy(bound.parent, bound_header, bound)
+                            needle = "native publication/preflight reader digest"
+                        elif row == "unreadable":
+                            retained.unlink()
+                            retained.mkdir()
+                            needle = "unreadable " + str(retained.resolve())
+                        else:
+                            # The bundle's file identity is rebound; the record still claims the pinned input hash.
+                            retained.write_bytes(v60)
+                            bound_header["files"][relative] = check._file_identity(retained)
+                            check._save_json(bound, bound_header)
+                            needle = "contradictory or missing input proposed " + invoked
+                    with self.assertRaisesRegex(check.RecordError, re.escape(needle)):
+                        check.validate_bundle(bound, "k3")
 
     def test_notice_publication_binding(self):
         check = self.check()
@@ -13934,7 +14051,8 @@ class ReleaseCheckTests(unittest.TestCase):
             self.transport(destination, output.getvalue().encode(), exit_code=code, argv=argv)
             invocations.append((argv, code, output.getvalue()))
             return code
-        with mock.patch.object(check, "V60_SHA256", pin), \
+        # The synthetic reader stands in for the current v66 reader inside this test only (plan v52 line 738).
+        with mock.patch.object(check, "K11_V66_SHA256", pin), \
                 mock.patch.object(check, "run_validator", side_effect=in_process_validator):
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
@@ -14183,6 +14301,42 @@ class ReleaseCheckTests(unittest.TestCase):
             run = self.capture_run("preedit/x3", self.tmpdir() / "pending")
             self.named_findings(check.proposed_k11_findings(self.reader_facts(check, run), self.expected_bindings()),
                                 "pending")
+        with self.subTest(row="current-v66-pending-not-preflight"):
+            # Plan v52 line 1170: the current v66 X3 capture, read only through the current-reader extraction path.
+            self.require_capture("x3-current-v66-pending-output")
+            text = self.fixture_text(NO_REAL_CAPTURE["x3-current-v66-pending-output"][0])
+            self.assertEqual(int(self.fixture_text("preedit/x3-current-v66/status.txt")), 0)
+            self.assertEqual(text.splitlines()[-1], "PASS")
+            self.assertIn("required: 1 children: BET-2522; treated as closed: BET-2522; --pending: never fails", text)
+            self.assertIn("R11 check: ", text)
+            self.assertIn("finding(s) that fail a plain run:", text)
+            facts = self.current_k11_facts(check, self.capture_run("preedit/x3-current-v66", self.tmpdir() / "current"))
+            self.assertIn("--pending", facts["argv"])
+            self.assertEqual((facts["reader_sha256"], facts["exit"]), (K11_V66_SHA256, 0))
+            findings = check.proposed_k11_findings(facts, self.expected_bindings())
+            # The authenticated v66 reader binding holds, and its pending PASS/0 is still not a plain preflight pass.
+            self.named_findings(findings, "pending")
+            self.assertNotIn("reader digest", findings)
+            self.assertNotIn("reader file requires bet790_reads_k11_v66.py", findings)
+        # Strict synthetic current-k11 transports: test-only bytes stand in for the v66 reader, so K11_V66_SHA256 is
+        # patched to their digest here only. Each row authenticates its actual retained reader bytes.
+        sources = {66: b"INERT current k11 v66 reader\n", 60: b"INERT historical k11 v60 reader\n"}
+        argv = ["prlimit", "--as=2147483648", "python3", "/kit/bet790_reads_k11_v66.py", "k11", "--children",
+                "/w/children.txt", "--closed", "BET-2522", "--results-file", "BET-2522=/w/proposed.json"]
+        expected = dict(self.expected_bindings(), reader_sha256=sha256(sources[66]))
+        with mock.patch.object(check, "K11_V66_SHA256", sha256(sources[66])):
+            # k11-v60-preflight: actual v60 bytes at the current command's path, with the transport hash recomputed
+            # and the fixed v66 expectation retained.
+            for row, version, wanted in (("current-v66-positive", 66, []), ("k11-v60-preflight", 60, ["reader digest"])):
+                with self.subTest(row=row):
+                    root = self.tmpdir()
+                    retained = root / "bet790_reads_k11_v66.py"
+                    retained.write_bytes(sources[version])
+                    run = self.transport(root / "proposed", b"PASS\n", argv=argv,
+                                         inputs={argv[3]: sha256(sources[version])})
+                    facts = self.current_k11_facts(check, run, input_paths={argv[3]: retained})
+                    self.assertEqual(facts["reader_sha256"], sha256(sources[version]))
+                    self.assertEqual(check.proposed_k11_findings(facts, expected), wanted)
         self.core_rule("k3", "validate_proposed_k11", ("member-tip-deleted", "digest-deleted"))
 
     # ================================================================== publication state table (1024-1046)
@@ -14225,9 +14379,10 @@ class ReleaseCheckTests(unittest.TestCase):
                                     "built_from": {"rocq": "4" * 40}}
             record["assessment"] = {"affected": False, "source": "inert assessment source",
                                      "limits": "inert assessment limits"}
+            # The current k11 preflight is a plain v66 reader run (plan v52 lines 725-729).
             record["preflight"] = {"exit": 0, "verdict": "PASS", "pending": False,
                                     "member_tip": "1" * 40, "digest": "sha256:" + "6" * 64,
-                                    "reader_sha256": V60_SHA256}
+                                    "reader_sha256": K11_V66_SHA256}
         return copy.deepcopy(record), copy.deepcopy(record)
 
     def assert_publication(self, before, after, reason=None):
@@ -14412,6 +14567,22 @@ class ReleaseCheckTests(unittest.TestCase):
                 altered = copy.deepcopy(after)
                 altered[field] = value
                 self.assert_publication(before, altered, "publication-identity-changed")
+        # The preflight branch is read once a closing result exists. preflight-v60: the actual v60 reader digest
+        # replaces the current preflight's, and the fixed v66 expectation is retained.
+        closed = copy.deepcopy(after)
+        closed["closing_result"] = self.closing_receipt()
+        for row, digest, reason in (("current-v66-positive", K11_V66_SHA256, None),
+                                    ("preflight-v60", V60_SHA256, "preflight-required")):
+            with self.subTest(row=row):
+                altered = copy.deepcopy(closed)
+                altered["preflight"]["reader_sha256"] = digest
+                self.assert_publication(before, altered, reason)
+                facts["publication"] = {"before": before, "after": altered}
+                findings = check.validate_evidence_facts("k3", facts, expected)
+                if reason is None:
+                    self.assertEqual(findings, [])
+                else:
+                    self.named_findings(findings, reason)
 
     def test_promotion_pending(self):
         for status in ("absent", "failed", "trial", "non-current"):
@@ -14507,12 +14678,20 @@ class ReleaseCheckTests(unittest.TestCase):
         before, after = self.publication_records(published=True, production=True)
         for record in (before, after):
             record.update(closed=True, closing_result=self.closing_receipt())
+        # The post-close live k11 run is the current v66 reader (plan v52 lines 725-729).
         after["live_k11"] = {"exit": 0, "verdict": "PASS", "pending": False,
-                              "children": ["BET-2522"], "reader_sha256": V60_SHA256}
+                              "children": ["BET-2522"], "reader_sha256": K11_V66_SHA256}
         after["r11_record"] = {"root": "BET-790", "child": "BET-2522",
                                 "live_sha256": sha256(json.dumps(after["live_k11"], sort_keys=True).encode())}
         after["post_close_complete"] = True
-        self.assert_publication(before, after)
+        with self.subTest(row="current-v66-positive"):
+            self.assert_publication(before, after)
+        with self.subTest(row="live-k11-v60"):
+            # An actual v60 live run; the derived live receipt hash is recomputed, so only the reader differs.
+            stale = copy.deepcopy(after)
+            stale["live_k11"]["reader_sha256"] = V60_SHA256
+            stale["r11_record"]["live_sha256"] = sha256(json.dumps(stale["live_k11"], sort_keys=True).encode())
+            self.assert_publication(before, stale, "post-close-incomplete")
         for field in ("live_k11", "r11_record", "original_reconciliation_required"):
             with self.subTest(row=field):
                 altered = copy.deepcopy(after)

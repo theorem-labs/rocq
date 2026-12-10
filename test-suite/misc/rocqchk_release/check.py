@@ -705,8 +705,11 @@ V60_SHA256 = '98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f'
 V61_SHA256 = 'ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e'
 R3_OWNERS_SHA256 = '1be49b91fdc1776c124f3a311dbb33a8268ef6efa277fc9157a15073aed7529d'
 K7_SHA256 = '7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9'
+# Plan v52 lines 725-729: every current k11 run (proposed preflight and post-close live) is the separately staged
+# v66 reader. It authorizes no parent read (k1-k5) and no k7 delivery read; v60, v61 and k7 keep their pins.
+K11_V66_SHA256 = '837a689d9807529c8d7b4cd9a5938bf323326d168358af1b0a210b90700cb709'
 # The staged file names of the pinned readers; a reader record has exactly one of them as an input.
-READER_FILES = ('bet790_reads.py','bet790_reads_r3_v61.py','bet790_reads_delivery_candidate.py')
+READER_FILES = ('bet790_reads.py','bet790_reads_r3_v61.py','bet790_reads_k11_v66.py','bet790_reads_delivery_candidate.py')
 # Parent reader -> (staged file, pinned SHA-256). v60 keeps k1, k2, k4 and k5; v61 serves root k3 only.
 PARENT_READERS = {name:('bet790_reads_r3_v61.py',V61_SHA256) if name=='k3' else ('bet790_reads.py',V60_SHA256)
                   for name in ('k1','k2','k3','k4','k5')}
@@ -844,10 +847,30 @@ def _pairs(pairs):
     return result
 
 
+# JSON nesting deeper than this is malformed. The bound is the reader's own, so a deep document is refused the
+# same way on every interpreter; whether json.loads raises RecursionError depends on the Python build.
+MAX_JSON_DEPTH = 512
+_JSON_STRING = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"', re.S)
+_JSON_NOT_BRACKET = re.compile(r'[^\[\]{}]+')
+
+
+def _json_depth(text):
+    """The deepest bracket nesting of text outside its JSON strings (0 when it holds no array or object)."""
+    if text.count('[')+text.count('{')<=MAX_JSON_DEPTH:
+        return 0
+    depth = deepest = 0
+    for char in _JSON_NOT_BRACKET.sub('',_JSON_STRING.sub('',text)):
+        depth += 1 if char in '[{' else -1
+        deepest = max(deepest,depth)
+    return deepest
+
+
 def _json(data, label='JSON'):
     text = _text(data, label) if isinstance(data, bytes) else data
     if not text.strip():
         raise RecordError('empty ' + str(label))
+    if _json_depth(text)>MAX_JSON_DEPTH:
+        raise RecordError('malformed %s: nesting deeper than %d' % (label,MAX_JSON_DEPTH))
     try:
         return json.loads(text, object_pairs_hook=_pairs,
                           parse_constant=lambda v: (_ for _ in ()).throw(ValueError(v)))
@@ -6701,13 +6724,26 @@ def validate_regrade(facts, expected):
 
 
 def proposed_k11_findings(reader_facts, expected):
+    """The current k11 preflight: a plain --closed/--results-file PASS/0, never --pending.
+
+    Its command invokes the staged bet790_reads_k11_v66.py (reader_invocation_index), the authenticated input
+    digest of that invoked script is K11_V66_SHA256, and the bound expectation pins the same digest. A v60 run,
+    or a v60 expectation that agrees with one, is never current k11 evidence (plan v52 lines 725-729).
+    """
     argv = reader_facts.get('argv',[])
     findings = []
     if '--pending' in argv or reader_facts.get('pending'):
         findings.append('pending not accepted')
     if '--closed' not in argv or '--results-file' not in argv:
         findings.append('plain --closed/--results-file required')
-    if reader_facts.get('reader_sha256')!=expected['reader_sha256']:
+    try:
+        index = reader_invocation_index(argv)
+    except RecordError as exc:
+        findings.append(exc.reason)
+    else:
+        if Path(argv[index]).name!='bet790_reads_k11_v66.py':
+            findings.append('reader file requires bet790_reads_k11_v66.py')
+    if reader_facts.get('reader_sha256')!=K11_V66_SHA256 or expected['reader_sha256']!=K11_V66_SHA256:
         findings.append('reader digest')
     text = reader_facts.get('stdout','')
     if reader_facts.get('exit')!=0 or not text or text.splitlines()[-1]!='PASS':
@@ -6809,10 +6845,11 @@ def validate_publication_transition(before, after, expected):
         if ((closing.get('commit')!=expected['M'] and not closing_descendant_ok(closing,expected)) or
                 closing.get('verdict')!='pass'):
             findings.append('closing-result-commit')
+        # The current k11 preflight and the post-close live run below both require the v66 reader digest.
         preflight = after.get('preflight') or {}
         if (preflight.get('exit')!=0 or preflight.get('verdict')!='PASS' or preflight.get('pending') is not False or
             preflight.get('member_tip')!=expected['H'] or preflight.get('digest')!=expected['I'] or
-            preflight.get('reader_sha256')!=V60_SHA256):
+            preflight.get('reader_sha256')!=K11_V66_SHA256):
             findings.append('preflight-required')
     if after.get('live_k11') and not after.get('closed'):
         findings.append('live-k11-before-close')
@@ -6820,7 +6857,7 @@ def validate_publication_transition(before, after, expected):
         live = after.get('live_k11') or {}
         receipt = after.get('r11_record') or {}
         if (not after.get('closed') or live.get('exit')!=0 or live.get('verdict')!='PASS' or
-            live.get('pending') is not False or live.get('reader_sha256')!=V60_SHA256 or
+            live.get('pending') is not False or live.get('reader_sha256')!=K11_V66_SHA256 or
             live.get('children')!=['BET-2522'] or receipt.get('root')!='BET-790' or
             receipt.get('child')!='BET-2522' or receipt.get('live_sha256')!=sha256(json.dumps(live,sort_keys=True).encode())):
             findings.append('post-close-incomplete')
@@ -11230,6 +11267,12 @@ def _bundle_expected(header):
             raise RecordError('binding fixed ordered release composition')
     if header['check']=='k3' and not _identity_type_ok('I',expected.get('I')):
         raise RecordError('missing independently expected promoted image I')
+    if header['check']=='k3':
+        # Plan v52 lines 725-727: current k3 binds its proposed-k11 pin to K11_V66_SHA256. A contrary header pin is
+        # refused before any k3 evidence is read, so a v60 expectation cannot agree with a v60 reader run.
+        if expected.get('reader_sha256',K11_V66_SHA256)!=K11_V66_SHA256:
+            raise RecordError('binding current k11 reader_sha256: the expected pin is not the v66 reader')
+        expected['reader_sha256']=K11_V66_SHA256
     if 'mutants' in identities:
         expected['mutants']={name:dict(name=name,head=values['C'],patch_sha256=values['patch_sha256'])
                              for name,values in identities['mutants'].items()}
