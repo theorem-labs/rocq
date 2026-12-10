@@ -179,9 +179,12 @@ The interface of check.py that these tests fix (one owner function per rule):
       dependency) is the one pre-runtime rule of raw.vm_runtime and every full_suite_run (validate_full_suite);
       vm_config_findings(text) the measured ocamlopt -config rule. _assign_vm_purposes is capture_purposes' k1 VM
       branch. _plant_vm_control(root, header, case) plants each raw VM control in a private copy (_tamper_vm_root
-      after _refresh_copy for vm-root-wrong-hash); the member controls are plant_fault plants. The VM tests patch
-      VM_TOOL_SHA256/VM_C_SOURCE_SHA256 of their own fresh module to INERT tool/source bytes; every VM record, comment,
-      pin and report here is an INERT stand-in in the sealed tools' grammar, never a measured C run or sealed tool.
+      after _refresh_copy for vm-root-wrong-hash); the member controls are plant_fault plants, and a content-review
+      control on a positive member report adds its judgment's own comment read (_plant_vm_content_review). The
+      sealed pins are preparation v2's (220 controls; C's 15-file source closure and its three derived headers). The
+      VM tests patch VM_TOOL_SHA256/VM_C_SOURCE_SHA256/VM_DERIVED_HEADER_SHA256 of their own fresh module to INERT
+      tool/source/header bytes; every VM record, comment, pin and report here is an INERT stand-in in the sealed
+      tools' grammar, never a measured C run or sealed tool. vm-config-* plants end in a READ ERROR naming the code.
   k2 normalized item shapes (plan v40 k2 items 1-4, 8, 9; strict synthetic INERT records, no captured H/C exists):
       baseline_content {B, comparison_base O, direct_read, censuses [{original F|G, source_paths, dropped_paths,
       blob_census}]} against both pinned B ls-tree reads; provenance {subject, kind, anchor H, originals [F, G],
@@ -584,19 +587,25 @@ VM_MEMBER = "67ed4aab8b94203c69a4644997344ee4bcd2c0f5"
 VM_PATHS = ("kernel/byterun/rocq_interp.c", "dev/ci/ldshiftexp-cases.sh",
             "test-suite/misc/bug_checkldshiftexp_gc.sh", "test-suite/primitive/float/ldshiftexp.v",
             ".github/workflows/ci-github.yml", "doc/changelog/01-kernel/XXXXX-checkldshiftexp-gc-Fixed.rst")
-# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools and C's audited kernel/byterun files,
-# pinned here independently from the P3 vm-tools README.md table; check.VM_TOOL_SHA256/VM_C_SOURCE_SHA256 equal them.
+# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools of preparation v2 and C's whole source
+# closure (the 14 kernel/byterun files and B's generator), pinned here independently: each hash was computed with
+# sha256sum from the P3 vm-tools files and the rehearsal/packet source, never copied from a README. The three derived
+# headers' hashes are of their texts written out from the generator's opcode list and printing code.
+# check.VM_TOOL_SHA256, VM_C_SOURCE_SHA256 and VM_DERIVED_HEADER_SHA256 equal them.
 VM_TOOL_PINS = {
-    "audit_gc_roots_c.py": "67e56a2c533a8007cf04a5ab575aed67a1f58d0ca7efa55b8f5b2d140cfc70f0",
-    "c-inventory.json": "176b5de7275ef80ba8776eb3a96cbed3010e535bdb53b506d2884c0610328efb",
+    "audit_gc_roots_c.py": "4a14e3e644708984b5d3e9187b3c010bf4354929b8fd891cda1f8cdc0e279ecc",
+    "c-inventory.json": "85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2",
     "r4_map.tsv": "fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8",
-    "rows_c.txt": "d8299e69c1297788732ed54cf7711abeb7d1dcd2bcd9c59a75bb930939c85fc8",
-    "run_controls.py": "98a47b2ff9f9777d55f0fbda265ab3d246d689d67ed10e12dba03234b6d1df16",
-    "controls.json": "2b6603c211dfa421bc086099f2ea250055a37e62d903e75d3b1f897aa7d2e88c",
-    "r1job_c.sh": "cc93a4e7878605a0e602c2989f720b1d6a7917c3280380ce2031cf5f879bf266",
-    "r1judge_c.py": "63f29076188bd9465701a549691379b8aa91d383d3a3c78083eb7191e4654eb5",
-    "case_ids.txt": "3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7"}
+    "rows_c.txt": "37bd81a269c56a8b80aa3c1d086b8f0372cb823f5d77a5856c79fc24d0eab36f",
+    "run_controls.py": "bc3763decfe017df24ad49469889d1392b3f9f7eff5a5e1550e626cd750be281",
+    "controls.json": "65a075a2d75c3bd8446d43f85ea5bcdf4ed510d29c97f17183f52b263001c571",
+    "r1job_c.sh": "abfa93b4dbd6cccf50808bb7a09ce980282a8518d8631f45d6b8613a25955630",
+    "r1judge_c.py": "feecfa71a275e18100fd61e5a38b75a0303539c395126c9c75abbf71b70c1a2d",
+    "case_ids.txt": "3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7",
+    "test_kit_c.py": "50cd9b214eab0d98cd9689f3951bad5c5c9e9b82bd5fad6c25a2b0a94bbcbd05",
+    "test_vm_tools.py": "8bf13bf0ba78efd2980c231f0fab3243e2b8c9752e52801b3d843e61ee046e5c"}
 VM_KIT_AUDITOR = "629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e"
+VM_GENERATOR = "kernel/genOpcodeFiles.ml"
 VM_SOURCE_PINS = {
     "kernel/byterun/rocq_interp.c": "c817bd82d1ef933b9021fa89260d7056ca8fe0bf190d77d1f6f4351ea39d8444",
     "kernel/byterun/rocq_uint63_native.h": "c415bb3d3cdfd517524a02890812091f88751d8eff7f9db5034708272a1a7065",
@@ -606,10 +615,24 @@ VM_SOURCE_PINS = {
     "kernel/byterun/rocq_memory.h": "185492a6c4c4da278b37cc62aeb09d850254ccf614354e86c35a3243472deeb4",
     "kernel/byterun/rocq_values.h": "7c092406048fe743d0a6fbc60770c7a77041525a1a8a6272382113528b3521ad",
     "kernel/byterun/rocq_binnum.c": "d0fd3453d902fe7be373bddd7cdb2469b2e135b4380030af056ff54aa59b8c35",
-    "kernel/byterun/rocq_fix_code.c": "fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab"}
-# The measured C counts (131 sites on the rehearsal, 13 R4 paths, 171 source controls) and the kit's 40 case_ids.txt
-# identities, whose first 12 are the arithmetic wrong-expected-value controls.
-VM_SITE_COUNT, VM_R4_PATHS, VM_SOURCE_CONTROL_COUNT = 131, 13, 171
+    "kernel/byterun/rocq_fix_code.c": "fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab",
+    "kernel/byterun/rocq_memory.c": "28c420dbae353433fbe7bf59a5185695ad68e435740acc3fc04f3de252cdb60a",
+    "kernel/byterun/rocq_float64.c": "7efc98e22d617d619d42649ab77423158f425e1cca3451e390495b136fc39243",
+    "kernel/byterun/rocq_interp.h": "77d738cc8dc26eb94aed40bc4bf570dc58e5089ec0b30778ab3a645093c56553",
+    "kernel/byterun/rocq_values.c": "559aa281d7af457b131d3dd07afeb7ca36309d57d3d8c3a5a6e684dac0b8e1e1",
+    "kernel/byterun/dune": "1f13fcdaa5cd62abd7d464defed69d022d98a3bed85352c0e01eea4a0b8e3acf",
+    VM_GENERATOR: "a2bf5e3a9530b12f5f748dcb6911dabbcbaabac3649bcd5b59a63651f1a952a8"}
+VM_DERIVED_PINS = {
+    "rocq_instruct.h": "10debae353ff23c1ddf77bea1ab5510cd7a4a47d9e8f15f5d69e6a4e595eaae7",
+    "rocq_jumptbl.h": "aa260edc6eb324e8c7b623170ed3cb67c57b5ca01d9b785d4831886a1b902277",
+    "rocq_arity.h": "7b2068ff304e47b0f695042efe619aa8dc2778774e9a7edb2db11a90df42d85c"}
+# The measured C counts of c-inventory.json v2 (131 sites in 73 blocks by class, 247 root writes, 146 generator
+# opcodes ending CHECKPOSADD, 13 R4 paths, 220 source controls) and the kit's 40 case_ids.txt identities, whose
+# first 12 are the arithmetic wrong-expected-value controls.
+VM_SITE_COUNT, VM_R4_PATHS, VM_SOURCE_CONTROL_COUNT = 131, 13, 220
+VM_BLOCK_COUNT, VM_ROOT_WRITE_COUNT, VM_OPCODE_PINS = 73, 247, (146, "CHECKPOSADD")
+VM_SITE_CLASS_PINS = {"alloc": 59, "uint63": 49, "stack-check": 9, "callback": 6, "gc-save": 3, "pending": 3,
+                      "exception": 2}
 VM_CASE_IDS = tuple(("ARITH-one ARITH-neg-1-5 ARITH-max-norm ARITH-min-norm ARITH-max-subn ARITH-min-subn "
                      "ARITH-neg-min-subn ARITH-pzero ARITH-nzero ARITH-pinf ARITH-ninf ARITH-nan STUCK-float "
                      "STUCK-shift STUCK-both GC-vmcast-even-0 GC-vmcast-even-2100 GC-vmcast-even-2102 "
@@ -623,10 +646,24 @@ VM_ARITH_CONTROLS = VM_CASE_IDS[:12]
 VM_RUNTIME_LOGS = (("done.txt", "ocamlopt-config.txt", "ldshiftexp-cases.sh", "ldshiftexp-cases.sha256",
                     "test-suite-logs.tar.gz", "cases.out", "cases.rc", "existing.out", "existing.rc", "v01.rc",
                     "v01.vo_size", "v01.stderr") +
-                   tuple("ctrl_%s.%s" % (cid, ext) for cid in VM_ARITH_CONTROLS for ext in ("rc", "log")))
-# INERT stand-ins in the sealed tools' grammar: synthetic site and control identities, a synthetic review comment and
-# its pin. They are never C's measured inventory, a sealed registry or an actual review.
-VM_INERT_SITES = tuple("INERT%d#%d:alloc" % (i // 10, i % 10 + 1) for i in range(VM_SITE_COUNT))
+                   tuple("ctrl_%s.%s" % (cid, ext) for cid in VM_ARITH_CONTROLS for ext in ("rc", "log")) +
+                   ("built-rocq_instruct.h", "built-rocq_jumptbl.h", "built-rocq_arity.h"))
+# The v2 auditor's measured lines on the rehearsal C (inventory-vs-auditor.txt section 1, verbatim): its full
+# inventory match and its OM-1 fail-closed lines, which stand until the accepted OM-1 table is wired in.
+VM_INVENTORY_EQUAL = ("inventory: equal (131 sites, 73 blocks, 7 classes, 247 root writes by line, block, slot and "
+                      "class, 14 files of the source closure, the generator and 3 derived headers; c-inventory.json)")
+VM_OM1_LINES = (
+    "OPEN-METHOD line 1028 BINNUMCALL accu accu=res->part[0].imm question=OM-1",
+    "OPEN-METHOD line 1037 BINNUMCALL accu accu=part->imm question=OM-1",
+    "OPEN-METHOD OM-1 evidence: 25 part_imm call(s) in rocq_binnum.c, 21 with a tagged constant, variables "
+    "r_pos_compare_cont:c, r_pos_eqb:b, r_z_compare:c, r_z_eqb:b; 3 imm store(s); the static binnum_result R starts "
+    "zeroed (kind 0 is BINNUM_IMM, imm 0 is untagged)",
+    "FAIL open-method: 2 fork form(s) without a sound text check (OM-1; BET-790)")
+# INERT stand-ins in the sealed tools' grammar: synthetic site identities in 73 blocks (58 of two sites, 15 of one),
+# synthetic control identities, a synthetic review comment and its pin. They are never C's measured inventory, a
+# sealed registry or an actual review.
+VM_INERT_SITES = tuple("INERTB%02d#%d:alloc" % (block, index) for block in range(VM_BLOCK_COUNT)
+                       for index in range(1, (3 if block < 58 else 2)))
 VM_INERT_CONTROL_IDS = tuple("inert:C%03d" % i for i in range(VM_SOURCE_CONTROL_COUNT))
 VM_INERT_REVIEW_ID = "c0ffee00-0000-4000-8000-0000000000a1"
 VM_INERT_REVIEW_BODY = b"INERT independent approval of the C inventory, its classification and the sealed controls"
@@ -771,14 +808,43 @@ def release_parents(b_parents, h):
 
 
 def vm_audit_stdout(sites=VM_INERT_SITES):
-    """An INERT report in the sealed C auditor's non-fixture grammar (audit_gc_roots_c.py main): one `ok` line per
-    site, the inventory equality line, the R4 section and the two count lines. Not a measured C audit."""
+    """An INERT report in the sealed v2 C auditor's non-fixture grammar (audit_gc_roots_c.py main on a C checkout):
+    one `ok` line per site, the full inventory equality line, the R4 section and the two count lines. Not a
+    measured C audit."""
     lines = ["ok " + site for site in sites]
-    lines.append("inventory: equal (%d sites, 73 blocks, 7 classes, target sha256 and 8 pins; c-inventory.json)"
-                 % len(sites))
+    lines.append(VM_INVENTORY_EQUAL.replace("(%d sites" % VM_SITE_COUNT, "(%d sites" % len(sites)))
     lines += ["R4 path INERT%d -> inert-row-%d" % (i, i) for i in range(VM_R4_PATHS)] + ["R4 paths: %d" % VM_R4_PATHS]
     lines += ["cases required: %d" % VM_SITE_COUNT, "cases passed: %d" % len(sites)]
     return ("\n".join(lines) + "\n").encode()
+
+
+def vm_inventory_view(sources=VM_SOURCE_PINS, headers=VM_DERIVED_PINS, sites=VM_INERT_SITES):
+    """An INERT C inventory in the derived view authenticate_vm_integration builds from c-inventory.json: the given
+    sites with their per-block counts, the measured per-class counts, the given closure files and generator with
+    its 146 opcodes, the given derived headers and 247 synthetic root writes. Never C's measured inventory."""
+    return {"sites": list(sites), "site_count": len(sites),
+            "per_block": dict(collections.Counter(site.split("#", 1)[0] for site in sites)),
+            "per_class": dict(VM_SITE_CLASS_PINS),
+            "files": {path: digest for path, digest in sources.items() if path != VM_GENERATOR},
+            "generator": {"path": VM_GENERATOR, "sha256": sources[VM_GENERATOR], "opcode_count": VM_OPCODE_PINS[0],
+                          "last_opcode": VM_OPCODE_PINS[1]},
+            "generated_headers": dict(headers),
+            "root_writes": {"count": VM_ROOT_WRITE_COUNT,
+                            "rows": [{"line": 400 + i, "block": "INERTB%02d" % (i % VM_BLOCK_COUNT), "slot": "accu",
+                                      "class": "copy"} for i in range(VM_ROOT_WRITE_COUNT)]}}
+
+
+def vm_inventory_document(view):
+    """The c-inventory.json layout of one INERT derived view (inventory_c.py's keys): file and header entries as
+    {sha256, bytes}, the generator with its byte count, root-write rows with their statement text."""
+    document = copy.deepcopy(view)
+    document["files"] = {path: {"sha256": digest, "bytes": 1} for path, digest in view["files"].items()}
+    document["generator"] = dict(view["generator"], bytes=1)
+    document["generated_headers"] = {name: {"sha256": digest, "bytes": 1}
+                                     for name, digest in view["generated_headers"].items()}
+    document["root_writes"] = {"count": view["root_writes"]["count"], "by_slot_class": {},
+                               "rows": [dict(row, statement="accu=INERT") for row in view["root_writes"]["rows"]]}
+    return document
 
 
 def vm_controls_stdout(ids=VM_INERT_CONTROL_IDS):
@@ -5170,11 +5236,13 @@ class ReleaseCheckTests(unittest.TestCase):
                     proc = self.run_production(check_py, *argv)
                     self.assertEqual((proc.returncode, proc.stdout), (2, "READ ERROR " + reason + "\n"), proc.stderr)
 
-    def build_profile_bundle(self, check_name="k1", role="candidate", profiles=None):
+    def build_profile_bundle(self, check_name="k1", role="candidate", profiles=None,
+                             runtime_config=b"version: 4.14.2\nword_size: 64\n"):
         """INERT schema-1 transports for the profile boundary, never a complete release PASS.
 
         The commands and attached runtime records have the kit v4 writer's shapes. Binary bytes, source
         identities and receipts are explicitly inert; only load/authentication and intended refusals are tested.
+        runtime_config is every profile's runtime-command stdout (the measured ocamlopt -config).
         """
         profiles = (("focused-developer",) if role == "baseline" else
                     ("focused-developer", "complete-suite-developer", "release-install")) if profiles is None else profiles
@@ -5264,7 +5332,7 @@ class ReleaseCheckTests(unittest.TestCase):
             probe = dict(schema_version=1, **{key: runtime[key] for key in
                          ("ocaml", "word_size", "last_non_constant_constructor_tag")})
             for name, stdout, argv in (
-                    ("runtime-command", b"version: 4.14.2\nword_size: 64\n", ["ocamlfind", "ocamlopt", "-config"]),
+                    ("runtime-command", runtime_config, ["ocamlfind", "ocamlopt", "-config"]),
                     ("runtime-compile", b"", ["ocamlfind", "ocamlopt", "-o", "/w/out/runtime-probe.exe",
                                               "/w/out/runtime-probe.ml"]),
                     ("runtime-run", json.dumps(probe).encode(), ["/w/out/runtime-probe.exe"])):
@@ -9879,21 +9947,22 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def inert_vm_k1(self):
         """INERT normalized k1 VM evidence in the derived shape of authenticate_vm_integration, with this file's
-        sealed pins: a pure-owner input only (the CLI refuses a supplied vm_integration)."""
+        sealed pins: a pure-owner input only (the CLI refuses a supplied vm_integration). The runtime's built headers
+        carry the derived header pins; its other logs are INERT."""
         source, controls = vm_audit_stdout(), vm_controls_stdout()
         def tools(*names):
             return {name: VM_TOOL_PINS[name] for name in names}
+        sealed = ("audit_gc_roots_c.py", "c-inventory.json", "r4_map.tsv", "rows_c.txt")
+        outputs = {name: sha256(("INERT C Job log " + name + "\n").encode()) for name in VM_RUNTIME_LOGS}
+        outputs.update({"built-" + name: digest for name, digest in VM_DERIVED_PINS.items()})
         return {
             "source": {"capture": "inert-vm-source", "profile": "focused-developer", "exit": 0,
                        "output_sha256": sha256(source), "finished": VM_SOURCE_TIMES[1], "stdout": source.decode(),
-                       "tools": tools("audit_gc_roots_c.py", "c-inventory.json", "r4_map.tsv", "rows_c.txt"),
-                       "sources": dict(VM_SOURCE_PINS),
-                       "inventory": {"sites": list(VM_INERT_SITES), "site_count": VM_SITE_COUNT}},
+                       "stderr": "", "tools": tools(*sealed), "sources": dict(VM_SOURCE_PINS),
+                       "inventory": vm_inventory_view()},
             "controls": {"capture": "inert-vm-controls", "profile": "focused-developer", "exit": 0,
                          "output_sha256": sha256(controls), "finished": VM_SOURCE_TIMES[1],
-                         "stdout": controls.decode(),
-                         "tools": tools("run_controls.py", "controls.json", "audit_gc_roots_c.py", "c-inventory.json",
-                                        "r4_map.tsv", "rows_c.txt"),
+                         "stdout": controls.decode(), "tools": tools("run_controls.py", "controls.json", *sealed),
                          "sources": dict(VM_SOURCE_PINS), "registry": list(VM_INERT_CONTROL_IDS)},
             "runtime": {"capture": "inert-vm-runtime", "profile": "focused-developer",
                         "started": "2000-01-01T00:00:00+00:00",
@@ -9901,8 +9970,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                    "/w/inputs/vm-source.out": sha256(source),
                                    "/w/inputs/vm-source-controls.out": sha256(controls),
                                    VM_PIN_INPUT: sha256(VM_INERT_PIN)},
-                        "pins": {VM_PIN_INPUT: VM_INERT_PIN},
-                        "outputs": {name: sha256(("INERT C Job log " + name + "\n").encode()) for name in VM_RUNTIME_LOGS}},
+                        "pins": {VM_PIN_INPUT: VM_INERT_PIN}, "outputs": outputs},
             "config": {"capture": "inert-vm-config", "profile": "focused-developer", "stdout": VM_INERT_CONFIG.decode()},
             "judge": {"capture": "inert-vm-judge", "profile": "focused-developer", "exit": 0,
                       "stdout": vm_judge_stdout().decode()},
@@ -9965,16 +10033,20 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def vm_native_bundle(self, check):
         """INERT native k1 VM roots around sealed-tool-shaped streams: raw.vm_source, raw.vm_source_controls,
-        raw.vm_runtime (with its C Job log tree), raw.vm_runtime_config (the focused-developer build record with its
-        runtime-command record) and raw.vm_judge over its own copy of that log tree. This fresh module's sealed pins
-        become the INERT tool and C-source bytes' own hashes. Returns (root, header, purposes)."""
+        raw.vm_runtime (with its C Job log tree, built headers included), raw.vm_runtime_config (the
+        focused-developer build record with its runtime-command record) and raw.vm_judge over its own copy of that
+        log tree. This fresh module's sealed pins become the INERT tool, C-closure and built-header bytes' own hashes,
+        and its c-inventory.json is the v2 layout of vm_inventory_view over them. Returns (root, header, purposes)."""
         root = self.tmpdir()
-        tools = {name: ("INERT sealed " + name + "\n").encode() for name in VM_TOOL_PINS}
-        tools["c-inventory.json"] = json.dumps({"sites": list(VM_INERT_SITES), "site_count": VM_SITE_COUNT}).encode()
-        tools["controls.json"] = json.dumps({"controls": [{"id": cid} for cid in VM_INERT_CONTROL_IDS]}).encode()
         sources = {path: ("/* INERT C " + path + " */\n").encode() for path in VM_SOURCE_PINS}
-        check.VM_TOOL_SHA256 = {name: sha256(raw) for name, raw in tools.items()}
+        logs = {name: ("INERT C Job log " + name + "\n").encode() for name in VM_RUNTIME_LOGS}
         check.VM_C_SOURCE_SHA256 = {path: sha256(raw) for path, raw in sources.items()}
+        check.VM_DERIVED_HEADER_SHA256 = {name: sha256(logs["built-" + name]) for name in VM_DERIVED_PINS}
+        tools = {name: ("INERT sealed " + name + "\n").encode() for name in VM_TOOL_PINS}
+        tools["c-inventory.json"] = json.dumps(vm_inventory_document(vm_inventory_view(
+            check.VM_C_SOURCE_SHA256, check.VM_DERIVED_HEADER_SHA256))).encode()
+        tools["controls.json"] = json.dumps({"controls": [{"id": cid} for cid in VM_INERT_CONTROL_IDS]}).encode()
+        check.VM_TOOL_SHA256 = {name: sha256(raw) for name, raw in tools.items()}
         retained = {}
         def retain(original, data):
             path = root / "retained" / original.lstrip("/")
@@ -9982,7 +10054,6 @@ class ReleaseCheckTests(unittest.TestCase):
             path.write_bytes(data)
             retained[original] = path
         source_out, controls_out = vm_audit_stdout(), vm_controls_stdout()
-        logs = {name: ("INERT C Job log " + name + "\n").encode() for name in VM_RUNTIME_LOGS}
         for original, data in ([("/w/tools/" + name, raw) for name, raw in tools.items()] +
                                [("/w/c/" + path, raw) for path, raw in sources.items()] +
                                [("/w/results/" + name, raw) for name, raw in logs.items()] +
@@ -10010,8 +10081,10 @@ class ReleaseCheckTests(unittest.TestCase):
         self.vm_capture(root, header, retained, "vm-judge", vm_judge_stdout(),
                         ["python3", "-B", "/w/tools/r1judge_c.py", "--head", "2" * 40, "--results", "/w/results",
                          "--kit", "/w/kit"],
-                        ["/w/tools/" + name for name in ("r1judge_c.py", "case_ids.txt", "c-inventory.json",
-                                                         "audit_gc_roots_c.py")] +
+                        ["/w/tools/" + name for name in ("r1judge_c.py", "case_ids.txt", "test_kit_c.py",
+                                                         "test_vm_tools.py", "run_controls.py", "controls.json",
+                                                         "audit_gc_roots_c.py", "c-inventory.json", "r4_map.tsv",
+                                                         "rows_c.txt")] +
                         ["/w/results/" + name for name in VM_RUNTIME_LOGS], profile)
         nested = self.transport(root / "vm-config-runtime-command", VM_INERT_CONFIG, b"", 0,
                                 ["ocamlfind", "ocamlopt", "-config"])
@@ -10114,12 +10187,21 @@ class ReleaseCheckTests(unittest.TestCase):
         with self.subTest(row="sealed-pins-and-counts"):
             self.assertEqual(dict(check.VM_TOOL_SHA256), VM_TOOL_PINS)
             self.assertEqual(dict(check.VM_C_SOURCE_SHA256), VM_SOURCE_PINS)
+            self.assertEqual(dict(check.VM_DERIVED_HEADER_SHA256), VM_DERIVED_PINS)
+            self.assertEqual((check.VM_GENERATOR, check.VM_OPCODES), (VM_GENERATOR, VM_OPCODE_PINS))
+            self.assertEqual(len([path for path in VM_SOURCE_PINS if path.startswith("kernel/byterun/")]), 14)
             self.assertEqual(check.VM_KIT_AUDITOR_SHA256, VM_KIT_AUDITOR)
             self.assertEqual((check.VM_CASE_IDS, check.VM_ARITH_CONTROLS, check.VM_RUNTIME_LOGS),
                              (VM_CASE_IDS, VM_ARITH_CONTROLS, VM_RUNTIME_LOGS))
-            self.assertEqual((check.VM_SITE_COUNT, check.VM_R4_PATHS, check.VM_SOURCE_CONTROL_COUNT, len(VM_CASE_IDS),
-                              len(VM_ARITH_CONTROLS)), (VM_SITE_COUNT, VM_R4_PATHS, VM_SOURCE_CONTROL_COUNT, 40, 12))
+            self.assertEqual((check.VM_SITE_COUNT, check.VM_BLOCK_COUNT, dict(check.VM_SITE_CLASSES), check.VM_ROOT_WRITES,
+                              check.VM_R4_PATHS, check.VM_SOURCE_CONTROL_COUNT, len(VM_CASE_IDS), len(VM_ARITH_CONTROLS)),
+                             (VM_SITE_COUNT, VM_BLOCK_COUNT, VM_SITE_CLASS_PINS, VM_ROOT_WRITE_COUNT, VM_R4_PATHS,
+                              VM_SOURCE_CONTROL_COUNT, 40, 12))
+            self.assertEqual(sum(VM_SITE_CLASS_PINS.values()), VM_SITE_COUNT)
+            self.assertEqual(check.VM_INVENTORY_EQUAL, VM_INVENTORY_EQUAL)
             self.assertEqual(check.VM_REVIEW_PIN, "vm-audit-review.pin")
+            self.assertEqual((len(VM_INERT_SITES), len(set(site.split("#")[0] for site in VM_INERT_SITES))),
+                             (VM_SITE_COUNT, VM_BLOCK_COUNT))
         with self.subTest(row="positive-native-k1"):
             root, header, purposes = self.vm_native_bundle(check)
             facts = self.vm_derive(check, root, header, purposes)
@@ -10212,7 +10294,15 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("vm-runtime-binding-judge-head", lambda h, c: c["vm-judge"]["record"]["argv"].__setitem__(4, B),
                  "^vm-runtime-binding raw.vm_judge judges " + B),
                 ("vm-runtime-binding-judge-sealed", lambda h, c: c["vm-judge"]["record"]["inputs"].update(
-                    {"/w/tools/case_ids.txt": "0" * 64}), "^vm-runtime-binding raw.vm_judge read case_ids.txt")):
+                    {"/w/tools/case_ids.txt": "0" * 64}), "^vm-runtime-binding raw.vm_judge read case_ids.txt"),
+                # v2: the judge's KIT-parser-fixtures runs the kit's contract rows at C and the tools' unit tests.
+                ("vm-runtime-binding-judge-kit-rows", lambda h, c: c["vm-judge"]["record"]["inputs"].pop(
+                    "/w/tools/test_kit_c.py"), "^vm-runtime-binding raw.vm_judge read test_kit_c.py None"),
+                ("vm-runtime-binding-judge-unit-tests", lambda h, c: c["vm-judge"]["record"]["inputs"].update(
+                    {"/w/tools/test_vm_tools.py": VM_TOOL_PINS["test_vm_tools.py"]}),
+                 "^vm-runtime-binding raw.vm_judge read test_vm_tools.py"),
+                ("vm-runtime-binding-built-header-absent", lambda h, c: c["vm-runtime"]["record"]["files"].pop(
+                    "built-rocq_arity.h"), "^vm-runtime-binding raw.vm_runtime log tree lacks built-rocq_arity.h")):
             with self.subTest(row=row):
                 altered, captures = copy.deepcopy(header), self.vm_captures(check, root, header, purposes)
                 change(altered, captures)
@@ -10249,8 +10339,9 @@ class ReleaseCheckTests(unittest.TestCase):
     def test_vm_integration_evidence(self):
         """Plan v53: validate_vm_integration, the one semantic owner of the C-only VM proof. Each k1 and k2 control
         is planted through _plant_vm_control on INERT native captures and fails at the owner; counts are N-1/N/N+1
-        (131 sites, 171 source controls, 40 cases, 12 arithmetic controls). OM-1 is not special-cased: the sealed
-        auditor's printed verdict is judged as printed. vm-config-* are setup failures."""
+        (131 sites in 73 blocks by class, 247 root writes, 15 closure files, 220 source controls, 40 cases, 12
+        arithmetic controls). OM-1 is not special-cased: the sealed v2 auditor's printed verdict is judged as
+        printed. The runtime's built headers are judged against the derived ones. vm-config-* are setup failures."""
         check = self.check()
         # The INERT native bundles replace the sealed pins of their own fresh module; pure inputs keep the sealed ones.
         native = self.check()
@@ -10337,10 +10428,46 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.named_findings(findings, "vm-inventory-missing-site" if delta < 0 else "vm-inventory-extra-site")
             with self.subTest(count="inventory-sites", sites=len(sites)):
                 findings = judged(lambda vm: (vm["source"].update(stdout=vm_audit_stdout(sites).decode()),
-                                              vm["source"].update(inventory={"sites": list(sites), "site_count": len(sites)})))
+                                              vm["source"].update(inventory=vm_inventory_view(sites=sites))))
                 self.assertEqual(not findings, delta == 0, findings)
                 if delta:
                     self.named_findings(findings, "vm-old-inventory")
+            # 72/73/74 blocks over the same 131 sites: the last site joins block 71, or a second site leaves block 0.
+            moved = list(VM_INERT_SITES)
+            if delta:
+                moved[-1 if delta < 0 else 1] = "INERTB71#3:alloc" if delta < 0 else "INERTB%02d#1:alloc" % VM_BLOCK_COUNT
+            with self.subTest(count="inventory-blocks", blocks=VM_BLOCK_COUNT + delta):
+                findings = judged(lambda vm: (vm["source"].update(stdout=vm_audit_stdout(moved).decode()),
+                                              vm["source"].update(inventory=vm_inventory_view(sites=moved))))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-old-inventory the C inventory per_block counts")
+            with self.subTest(count="site-classes", alloc=VM_SITE_CLASS_PINS["alloc"] + delta):
+                findings = judged(lambda vm: vm["source"]["inventory"]["per_class"].update(
+                    alloc=VM_SITE_CLASS_PINS["alloc"] + delta))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-old-inventory the C inventory per_class counts")
+            def writes(vm):
+                rows = vm["source"]["inventory"]["root_writes"]["rows"]
+                rows[:] = rows[:VM_ROOT_WRITE_COUNT + delta] if delta <= 0 else rows + [dict(rows[-1], line=9999)]
+                vm["source"]["inventory"]["root_writes"]["count"] = len(rows)
+            with self.subTest(count="root-writes", writes=VM_ROOT_WRITE_COUNT + delta):
+                findings = judged(writes)
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-old-inventory the C inventory does not hold 247 root writes")
+            def closure(vm):
+                if delta < 0:
+                    vm["source"]["sources"].pop("kernel/byterun/dune")
+                elif delta > 0:
+                    vm["source"]["sources"]["kernel/byterun/rocq_extra.h"] = "e" * 64
+            with self.subTest(count="closure-files", files=len(VM_SOURCE_PINS) + delta):
+                findings = judged(closure)
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-source-stale-header raw.vm_source read kernel/byterun/" +
+                                        ("dune no retained file" if delta < 0 else "rocq_extra.h, which is outside"))
             ids = (VM_INERT_CONTROL_IDS[:VM_SOURCE_CONTROL_COUNT + delta] if delta <= 0 else
                    VM_INERT_CONTROL_IDS + ("inert:extra",))
             with self.subTest(count="source-control-results", controls=len(ids)):
@@ -10367,17 +10494,17 @@ class ReleaseCheckTests(unittest.TestCase):
                 if delta:
                     self.named_findings(findings, "vm-cases-controls")
         for row, change, needles in (
+                # The v2 auditor's own fail-closed OM-1 lines, verbatim, until the accepted OM-1 table is wired in.
                 ("om1-printed-verdict-not-special-cased", lambda vm: vm["source"].update(exit=1, stdout=vm["source"]["stdout"].replace(
-                    "inventory: equal", "OPEN-METHOD line 1028 BINNUMCALL accu accu=res->part[0].imm question=OM-1\n"
-                    "OPEN-METHOD line 1037 BINNUMCALL accu accu=part->imm question=OM-1\n"
-                    "FAIL open-method: 2 fork form(s) without a sound text check (OM-1; BET-790)\ninventory: equal")),
-                 ("vm-source-unclassified OPEN-METHOD line 1028", "vm-source-unclassified FAIL open-method",
+                    "inventory: equal", "\n".join(VM_OM1_LINES) + "\ninventory: equal")),
+                 ("vm-source-unclassified OPEN-METHOD line 1028", "vm-source-unclassified OPEN-METHOD line 1037",
+                  "vm-source-unclassified OPEN-METHOD OM-1 evidence", "vm-source-unclassified FAIL open-method",
                   "vm-source-violation the sealed auditor exits 1")),
                 ("vm-old-source-kit-120-site-pass", lambda vm: (vm["source"]["tools"].update({"audit_gc_roots_c.py": VM_KIT_AUDITOR}),
                     vm["source"].update(stdout=vm_audit_stdout(tuple("KIT%d#%d:alloc" % (i // 10, i % 10 + 1) for i in range(120)))
                                         .decode().replace("cases required: %d" % VM_SITE_COUNT, "cases required: 120"))),
                  ("vm-old-source raw.vm_source ran the kit's 120-site auditor", "vm-old-source cases required lines [120]",
-                  "vm-inventory-missing-site INERT0#1:alloc")),
+                  "vm-inventory-missing-site INERTB00#1:alloc")),
                 ("vm-old-source-member-tip-text", lambda vm: vm["source"]["sources"].update(
                     {"kernel/byterun/rocq_interp.c": "f" * 64}), ("vm-old-source raw.vm_source read kernel/byterun/rocq_interp.c",)),
                 ("vm-source-controls-header-stale", lambda vm: vm["controls"]["sources"].update(
@@ -10390,7 +10517,53 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("vm-runtime-before-audit-no-pin", lambda vm: vm["runtime"].update(pins={}),
                  ("vm-runtime-before-audit the C run has 0",)),
                 ("vm-runtime-before-audit-no-source-hash", lambda vm: vm["runtime"]["inputs"].pop("/w/inputs/vm-source.out"),
-                 ("vm-runtime-before-audit the C run lacks the positive raw.vm_source output",))):
+                 ("vm-runtime-before-audit the C run lacks the positive raw.vm_source output",)),
+                # v2: the whole source closure, the generator, its derived headers and the built headers.
+                ("vm-source-stale-header-generator", lambda vm: vm["source"]["sources"].update({VM_GENERATOR: "0" * 64}),
+                 ("vm-source-stale-header raw.vm_source read kernel/genOpcodeFiles.ml " + "0" * 64,)),
+                ("vm-source-stale-header-generator-absent", lambda vm: vm["controls"]["sources"].pop(VM_GENERATOR),
+                 ("vm-source-controls raw.vm_source_controls read kernel/genOpcodeFiles.ml no retained file",)),
+                ("vm-source-stale-header-closure-extra", lambda vm: vm["source"]["sources"].update(
+                    {"kernel/byterun/rocq_interp.c.orig": "2" * 64}),
+                 ("vm-source-stale-header raw.vm_source read kernel/byterun/rocq_interp.c.orig, which is outside",)),
+                ("vm-source-stale-header-built-header", lambda vm: vm["runtime"]["outputs"].update(
+                    {"built-rocq_jumptbl.h": "0" * 64}), ("vm-source-stale-header raw.vm_runtime built rocq_jumptbl.h",)),
+                ("vm-source-stale-header-built-header-absent", lambda vm: vm["runtime"]["outputs"].pop("built-rocq_arity.h"),
+                 ("vm-source-stale-header raw.vm_runtime built rocq_arity.h is absent",)),
+                ("vm-old-inventory-derived-header", lambda vm: vm["source"]["inventory"]["generated_headers"].update(
+                    {"rocq_arity.h": "0" * 64}), ("vm-old-inventory the C inventory derived headers",)),
+                ("vm-old-inventory-generator-opcodes", lambda vm: vm["source"]["inventory"]["generator"].update(
+                    opcode_count=VM_OPCODE_PINS[0] - 1), ("vm-old-inventory the C inventory generator",)),
+                ("vm-old-inventory-files", lambda vm: vm["source"]["inventory"]["files"].pop("kernel/byterun/rocq_values.c"),
+                 ("vm-old-inventory the C inventory's kernel/byterun files",)),
+                ("vm-old-inventory-write-row", lambda vm: vm["source"]["inventory"]["root_writes"]["rows"][0].pop("slot"),
+                 ("vm-old-inventory the C inventory does not hold 247 root writes",)),
+                ("vm-old-inventory-v1-equal-line", lambda vm: vm["source"].update(stdout=vm["source"]["stdout"].replace(
+                    VM_INVENTORY_EQUAL, "inventory: equal (131 sites, 73 blocks, 7 classes, target sha256 and 8 pins; "
+                                        "c-inventory.json)")),
+                 ("vm-old-inventory the auditor does not report its sites, blocks, classes, root writes",)),
+                ("vm-source-stale-header-closure-gate-lines", lambda vm: vm["source"].update(exit=1, stdout=vm["source"][
+                    "stdout"].replace("inventory: equal",
+                    "FAIL source closure extra: kernel/byterun/rocq_extra.h is not in the pinned closure\n"
+                    "FAIL generated header: rocq_arity.h derived sha256=" + "0" * 64 + " expected=" +
+                    VM_DERIVED_PINS["rocq_arity.h"] + "\nFAIL opcode-labels: CHECKPOSADD has no Instruct block\n"
+                    "inventory: equal")),
+                 ("vm-source-stale-header FAIL source closure extra", "vm-source-stale-header FAIL generated header",
+                  "vm-source-stale-header FAIL opcode-labels")),
+                ("vm-source-violation-closure-unchecked", lambda vm: vm["source"].update(exit=1, stdout=vm["source"][
+                    "stdout"].replace("inventory: equal", "FAIL closure-unchecked: --no-header-check gives no verdict on the "
+                                      "source closure\ninventory: equal")),
+                 ("vm-source-violation FAIL closure-unchecked",)),
+                ("vm-source-violation-ignored-closure-file", lambda vm: vm["source"].update(stdout=
+                    "closure: --ignore kernel/byterun/rocq_interp.c.orig (not part of C; no C source, header or dune file)\n"
+                    + vm["source"]["stdout"]), ("vm-source-violation unexpected auditor line 'closure: --ignore",)),
+                ("vm-source-violation-stderr-count", lambda vm: vm["source"].update(stderr="Cases Required: 120\n"),
+                 ("vm-source-violation 2 count declarations on stdout and stderr",)),
+                ("vm-source-violation-aliased-count", lambda vm: vm["source"].update(
+                    stdout=vm["source"]["stdout"] + "**cases required:** 131\n"),
+                 ("vm-source-violation 2 count declarations", "vm-source-violation unexpected auditor line")),
+                ("vm-source-violation-no-stderr", lambda vm: vm["source"].pop("stderr"),
+                 ("vm-source-violation malformed raw.vm_source evidence",))):
             with self.subTest(row=row):
                 self.named_findings(judged(change), *needles)
         for row, text, needle in (
@@ -10472,6 +10645,159 @@ class ReleaseCheckTests(unittest.TestCase):
         with self.subTest(row="vm-content-review-needs-independent-bindings"):
             with self.assertRaisesRegex(check.RecordError, "vm-content-review-stale needs"):
                 check.plant_fault("k2", "vm-content-review-stale", self.inert_facts("k2"))
+
+    def vm_member_slice(self, check):
+        """A strict synthetic k2 release slice holding only the required BET-2571 member's roots: raw.vm_member_report
+        (a positive INERT --carries report of VM_MEMBER at C, through an INERT knives executable that this fresh
+        module's KNIVES_SHA256 pins), raw.vm_member_ancestry (git merge-base --is-ancestor, exit 0, empty stdout),
+        raw.vm_applicability (a native Dispatch comment read) and the carriage.required_vm recipe over the first two.
+        Its independent request is k2_release_header's: no caller audit allowance (_bundle_expected derives the audit
+        expectation from the pinned source) and the consumer bindings _bundle_expected requires. Never observed
+        release evidence. Returns the bundle path."""
+        knives = b"INERT knives executable bytes\n"
+        check.KNIVES_SHA256 = sha256(knives)
+        root, header = self.native_slice_header(check, "k2")
+        header["expected"] = self.k2_release_header()["expected"]
+        self.assertEqual(header["identities"]["release"]["C_parents"], header["expected"]["C_parents"])
+        c = header["expected"]["C"]
+        report = self.inert_carriage_report(self.native_carries("K2-carries-c8b")[0], VM_MEMBER, c, INERT_RELEASE)
+        self.native_slice_capture(check, root, header, "vm-report", report.encode(),
+                                  [self.KNIVES_EXECUTABLE, "release", "--repo", "rocq", "--series", "9.2", "members",
+                                   INERT_RELEASE, "--carries", VM_MEMBER, "--json"], {self.KNIVES_EXECUTABLE: knives})
+        self.native_slice_capture(check, root, header, "vm-ancestry", b"",
+                                  ["git", "merge-base", "--is-ancestor", VM_MEMBER, c])
+        comment = {"id": "c0ffee00-0000-4000-8000-0000000000a3", "issue_key": "BET-2522",
+                   "author": {"kind": "session", "id": "inert-independent-vm-reader"},
+                   "body": "```rocq-release-vm-applicability\n{}\n```", "created_at": "2000-01-02T00:00:00+00:00",
+                   "edited_at": None, "deleted_at": None}
+        self.native_slice_capture(check, root, header, "vm-applicability", json.dumps({"comment": comment}).encode(),
+                                  ["dispatch", "read", "BET-2522", "--comment", comment["id"], "--json"])
+        header["raw"] = {"vm_member_report": "vm-report", "vm_member_ancestry": "vm-ancestry",
+                         "vm_applicability": "vm-applicability"}
+        def leaf(capture, parser, pointer=""):
+            return {"capture": capture, "parser": parser, "pointer": pointer}
+        header["evidence"] = {"carriage": {"required_vm": {
+            "member": leaf("vm-report", "argv:--carries"), "text": leaf("vm-report", "text"),
+            "exit": leaf("vm-report", "record", "/exit"),
+            "ancestry": {"argv": leaf("vm-ancestry", "record", "/argv"), "exit": leaf("vm-ancestry", "record", "/exit"),
+                         "stdout": leaf("vm-ancestry", "text")}}}}
+        return self.finish_native_slice(check, root, header)
+
+    def test_vm_content_review_mutate_path(self):
+        """Plan v53 k2 item 6: vm-content-review-stale, vm-content-review-producer and vm-edited-old-r3 planted through
+        the real `check.py mutate` entry on a bundle whose BET-2571 member report is positive. The positive report has
+        no content judgment, so the inverse turns the report non-positive in its own capture and adds the judgment as
+        one native comment read (_plant_vm_content_review); each planted bundle then fails with its own named finding.
+        The validator stand-in runs the real loader, collector, authenticate_required_vm and validate_required_vm_member
+        on this member-only slice; only the unrelated applicability collector and the separate VM-proof owner (tested
+        in test_vm_integration_evidence) are replaced, as test_parent_reader_native_controls does."""
+        check = self.check()
+        source = self.vm_member_slice(check)
+        original = {p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
+                    if p.is_file()}
+        invocations = []
+        def slice_validator(argv, destination, inputs=()):
+            try:
+                loaded, captures, blobs = check.load_bundle(argv[-1], "k2")
+                facts = check.collect_bundle(loaded, captures, blobs)
+                expected = check._bundle_expected(loaded)
+                check.authenticate_required_vm(loaded["raw"], captures, facts, expected, loaded["records"])
+                findings = check.validate_required_vm_member(facts, expected)
+                text, code = ("".join("FAIL " + f + "\n" for f in findings), 1) if findings else ("PASS\n", 0)
+            except check.RecordError as exc:
+                text, code = "READ ERROR " + exc.reason + "\n", 2
+            self.transport(destination, text.encode(), exit_code=code, argv=argv)
+            invocations.append((argv[-1], code, text))
+            return code
+        for case, needle in (("vm-content-review-stale", "vm-content-review-stale report_sha256"),
+                             ("vm-content-review-producer",
+                              "vm-content-review-producer the judgment is not independent of the producer sessions"),
+                             ("vm-edited-old-r3", "vm-edited-old-r3 the judgment compares the exact member tip")):
+            with self.subTest(control=case):
+                invocations.clear()
+                out = self.tmpdir() / case
+                output = io.StringIO()
+                with mock.patch.object(check, "run_validator", side_effect=slice_validator), \
+                        mock.patch.object(check, "authenticate_composition_applicability"), \
+                        mock.patch.object(check, "validate_vm_integration", return_value=[]), \
+                        contextlib.redirect_stdout(output):
+                    status = check.main(["mutate", "--check", "k2", "--case", case, "--bundle", str(source),
+                                         "--out", str(out)])
+                self.assertEqual([code for _, code, _ in invocations], [0, 1], (invocations, output.getvalue()))
+                self.assertEqual(status, 1, output.getvalue())
+                self.assertFalse((out / "preparation.json").exists(), output.getvalue())
+                planted = (out / "stdout.txt").read_text()
+                self.assertIn(needle, planted)
+                self.assertNotIn("vm-carriage-status", planted)
+                bundle = json.loads((out / "bundle" / source.name).read_text())
+                recipe = bundle["evidence"]["carriage"]["required_vm"]
+                self.assertEqual(recipe["content_review"]["parser"], "dispatch-block:rocq-release-vm-content-review")
+                self.assertNotIn(recipe["content_review"]["capture"], bundle["raw"].values())
+                self.assertEqual(bundle["raw"], {"vm_member_report": "vm-report", "vm_member_ancestry": "vm-ancestry",
+                                                 "vm_applicability": "vm-applicability"})
+                report = json.loads((out / "bundle" / "vm-report" / "stdout.txt").read_text())
+                self.assertEqual((report["checks"][0]["verdict"],
+                                  json.loads((out / "bundle" / "vm-report" / "record.json").read_text())["exit"]),
+                                 ("merged-then-edited", 3))
+        self.assertEqual({p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
+                          if p.is_file()}, original)
+
+    def test_vm_config_read_error_codes(self):
+        """Plan v53: every vm-config-* control planted by mutate's own preparation (_prepare_control_copy: the same
+        _plant_vm_control and _refresh_copy as `check.py mutate`) ends at exit 2 with a READ ERROR naming its own
+        code. vm-config-duplicate, -version and -word-size are refused first by the build-profile runtime rule, whose
+        refusal now names the code, through the real loader and k1 CLI on a build-profile bundle that measures the
+        full ocamlopt -config. All seven reach the k1 native-root gate on the INERT five-root VM bundle; that slice is
+        no loadable pair bundle, so only validate_bundle's loader is replaced by the gate it calls, and the CLI prints
+        the gate's own READ ERROR."""
+        check = self.check()
+        source, header = self.build_profile_bundle(runtime_config=VM_INERT_CONFIG)
+        header["raw"] = {"vm_runtime_config": header["identities"]["candidate"]["build_profiles"]
+                         ["focused-developer"]["build_identity_record"]}
+        source.write_text(json.dumps(header))
+        check.load_bundle(source, "k1")
+        for case in VM_CONFIG_CONTROLS:
+            with self.subTest(boundary="build-profile", control=case):
+                target = check._prepare_control_copy("k1", case, source, self.tmpdir())
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    code = check.main(["k1", "--bundle", str(target)])
+                line = output.getvalue().splitlines()[-1]
+                self.assertEqual(code, 2, output.getvalue())
+                if case in ("vm-config-duplicate", "vm-config-version", "vm-config-word-size"):
+                    self.assertTrue(line.startswith("READ ERROR build profile "), line)
+                    self.assertIn("(" + case + " ", line)
+                else:
+                    # The generic rule reads no flambda/naked_pointers line and accepts an alias of one.
+                    self.assertNotIn("runtime configuration", line)
+        native = self.check()
+        for case in VM_CONFIG_CONTROLS:
+            with self.subTest(boundary="k1-native-root-gate", control=case):
+                root, header, purposes, expected = self.vm_planted(native, case)
+                captures = self.vm_captures(native, root, header, purposes)
+                output = io.StringIO()
+                with mock.patch.object(native, "validate_bundle", side_effect=lambda path, name:
+                                       native.authenticate_native_roots(header, captures, {}, {}, expected)), \
+                        contextlib.redirect_stdout(output):
+                    code = native.main(["k1", "--bundle", str(root / "k1.json")])
+                self.assertEqual(code, 2, output.getvalue())
+                self.assertEqual(len(output.getvalue().splitlines()), 1, output.getvalue())
+                self.assertTrue(output.getvalue().startswith("READ ERROR setup " + case + " "), output.getvalue())
+        for text, needle in ((VM_INERT_CONFIG + b"version: 4.14.2\n", "(vm-config-duplicate version (2 lines))"),
+                             (VM_INERT_CONFIG.replace(b"word_size: 64", b"word_size:64"),
+                              "(vm-config-aliased configuration line 'word_size:64')"),
+                             (VM_INERT_CONFIG.replace(b"version: 4.14.2\n", b""), "(vm-config-missing version)"),
+                             (b"", "(vm-config-missing empty measured ocamlopt -config output)")):
+            with self.subTest(boundary="build-profile-refusal", config=text):
+                path, _ = self.build_profile_bundle(runtime_config=text)
+                with self.assertRaises(check.RecordError) as raised:
+                    check.load_bundle(path, "k1")
+                self.assertTrue(raised.exception.reason.startswith("build profile "), raised.exception.reason)
+                self.assertTrue(raised.exception.reason.endswith(needle), raised.exception.reason)
+        # A refusal the VM rule does not share keeps the generic message alone.
+        path, _ = self.build_profile_bundle(runtime_config=VM_INERT_CONFIG + b"standard_library_default: /other\n")
+        with self.assertRaisesRegex(check.RecordError, r"^build profile malformed runtime configuration$"):
+            check.load_bundle(path, "k1")
 
     def test_no_restored_defect(self):
         self.core_rule("k2", "validate_parent_carriage",

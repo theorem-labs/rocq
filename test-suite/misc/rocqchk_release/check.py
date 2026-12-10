@@ -192,7 +192,11 @@ preflight; the root argv/stdout/stderr/status/record retain the actual planted
 validator run. A preparation failure is explicitly not a validator refusal.
 The C-only VM controls (VM_K1_CONTROLS, VM_K2_CONTROLS) plant the raw roots' own bytes, exits, inputs or
 native comments in that copy (_plant_vm_control); the BET-2571 member controls (VM_MEMBER_CONTROLS,
-vm-interp-extra-delta, VM_K3_CONTROLS) are semantic plants inverted into their capture leaves.
+vm-interp-extra-delta, VM_K3_CONTROLS) are semantic plants inverted into their capture leaves. On a positive
+member report a content-review control also adds the judgment's own native comment read (one
+rocq-release-vm-content-review block, _plant_vm_content_review). A vm-config-* control ends at exit 2 with a
+READ ERROR that names its code: from the build-profile rule that refuses the measured lines first, or else from
+the k1 native-root gate.
 
 Native cyclic placements are read from the existing capture's cyclic-placements.json and
 runs/<Spec.name>/placement.json, never aggregate stdout. The 621 native Specs supply 668 CY
@@ -224,11 +228,13 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   vm_source_controls are execution captures of the sealed text-only audit_gc_roots_c.py and run_controls.py on
   `--root <C checkout>` (candidate-build, the declared focused-developer profile; no rocq/rocqchk/coqc and no
   build-identity.json input); vm_runtime runs the sealed r1job_c.sh (candidate, focused-developer or
-  complete-suite-developer) and retains the C Job log tree; vm_runtime_config is the build_identity_record of that
-  profile, whose runtime-command stdout is the measured ocamlopt -config; vm_judge runs the sealed r1judge_c.py
-  (candidate, the runtime's profile) with --head C over exactly the runtime's log tree. capture_purposes assigns
-  them before the profiled fallback; none may be listed in support_captures. VM_TOOL_SHA256 and
-  VM_C_SOURCE_SHA256 pin the sealed tools and C's audited sources by retained file name.
+  complete-suite-developer) and retains the C Job log tree, including the three headers its build generated;
+  vm_runtime_config is the build_identity_record of that profile, whose runtime-command stdout is the measured
+  ocamlopt -config; vm_judge runs the sealed r1judge_c.py (candidate, the runtime's profile) with --head C over
+  exactly the runtime's log tree. capture_purposes assigns them before the profiled fallback; none may be listed in
+  support_captures. VM_TOOL_SHA256 pins the sealed tools of preparation v2 by retained file name;
+  VM_C_SOURCE_SHA256 pins C's whole source closure (the 14 kernel/byterun files and the generator) and
+  VM_DERIVED_HEADER_SHA256 the three headers that generator derives.
   k2 raw adds vm_audit_review (a release-read `dispatch read` of the independent pre-runtime audit review comment)
   and vm_applicability (a release-read Dispatch comment holding one rocq-release-vm-applicability block with
   exactly VM_APPLICABILITY_FIELDS) beside vm_member_report, vm_member_ancestry and the unchanged standing_k1.
@@ -313,24 +319,31 @@ VM_MEMBER_PATHS = ('kernel/byterun/rocq_interp.c','dev/ci/ldshiftexp-cases.sh',
 # C may change this VM path only by the carried member delta; no reviewed adaptation covers more (plan v52: the
 # question returns to BET-790).
 VM_INTERP_PATH = 'kernel/byterun/rocq_interp.c'
-# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools, by retained file name (BET-2522 P3
-# vm-tools README.md). raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
+# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools of preparation v2 (BET-2522 P3 vm-tools
+# README.md; dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md), by retained file name, each hash
+# computed from the file itself. raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
 # raw.vm_source_controls runs the control battery over its registry; raw.vm_runtime runs the C Job body;
-# raw.vm_judge runs the C judge over the kit's 40 case identities. Only a test replaces these pins, on its own fresh
-# module instance (like CATALOG_FIXTURES); imports and the CLI keep them.
+# raw.vm_judge runs the C judge over the kit's 40 case identities, and its KIT-parser-fixtures case runs the kit's
+# contract rows at C, the battery and the tools' unit tests. Only a test replaces these pins, on its own fresh module
+# instance (like CATALOG_FIXTURES); imports and the CLI keep them.
 VM_TOOL_SHA256 = MappingProxyType({
-    'audit_gc_roots_c.py':'67e56a2c533a8007cf04a5ab575aed67a1f58d0ca7efa55b8f5b2d140cfc70f0',
-    'c-inventory.json':'176b5de7275ef80ba8776eb3a96cbed3010e535bdb53b506d2884c0610328efb',
+    'audit_gc_roots_c.py':'4a14e3e644708984b5d3e9187b3c010bf4354929b8fd891cda1f8cdc0e279ecc',
+    'c-inventory.json':'85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2',
     'r4_map.tsv':'fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8',
-    'rows_c.txt':'d8299e69c1297788732ed54cf7711abeb7d1dcd2bcd9c59a75bb930939c85fc8',
-    'run_controls.py':'98a47b2ff9f9777d55f0fbda265ab3d246d689d67ed10e12dba03234b6d1df16',
-    'controls.json':'2b6603c211dfa421bc086099f2ea250055a37e62d903e75d3b1f897aa7d2e88c',
-    'r1job_c.sh':'cc93a4e7878605a0e602c2989f720b1d6a7917c3280380ce2031cf5f879bf266',
-    'r1judge_c.py':'63f29076188bd9465701a549691379b8aa91d383d3a3c78083eb7191e4654eb5',
-    'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7'})
+    'rows_c.txt':'37bd81a269c56a8b80aa3c1d086b8f0372cb823f5d77a5856c79fc24d0eab36f',
+    'run_controls.py':'bc3763decfe017df24ad49469889d1392b3f9f7eff5a5e1550e626cd750be281',
+    'controls.json':'65a075a2d75c3bd8446d43f85ea5bcdf4ed510d29c97f17183f52b263001c571',
+    'r1job_c.sh':'abfa93b4dbd6cccf50808bb7a09ce980282a8518d8631f45d6b8613a25955630',
+    'r1judge_c.py':'feecfa71a275e18100fd61e5a38b75a0303539c395126c9c75abbf71b70c1a2d',
+    'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7',
+    'test_kit_c.py':'50cd9b214eab0d98cd9689f3951bad5c5c9e9b82bd5fad6c25a2b0a94bbcbd05',
+    'test_vm_tools.py':'8bf13bf0ba78efd2980c231f0fab3243e2b8c9752e52801b3d843e61ee046e5c'})
 # The kit's own 120-site auditor (original/audit_gc_roots.py): its base/head proof stays under the member's scope.
 VM_KIT_AUDITOR_SHA256 = '629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e'
-# C's audited kernel/byterun target and the auditor's six pinned headers and two helper sources (rules 9 and 11).
+# C's whole source closure (rule 9): exactly the 14 files of kernel/byterun/ (the audited target, six headers, four
+# helper sources, rocq_interp.h, rocq_values.c and dune) and B's generator kernel/genOpcodeFiles.ml, whose 146
+# opcodes (last CHECKPOSADD) print the three derived headers below. No other file under kernel/byterun/ is C.
+VM_GENERATOR = 'kernel/genOpcodeFiles.ml'
 VM_C_SOURCE_SHA256 = MappingProxyType({
     'kernel/byterun/rocq_interp.c':'c817bd82d1ef933b9021fa89260d7056ca8fe0bf190d77d1f6f4351ea39d8444',
     'kernel/byterun/rocq_uint63_native.h':'c415bb3d3cdfd517524a02890812091f88751d8eff7f9db5034708272a1a7065',
@@ -340,13 +353,37 @@ VM_C_SOURCE_SHA256 = MappingProxyType({
     'kernel/byterun/rocq_memory.h':'185492a6c4c4da278b37cc62aeb09d850254ccf614354e86c35a3243472deeb4',
     'kernel/byterun/rocq_values.h':'7c092406048fe743d0a6fbc60770c7a77041525a1a8a6272382113528b3521ad',
     'kernel/byterun/rocq_binnum.c':'d0fd3453d902fe7be373bddd7cdb2469b2e135b4380030af056ff54aa59b8c35',
-    'kernel/byterun/rocq_fix_code.c':'fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab'})
-# Measured counts: C's 131 audited sites (the rehearsal measurement that c-inventory.json freezes), 13 R4 paths and
-# 171 source controls; the kit's 40 case identities (case_ids.txt, Part-E manifest) of which the first 12 are the
-# arithmetic wrong-expected-value controls.
+    'kernel/byterun/rocq_fix_code.c':'fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab',
+    'kernel/byterun/rocq_memory.c':'28c420dbae353433fbe7bf59a5185695ad68e435740acc3fc04f3de252cdb60a',
+    'kernel/byterun/rocq_float64.c':'7efc98e22d617d619d42649ab77423158f425e1cca3451e390495b136fc39243',
+    'kernel/byterun/rocq_interp.h':'77d738cc8dc26eb94aed40bc4bf570dc58e5089ec0b30778ab3a645093c56553',
+    'kernel/byterun/rocq_values.c':'559aa281d7af457b131d3dd07afeb7ca36309d57d3d8c3a5a6e684dac0b8e1e1',
+    'kernel/byterun/dune':'1f13fcdaa5cd62abd7d464defed69d022d98a3bed85352c0e01eea4a0b8e3acf',
+    VM_GENERATOR:'a2bf5e3a9530b12f5f748dcb6911dabbcbaabac3649bcd5b59a63651f1a952a8'})
+# The headers kernel/byterun/dune generates (genOpcodeFiles.exe enum, jump, arity): the texts the pinned generator's
+# printing code prints. They are no source file; the C Job keeps the built ones (built-<name>) for the judge.
+VM_DERIVED_HEADER_SHA256 = MappingProxyType({
+    'rocq_instruct.h':'10debae353ff23c1ddf77bea1ab5510cd7a4a47d9e8f15f5d69e6a4e595eaae7',
+    'rocq_jumptbl.h':'aa260edc6eb324e8c7b623170ed3cb67c57b5ca01d9b785d4831886a1b902277',
+    'rocq_arity.h':'7b2068ff304e47b0f695042efe619aa8dc2778774e9a7edb2db11a90df42d85c'})
+VM_OPCODES = (146,'CHECKPOSADD')
+# Measured counts that c-inventory.json freezes: C's 131 audited sites in 73 blocks, by class, and its 247 root
+# writes, each compared by line, block, slot and class; 13 R4 paths and 220 source controls; the kit's 40 case
+# identities (case_ids.txt, Part-E manifest) of which the first 12 are the arithmetic wrong-expected-value controls.
 VM_SITE_COUNT = 131
+VM_BLOCK_COUNT = 73
+VM_SITE_CLASSES = MappingProxyType({'alloc':59,'uint63':49,'stack-check':9,'callback':6,'gc-save':3,'pending':3,
+                                    'exception':2})
+VM_ROOT_WRITES = 247
 VM_R4_PATHS = 13
-VM_SOURCE_CONTROL_COUNT = 171
+VM_SOURCE_CONTROL_COUNT = 220
+# The auditor's one full-match line (rule 14), printed only when every compared fact equals the default inventory.
+VM_INVENTORY_EQUAL = ('inventory: equal (%d sites, %d blocks, %d classes, %d root writes by line, block, slot and class, '
+                      '%d files of the source closure, the generator and %d derived headers; c-inventory.json)' %
+                      (VM_SITE_COUNT,VM_BLOCK_COUNT,len(VM_SITE_CLASSES),VM_ROOT_WRITES,len(VM_C_SOURCE_SHA256)-1,
+                       len(VM_DERIVED_HEADER_SHA256)))
+# The kit's count rule: one canonical `cases required:` declaration, and none in another spelling on stdout or stderr.
+VM_COUNT_DECLARATION = re.compile(r'(?i)(?:cases\s+required|required\s+cases)\s*:')
 VM_CASE_IDS = ('ARITH-one','ARITH-neg-1-5','ARITH-max-norm','ARITH-min-norm','ARITH-max-subn','ARITH-min-subn',
     'ARITH-neg-min-subn','ARITH-pzero','ARITH-nzero','ARITH-pinf','ARITH-ninf','ARITH-nan',
     'STUCK-float','STUCK-shift','STUCK-both',
@@ -367,14 +404,24 @@ VM_REVIEW_PIN_GRAMMAR = re.compile(rb'[A-Za-z0-9][A-Za-z0-9-]* [0-9a-f]{64}\n')
 VM_K1_ROOTS = {'vm_source':'candidate-build','vm_source_controls':'candidate-build','vm_runtime':'candidate',
                'vm_runtime_config':'candidate-build','vm_judge':'candidate'}
 VM_K2_ROOTS = ('vm_audit_review','vm_applicability')
-# The C Job's log tree that the sealed judge reads (r1job_c.sh outputs, r1judge_c.py inputs).
+# The C Job's log tree that the sealed judge reads (r1job_c.sh outputs, r1judge_c.py inputs), including the three
+# headers C's build generated, which the judge compares with the derived hashes.
 VM_RUNTIME_LOGS = ('done.txt','ocamlopt-config.txt','ldshiftexp-cases.sh','ldshiftexp-cases.sha256',
     'test-suite-logs.tar.gz','cases.out','cases.rc','existing.out','existing.rc','v01.rc','v01.vo_size',
-    'v01.stderr')+tuple('ctrl_%s.%s' % (cid,ext) for cid in VM_ARITH_CONTROLS for ext in ('rc','log'))
+    'v01.stderr')+tuple('ctrl_%s.%s' % (cid,ext) for cid in VM_ARITH_CONTROLS for ext in ('rc','log'))+tuple(
+    'built-'+name for name in VM_DERIVED_HEADER_SHA256)
+# The sealed files each VM tool run reads from its own directory.
+VM_SOURCE_TOOLS = ('audit_gc_roots_c.py','c-inventory.json','r4_map.tsv','rows_c.txt')
+VM_CONTROLS_TOOLS = ('run_controls.py','controls.json')+VM_SOURCE_TOOLS
+VM_JUDGE_TOOLS = ('r1judge_c.py','case_ids.txt','test_kit_c.py','test_vm_tools.py')+VM_CONTROLS_TOOLS
 # The independent applicability record: one machine block of an attributed Dispatch comment, with closed fields.
 VM_APPLICABILITY_BLOCK = 'rocq-release-vm-applicability'
 VM_APPLICABILITY_FIELDS = frozenset(('schema_version','H','C','k1_result_id','k1_check_sha256','captures',
     'inventory_sha256','auditor_sha256','runner_sha256','judge_sha256','contribution_map','verdict'))
+# The independent C content judgment of a non-positive BET-2571 member report (carriage.required_vm.content_review,
+# VM_REVIEW_FIELDS): one machine block of a native Dispatch comment read. A positive report needs none, so the mutate
+# inverse of a content-review control on a positive report adds one such comment (_plant_vm_content_review).
+VM_CONTENT_REVIEW_BLOCK = 'rocq-release-vm-content-review'
 # The VM controls (plan v53 input/outcome census), each planted by mutate through its real boundary. Raw controls
 # change the raw roots or their captured bytes (_plant_vm_control); member controls are semantic plant_fault plants.
 VM_ROOT_CONTROLS = ('vm-root-missing','vm-root-empty','vm-root-unreadable','vm-root-wrong-hash',
@@ -5280,12 +5327,18 @@ def _vm_identities(observed, wanted):
 
 
 VM_SITE_LINE = re.compile(r'(ok|FAIL) ((?:<prologue>|[A-Z0-9_]+)#\d+:\w+)(?: (.*))?')
-# The sealed auditor's classification and failure lines, by the control that owns them (first prefix wins).
+# The sealed auditor's classification and failure lines, by the control that owns them (first prefix wins). Rule 9's
+# closure gate (every kernel/byterun file, the generator, its opcodes and derived headers, the Instruct labels) and
+# rule 11's helper closure are the header/helper closure; any other FAIL line is a source violation, including
+# `FAIL closure-unchecked` and the `FAIL <block>#end` lines.
 VM_AUDIT_CLASSES = (
     (('UNCLASSIFIED ','UNKNOWN-CALL ','OPEN-METHOD ','FAIL unclassified:','FAIL unknown-call:','FAIL open-method:'),
      'vm-source-unclassified'),
     (('MACRO-BODY ','MACRO-GC ','FAIL macro-body:','FAIL macro-gc:'),'vm-source-stale-macro'),
-    (('HELPER ','FAIL helper-closure:','FAIL macro table stale:','FAIL helper stale:'),'vm-source-stale-header'),
+    (('HELPER ','FAIL helper-closure:','FAIL macro table stale:','FAIL helper stale:','FAIL source closure:',
+      'FAIL source closure extra:','FAIL source closure stale:','FAIL generator missing:','FAIL generator stale:',
+      'FAIL generator parse:','FAIL generator opcodes:','FAIL generated header:','FAIL opcode-labels:'),
+     'vm-source-stale-header'),
     (('FAIL inventory-missing:',),'vm-inventory-absent'),
     (('FAIL inventory-empty:',),'vm-inventory-empty'),
     (('FAIL inventory-target:',),'vm-old-source'),
@@ -5324,7 +5377,8 @@ def parse_vm_audit(text):
 
 
 def _vm_source_pin_findings(sources, label, code=None):
-    """C's retained kernel/byterun target, headers and helpers against VM_C_SOURCE_SHA256."""
+    """The C source closure a sealed tool read (every retained file under its C root's kernel/byterun/ and the
+    generator) against VM_C_SOURCE_SHA256: each closure file with its pin, and no other file of kernel/byterun/."""
     sources = sources if type(sources) is dict else {}
     findings = []
     for path,digest in VM_C_SOURCE_SHA256.items():
@@ -5332,16 +5386,61 @@ def _vm_source_pin_findings(sources, label, code=None):
             owner = code or ('vm-old-source' if path==VM_INTERP_PATH else 'vm-source-stale-header')
             findings.append("%s %s read %s %s, not C's %s" % (owner,label,path,sources.get(path) or 'no retained file',
                                                              digest))
+    for path in sorted(set(sources)-set(VM_C_SOURCE_SHA256),key=str):
+        findings.append("%s %s read %s, which is outside C's %d-file source closure" %
+                        (code or 'vm-source-stale-header',label,path,len(VM_C_SOURCE_SHA256)))
+    return findings
+
+
+def _vm_inventory_findings(inventory, sites):
+    """The frozen C inventory's own facts (c-inventory.json of preparation v2) against the measured C counts: its
+    VM_SITE_COUNT ordered sites (sites, a nonempty list of IDs) in VM_BLOCK_COUNT blocks with the per-class counts
+    VM_SITE_CLASSES, C's 14 kernel/byterun files and the generator of VM_C_SOURCE_SHA256 with its VM_OPCODES, the
+    three VM_DERIVED_HEADER_SHA256 headers, and VM_ROOT_WRITES root writes, each one {line, block, slot, class}."""
+    code = 'vm-old-inventory'
+    findings = []
+    if inventory.get('site_count')!=len(sites) or len(sites)!=VM_SITE_COUNT:
+        findings.append(code+' the C inventory lists %d sites (site_count %r), not the measured %d' %
+                        (len(sites),inventory.get('site_count'),VM_SITE_COUNT))
+    blocks = dict(collections.Counter(site.split('#',1)[0] for site in sites))
+    if inventory.get('per_block')!=blocks or len(blocks)!=VM_BLOCK_COUNT:
+        findings.append(code+' the C inventory per_block counts are not its %d sites in %d blocks' %
+                        (len(sites),VM_BLOCK_COUNT))
+    if inventory.get('per_class')!=dict(VM_SITE_CLASSES):
+        findings.append(code+' the C inventory per_class counts %r are not the measured %r' %
+                        (inventory.get('per_class'),dict(VM_SITE_CLASSES)))
+    files = {path:digest for path,digest in VM_C_SOURCE_SHA256.items() if path!=VM_GENERATOR}
+    if inventory.get('files')!=files:
+        findings.append(code+" the C inventory's kernel/byterun files are not C's %d pinned files" % len(files))
+    if inventory.get('generator')!=dict(path=VM_GENERATOR,sha256=VM_C_SOURCE_SHA256[VM_GENERATOR],
+                                        opcode_count=VM_OPCODES[0],last_opcode=VM_OPCODES[1]):
+        findings.append(code+' the C inventory generator is not the pinned %s with %d opcodes ending %s' %
+                        (VM_GENERATOR,VM_OPCODES[0],VM_OPCODES[1]))
+    if inventory.get('generated_headers')!=dict(VM_DERIVED_HEADER_SHA256):
+        findings.append(code+' the C inventory derived headers are not the pinned %s' %
+                        ', '.join(VM_DERIVED_HEADER_SHA256))
+    writes = inventory.get('root_writes') if type(inventory.get('root_writes')) is dict else {}
+    rows = writes.get('rows')
+    if (type(rows) is not list or writes.get('count')!=len(rows) or len(rows)!=VM_ROOT_WRITES or
+            any(type(row) is not dict or set(row)!={'line','block','slot','class'} or type(row['line']) is not int or
+                any(type(row[field]) is not str or not row[field] for field in ('block','slot','class'))
+                for row in rows)):
+        findings.append(code+' the C inventory does not hold %d root writes by line, block, slot and class '
+                        '(count %r, %s rows)' % (VM_ROOT_WRITES,writes.get('count'),
+                                                 len(rows) if type(rows) is list else 'no'))
     return findings
 
 
 def _vm_source_findings(source):
-    """raw.vm_source: the sealed C auditor on C's exact retained source against the frozen C inventory.
+    """raw.vm_source: the sealed C auditor on C's exact retained source closure against the frozen C inventory.
 
-    The auditor, its R4 map/rows, the inventory and the nine C source files are the retained pre-command inputs;
-    the ordered audited site IDs must equal the inventory's VM_SITE_COUNT sites; every classification error, source
-    violation and count line is judged as printed, whatever open method question a line names."""
-    if type(source) is not dict or type(source.get('stdout')) is not str:
+    The auditor, its R4 map/rows, the inventory and C's 15-file source closure are the retained pre-command inputs;
+    the inventory holds the measured C facts (_vm_inventory_findings); the ordered audited site IDs must equal its
+    VM_SITE_COUNT sites and the auditor must print the one full VM_INVENTORY_EQUAL line (sites, blocks, classes,
+    root writes by line/block/slot/class, the source closure, the generator and the derived headers). Every
+    classification error, closure failure, source violation and count line is judged as printed, whatever open
+    method question a line names; the required count is declared once, canonically, on stdout and nowhere on stderr."""
+    if type(source) is not dict or type(source.get('stdout')) is not str or type(source.get('stderr')) is not str:
         return ['vm-source-violation malformed raw.vm_source evidence']
     findings = []
     tools = source.get('tools') if type(source.get('tools')) is dict else {}
@@ -5365,9 +5464,8 @@ def _vm_source_findings(source):
         if type(sites) is not list or not sites or any(type(site) is not str for site in sites):
             findings.append('vm-inventory-empty the C inventory lists no site IDs')
             sites = None
-        elif inventory.get('site_count')!=len(sites) or len(sites)!=VM_SITE_COUNT:
-            findings.append('vm-old-inventory the C inventory lists %d sites (site_count %r), not the measured %d' %
-                            (len(sites),inventory.get('site_count'),VM_SITE_COUNT))
+        else:
+            findings += _vm_inventory_findings(inventory,sites)
     report = parse_vm_audit(source['stdout'])
     observed = [site for _,site,_ in report['sites']]
     if not observed:
@@ -5387,12 +5485,18 @@ def _vm_source_findings(source):
     if report['required']!=[VM_SITE_COUNT]:
         findings.append(('vm-old-source' if report['required']==[120] else 'vm-source-violation')+
                         ' cases required lines %r, not one %d' % (report['required'],VM_SITE_COUNT))
+    declared = [line for stream in (source['stdout'],source['stderr']) for line in stream.split('\n')
+                if VM_COUNT_DECLARATION.match(line.rstrip('\r').lstrip('*_`> '))]
+    if len(declared)!=1:
+        findings.append('vm-source-violation %d count declarations on stdout and stderr, not the one canonical '
+                        'cases required line' % len(declared))
     passed = sum(status=='ok' for status,_,_ in report['sites'])
     if report['passed']!=[VM_SITE_COUNT] or passed!=VM_SITE_COUNT:
         findings.append('vm-source-violation cases passed lines %r with %d ok site lines, not %d' %
                         (report['passed'],passed,VM_SITE_COUNT))
-    if len(report['equal'])!=1 or not report['equal'][0].startswith('inventory: equal (%d sites' % VM_SITE_COUNT):
-        findings.append('vm-old-inventory the auditor does not report its sites equal to the C inventory')
+    if report['equal']!=[VM_INVENTORY_EQUAL]:
+        findings.append('vm-old-inventory the auditor does not report its sites, blocks, classes, root writes, source '
+                        'closure, generator and derived headers equal to the C inventory')
     if report['r4']!=[VM_R4_PATHS] or report['r4_rows']!=VM_R4_PATHS:
         findings.append('vm-source-violation R4 paths lines %r with %d path rows, not %d' %
                         (report['r4'],report['r4_rows'],VM_R4_PATHS))
@@ -5402,17 +5506,18 @@ def _vm_source_findings(source):
 
 
 def _vm_controls_findings(controls):
-    """raw.vm_source_controls: the sealed text-only control battery over the sealed registry.
+    """raw.vm_source_controls: the sealed text-only control battery over the sealed registry on C's source closure.
 
     run_controls.py prints `ok <id>` only for a control that has its independently specified outcome in
-    controls.json, `FAIL <id> <problems>` otherwise, then `controls required/passed`. Each of the registry's
-    VM_SOURCE_CONTROL_COUNT controls needs exactly one `ok` row, in registry order."""
+    controls.json (for a real-text control, also the one canonical count declaration of the kit's rule),
+    `FAIL <id> <problems>` otherwise, then `controls required/passed`. Each of the registry's VM_SOURCE_CONTROL_COUNT
+    (220) controls needs exactly one `ok` row, in registry order, and the battery reads C's 15-file source closure."""
     code = 'vm-source-controls'
     if type(controls) is not dict or type(controls.get('stdout')) is not str:
         return [code+' malformed raw.vm_source_controls evidence']
     findings = []
     tools = controls.get('tools') if type(controls.get('tools')) is dict else {}
-    for name in ('run_controls.py','controls.json','audit_gc_roots_c.py','c-inventory.json','r4_map.tsv','rows_c.txt'):
+    for name in VM_CONTROLS_TOOLS:
         if tools.get(name)!=VM_TOOL_SHA256[name]:
             findings.append(code+' the battery read '+name+' '+str(tools.get(name))+', not the sealed one')
     findings += _vm_source_pin_findings(controls.get('sources'),'raw.vm_source_controls',code)
@@ -5636,24 +5741,29 @@ def validate_vm_integration(facts, expected, setup_errors=None):
     """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v4).
 
     facts.vm_integration is derived by authenticate_vm_integration from the raw.vm_* roots and is never a recipe
-    field. k1's object is {source, controls, runtime, config, judge, dependency}: the sealed source audit and its
-    control battery, the C runtime's pre-command dependency (vm_dependency_findings, vm-runtime-before-audit), the
-    measured ocamlopt -config of its profile (vm_config_findings) and the sealed judge's 40 cases and 12 controls.
-    k2's object is {review, applicability, standing_k1, dependency}: the pre-runtime audit review comment, the
-    independent applicability record and the standing k1 bundle header's VM captures and pins. A missing object,
-    unknown fields or mere root presence never pass. vm-config-* findings are setup failures: they also go to
-    setup_errors, which the k1 native-root gate raises as a READ ERROR.
+    field. k1's object is {source, controls, runtime, config, judge, dependency}: the sealed source audit of C's whole
+    source closure and its control battery, the C runtime's pre-command dependency (vm_dependency_findings,
+    vm-runtime-before-audit) and its three built headers against the derived VM_DERIVED_HEADER_SHA256, the measured
+    ocamlopt -config of its profile (vm_config_findings) and the sealed judge's 40 cases and 12 controls, whose
+    INV-rocq-interp-sites case makes the same header comparison. k2's object is {review, applicability, standing_k1,
+    dependency}: the pre-runtime audit review comment, the independent applicability record and the standing k1
+    bundle header's VM captures and pins. A missing object, unknown fields or mere root presence never pass.
+    vm-config-* findings are setup failures: they also go to setup_errors, which the k1 native-root gate raises as a
+    READ ERROR.
 
     Derived k1 members: source and controls {capture, profile, exit, output_sha256, finished, stdout, tools {sealed
-    file name: recorded input SHA-256 or None}, sources {C path: SHA-256 or None}} plus source.inventory {sites,
-    site_count} or None and controls.registry [control IDs] or None; runtime {capture, profile, started, inputs,
-    pins {vm-audit-review.pin path: bytes}, outputs {log name: SHA-256}}; config {capture, profile, stdout}; judge
-    {capture, profile, exit, stdout}; dependency {source_sha256, controls_sha256, source_finished, controls_finished,
-    pin None, review_created_at None}. Derived k2 members: review {capture, comment {the present native fields of id,
-    author, created_at, edited_at, deleted_at, deleted_by}, body_sha256}; applicability {capture, author, deleted_at,
-    record}; standing_k1 {result_id, check_sha256, captures {raw.vm_* key: {id, output_sha256} or None}, pins
-    {VM-selecting capture ID: [{original, bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None, None,
-    pin '<comment id> <raw-body sha256>' and LF or None, review_created_at}.
+    file name: recorded input SHA-256 or None}, sources {each retained C closure path (under kernel/byterun/, and the
+    generator): SHA-256}} plus source.stderr (text), source.inventory {sites, site_count, per_block, per_class, files
+    {path: SHA-256}, generator {path, sha256, opcode_count, last_opcode}, generated_headers {name: SHA-256},
+    root_writes {count, rows [{line, block, slot, class}]}} or None and controls.registry [control IDs] or None;
+    runtime {capture, profile, started, inputs, pins {vm-audit-review.pin path: bytes}, outputs {log name:
+    SHA-256}}; config {capture, profile, stdout}; judge {capture, profile, exit, stdout}; dependency {source_sha256,
+    controls_sha256, source_finished, controls_finished, pin None, review_created_at None}. Derived k2 members:
+    review {capture, comment {the present native fields of id, author, created_at, edited_at, deleted_at,
+    deleted_by}, body_sha256}; applicability {capture, author, deleted_at, record}; standing_k1 {result_id,
+    check_sha256, captures {raw.vm_* key: {id, output_sha256} or None}, pins {VM-selecting capture ID: [{original,
+    bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None, None, pin '<comment id> <raw-body sha256>'
+    and LF or None, review_created_at}.
     """
     findings = []
     _,setup = _setup_channel(setup_errors,findings)
@@ -5668,6 +5778,11 @@ def validate_vm_integration(facts, expected, setup_errors=None):
             setup(problem)
         findings += _vm_judge_findings(vm['judge'])
         runtime = vm['runtime'] if type(vm['runtime']) is dict else {}
+        outputs = runtime.get('outputs') if type(runtime.get('outputs')) is dict else {}
+        for name,digest in VM_DERIVED_HEADER_SHA256.items():
+            if outputs.get('built-'+name)!=digest:
+                findings.append('vm-source-stale-header raw.vm_runtime built %s %s, not the %s that the pinned %s '
+                                'derives' % (name,outputs.get('built-'+name) or 'is absent',digest,VM_GENERATOR))
         findings += vm_dependency_findings('vm-runtime-before-audit',runtime.get('inputs'),runtime.get('started'),
                                            runtime.get('pins'),vm['dependency'])
     elif set(vm)==VM_K2_EVIDENCE:
@@ -8527,8 +8642,10 @@ def plant_fault(check_name, case, facts, expected=None):
             else:
                 raise ValueError('unknown k2 case '+case)
         elif case in VM_MEMBER_CONTROLS:
-            parents = data['flat_parents']['candidate']
-            row = data['carriage']['required_vm']
+            # Each plant reads only the fact it changes: the parent vector, or the required member row.
+            parents = (data['flat_parents']['candidate'] if case in ('vm-parent-missing','vm-parent-extra','vm-tip',
+                                                                     'vm-order') else None)
+            row = data['carriage']['required_vm'] if parents is None and case!='vm-as-new-port' else None
             if case=='vm-parent-missing':
                 parents.remove(VM_MEMBER)
             elif case=='vm-parent-extra':
@@ -9329,14 +9446,26 @@ def _profile_runtime(capture, expected):
         records[name]=record
     if records['runtime-command']['argv']!=['ocamlfind','ocamlopt','-config']:
         raise RecordError('build profile runtime configuration command')
+    text = _text(outputs['runtime-command/stdout.txt'],'runtime configuration')
+    # The C-only VM rule judges these same measured lines (vm_config_findings). Where this generic rule refuses
+    # them first, its refusal names the vm-config-* finding of the same line, so that control stays attributable.
+    vm_config = vm_config_findings(text)
+    def refused(reason, *prefixes):
+        named = next((finding for finding in vm_config if finding.startswith(prefixes)),None)
+        return RecordError(reason if named is None else reason+' ('+named+')')
     config = {}
-    for line in _text(outputs['runtime-command/stdout.txt'],'runtime configuration').splitlines():
+    for line in text.splitlines():
         key,separator,value = line.partition(': ')
-        if not separator or not key or key in config:
-            raise RecordError('build profile malformed runtime configuration')
+        if not separator or not key:
+            raise refused('build profile malformed runtime configuration','vm-config-aliased configuration line %r' % line)
+        if key in config:
+            raise refused('build profile malformed runtime configuration','vm-config-duplicate %s ' % key)
         config[key]=value
-    if config.get('version')!=runtime['ocaml'] or config.get('word_size')!=str(runtime['word_size']):
-        raise RecordError('build profile runtime configuration mismatch')
+    for key,code,want in (('version','vm-config-version',runtime['ocaml']),
+                          ('word_size','vm-config-word-size',str(runtime['word_size']))):
+        if config.get(key)!=want:
+            raise refused('build profile runtime configuration mismatch','vm-config-missing '+key,
+                          'vm-config-missing empty','%s %s is ' % (code,key))
     compiled,ran = records['runtime-compile']['argv'],records['runtime-run']['argv']
     if (len(compiled)!=5 or compiled[:3]!=['ocamlfind','ocamlopt','-o'] or
             Path(compiled[3]).name!='runtime-probe.exe' or Path(compiled[4]).name!='runtime-probe.ml'):
@@ -12754,6 +12883,45 @@ def _vm_digests(capture, directory, names):
     return {name:inputs.get(directory.rstrip('/')+'/'+name) for name in names}
 
 
+def _vm_closure(capture, root):
+    """{C path: recorded pre-command SHA-256} of every file a sealed tool read under its C root's kernel/byterun/ and
+    of the root's generator: the source closure that run actually read, extra files included."""
+    prefix = root.rstrip('/')+'/'
+    closure = {}
+    for original,digest in capture['record']['inputs'].items():
+        relative = original[len(prefix):] if original.startswith(prefix) else None
+        if relative is not None and (relative.startswith('kernel/byterun/') or relative==VM_GENERATOR):
+            closure[relative] = digest
+    return closure
+
+
+def _vm_inventory_facts(inventory):
+    """The derived view of the retained C inventory c-inventory.json: its sites, site_count, per_block, per_class,
+    files {path: sha256}, generator {path, sha256, opcode_count, last_opcode}, generated_headers {name: sha256} and
+    root_writes {count, rows [{line, block, slot, class}]}. A malformed part reads as None, never as a default."""
+    if type(inventory) is not dict:
+        return dict(sites=None,site_count=None)
+    def mapping(value):
+        return value if type(value) is dict else {}
+    def digests(value):
+        if type(value) is not dict or any(type(spec) is not dict for spec in value.values()):
+            return None
+        return {name:spec.get('sha256') for name,spec in value.items()}
+    generator = inventory.get('generator')
+    writes = mapping(inventory.get('root_writes'))
+    rows = writes.get('rows')
+    return dict(sites=inventory.get('sites'),site_count=inventory.get('site_count'),
+                per_block=inventory.get('per_block'),per_class=inventory.get('per_class'),
+                files=digests(inventory.get('files')),
+                generator=({field:generator.get(field) for field in ('path','sha256','opcode_count','last_opcode')}
+                           if type(generator) is dict else None),
+                generated_headers=digests(inventory.get('generated_headers')),
+                root_writes=dict(count=writes.get('count'),
+                                 rows=[{field:row.get(field) for field in ('line','block','slot','class')}
+                                       if type(row) is dict else None for row in rows]
+                                 if type(rows) is list else None))
+
+
 def _vm_invocation(capture, key, script, interpreter, flags):
     """One sealed tool command: [interpreter, optional -B, <dir>/script, flag value ...] with known flags only.
 
@@ -12846,22 +13014,18 @@ def _authenticate_vm_k1(header, captures, raw, expected):
         raise RecordError("vm-profile raw.vm_runtime_config is not the build_identity_record of raw.vm_runtime's %s "
                           "profile" % runtime_profile)
     facts = {}
-    for key,script,names in (
-            ('vm_source','audit_gc_roots_c.py',('audit_gc_roots_c.py','c-inventory.json','r4_map.tsv','rows_c.txt')),
-            ('vm_source_controls','run_controls.py',('run_controls.py','controls.json','audit_gc_roots_c.py',
-                                                     'c-inventory.json','r4_map.tsv','rows_c.txt'))):
+    for key,script,names in (('vm_source','audit_gc_roots_c.py',VM_SOURCE_TOOLS),
+                             ('vm_source_controls','run_controls.py',VM_CONTROLS_TOOLS)):
         capture = captures[selected[key]]
         tools,root,text = _vm_tool_run(capture,key,script)
         record = capture['record']
         facts[key] = dict(capture=selected[key],profile=source_profile,exit=record['exit'],
                           output_sha256=record['files']['stdout.txt']['sha256'],finished=record['finished'],
-                          stdout=text,tools=_vm_digests(capture,tools,names),
-                          sources=_vm_digests(capture,root,VM_C_SOURCE_SHA256))
+                          stdout=text,tools=_vm_digests(capture,tools,names),sources=_vm_closure(capture,root))
         if key=='vm_source':
+            facts[key]['stderr'] = _vm_output_text(capture,key,'stderr.txt')
             inventory = _vm_retained_json(capture,key,tools+'/c-inventory.json')
-            facts[key]['inventory'] = (None if inventory is None else
-                                       dict(sites=inventory.get('sites'),site_count=inventory.get('site_count'))
-                                       if type(inventory) is dict else dict(sites=None,site_count=None))
+            facts[key]['inventory'] = None if inventory is None else _vm_inventory_facts(inventory)
         else:
             registry = _vm_retained_json(capture,key,tools+'/controls.json')
             rows = registry.get('controls') if type(registry) is dict else None
@@ -12899,8 +13063,9 @@ def _authenticate_vm_k1(header, captures, raw, expected):
     tools = os.path.dirname(path)
     if '--tools' in values and _recorded_path(record['cwd'],values['--tools'])!=tools:
         raise RecordError('vm-runtime-binding raw.vm_judge --tools is not the sealed judge directory')
-    for name,digest in _vm_digests(judge,tools,('r1judge_c.py','case_ids.txt','c-inventory.json',
-                                                'audit_gc_roots_c.py')).items():
+    # The judge reads its case manifest and inventory, runs the sealed auditor (INV-rocq-interp-sites) and, in
+    # KIT-parser-fixtures, the kit's contract rows at C, the control battery and the tools' unit tests.
+    for name,digest in _vm_digests(judge,tools,VM_JUDGE_TOOLS).items():
         if digest!=VM_TOOL_SHA256[name]:
             raise RecordError('vm-runtime-binding raw.vm_judge read '+name+' '+str(digest)+', not the sealed one')
     if values['--head']!=expected.get('C'):
@@ -13993,6 +14158,33 @@ def _plant_vm_control(root, header, case):
         raise RecordError('unknown VM control '+case)
 
 
+def _plant_vm_content_review(root, header, before, after):
+    """A BET-2571 content-review control on a positive member report. plant_fault turns the report non-positive and
+    adds the judgment under test, but a positive report has no judgment capture and no other recipe leaf means one.
+    The private copy gains one native comment read, a copy of raw.vm_applicability's Dispatch read whose body is one
+    VM_CONTENT_REVIEW_BLOCK block holding the planted judgment, and carriage.required_vm.content_review selects it.
+    before then names that judgment, so the generic inverse plants only the report's own text and exit."""
+    row = before.get('carriage',{}).get('required_vm')
+    planted = after.get('carriage',{}).get('required_vm')
+    recipe = header['evidence'].get('carriage',{}).get('required_vm')
+    if (type(row) is not dict or type(planted) is not dict or type(recipe) is not dict or 'content_review' in row or
+            'content_review' not in planted):
+        return
+    template = (header.get('raw') or {}).get('vm_applicability')
+    if type(template) is not str or template not in header['records']:
+        raise RecordError('content-review control requires the native raw.vm_applicability comment read')
+    node = _clone_recipe(root,header,dict(capture=template,parser='json',pointer=''))
+    capture = _mutable_capture(root,header,node['capture'])
+    native = capture_leaf(capture,'json')
+    comment = native.get('comment',native) if type(native) is dict else None
+    if type(comment) is not dict:
+        raise RecordError('content-review control requires a native Dispatch comment')
+    comment['body'] = '```'+VM_CONTENT_REVIEW_BLOCK+'\n'+json.dumps(planted['content_review'],sort_keys=True)+'\n```'
+    plant_capture_leaf(capture,'json','',native)
+    recipe['content_review'] = dict(capture=node['capture'],parser='dispatch-block:'+VM_CONTENT_REVIEW_BLOCK,pointer='')
+    row['content_review'] = copy.deepcopy(planted['content_review'])
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -14068,7 +14260,10 @@ def _prepare_control_copy(check_name, case, source, destination):
     else:
         expected = (_bundle_expected(header) if check_name=='k2' and (case.startswith('consumer-') or
                                                                        case in VM_MEMBER_CONTROLS) else None)
-        _plant_captured_facts(copyroot,header,before,plant_fault(check_name,case,before,expected))
+        after = plant_fault(check_name,case,before,expected)
+        if check_name=='k2' and case in VM_MEMBER_CONTROLS:
+            _plant_vm_content_review(copyroot,header,before,after)
+        _plant_captured_facts(copyroot,header,before,after)
     _refresh_copy(copyroot,header,target)
     return target
 
