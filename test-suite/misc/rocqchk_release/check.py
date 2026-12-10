@@ -58,6 +58,7 @@ One wire format (paths below are relative to the bundle, never '..'):
     mutants: {name: H,C,C_tree,C_parents,source_sha256,tests_sha256,tests_generation,
               image,ocaml,mutant,patch_sha256,binary_sha256}, using that patched build's measurements
     release: B,B_tree,H,C,C_tree,C_parents; k3 also M,A,tag
+    C_parents is exactly release_parents(H): B's 37 ordered parents, H, then VM_MEMBER (BET-2571).
     Each actual phase additionally declares build_profiles: {approved_profile:
       {recipe_source,runtime_identity,build_identity_record,binary_sha256}}.
     Common source/test/image/tree/parents remain phase fields. Profile entries never override them.
@@ -65,7 +66,8 @@ One wire format (paths below are relative to the bundle, never '..'):
   full_suite_run: {record,receipt,inventory} when C's complete suite is captured.
     record selects its capture; receipt/inventory are exactly {ref,sha256}, with an immutable
     Dispatch @vN or generation-pinned gs://...#N reference. Baseline collections claim no C suite.
-  expected: independent semantic bindings. The release composition is fixed (no optional member).
+  expected: independent semantic bindings. The release composition is fixed (no optional member):
+    B's 37 ordered parents, the one port H, then the required BET-2571 member VM_MEMBER, never a new port.
     k3's expected.I is an independently supplied promoted-image result binding,
     NOT a prerequisite measurement in a pre-publication command's input.
     k3's expected.whole_suite_receipt is the selected S_acc that accepted_c must bind, and
@@ -261,6 +263,20 @@ BT = 'f8fd3e66140972109d3083500d2733966f8e3bb1'
 O = '07e45e36f6e9966faa88bcc16fa5a1bd7bc34b72'
 F = 'f89a66dc2071a95fcac37358103271d32f099b9d'
 G = '4c6ca87e1a0d1c372d410747d8f139cdfbf3a98b'
+# Plan v52 "BET-2571: separate required member and C-only VM evidence": the exact BET-2571 member tip. It is C's
+# zero-based parent 38, after B's 37 ordered parents and the one port H (37). It is internal carriage.required_vm
+# only: never a new port, port_report entry, optional-port field or 38th paired-original report. A moved
+# legion/BET-2571 branch never substitutes a later tip.
+VM_MEMBER = '67ed4aab8b94203c69a4644997344ee4bcd2c0f5'
+VM_PARENT_INDEX = 38
+# The member's six contribution paths (plan v52 "Source footprint and the whole-C map"): a separate
+# member-contribution map beside H's frozen 114-path map, never in either original port hunk map or C2486.
+VM_MEMBER_PATHS = ('kernel/byterun/rocq_interp.c','dev/ci/ldshiftexp-cases.sh',
+                   'test-suite/misc/bug_checkldshiftexp_gc.sh','test-suite/primitive/float/ldshiftexp.v',
+                   '.github/workflows/ci-github.yml','doc/changelog/01-kernel/XXXXX-checkldshiftexp-gc-Fixed.rst')
+# C may change this VM path only by the carried member delta; no reviewed adaptation covers more (plan v52: the
+# question returns to BET-790).
+VM_INTERP_PATH = 'kernel/byterun/rocq_interp.c'
 DROPPED_SOURCE_PATHS = ('checker/loadRefusal.ml','checker/loadRefusal.mli')
 
 # Plan v40 consumer authority. These pins are independent of Rocq's B/H/C identities.
@@ -905,6 +921,17 @@ def _tsv(name, fieldnames=None):
     return list(csv.DictReader(io.StringIO(_frozen(name)), fieldnames=fieldnames, delimiter='\t'))
 
 
+def release_parents(h):
+    """The one protected C parent constructor (plan v52): published B's 37 ordered parents, read from the
+    authenticated frozen baseline-carriage/parents.txt, then the one port H (zero-based index 37), then
+    VM_MEMBER (index 38).
+
+    _bundle_expected, validate_flat_parents, the full-suite source export and the publication checks take C's
+    ordered parents only from it: no expectation, header or caller adds, drops, reorders or substitutes a member.
+    """
+    return _frozen('baseline-carriage/parents.txt').splitlines()+[h,VM_MEMBER]
+
+
 def expanded_roster(role):
     """Full ordered source rows of the authenticated B1393/C2486 catalog; every read re-authenticates its bytes."""
     if role not in ('baseline','candidate'):
@@ -1547,8 +1574,8 @@ def _full_suite_documents(suite, expected, findings):
     for field in FULL_SUITE_IDENTITIES:
         if not _identity_type_ok(field,receipt[field]) or not _same(receipt[field],expected.get(field)):
             findings.append('full-suite binding '+field)
-    if receipt['H'] not in receipt['C_parents']:
-        findings.append('full-suite-wrong-parents H member missing')
+    if receipt['C_parents']!=release_parents(receipt['H']):
+        findings.append('full-suite-wrong-parents not release_parents(H): B37, H, then the BET-2571 member')
     if receipt['C']==receipt['H']:
         findings.append('source-field-relabelled-h')
     for field in ('C','source_sha256'):
@@ -3733,50 +3760,92 @@ def _map_strings(values, label, expected):
     return _inventory(label,values,expected)
 
 
+def _path_kind(path):
+    """The obligation kind a B..C path's evidence row states: interfaces build/API, prose per-sentence review."""
+    return ('build/API' if path.endswith('.mli') else 'claim-review' if path.endswith(('.md','.rst')) else
+            'support' if path=='.gitignore' else 'runtime')
+
+
+def _path_evidence_findings(path, row, target):
+    """One component map's evidence row of one path against its independently expected row."""
+    findings = []
+    kind = _path_kind(path)
+    if row.get('kind')!=kind or target.get('kind')!=kind:
+        findings.append(path+' kind required '+kind)
+    for key in ('kind','entry','call_chain','required'):
+        if type(row.get(key)) is not str or not row[key].strip() or row[key]!=target.get(key):
+            findings.append(path+' '+key+' required '+str(target.get(key)))
+    if kind=='claim-review':
+        sentences = row.get('sentences')
+        if type(sentences) is not list or not sentences or not _same(sentences,target.get('sentences')):
+            findings.append(path+' sentence-level claim-review missing/changed')
+            return findings
+        seen = set()
+        for sentence in sentences:
+            if (type(sentence) is not dict or type(sentence.get('sentence')) is not str or
+                    not sentence['sentence'].strip() or type(sentence.get('source')) is not str or
+                    not sentence['source'].strip() or sentence.get('reviewed') is not True or
+                    type(sentence.get('cases')) is not list or not sentence['cases'] or
+                    any(type(case) is not str or not case for case in sentence['cases'])):
+                findings.append(path+' invalid sentence review')
+            elif sentence['sentence'] in seen:
+                findings.append(path+' duplicate sentence review')
+            else:
+                seen.add(sentence['sentence'])
+    return findings
+
+
 def validate_path_map(facts, expected):
+    """The whole-C B..C path map: H's frozen component, the separate VM member component and their exact union.
+
+    expected.evidence is H's port/inherited/harness map (its 114 kept/EQ paths and the harness paths); it stays
+    that component's complete obligation. expected.vm_evidence is the separate BET-2571 member-contribution map
+    of exactly VM_MEMBER_PATHS; each of its rows also binds member_delta_sha256 (the recorded member delta of
+    the path) and c_delta_sha256 (C's actual B..C delta of it). facts.candidate_paths must be the exact union of
+    both components, the actual conflict paths and the harness paths, each of them mapped; a path that both
+    components name keeps both rows. The C-minus-B guard admits only the recorded H delta, the recorded VM
+    contribution and reviewed adaptations (an expected VM row that records an adapted c_delta_sha256);
+    kernel/byterun/rocq_interp.c admits no adaptation (vm-interp-extra-delta).
+    """
     findings,entries = _map_rows(expected.get('evidence'),'expected path evidence')
     targets = dict(entries)
     known = {row['path'] for row in source_hunk_census()['paths']
              if row['disposition']!='dropped-by-resolution'} | set(HARNESS_PATHS)
-    findings += ['unmapped expected '+path for path in sorted(known-set(targets))]
-    want = list(targets)
-    for field,keys in (('candidate_paths',want),
-                       ('conflicts',expected.get('conflicts',list(INHERITED_RESOLUTION))),
-                       ('harness_paths',expected.get('harness_paths',list(HARNESS_PATHS)))):
+    problems,vm_entries = _map_rows(expected.get('vm_evidence'),'expected VM member-contribution evidence')
+    vm_targets = dict(vm_entries)
+    findings += problems+_inventory('expected VM member-contribution paths',[path for path,_ in vm_entries],
+                                    VM_MEMBER_PATHS)
+    conflicts = expected.get('conflicts',list(INHERITED_RESOLUTION))
+    harness = expected.get('harness_paths',list(HARNESS_PATHS))
+    mapped = set(targets)|set(vm_targets)
+    want = list(dict.fromkeys([*targets,*vm_targets,*(path for keys in (conflicts,harness) if type(keys) is list
+                                                     for path in keys if type(path) is str)]))
+    findings += ['unmapped expected '+path for path in sorted((known-set(targets))|(set(want)-mapped))]
+    for field,keys in (('candidate_paths',want),('conflicts',conflicts),('harness_paths',harness)):
         values = facts.get(field)
         findings += _map_strings(values,field,keys)
         if type(values) is list:
-            findings += ['unmapped '+str(path) for path in values if type(path) is str and path not in targets]
+            findings += ['unmapped '+str(path) for path in values if type(path) is str and path not in mapped]
     problems,rows = _map_rows(facts.get('evidence'),'path evidence')
-    findings += problems + _inventory('path evidence',[path for path,_ in rows],want)
+    findings += problems + _inventory('path evidence',[path for path,_ in rows],list(targets))
     for path,row in rows:
         if path not in targets:
             findings.append('unmapped '+path)
             continue
-        kind = ('build/API' if path.endswith('.mli') else 'claim-review' if path.endswith(('.md','.rst')) else
-                'support' if path=='.gitignore' else 'runtime')
-        if row.get('kind')!=kind or targets[path].get('kind')!=kind:
-            findings.append(path+' kind required '+kind)
-        for key in ('kind','entry','call_chain','required'):
-            if type(row.get(key)) is not str or not row[key].strip() or row[key]!=targets[path].get(key):
-                findings.append(path+' '+key+' required '+str(targets[path].get(key)))
-        if kind=='claim-review':
-            sentences = row.get('sentences')
-            if type(sentences) is not list or not sentences or not _same(sentences,targets[path].get('sentences')):
-                findings.append(path+' sentence-level claim-review missing/changed')
-                continue
-            seen = set()
-            for sentence in sentences:
-                if (type(sentence) is not dict or type(sentence.get('sentence')) is not str or
-                        not sentence['sentence'].strip() or type(sentence.get('source')) is not str or
-                        not sentence['source'].strip() or sentence.get('reviewed') is not True or
-                        type(sentence.get('cases')) is not list or not sentence['cases'] or
-                        any(type(case) is not str or not case for case in sentence['cases'])):
-                    findings.append(path+' invalid sentence review')
-                elif sentence['sentence'] in seen:
-                    findings.append(path+' duplicate sentence review')
-                else:
-                    seen.add(sentence['sentence'])
+        findings += _path_evidence_findings(path,row,targets[path])
+    problems,vm_rows = _map_rows(facts.get('vm_evidence'),'VM member-contribution evidence')
+    findings += problems + _inventory('VM member-contribution evidence',[path for path,_ in vm_rows],VM_MEMBER_PATHS)
+    for path,row in vm_rows:
+        if path not in vm_targets:
+            findings.append('unmapped VM member-contribution '+path)
+            continue
+        target = vm_targets[path]
+        findings += _path_evidence_findings(path,row,target)
+        for key in ('member_delta_sha256','c_delta_sha256'):
+            if not _identity_type_ok('source_sha256',row.get(key)) or row.get(key)!=target.get(key):
+                findings.append(path+' '+key+' required '+str(target.get(key)))
+        if path==VM_INTERP_PATH and row.get('c_delta_sha256')!=row.get('member_delta_sha256'):
+            findings.append('vm-interp-extra-delta '+path+': C changes it beyond the carried member delta')
     return findings
 
 
@@ -4413,21 +4482,6 @@ def review_result_findings(result, head, session):
     return findings
 
 
-def optional_member_boundary(pr, before_cut, after_cut):
-    if not isinstance(pr,dict) or pr.get('state') not in ('OPEN','CLOSED','MERGED') or 'mergedAt' not in pr:
-        raise RecordError('unreadable membership state')
-    try:
-        before,after = (datetime.fromisoformat(t.replace('Z','+00:00')) for t in (before_cut,after_cut))
-        if before>after:
-            raise ValueError('cut order')
-        if pr['state']=='MERGED':
-            merged = datetime.fromisoformat(pr['mergedAt'].replace('Z','+00:00'))
-            return 'include' if merged<before else 'exclude'
-    except (ValueError,AttributeError,TypeError) as exc:
-        raise RecordError('unreadable membership time') from exc
-    return 'exclude'
-
-
 def audit_historical_entries(raw_bytes, pinned_sha256):
     if raw_bytes is None:
         raise RecordError('missing audit historical source')
@@ -4661,17 +4715,47 @@ def validate_provenance(facts, expected):
     return findings
 
 
+def _names_vm_member(value):
+    """Whether a normalized value names VM_MEMBER anywhere: as a key, a string or a nested member."""
+    if type(value) is str:
+        return value==VM_MEMBER
+    if type(value) is dict:
+        return any(_names_vm_member(key) or _names_vm_member(item) for key,item in value.items())
+    if type(value) in (list,tuple):
+        return any(_names_vm_member(item) for item in value)
+    return False
+
+
+def _vm_parent_findings(actual, wanted):
+    """Name the BET-2571 member fault of a C parent vector that differs from wanted, release_parents(H)."""
+    if type(actual) is not list:
+        return ['vm-parent-missing malformed parent vector']
+    findings = []
+    if VM_MEMBER not in actual:
+        findings.append(('vm-parent-missing ' if len(actual)<len(wanted) else 'vm-tip ')+
+                        'no exact BET-2571 member %s at parent index %d' % (VM_MEMBER,VM_PARENT_INDEX))
+    elif actual.index(VM_MEMBER)!=VM_PARENT_INDEX:
+        findings.append('vm-order BET-2571 member at parent index %d, not %d' % (actual.index(VM_MEMBER),VM_PARENT_INDEX))
+    if len(actual)>len(wanted):
+        findings.append('vm-parent-extra %d parents; exactly %d are B37, H and the BET-2571 member' %
+                        (len(actual),len(wanted)))
+    return findings
+
+
 def validate_flat_parents(facts, expected):
-    """k2 item 4: B's 37 ordered parents then the one combined H; F, G, B and O are never direct parents."""
+    """k2 item 4: C's parents are exactly release_parents(H): B's 37 ordered parents, the one combined H, then the
+    required BET-2571 member VM_MEMBER. F, G, B and O are never direct parents. new_ports stays exactly [H]; the
+    member is the separate required_vm, checked apart from it, and never a new port or an optional-port field."""
     row = facts.get('flat_parents',{})
     actual = row.get('candidate',[])
-    wanted = list(expected['B_parents'])+[expected['H']]
+    wanted = release_parents(expected['H'])
     findings = [] if expected['C_parents']==wanted else ['binding fixed ordered release composition']
     if row.get('baseline')!=expected['B_parents']:
         findings.append('baseline parent binding')
     if actual!=wanted:
         findings += ['parent-missing '+f for f in _map_strings(actual,'parents',wanted)]
         findings.append('parent-reordered')
+        findings += _vm_parent_findings(actual,wanted)
     for sha,code in ((F,'original-fix-direct-parent original-fix-direct-parent-pr26'),
                      (G,'original-fix-direct-parent original-fix-direct-parent-pr27'),
                      (B,'old-release-direct-parent'),(O,'old-release-direct-parent')):
@@ -4679,6 +4763,103 @@ def validate_flat_parents(facts, expected):
             findings.append(code+' '+sha)
     if row.get('new_ports')!=[expected['H']]:
         findings.append('new-port-missing')
+    findings += ['vm-as-new-port flat_parents.'+str(key)
+                 for key in sorted(set(row)-{'baseline','candidate','required_vm'},key=str) if _names_vm_member(row[key])]
+    if row.get('required_vm')!=VM_MEMBER:
+        findings.append('vm-tip flat_parents.required_vm is not the exact BET-2571 member '+VM_MEMBER)
+    return findings
+
+
+VM_REPORT_FIELDS = frozenset(('member','text','exit','ancestry','content_review'))
+VM_ANCESTRY_FIELDS = frozenset(('argv','exit','stdout'))
+VM_REVIEW_FIELDS = frozenset(('member','target','tree','parents','report_sha256','session','verdict'))
+
+
+def vm_ancestry_verdict(ancestry, target):
+    """Judge one actual `git merge-base --is-ancestor VM_MEMBER <target>` run: (is_ancestor, findings).
+
+    ancestry is the normalized raw.vm_member_ancestry execution capture {argv, exit, stdout}. Its argv is git
+    itself with exactly that argument order: the member, then C. Only the native integer exit decides: 0 true,
+    1 false, any other exit or a non-integer status an operational failure. Empty stdout is git's normal output
+    and is never required. A wrapper (a shell or an echo), a producer Boolean or any other field is not
+    ancestry evidence. is_ancestor is True, False, or None when the capture is no valid evidence.
+    """
+    if type(ancestry) is not dict:
+        return None,['vm-ancestry missing native git merge-base --is-ancestor capture']
+    findings = ['vm-ancestry producer field '+str(field)+' is not ancestry evidence'
+                for field in sorted(set(ancestry)-VM_ANCESTRY_FIELDS,key=str)]
+    argv = ancestry.get('argv')
+    if (type(argv) is not list or any(type(arg) is not str for arg in argv) or len(argv)!=5 or
+            Path(argv[0]).name!='git' or os.path.normpath(argv[0])!=argv[0] or
+            argv[1:]!=['merge-base','--is-ancestor',VM_MEMBER,target]):
+        findings.append('vm-ancestry expected the exact argv git merge-base --is-ancestor '+VM_MEMBER+' '+str(target))
+    if type(ancestry.get('stdout')) is not str:
+        findings.append('vm-ancestry missing native stdout')
+    code = ancestry.get('exit')
+    if type(code) is not int or code not in (0,1):
+        findings.append('vm-ancestry operational failure native exit '+repr(code))
+    if findings:
+        return None,findings
+    if code==1:
+        return False,['vm-ancestry '+VM_MEMBER+' is not an ancestor of '+str(target)+' (native exit 1)']
+    return True,[]
+
+
+def _vm_content_review_findings(row, expected):
+    """The bound independent content judgment that a non-positive or conflicted VM member report needs at C."""
+    review = row.get('content_review')
+    if type(review) is not dict or not review:
+        return ['vm-content-review-missing no independent C content judgment of the edited BET-2571 member']
+    findings = ['vm-content-review-stale unknown field '+str(field)
+                for field in sorted(set(review)-VM_REVIEW_FIELDS,key=str)]
+    if review.get('target')==VM_MEMBER:
+        findings.append('vm-edited-old-r3 the judgment compares the exact member tip, not its edited content at C')
+    text = row.get('text')
+    for field,value in (('member',VM_MEMBER),('target',expected['C']),('tree',expected['C_tree']),
+                        ('parents',expected['C_parents']),
+                        ('report_sha256',sha256(text.encode()) if type(text) is str else None)):
+        if value is None or not _same(review.get(field),value):
+            findings.append('vm-content-review-stale '+field)
+    if review.get('verdict')!='pass':
+        findings.append('vm-content-review-missing negative/partial judgment')
+    producers = expected.get('producer_sessions')
+    if (type(producers) is not list or not producers or
+            any(type(session) is not str or not session for session in producers)):
+        findings.append('vm-content-review-producer missing independent producer_sessions')
+        producers = []
+    if type(review.get('session')) is not str or not review['session'] or review['session'] in producers:
+        findings.append('vm-content-review-producer the judgment is not independent of the producer sessions')
+    return findings
+
+
+def validate_required_vm_member(facts, expected):
+    """k2 item 6: the one owner of the required BET-2571 member, carriage.required_vm, apart from H's new port.
+
+    carriage.required_vm is {member, text, exit, ancestry[, content_review]}: the C-only native --carries report
+    of VM_MEMBER at C (raw.vm_member_report, read through native_carriage_capture), the actual Git ancestry run
+    (raw.vm_member_ancestry) and, for a report that is not positive, the bound independent content judgment.
+    native_carriage_verdict classifies the report and its native classification is kept: a positive needs no
+    judgment; merged-then-edited/3 and conflicted/1 continue as non-positive/diagnostic only with a complete
+    C-bound judgment, never as positive; not-carried/1 and every operational report fail. vm_ancestry_verdict
+    judges the ancestry. The member is never a new port and never a 38th paired-original report.
+    """
+    data = facts.get('carriage',{})
+    row = data.get('required_vm') if type(data) is dict else None
+    if type(row) is not dict:
+        return ['vm-carriage-status missing carriage.required_vm report of '+VM_MEMBER,
+                'vm-ancestry missing native git merge-base --is-ancestor capture']
+    findings = ['vm-carriage-status unknown field '+str(field) for field in sorted(set(row)-VM_REPORT_FIELDS,key=str)]
+    if row.get('member')!=VM_MEMBER:
+        findings.append('vm-tip carriage.required_vm member '+str(row.get('member')))
+    cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),VM_MEMBER,expected['C'],
+                                           expected.get('release_branch'))
+    findings += ['vm-carriage-status '+problem for problem in problems]
+    if cls!='operational':
+        if _json(row['text'],'VM member report')['checks'][0]['verdict']=='not-carried':
+            findings.append('vm-not-carried '+VM_MEMBER+' not-carried/1 at '+str(expected['C']))
+        elif cls!='positive':
+            findings += _vm_content_review_findings(row,expected)
+    findings += vm_ancestry_verdict(row.get('ancestry'),expected['C'])[1]
     return findings
 
 
@@ -4833,6 +5014,11 @@ def validate_parent_carriage(facts, expected):
             cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),row['member'],expected['C'],
                                                    expected.get('release_branch'))
             findings += ['original-probe-unreadable '+row['member']+' '+problem for problem in problems]
+    # The required BET-2571 member is carriage.required_vm only: never a new port or an optional-port field.
+    findings += ['vm-as-new-port carriage.'+str(key)
+                 for key in sorted(set(data)-{'tool','baseline','candidate','original_probes','required_vm'},key=str)
+                 if _names_vm_member(data[key])]
+    findings += validate_required_vm_member(facts,expected)
     guard = facts.get('no_restored_defect',{})
     if guard.get('forge_candidate')!=guard.get('forge_baseline'):
         findings.append('d2-comment-restored')
@@ -6299,6 +6485,8 @@ def validate_published_identity(facts, expected):
 
     accepted_c is the C/tree/parents evidence that the selected S_acc receipt binds. It must name the
     independently expected whole_suite_receipt and C identities; neither a caller's tree nor S_impl decides.
+    A's parents must also be release_parents(H): its direct parent 38 is the true merge edge to the required
+    BET-2571 member, so a 38-parent, fork-merge or cherry-pick vector fails even where every record agrees.
     """
     row = facts.get('published_identity',{})
     findings = []
@@ -6315,6 +6503,9 @@ def validate_published_identity(facts, expected):
         findings.append('published-tree-not-accepted-c')
     if row.get('parents') is None or row.get('parents')!=accepted.get('C_parents'):
         findings.append('published-parents-not-accepted-c')
+    if row.get('parents')!=release_parents(expected['H']):
+        findings.append('vm-published-ancestry published A parents are not release_parents(H) with the direct '
+                        'BET-2571 member edge')
     if row.get('branch_target')!=expected['A']:
         findings.append('branch-wrong-target')
     if row.get('tag_target')!=expected['A'] or row.get('tag_type')!='tag' or row.get('tag_signature')!='unsigned':
@@ -6698,14 +6889,19 @@ def current_image_findings(entry_path, A, H):
 
 
 def validate_current_image(facts, expected):
+    """The authoritative current image: built from A, with observed ancestry pairs [ancestor, built] from A, H and
+    the required BET-2571 member (the third pair)."""
     row = facts.get('image',{})
     findings = []
     if row.get('status')!='current' or row.get('digest')!=expected['I'] or row.get('authoritative_branch')!='main':
         findings.append('image-not-current')
     built = row.get('built_from',{}).get('rocq')
     ancestry = row.get('ancestry',[])
+    ancestry = ancestry if type(ancestry) is list else []
     if [expected['A'],built] not in ancestry or [expected['H'],built] not in ancestry:
         findings.append('image-wrong-ancestry '+str(built))
+    if [VM_MEMBER,built] not in ancestry:
+        findings.append('vm-image-ancestry '+str(built)+' has no observed ancestry from the BET-2571 member '+VM_MEMBER)
     return findings
 
 
@@ -6801,6 +6997,9 @@ def validate_publication_transition(before, after, expected):
                 'author' in request or 'committer' in request or preparation.get('remote')!='release' or
                 preparation.get('ref_confirmed') is not True):
                 findings.append('api-creation-inputs')
+            if request.get('parents')!=release_parents(before.get('H')):
+                findings.append('vm-published-ancestry API request parents are not release_parents(H) with the '
+                                'direct BET-2571 member edge')
             if after.get('A')!=api.get('object',{}).get('sha'):
                 findings.append('api-identity-changed')
             if api.get('verified') is not True and (after.get('branch') or after.get('tag') or
@@ -11261,9 +11460,9 @@ def _bundle_expected(header):
             raise RecordError('full-suite missing complete-suite-developer build profile')
         expected['full_suite_profile'] = copy.deepcopy(profile)
     if 'H' in selected:
-        # Plan v40: C is exactly B's 37 ordered parents then the one combined H; F, G and B are never members.
-        parents=_frozen('baseline-carriage/parents.txt').splitlines()+[selected['H']]
-        if selected['C_parents']!=parents:
+        # Plan v52: C is exactly release_parents(H): B's 37 ordered parents, the one combined H, then the required
+        # BET-2571 member. F, G and B are never members; no optional member exists.
+        if selected['C_parents']!=release_parents(selected['H']):
             raise RecordError('binding fixed ordered release composition')
     if header['check']=='k3' and not _identity_type_ok('I',expected.get('I')):
         raise RecordError('missing independently expected promoted image I')
@@ -11405,14 +11604,72 @@ def authenticate_native_carriage(raw, captures, facts, expected):
         raise RecordError('contradictory diagnostic probes')
 
 
+def authenticate_required_vm(raw, captures, facts, expected, records):
+    """Bind carriage.required_vm to its two distinct k2 release-read roots (root record types v4).
+
+    raw.vm_member_report is the C-only native --carries report of VM_MEMBER at C. The generic
+    native_carriage_capture reads it (authenticate_port_carriage stays H-only); its native classification is
+    kept for validate_required_vm_member. raw.vm_member_ancestry is an execution-kind capture (records is the
+    header's descriptor map) of the actual git merge-base run; the normalized ancestry must equal its argv,
+    integer exit and stdout, where empty stdout is normal. A missing key, an unknown capture, a capture that
+    another raw key also selects, or an H port_report that queries the member is refused before any judgment.
+    """
+    carriage = facts.get('carriage')
+    row = carriage.get('required_vm') if type(carriage) is dict else None
+    if type(row) is not dict:
+        raise RecordError('vm-carriage-status missing normalized carriage.required_vm')
+    selected = {}
+    for key,code in (('vm_member_report','vm-carriage-status'),('vm_member_ancestry','vm-ancestry')):
+        identifier = raw.get(key)
+        if type(identifier) is not str or identifier not in captures:
+            raise RecordError(code+' missing native capture '+key)
+        selected[key] = identifier
+    port = raw.get('port_report')
+    if (port==selected['vm_member_report'] or
+            (type(port) is str and port in captures and VM_MEMBER in captures[port]['record']['argv'])):
+        raise RecordError('vm-as-new-port raw port_report selects the BET-2571 member report')
+    others = set()
+    def collect(value):
+        if type(value) is str:
+            others.add(value)
+        elif type(value) in (dict,list):
+            for item in (value.values() if type(value) is dict else value):
+                collect(item)
+    for key,value in raw.items():
+        if key not in selected:
+            collect(value)
+    if selected['vm_member_report']==selected['vm_member_ancestry'] or set(selected.values())&others:
+        raise RecordError('vm-carriage-status a VM root selects a capture that another raw key also selects')
+    cls,problems,text,exit = native_carriage_capture(captures[selected['vm_member_report']],VM_MEMBER,
+                                                     expected['C'],expected['release_branch'])
+    if cls=='operational':
+        raise RecordError('vm-carriage-status raw BET-2571 member report '+'; '.join(problems))
+    if not _same({key:row.get(key) for key in ('member','text','exit')},{'member':VM_MEMBER,'text':text,'exit':exit}):
+        raise RecordError('vm-carriage-status normalized carriage.required_vm differs from its authenticated raw report')
+    identifier = selected['vm_member_ancestry']
+    descriptor = records.get(identifier) if type(records) is dict else None
+    if type(descriptor) is not dict or descriptor.get('kind')!='execution':
+        raise RecordError('vm-ancestry raw.vm_member_ancestry is not an execution-kind capture')
+    capture = captures[identifier]
+    if capture.get('output')!='stdout.txt' or capture.get('outputs',{}).get('stdout.txt')!=capture['stdout']:
+        raise RecordError('vm-ancestry native stdout must be the invocation stdout.txt')
+    record = capture['record']
+    native = {'argv':record['argv'],'exit':record['exit'],'stdout':_text(capture['stdout'],'VM member ancestry stdout')}
+    if not _same(row.get('ancestry'),native):
+        raise RecordError('vm-ancestry normalized ancestry differs from its authenticated native capture')
+
+
 def authenticate_native_roots(header, captures, blobs, facts, expected):
     """Bind the compound semantic items back to their deciding native reads.
 
     raw is check-specific: k2 audit, baseline_verify, candidate_verify,
     baseline_reports/candidate_reports maps, port_report (H's own report at C),
-    optional original_probes {F|G: capture}, parent_readers map; k3 commit,
-    tag, tag_refs, branch, proposed_k11; k4 reader, pr_lists, children and
-    protected_snapshot. Values are capture IDs except the two k4 file paths.
+    vm_member_report and vm_member_ancestry (the required BET-2571 member's C-only
+    --carries report and its execution-kind git merge-base --is-ancestor run, bound
+    by authenticate_required_vm), optional original_probes {F|G: capture},
+    parent_readers map; k3 commit, tag, tag_refs, branch, proposed_k11; k4 reader,
+    pr_lists, children and protected_snapshot. Values are capture IDs except the
+    two k4 file paths.
     """
     check_name = header['check']
     if check_name=='k1':
@@ -11431,6 +11688,7 @@ def authenticate_native_roots(header, captures, blobs, facts, expected):
         if (facts['audit']['report']!=native or facts['audit']['native_exit']!=audit['record']['exit'] or
             facts['audit']['argv']!=audit['record']['argv']):
             raise RecordError('contradictory native audit')
+        authenticate_required_vm(raw,captures,facts,expected,header['records'])
         authenticate_native_carriage(raw,captures,facts,expected)
         readers = raw.get('parent_readers',{})
         if set(readers)!={'k%d'%n for n in range(1,6)}:

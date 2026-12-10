@@ -88,6 +88,10 @@ The interface of check.py that these tests fix (one owner function per rule):
       Inputs are the typed source_map_inputs shape, not files. source_hunk_census() binds immutable O..F/O..G
       hunks and 17 EQ paths, retaining the two explicit drops. The kept evidence map has 114 paths plus all
       candidate/conflict/harness discoveries. Interfaces are build/API; prose needs per-sentence review.
+      VM_MEMBER_PATHS is the separate six-path BET-2571 member-contribution map: vm_evidence rows also bind
+      member_delta_sha256 and c_delta_sha256. candidate_paths is the exact union of H's map, that map, the conflict
+      paths and the harness paths; a path both maps name keeps both rows, and a C change to
+      kernel/byterun/rocq_interp.c beyond the carried member delta is vm-interp-extra-delta.
       Candidate targets, new G-only reaching rows and reviews in these tests are strict synthetic records,
       labelled INERT, never claimed C measurements, source audits or approvals.
   MUTANT_BINDINGS {mutant: {"red": [ids], "kind": "runtime"|"compile"}} has 76 identities;
@@ -153,12 +157,24 @@ The interface of check.py that these tests fix (one owner function per rule):
       (raw port_report, through authenticate_port_carriage) and optional separate F/G probes (raw original_probes) to
       carriage.{baseline,candidate}.reports, new_ports [{member, text, exit}] and original_probes [{member, text, exit}].
       A normalized H positive without its authenticated raw report is new-port-raw-missing.
+  VM_MEMBER; release_parents(h) -> B's 37 ordered parents (frozen parents.txt), h, then VM_MEMBER: the one protected
+      C parent constructor of _bundle_expected, validate_flat_parents, the full-suite source export and the
+      publication checks. The test builders use this file's release_parents with its own independent pin.
+  validate_required_vm_member(facts, expected) -> findings over carriage.required_vm {member, text, exit, ancestry,
+      optional content_review}. native_carriage_verdict keeps the member report's native class; a non-positive or
+      conflicted report needs a C-bound independent content_review {member, target, tree, parents, report_sha256,
+      session, verdict}; not-carried fails. vm_ancestry_verdict(ancestry, target) -> (True|False|None, findings)
+      judges {argv, exit, stdout} of an actual git merge-base --is-ancestor VM_MEMBER C run: exit 0 true, 1 false,
+      any other exit operational; empty stdout is normal. authenticate_required_vm(raw, captures, facts, expected,
+      records) binds that row to raw vm_member_report (native_carriage_capture) and the execution-kind raw
+      vm_member_ancestry capture. The member is never a new port and never a 38th paired-original report.
   k2 normalized item shapes (plan v40 k2 items 1-4, 8, 9; strict synthetic INERT records, no captured H/C exists):
       baseline_content {B, comparison_base O, direct_read, censuses [{original F|G, source_paths, dropped_paths,
       blob_census}]} against both pinned B ls-tree reads; provenance {subject, kind, anchor H, originals [F, G],
       evidence including H/F/G, hunk_maps {F: 44, G: 63 incl. 2 dropped-by-resolution}, release_resolution items 1-6
       of BET-2483 plan v28, legacy_exclusions {F|G: {base O, paths including indmerge.ml(i)}}, sole_active_member H,
-      exclusions [F, G], untouched [bet-2469/base, F, bet-2483/base, G], review}; C parents are B's 37 then H only;
+      exclusions [F, G], untouched [bet-2469/base, F, bet-2483/base, G], review}; flat_parents {baseline, candidate
+      release_parents(H), new_ports [H], required_vm VM_MEMBER};
       cross_family_review adds completion_envelope {requested, served, fallback}, ports [F, G], release_resolution,
       the applicability identities/receipt and both mappings; comparison decisions are unique nonempty strings.
   parse_own_lines(text) -> native --verify object, retaining every audit member/witness and target identity.
@@ -171,7 +187,6 @@ The interface of check.py that these tests fix (one owner function per rule):
   fold_requirements(notch, subject) -> current ordered requirement set, folding the complete subject history.
   audit_verdict(text, exit, argv) -> (accepted, findings); skipped reconciliation is never a pass.
   review_result_findings(result, head, session) -> findings (structured Dispatch result, not prose headers).
-  optional_member_boundary(pr, before_cut, after_cut) -> "include"|"exclude"; unreadable state raises RecordError.
   reader_labels() -> labels semantically read by the active pinned readers: v60 k1/k2/k4/k5 and v61 root k3.
   parent_record_labels(text) -> labels outside fenced output in BET-790 records, preserving repeats.
   read_record(path, "reader") -> authenticated reader transport metadata; unlike kind "tool", exits
@@ -210,8 +225,11 @@ The interface of check.py that these tests fix (one owner function per rule):
       expected {"A", "tree", "parents", "branch", "tag"}, ordered parents and annotated unsigned tag required.
   validate_published_identity(facts, expected) also compares published tree/parents with accepted_c
       {C, C_tree, C_parents, whole_suite_receipt}, which must bind the independently expected S_acc receipt.
+      Published parents must also be release_parents(H): the direct BET-2571 member edge (vm-published-ancestry).
   current_image_findings(entry_path, A, H) -> findings; the public projection preserves the observed
       digest/status/built_from.rocq values and the source hash, never an invented current image.
+  validate_current_image(facts, expected) requires the ancestry pairs [A, built], [H, built] and the third pair
+      [VM_MEMBER, built] (vm-image-ancestry).
   proposed_k11_findings(reader_facts, expected) -> findings; plain --closed/--results-file PASS/0 only,
       never --pending. Reader transport is authenticated upstream, then this predicate checks its facts:
       the invoked script is bet790_reads_k11_v66.py and both its digest and expected["reader_sha256"] are
@@ -221,6 +239,7 @@ The interface of check.py that these tests fix (one owner function per rule):
       publication/readback records. It checks preserved identities, actual API request fields, allowed
       writes, confirmation/readback receipts and closing/post-close ordering; it generates no action,
       command or instruction string. The named publication tests cover the plan's full state table.
+      The created API request's parents must be release_parents(H), with the direct BET-2571 member edge.
       Closing results stay at M or at a source descendant with merge_ancestry {ancestor M, descendant,
       is_ancestor true} and branch_currency {branch, head, current true}; original_reconciliation_required
       is {BET-2469: true, BET-2483: true}.
@@ -541,6 +560,13 @@ BASELINE_RELEASE = "release/9.2/2026-12-08-speed-8.1.4"
 RESOLUTION_PLAN_SHA256 = "f16405e908077ac9700d3129e22b81de60b9896369653f4690666130d521ec41"
 # The INERT unit-test release name of expected_bindings(); not a cut or published release.
 INERT_RELEASE = "release/9.2/2099-01-01-speed-8.1.99"
+# Plan v52 "BET-2571: separate required member": the exact member tip, independently pinned here. C's parents are
+# B's 37, H (zero-based index 37), then this tip (38). Never a new port.
+VM_MEMBER = "67ed4aab8b94203c69a4644997344ee4bcd2c0f5"
+# Plan v52 "Source footprint and the whole-C map": the member's six contribution paths, a separate component map.
+VM_PATHS = ("kernel/byterun/rocq_interp.c", "dev/ci/ldshiftexp-cases.sh",
+            "test-suite/misc/bug_checkldshiftexp_gc.sh", "test-suite/primitive/float/ldshiftexp.v",
+            ".github/workflows/ci-github.yml", "doc/changelog/01-kernel/XXXXX-checkldshiftexp-gc-Fixed.rst")
 # Plan v40 lines 1451, 1462 and 1485: two child-keyed notices; each control runs the SAME k3 validator.
 RECONCILIATION_CONTROLS = (
     "reconciliation-missing-bet2469", "reconciliation-missing-bet2483", "reconciliation-port-labelled-pr26",
@@ -648,6 +674,12 @@ CRAFTED_OUNIT_IDS = ("UT-namelen", "UT-handler", "UT-catch", "UT-cut", "UT-refus
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def release_parents(b_parents, h):
+    """The test builders' one C parent constructor: B's 37 ordered parents, H (index 37), then VM_MEMBER (38).
+    It uses this file's independent pin; test_required_vm_member compares it with check.release_parents."""
+    return list(b_parents) + [h, VM_MEMBER]
 
 
 def manifest_rows():
@@ -953,7 +985,7 @@ class ReleaseCheckTests(unittest.TestCase):
     def k1_bindings(self):
         """Literal INERT bindings; not any current H/C identity and never read from observed records."""
         return {"B": B, "B_tree": BT, "H": "1" * 40, "C": "2" * 40, "C_tree": "5" * 40,
-                "C_parents": self.fixture_text("baseline-carriage/parents.txt").splitlines() + ["1" * 40],
+                "C_parents": release_parents(self.fixture_text("baseline-carriage/parents.txt").splitlines(), "1" * 40),
                 "source_sha256": "a" * 64, "tests_sha256": "b" * 64, "tests_generation": "123456789",
                 "binary_sha256": {"rocqchk": "c" * 64, "rocq": "d" * 64},
                 "image": PRIMARY_RUNTIME["image"], "ocaml": PRIMARY_RUNTIME["ocaml"]}
@@ -3840,7 +3872,7 @@ class ReleaseCheckTests(unittest.TestCase):
         origin = entries(dict(contents, **production, **{"production/neutral.txt": b"INERT H production\n"}))
         h_tree = tree(origin)
         head, h_raw = commit(h_tree, [], "INERT test head")
-        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines() + [head]
+        parents = release_parents(self.fixture_text("baseline-carriage/parents.txt").splitlines(), head)
         source_contents = dict(contents, **production, **{"production/neutral.txt": b"INERT C production\n"})
         source_files = entries(source_contents)
         c_tree = tree(source_files)
@@ -4081,7 +4113,7 @@ class ReleaseCheckTests(unittest.TestCase):
             ("expected",), ("expected", "roles", "candidate"), ("expected", "source_map"),
             ("expected", "source_map", "review"))
         allowed = {prefix + (field,) for prefix in prefixes for field in identity_fields}
-        allowed |= {prefix + ("C_parents", len(old["C_parents"]) - 1) for prefix in prefixes}
+        allowed |= {prefix + ("C_parents", old["C_parents"].index(old["H"])) for prefix in prefixes}
         allowed |= {("facts", "support", "candidate", "revision"),
                     ("facts", "composition_applicability"), ("facts", "composition_authority"), ("facts", "full_suite"),
                     ("expected", "full_suite_profile"), ("expected", "whole_suite_receipt", "ref"),
@@ -4145,6 +4177,8 @@ class ReleaseCheckTests(unittest.TestCase):
                     ("facts", "carriage", "candidate", "verify_audits", "target"),
                     ("facts", "carriage", "new_ports", "member"), ("facts", "carriage", "new_ports", "text"),
                     ("facts", "carriage", "original_probes", "text"),
+                    ("facts", "carriage", "required_vm", "text"),
+                    ("facts", "carriage", "required_vm", "ancestry", "argv"),
                     ("facts", "parent_readers", "head"), ("facts", "parent_readers", "argv"),
                     ("expected", "audit", "protected", "commits"), ("expected", "port_pr", "head"),
                     ("expected", "full_suite_profile")}
@@ -4219,7 +4253,9 @@ class ReleaseCheckTests(unittest.TestCase):
         scalar(candidate, "target", "C")
         for verdict in candidate.get("verify_audits", []):
             scalar(verdict, "target", "C")
-        reports = candidate.get("reports", []) + carriage.get("new_ports", []) + carriage.get("original_probes", [])
+        required = [carriage["required_vm"]] if type(carriage.get("required_vm")) is dict else []
+        reports = (candidate.get("reports", []) + carriage.get("new_ports", []) + carriage.get("original_probes", []) +
+                   required)
         for report in reports:
             scalar(report, "member", "H")
             scalar(report, "target", "C")
@@ -4233,6 +4269,9 @@ class ReleaseCheckTests(unittest.TestCase):
                 if check["commit"] == old["C"] or native["revision"] == old["H"] + " @ " + old["H"][:12]:
                     # Reuse the native-schema constructor; only revision/commit/object-evidence change.
                     report["text"] = self.inert_carriage_report(report["text"], report["member"], target, check["target"])
+        # The required VM member's actual ancestry run names C as its target argument.
+        for row in required:
+            members(row.get("ancestry", {}), "argv", "C")
         for field in ("cross_family_review", "comparison"):
             review(facts.get(field, {}))
         for reader in facts.get("parent_readers", []):
@@ -4292,11 +4331,12 @@ class ReleaseCheckTests(unittest.TestCase):
         return ("\n".join(lines) + "\n").encode()
 
     def test_full_suite_fixed_composition(self):
-        # The removed optional-member mode must not create a 39-parent receipt.
+        # The removed optional-member mode must not create a 40-parent receipt beside B37, H and the VM member.
         with self.assertRaises(TypeError):
             self.full_suite_inputs(True)
         _, expected = self.full_suite_inputs()
-        self.assertEqual(len(expected["C_parents"]), 38)
+        self.assertEqual(len(expected["C_parents"]), 39)
+        self.assertEqual(expected["C_parents"][-2:], [expected["H"], VM_MEMBER])
 
     def full_suite_inputs(self, *, production=None):
         """Strict synthetic plan-v40 receipt/inventory. No actual C inventory or native receipt exists yet.
@@ -7124,6 +7164,19 @@ class ReleaseCheckTests(unittest.TestCase):
                                            "rocqchk_release_contract.sh -> test_check.py -> production core",
                              "required": "five scripts / 268 assertions at B and C" if support else
                                          "all ReleaseCheckTests; fixture manifest; no copied validator"})
+        # The separate BET-2571 member-contribution map: strict synthetic INERT rows over the plan's six paths, never a
+        # C source audit or a reviewed member delta. Each binds the recorded member delta and C's actual B..C delta.
+        vm_evidence = []
+        for path in VM_PATHS:
+            delta = sha256(("INERT recorded BET-2571 member delta " + path).encode())
+            row = {"path": path, "kind": "claim-review" if path.endswith(".rst") else "runtime",
+                   "entry": "INERT VM member entry for " + path, "call_chain": "INERT VM member reader for " + path,
+                   "required": "INERT retained patched-C VM records for " + path,
+                   "member_delta_sha256": delta, "c_delta_sha256": delta}
+            if row["kind"] == "claim-review":
+                row["sentences"] = [{"sentence": "INERT reviewed member changelog sentence", "source": path,
+                                     "cases": ["INERT/vm-claim-case"], "reviewed": True}]
+            vm_evidence.append(row)
         hunks = []
         for path in census["paths"]:
             for source in path["hunks"]:
@@ -7143,12 +7196,12 @@ class ReleaseCheckTests(unittest.TestCase):
                         "review": copy.deepcopy(review)} for path, kind in kinds.items()]
         facts = {"description": "INERT correspondence/resolution facts, not actual C source or review",
                  "bindings": bindings, "paths": copy.deepcopy(census["paths"]), "hunks": hunks,
-                 "candidate_paths": [r["path"] for r in evidence], "conflicts": list(kinds),
-                 "harness_paths": list(HARNESS_PATHS), "evidence": evidence,
+                 "candidate_paths": [r["path"] for r in evidence] + list(VM_PATHS), "conflicts": list(kinds),
+                 "harness_paths": list(HARNESS_PATHS), "evidence": evidence, "vm_evidence": vm_evidence,
                  "resolutions": resolutions, "review": review}
         # Constructed independently of any mutated observation. The hunk census is the immutable source oracle.
         expected = {"O": O, "F": F, **bindings, "source_census": census, "inherited": kinds,
-                    "B_blobs": b_blobs, "evidence": copy.deepcopy(evidence),
+                    "B_blobs": b_blobs, "evidence": copy.deepcopy(evidence), "vm_evidence": copy.deepcopy(vm_evidence),
                     "target_hunks": copy.deepcopy(hunks), "resolution_blobs": {r["path"]: r["C_blob"] for r in resolutions},
                     "review": copy.deepcopy(review)}
         return facts, expected
@@ -7212,7 +7265,10 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(len(audited_paths), 64)  # Historical base authority, not the combined census.
         kept = {r["path"] for r in facts["paths"] if r["path"] not in DROPPED_PATHS}
         self.assertEqual(len(kept), 114)
-        self.assertEqual(set(facts["candidate_paths"]), kept | set(HARNESS_PATHS))
+        # Plan v52: the whole-C union adds the separate six-path VM member map; H's 114-path component stays frozen.
+        self.assertEqual(set(facts["candidate_paths"]), kept | set(HARNESS_PATHS) | set(VM_PATHS))
+        self.assertFalse(set(VM_PATHS) & (kept | set(HARNESS_PATHS)))
+        self.assertEqual([r["path"] for r in facts["vm_evidence"]], list(VM_PATHS))
         self.assertEqual(len(facts["conflicts"]), 24)
         self.assertEqual(len(facts["harness_paths"]), 10)
         check = self.check()
@@ -7241,9 +7297,10 @@ class ReleaseCheckTests(unittest.TestCase):
             for state in ("missing-evidence", "empty-entry", "empty-chain", "empty-required", "wrong-kind"):
                 with self.subTest(path=path, row=state):
                     altered = copy.deepcopy(facts)
-                    row = next(r for r in altered["evidence"] if r["path"] == path)
+                    doc = altered["vm_evidence" if path in VM_PATHS else "evidence"]
+                    row = next(r for r in doc if r["path"] == path)
                     if state == "missing-evidence":
-                        altered["evidence"].remove(row)
+                        doc.remove(row)
                     elif state == "wrong-kind":
                         row["kind"] = "claim-review" if row["kind"] != "claim-review" else "runtime"
                     else:
@@ -7963,7 +8020,7 @@ class ReleaseCheckTests(unittest.TestCase):
         return {**self.composition_inputs()[1], "whole_suite_receipt": self.full_suite_inputs()[1]["whole_suite_receipt"],
                 "audit": self.audit_expected(), "B": B, "F": F, "H": "1" * 40, "C": "2" * 40, "M": "3" * 40, "A": "4" * 40,
                 "C_tree": "5" * 40, "I": "sha256:" + "6" * 64,
-                "B_parents": parents, "C_parents": parents + ["1" * 40],
+                "B_parents": parents, "C_parents": release_parents(parents, "1" * 40),
                 "source_paths": self.source_paths(),
                 "ledger_owner_session": "inert-ledger-owner", "tree_session": "inert-tree-session",
                 "k3_tester_session": "inert-k3-tester",
@@ -7985,12 +8042,13 @@ class ReleaseCheckTests(unittest.TestCase):
         """In-memory core inputs only: never a measured bundle or a CLI-readable evidence format."""
         h, c, m, a, tree, image = "1" * 40, "2" * 40, "3" * 40, "4" * 40, "5" * 40, "sha256:" + "6" * 64
         parents = self.fixture_text("baseline-carriage/parents.txt").splitlines()
+        vector = release_parents(parents, h)
         data = {"description": "INERT typed core input; not release evidence",
-                "B": B, "H": h, "C": c, "C_tree": tree, "C_parents": parents + [h],
+                "B": B, "H": h, "C": c, "C_tree": tree, "C_parents": vector,
                 "F": F, "M": m, "A": a, "I": image,
                 "items": [{"id": "%s/%d" % (name, i)} for i in range(1, {"k2": 10, "k3": 8, "k4": 3}[name])]}
         # INERT served-model envelope shape (requested/served/fallback); no actual review is claimed.
-        review = {"head": h, "candidate": c, "tree": tree, "parents": parents + [h], "verdict": "pass",
+        review = {"head": h, "candidate": c, "tree": tree, "parents": vector, "verdict": "pass",
                   "author_family": "openai", "served_model": "openai/gpt-6.1-sol-flex",
                   "completion_envelope": {"requested": "openai/gpt-6.1-sol-flex", "served": "openai/gpt-6.1-sol-flex",
                                           "fallback": False},
@@ -8001,7 +8059,7 @@ class ReleaseCheckTests(unittest.TestCase):
         paired, reports = [], self.baseline_reports()
         for row, member in zip(baseline["parents"], audit["audit"]["members"]):
             paired.append({"member": row["parent"], "target": c, "target_tree": tree,
-                           "ordered_parents": parents + [h],
+                           "ordered_parents": vector,
                            "text": self.inert_carriage_report(reports[row["parent"]]["text"], row["parent"], c,
                                                               INERT_RELEASE),
                            "exit": row["carries"]["exit"], "fork_point": member["fork_point"],
@@ -8029,7 +8087,7 @@ class ReleaseCheckTests(unittest.TestCase):
                                               for original in (F, G)},
                         "sole_active_member": h, "exclusions": [F, G],
                         "untouched": ["bet-2469/base", F, "bet-2483/base", G], "review": review},
-            flat_parents={"baseline": parents, "candidate": parents + [h], "new_ports": [h]},
+            flat_parents={"baseline": parents, "candidate": vector, "new_ports": [h], "required_vm": VM_MEMBER},
             switch_exclusion={"files": {"kernel/indmerge.ml": None, "kernel/indmerge.mli": None},
                               "restored_calls": []},
             # Whole-identifier namings of the analyze seek seam in H's tree (dispatch://BET-2522/comment/b5b5c4e7-3171-4b61-9296-8924b0c5aa8c).
@@ -8041,7 +8099,13 @@ class ReleaseCheckTests(unittest.TestCase):
                       "new_ports": [{"member": h, "text": self.inert_carriage_report(
                           self.native_carries("K2-carries-c8b")[0], h, c, INERT_RELEASE), "exit": 0}],
                       "original_probes": [{"member": F, "text": self.inert_carriage_report(
-                          self.native_carries("K4-carries-f89-final")[0], F, c, INERT_RELEASE), "exit": 1}]},
+                          self.native_carries("K4-carries-f89-final")[0], F, c, INERT_RELEASE), "exit": 1}],
+                      # The required BET-2571 member: its C-only report (the captured K2 positive shape rebound to the
+                      # member, an INERT mutation) and its actual ancestry run, whose stdout git leaves empty.
+                      "required_vm": {"member": VM_MEMBER, "text": self.inert_carriage_report(
+                          self.native_carries("K2-carries-c8b")[0], VM_MEMBER, c, INERT_RELEASE), "exit": 0,
+                          "ancestry": {"argv": ["git", "merge-base", "--is-ancestor", VM_MEMBER, c], "exit": 0,
+                                       "stdout": ""}}},
             audit=self.audit_facts(),
             cross_family_review=review,
             comparison=dict(review, owner_session="inert-ledger-owner", consumer_head="8" * 40,
@@ -8059,11 +8123,11 @@ class ReleaseCheckTests(unittest.TestCase):
                                       "indmerge_files": {"kernel/indmerge.ml": None, "kernel/indmerge.mli": None}}
         before, after = self.publication_records(published=True, production=True)
         data["publication"] = {"before": before, "after": after}
-        data["published_identity"] = {"commit": a, "tree": tree, "parents": parents + [h],
+        data["published_identity"] = {"commit": a, "tree": tree, "parents": vector,
                                       "verification": {"verified": True}, "branch_target": a,
                                       "tag_target": a, "tag_type": "tag", "tag_signature": "unsigned"}
         # INERT accepted-C publication evidence: the C/tree/ordered parents bound by the selected S_acc receipt.
-        data["accepted_c"] = {"C": c, "C_tree": tree, "C_parents": parents + [h],
+        data["accepted_c"] = {"C": c, "C_tree": tree, "C_parents": vector,
                               "whole_suite_receipt": self.full_suite_inputs()[1]["whole_suite_receipt"]}
         data["pointer"] = {"child_writes": [], "later_writes": [{"owner": "BET-2240", "target": a}]}
         fields = {"A": a, "H": h, "C": c, "tag": "bet/inert-unit-release", "diff": "inert diff receipt",
@@ -8071,7 +8135,7 @@ class ReleaseCheckTests(unittest.TestCase):
         data["handoff"] = dict(fields, issue="BET-2240", mentions=["BET-2240:architect", "BET-790:architect"])
         data["reconciliation"] = self.reconciliation_notices()
         data["image"] = {"status": "current", "digest": image, "built_from": {"rocq": a},
-                         "authoritative_branch": "main", "ancestry": [[a, a], [h, a]]}
+                         "authoritative_branch": "main", "ancestry": [[a, a], [h, a], [VM_MEMBER, a]]}
         data["regrade"] = {"assessment": "explicit wrong-grade assessment", "affected": False,
                            "source": "inert assessment source", "limits": "inert assessment limits"}
         # The current proposed k11 preflight is the separately staged v66 reader (plan v52 lines 725-729).
@@ -8505,7 +8569,8 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.named_findings(check.validate_provenance(altered, expected), *needles)
 
     def test_flat_parent_inventory(self):
-        """k2 item 4: exactly B's 37 ordered parents then combined H; no optional member, F/G/B/O never direct."""
+        """k2 item 4: exactly B's 37 ordered parents, combined H, then the required BET-2571 member; no optional
+        member, F/G/B/O never direct."""
         check = self.check()
         parents = [p["sha"] for p in self.fixture_json("representative/G/G1-commit.json")["parents"]]
         self.assertEqual(parents, self.fixture_text("baseline-carriage/parents.txt").splitlines())
@@ -8518,11 +8583,11 @@ class ReleaseCheckTests(unittest.TestCase):
                           "old-release-direct-parent", "new-port-missing"))
         facts, expected = self.inert_facts("k2"), self.expected_bindings()
         h = expected["H"]
-        self.assertEqual(expected["C_parents"], parents + [h])
+        self.assertEqual(expected["C_parents"], release_parents(parents, h))
         for row, change, needles in (
-                ("37-H-missing", lambda p: p["candidate"].pop(), ("parent-missing", h)),
-                ("39-optional-member", lambda p: p["candidate"].append("e" * 40), ("parent-missing", "e" * 40)),
-                ("H-first", lambda p: p.update(candidate=[h] + parents), ("parent-reordered",)),
+                ("38-H-missing", lambda p: p["candidate"].remove(h), ("parent-missing", h)),
+                ("40-optional-member", lambda p: p["candidate"].append("e" * 40), ("parent-missing", "e" * 40)),
+                ("H-first", lambda p: p.update(candidate=[h] + parents + [VM_MEMBER]), ("parent-reordered",)),
                 ("F-instead-of-H", lambda p: p["candidate"].__setitem__(37, F), ("original-fix-direct-parent-pr26",)),
                 ("G-instead-of-H", lambda p: p["candidate"].__setitem__(37, G), ("original-fix-direct-parent-pr27",)),
                 ("old-release-O", lambda p: p["candidate"].append(O), ("old-release-direct-parent", O)),
@@ -8535,21 +8600,20 @@ class ReleaseCheckTests(unittest.TestCase):
                 change(altered["flat_parents"])
                 self.named_findings(check.validate_flat_parents(altered, expected), *needles)
         with self.subTest(row="independent-expectation-with-optional-member"):
-            altered = dict(expected, C_parents=parents + [h, "e" * 40])
+            altered = dict(expected, C_parents=release_parents(parents, h) + ["e" * 40])
             self.named_findings(check.validate_flat_parents(facts, altered), "binding fixed ordered release composition")
-        # The bundle expectation has no optional-member path: exactly 37+H, whatever an expectation claims.
-        with self.subTest(row="bundle-exact-38"):
+        # The bundle expectation has no optional-member path: exactly B37, H and the required member.
+        with self.subTest(row="bundle-exact-39"):
             live = check._bundle_expected(self.k2_release_header())
-            self.assertEqual(live["C_parents"], parents + [h])
+            self.assertEqual(live["C_parents"], release_parents(parents, h))
             self.assertEqual(live["B_parents"], parents)
-        for row, c_parents, changes in (
-                ("bundle-optional-port", parents + [h, "e" * 40], {"include_optional": True, "optional_port": "e" * 40}),
-                ("bundle-G-direct-member", parents + [h, G], {}),
-                ("bundle-F-instead-of-H", parents + [F], {}),
-                ("bundle-H-missing", parents, {})):
+        for row, c_parents in (
+                ("bundle-G-direct-member", release_parents(parents, h) + [G]),
+                ("bundle-F-instead-of-H", release_parents(parents, F)),
+                ("bundle-H-missing", parents + [VM_MEMBER])):
             with self.subTest(row=row):
                 with self.assertRaisesRegex(check.RecordError, "binding fixed ordered release composition"):
-                    check._bundle_expected(self.k2_release_header(c_parents, **changes))
+                    check._bundle_expected(self.k2_release_header(c_parents))
 
     def test_switch_exclusion(self):
         self.core_rule("k2", "validate_switch_exclusion",
@@ -8712,7 +8776,8 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_carriage_dispositions(self):
         """k2 item 6: 37 paired B/C reports, both own-lines audits, frozen B witnesses, adapted hunks, H's own
-        positive report and separate optional F/G diagnostic probes."""
+        positive report and separate optional F/G diagnostic probes. The required BET-2571 member's separate C-only
+        report (carriage.required_vm) is test_required_vm_member's."""
         check = self.check()
         roster = self.baseline_roster()
         self.assertEqual((roster["target"]["commit"], roster["target"]["name"]), (B, BASELINE_RELEASE))
@@ -9029,7 +9094,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("resolution-N-1", lambda r: r.update(release_resolution=list(range(1, 6))), "review-release-resolution"),
                 ("resolution-N+1", lambda r: r.update(release_resolution=list(range(1, 8))), "review-release-resolution"),
                 ("resolution-absent", lambda r: r.pop("release_resolution"), "review-release-resolution"),
-                ("optional-39-parents", lambda r: r.update(parents=r["parents"] + ["e" * 40]), "review-wrong-parents"),
+                ("optional-40-parents", lambda r: r.update(parents=r["parents"] + ["e" * 40]), "review-wrong-parents"),
                 ("mapping-stale", lambda r: r.update(assertion_mapping=dict(r["assertion_mapping"], sha256="0" * 64)),
                  "review-wrong-mapping assertion_mapping"),
                 ("rosters-absent", lambda r: r.pop("expanded_rosters"), "review-wrong-mapping expanded_rosters"),
@@ -9063,7 +9128,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("verdict-partial", lambda r: r.update(verdict="partial"), "comparison-blocking"),
                 ("other-consumer-head", lambda r: r.update(consumer_head="7" * 40), "comparison-wrong-head"),
                 ("other-C", lambda r: r.update(candidate=F), "comparison-wrong-head"),
-                ("optional-39-parents", lambda r: r.update(parents=r["parents"] + ["e" * 40]), "comparison-wrong-head")):
+                ("optional-40-parents", lambda r: r.update(parents=r["parents"] + ["e" * 40]), "comparison-wrong-head")):
             with self.subTest(row=row):
                 altered = copy.deepcopy(facts)
                 change(altered["comparison"])
@@ -9343,6 +9408,341 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "optional-port-not-carried"):
                 check.plant_fault("k2", "optional-port-not-carried", facts)
 
+    def vm_member_roots(self, check, facts):
+        """INERT raw.vm_member_report/raw.vm_member_ancestry roots around facts' carriage.required_vm, with the header
+        descriptor kinds authenticate_required_vm reads. Local envelopes around the normalized row, not executions."""
+        row = facts["carriage"]["required_vm"]
+        ancestry = row["ancestry"]
+        argv = ["knives", "release", "--repo", "rocq", "--series", "9.2", "members", INERT_RELEASE,
+                "--carries", VM_MEMBER, "--json"]
+        captures = {"vm-report": self.inert_carriage_capture(check, "vm-report", row["text"].encode(), argv, row["exit"]),
+                    "vm-ancestry": self.inert_capture(check, "vm-ancestry", ancestry["stdout"].encode(),
+                                                      ancestry["argv"], ancestry["exit"])}
+        return ({"vm_member_report": "vm-report", "vm_member_ancestry": "vm-ancestry"}, captures,
+                {name: {"kind": "execution"} for name in captures})
+
+    def test_required_vm_member(self):
+        """Plan v52 BET-2571: C's parents are release_parents(H), B's 37 ordered parents, H, then the exact required
+        member, which has actual Git ancestry and is internal carriage.required_vm, never a new port. Changed reports
+        are INERT mutations of the captured K2/K3/K4 native report shapes, never invented positive output."""
+        check = self.check()
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        h, c, a = expected["H"], expected["C"], expected["A"]
+        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines()
+        vector = release_parents(parents, h)
+        old = parents + [h]  # the former 38-parent composition
+        positive, ancestry = facts["carriage"]["required_vm"]["text"], facts["carriage"]["required_vm"]["ancestry"]
+        fork, cherry = "f0" * 20, "c1" * 20  # INERT stand-ins: a fork-merge commit and an equivalent-tree cherry-pick
+        knives = ["knives", "release", "--repo", "rocq", "--series", "9.2", "members", INERT_RELEASE,
+                  "--carries", VM_MEMBER, "--json"]
+        def report(fixture, verdict=None):
+            text = self.inert_carriage_report(self.native_carries(fixture)[0], VM_MEMBER, c, INERT_RELEASE)
+            return text if verdict is None else self.native_variant(
+                text, lambda record: record["checks"][0].update(verdict=verdict))
+        def review(text, **changes):
+            return dict({"member": VM_MEMBER, "target": c, "tree": expected["C_tree"], "parents": vector,
+                         "report_sha256": sha256(text.encode()), "session": "inert-independent-vm-reviewer",
+                         "verdict": "pass"}, **changes)
+        def with_vm(**fields):
+            altered = copy.deepcopy(facts)
+            altered["carriage"]["required_vm"].update(copy.deepcopy(fields))
+            return altered
+        def with_parents(candidate):
+            altered = copy.deepcopy(facts)
+            altered["flat_parents"]["candidate"] = list(candidate)
+            return altered
+        edited, conflicted = report("K3-carries-41c"), report("K4-carries-f89-final")
+        with self.subTest(row="positive-exact-39-ancestry-0-carried"):
+            self.assertEqual(check.VM_MEMBER, VM_MEMBER)
+            self.assertEqual(tuple(check.VM_MEMBER_PATHS), VM_PATHS)
+            self.assertEqual((len(vector), vector.index(h), vector.index(VM_MEMBER)), (39, 37, 38))
+            self.assertEqual(check.release_parents(h), vector)
+            self.assertEqual(expected["C_parents"], vector)
+            self.assertEqual((facts["flat_parents"]["candidate"], facts["flat_parents"]["new_ports"]), (vector, [h]))
+            self.assertEqual(check.native_carriage_verdict(positive, 0, VM_MEMBER, c, INERT_RELEASE), ("positive", []))
+            self.assertEqual(ancestry["stdout"], "")  # git prints nothing; no output is required.
+            self.assertEqual(check.vm_ancestry_verdict(ancestry, c), (True, []))
+            self.assertEqual(check.validate_flat_parents(facts, expected), [])
+            self.assertEqual(check.validate_required_vm_member(facts, expected), [])
+            self.assertEqual(check.validate_parent_carriage(facts, expected), [])
+            self.assertEqual(check._bundle_expected(self.k2_release_header())["C_parents"], vector)
+            raw, captures, records = self.vm_member_roots(check, facts)
+            with mock.patch.object(check, "native_carriage_verdict", wraps=check.native_carriage_verdict) as owner:
+                self.assertIsNone(check.authenticate_required_vm(raw, captures, facts, expected, records))
+                self.assertEqual(owner.call_count, 1)
+        # N-1/N/N+1 and order/tip on the 39-parent vector, at the flat-parent owner and the bundle expectation.
+        for row, candidate, needles in (
+                ("vm-parent-missing-N-1", vector[:-1], ("vm-parent-missing", "parents missing " + VM_MEMBER)),
+                ("vm-parent-N", vector, ()),
+                ("vm-parent-extra-N+1", vector + ["e" * 40], ("vm-parent-extra", "parents unexpected " + "e" * 40)),
+                ("vm-parent-extra-member-twice", vector + [VM_MEMBER], ("vm-parent-extra", "parents duplicate " + VM_MEMBER)),
+                ("vm-tip-moved-branch", vector[:-1] + ["e" * 40], ("vm-tip", "parents missing " + VM_MEMBER)),
+                ("vm-order-member-before-H", parents + [VM_MEMBER, h], ("vm-order", "parent-reordered")),
+                ("vm-order-member-first", [VM_MEMBER] + parents + [h], ("vm-order", "parent-reordered"))):
+            with self.subTest(row=row, parents=len(candidate)):
+                findings = check.validate_flat_parents(with_parents(candidate), expected)
+                header = self.k2_release_header(candidate)
+                if needles:
+                    self.named_findings(findings, *needles)
+                    with self.assertRaises(check.RecordError):
+                        check._bundle_expected(header)
+                else:
+                    self.assertEqual(findings, [])
+                    self.assertEqual(check._bundle_expected(header)["C_parents"], vector)
+        with self.subTest(row="vm-tip-fork-merge-substitute"):
+            # A fork merge of the member keeps Git ancestry (exit 0) and a positive report, but is not the member edge.
+            altered = with_parents(vector[:-1] + [fork])
+            self.assertEqual(check.validate_required_vm_member(altered, expected), [])
+            self.named_findings(check.validate_flat_parents(altered, expected), "vm-tip")
+        with self.subTest(row="vm-tip-equivalent-tree-cherry-pick-without-ancestry"):
+            altered = with_parents(vector[:-1] + [cherry])
+            altered["carriage"]["required_vm"]["ancestry"]["exit"] = 1
+            self.named_findings(check.validate_flat_parents(altered, expected), "vm-tip")
+            self.named_findings(check.validate_required_vm_member(altered, expected), "vm-ancestry", "not an ancestor")
+        # vm-ancestry: only an actual git merge-base --is-ancestor VM_MEMBER C run with an integer exit decides.
+        for row, change, needle in (
+                ("vm-ancestry-exit-1", dict(exit=1), "not an ancestor"),
+                ("vm-ancestry-exit-2", dict(exit=2), "operational failure native exit 2"),
+                ("vm-ancestry-exit-128", dict(exit=128), "operational failure native exit 128"),
+                ("vm-ancestry-boolean-exit", dict(exit=True), "operational failure native exit True"),
+                ("vm-ancestry-string-exit", dict(exit="0"), "operational failure native exit '0'"),
+                ("vm-ancestry-wrong-argument-order", dict(argv=["git", "merge-base", "--is-ancestor", c, VM_MEMBER]),
+                 "exact argv"),
+                ("vm-ancestry-other-target", dict(argv=["git", "merge-base", "--is-ancestor", VM_MEMBER, B]), "exact argv"),
+                ("vm-ancestry-other-member", dict(argv=["git", "merge-base", "--is-ancestor", "e" * 40, c]), "exact argv"),
+                ("vm-ancestry-wrapper-echo", dict(argv=["sh", "-c", "git merge-base --is-ancestor %s %s && echo true"
+                                                         % (VM_MEMBER, c)], stdout="true\n"), "exact argv"),
+                ("vm-ancestry-producer-boolean", dict(is_ancestor=True), "producer field is_ancestor")):
+            with self.subTest(row=row):
+                altered = copy.deepcopy(facts)
+                altered["carriage"]["required_vm"]["ancestry"].update(change)
+                self.named_findings(check.validate_required_vm_member(altered, expected), "vm-ancestry", needle)
+                self.named_findings(check.validate_parent_carriage(altered, expected), "vm-ancestry")
+        with self.subTest(row="vm-ancestry-missing-capture"):
+            altered = copy.deepcopy(facts)
+            del altered["carriage"]["required_vm"]["ancestry"]
+            self.named_findings(check.validate_required_vm_member(altered, expected),
+                                "vm-ancestry missing native git merge-base")
+            raw, captures, records = self.vm_member_roots(check, facts)
+            raw.pop("vm_member_ancestry")
+            with self.assertRaisesRegex(check.RecordError, "^vm-ancestry missing native capture vm_member_ancestry"):
+                check.authenticate_required_vm(raw, captures, facts, expected, records)
+        # The two raw roots: distinct authenticated captures whose native values the normalized row must equal.
+        for row, change, needle in (
+                ("vm-ancestry-raw-not-execution-kind",
+                 lambda raw, captures, records: records["vm-ancestry"].update(kind="tool"),
+                 "^vm-ancestry raw.vm_member_ancestry is not an execution-kind capture"),
+                ("vm-ancestry-raw-exit-1",
+                 lambda raw, captures, records: captures.update({"vm-ancestry": self.inert_capture(
+                     check, "vm-ancestry-exit-1", b"", ancestry["argv"], 1)}),
+                 "^vm-ancestry normalized ancestry differs"),
+                ("vm-ancestry-raw-wrong-argument-order",
+                 lambda raw, captures, records: captures.update({"vm-ancestry": self.inert_capture(
+                     check, "vm-ancestry-order", b"", ["git", "merge-base", "--is-ancestor", c, VM_MEMBER], 0)}),
+                 "^vm-ancestry normalized ancestry differs"),
+                ("vm-ancestry-raw-one-capture-two-keys",
+                 lambda raw, captures, records: raw.update(vm_member_ancestry="vm-report"),
+                 "^vm-carriage-status a VM root selects"),
+                ("vm-ancestry-raw-another-key-selects",
+                 lambda raw, captures, records: raw.update(port_pr="vm-ancestry"),
+                 "^vm-carriage-status a VM root selects"),
+                ("vm-carriage-status-raw-missing",
+                 lambda raw, captures, records: raw.pop("vm_member_report"),
+                 "^vm-carriage-status missing native capture vm_member_report"),
+                ("vm-carriage-status-raw-positive-nonzero",
+                 lambda raw, captures, records: captures.update({"vm-report": self.inert_carriage_capture(
+                     check, "vm-report-3", positive.encode(), knives, 3)}),
+                 "^vm-carriage-status raw .*native-positive-nonzero"),
+                ("vm-carriage-status-raw-normalized-differs",
+                 lambda raw, captures, records: captures.update({"vm-report": self.inert_carriage_capture(
+                     check, "vm-report-edited", edited.encode(), knives, 3)}),
+                 "^vm-carriage-status normalized carriage.required_vm differs")):
+            with self.subTest(row=row):
+                raw, captures, records = self.vm_member_roots(check, facts)
+                change(raw, captures, records)
+                with self.assertRaisesRegex(check.RecordError, needle):
+                    check.authenticate_required_vm(raw, captures, facts, expected, records)
+        # vm-carriage-status: the existing native owner judges the member report; no status/label relabels it.
+        for row, text, code, needle in (
+                ("vm-carriage-status-positive-nonzero", positive, 3, "native-positive-nonzero"),
+                ("vm-carriage-status-positive-exit-1", positive, 1, "native-positive-nonzero"),
+                ("vm-carriage-status-string-zero", positive, "0", "native-status-type"),
+                ("vm-carriage-status-boolean-zero", positive, False, "native-status-type"),
+                ("vm-carriage-status-missing-exit", positive, None, "native-status-type"),
+                ("vm-carriage-status-bare-alias", self.native_variant(
+                    positive, lambda record: record["checks"][0].update(verdict="rebased")), 0, "native-bare-alias"),
+                ("vm-carriage-status-diagnostic-relabelled-positive", conflicted, 0, "native-diagnostic-status"),
+                ("vm-carriage-status-edited-relabelled-positive", edited, 0, "native-diagnostic-status"),
+                ("vm-carriage-status-other-member-report", self.inert_carriage_report(positive, h, c, INERT_RELEASE), 0,
+                 "native-carriage-binding revision"),
+                ("vm-carriage-status-other-target", self.inert_carriage_report(positive, VM_MEMBER, B, INERT_RELEASE), 0,
+                 "native-carriage-binding target commit")):
+            with self.subTest(row=row):
+                altered = with_vm(text=text, exit=code)
+                self.named_findings(check.validate_required_vm_member(altered, expected), "vm-carriage-status " + needle)
+                self.named_findings(check.validate_parent_carriage(altered, expected), "vm-carriage-status " + needle)
+        with self.subTest(row="vm-carriage-status-report-missing-or-labelled"):
+            altered = copy.deepcopy(facts)
+            del altered["carriage"]["required_vm"]
+            self.named_findings(check.validate_parent_carriage(altered, expected), "vm-carriage-status missing")
+            self.named_findings(check.validate_required_vm_member(with_vm(classification="positive"), expected),
+                                "vm-carriage-status unknown field classification")
+            self.named_findings(check.validate_required_vm_member(with_vm(member="e" * 40), expected), "vm-tip")
+        # vm-reviewed-edit: a C-bound independent judgment admits the edited member; it keeps its native class.
+        for row, text, code, cls in (("vm-reviewed-edit-merged-then-edited", edited, 3, "non-positive"),
+                                     ("vm-reviewed-edit-conflicted", conflicted, 1, "diagnostic")):
+            with self.subTest(row=row):
+                altered = with_vm(text=text, exit=code, content_review=review(text))
+                self.assertEqual(check.native_carriage_verdict(text, code, VM_MEMBER, c, INERT_RELEASE), (cls, []))
+                self.assertEqual(check.validate_required_vm_member(altered, expected), [])
+                self.assertEqual(check.validate_parent_carriage(altered, expected), [])
+                raw, captures, records = self.vm_member_roots(check, altered)
+                self.assertIsNone(check.authenticate_required_vm(raw, captures, altered, expected, records))
+                # Never relabelled positive: the same native class as H's own report is still port-not-carried.
+                port = dict(altered, carriage=dict(altered["carriage"], new_ports=[
+                    {"member": h, "text": self.inert_carriage_report(text, h, c, INERT_RELEASE), "exit": code}]))
+                self.named_findings(check.validate_parent_carriage(port, expected), "port-not-carried " + h + " " + cls)
+                self.named_findings(check.validate_required_vm_member(with_vm(text=text, exit=code), expected),
+                                    "vm-content-review-missing")
+        self.assertIn("inert-producer", expected["producer_sessions"])
+        for row, change, needle in (
+                ("vm-content-review-missing", lambda r: r.pop("content_review"), "vm-content-review-missing"),
+                ("vm-content-review-missing-empty", lambda r: r.update(content_review={}), "vm-content-review-missing"),
+                ("vm-content-review-missing-negative", lambda r: r["content_review"].update(verdict="changes-requested"),
+                 "vm-content-review-missing negative"),
+                ("vm-content-review-stale-report", lambda r: r["content_review"].update(report_sha256=sha256(positive.encode())),
+                 "vm-content-review-stale report_sha256"),
+                ("vm-content-review-stale-candidate", lambda r: r["content_review"].update(target=F),
+                 "vm-content-review-stale target"),
+                ("vm-content-review-stale-tree", lambda r: r["content_review"].update(tree=BT), "vm-content-review-stale tree"),
+                ("vm-content-review-stale-parents", lambda r: r["content_review"].update(parents=old),
+                 "vm-content-review-stale parents"),
+                ("vm-content-review-stale-member", lambda r: r["content_review"].update(member="e" * 40),
+                 "vm-content-review-stale member"),
+                ("vm-content-review-stale-unknown-field", lambda r: r["content_review"].update(positive=True),
+                 "vm-content-review-stale unknown field positive"),
+                ("vm-content-review-producer", lambda r: r["content_review"].update(session="inert-producer"),
+                 "vm-content-review-producer"),
+                ("vm-content-review-producer-unattributed", lambda r: r["content_review"].pop("session"),
+                 "vm-content-review-producer")):
+            with self.subTest(row=row):
+                altered = with_vm(text=edited, exit=3, content_review=review(edited))
+                change(altered["carriage"]["required_vm"])
+                self.named_findings(check.validate_required_vm_member(altered, expected), needle)
+                self.named_findings(check.validate_parent_carriage(altered, expected), needle)
+        not_carried = report("K4-carries-f89-final", "not-carried")
+        with self.subTest(row="vm-not-carried"):
+            self.assertEqual(check.native_carriage_verdict(not_carried, 1, VM_MEMBER, c, INERT_RELEASE), ("diagnostic", []))
+            # No judgment explains a lost required member.
+            for altered in (with_vm(text=not_carried, exit=1),
+                            with_vm(text=not_carried, exit=1, content_review=review(not_carried))):
+                self.named_findings(check.validate_required_vm_member(altered, expected), "vm-not-carried")
+                self.named_findings(check.validate_parent_carriage(altered, expected), "vm-not-carried")
+        with self.subTest(row="vm-edited-old-r3"):
+            # A judgment of the exact member tip is the old member comparison, not the edited content at C.
+            altered = with_vm(text=edited, exit=3, content_review=review(edited, target=VM_MEMBER))
+            self.named_findings(check.validate_required_vm_member(altered, expected), "vm-edited-old-r3")
+            self.named_findings(check.validate_parent_carriage(altered, expected), "vm-edited-old-r3")
+        # vm-as-new-port: H stays the only new port; the member is carriage.required_vm only.
+        vm_port = {"member": VM_MEMBER, "text": positive, "exit": 0}
+        for row, owner, change in (
+                ("vm-as-new-port-flat-new-ports", "validate_flat_parents",
+                 lambda f: f["flat_parents"]["new_ports"].append(VM_MEMBER)),
+                ("vm-as-new-port-flat-replaces-H", "validate_flat_parents",
+                 lambda f: f["flat_parents"].update(new_ports=[VM_MEMBER])),
+                ("vm-as-new-port-flat-optional-field", "validate_flat_parents",
+                 lambda f: f["flat_parents"].update({"optional-port": VM_MEMBER})),
+                ("vm-as-new-port-carriage-new-ports", "validate_parent_carriage",
+                 lambda f: f["carriage"]["new_ports"].append(copy.deepcopy(vm_port))),
+                ("vm-as-new-port-carriage-optional-field", "validate_parent_carriage",
+                 lambda f: f["carriage"].update({"optional-port": [copy.deepcopy(vm_port)]}))):
+            with self.subTest(row=row):
+                altered = copy.deepcopy(facts)
+                change(altered)
+                self.named_findings(getattr(check, owner)(altered, expected), "vm-as-new-port")
+        with self.subTest(row="vm-as-new-port-raw-port-report"):
+            raw, captures, records = self.vm_member_roots(check, facts)
+            raw["port_report"] = "vm-report"
+            with self.assertRaisesRegex(check.RecordError, "^vm-as-new-port"):
+                check.authenticate_required_vm(raw, captures, facts, expected, records)
+            # authenticate_port_carriage stays H-only: the member's report is never H's positive.
+            with self.assertRaisesRegex(check.RecordError, "^new-port-raw-binding"):
+                check.authenticate_port_carriage(raw, captures, facts, expected)
+        # The whole-C path map: H's frozen component plus the separate six-path member component.
+        sm_facts, sm_expected = self.source_map_inputs()
+        interp, workflow = VM_PATHS[0], ".github/workflows/ci-github.yml"
+        def vm_row(doc, path):
+            return next(r for r in doc["vm_evidence"] if r["path"] == path)
+        with self.subTest(row="vm-member-contribution-map"):
+            self.assertEqual([r["path"] for r in sm_expected["vm_evidence"]], list(VM_PATHS))
+            self.assertFalse(set(VM_PATHS) & {r["path"] for r in sm_expected["evidence"]})
+            self.assertEqual(check.validate_path_map(sm_facts, sm_expected), [])
+            altered = copy.deepcopy(sm_facts)
+            altered["candidate_paths"].remove(interp)
+            self.named_findings(check.validate_path_map(altered, sm_expected), "candidate_paths missing " + interp)
+        with self.subTest(row="vm-interp-extra-delta"):
+            altered, wanted = copy.deepcopy(sm_facts), copy.deepcopy(sm_expected)
+            for doc in (altered, wanted):
+                vm_row(doc, interp)["c_delta_sha256"] = sha256(b"INERT C delta beyond the carried member delta")
+            self.named_findings(check.validate_path_map(altered, wanted), "vm-interp-extra-delta " + interp)
+            self.named_findings(check.validate_port_hunks(altered, wanted), "vm-interp-extra-delta " + interp)
+        with self.subTest(row="vm-reviewed-adaptation-outside-interp"):
+            altered, wanted = copy.deepcopy(sm_facts), copy.deepcopy(sm_expected)
+            for doc in (altered, wanted):
+                vm_row(doc, workflow)["c_delta_sha256"] = sha256(b"INERT reviewed merged workflow step")
+            self.assertEqual(check.validate_path_map(altered, wanted), [])
+            vm_row(altered, workflow)["c_delta_sha256"] = sha256(b"INERT unreviewed workflow change")
+            self.named_findings(check.validate_path_map(altered, wanted), workflow + " c_delta_sha256")
+        with self.subTest(row="vm-path-overlap-keeps-both-obligations"):
+            overlap = VM_PATHS[1]
+            altered, wanted = copy.deepcopy(sm_facts), copy.deepcopy(sm_expected)
+            for doc in (altered, wanted):
+                doc["evidence"].append({"path": overlap, "kind": "runtime", "entry": "INERT H entry for " + overlap,
+                                        "call_chain": "INERT H reader for " + overlap,
+                                        "required": "INERT H records for " + overlap})
+            self.assertEqual(check.validate_path_map(altered, wanted), [])
+            for field in ("evidence", "vm_evidence"):
+                dropped = copy.deepcopy(altered)
+                dropped[field] = [r for r in dropped[field] if r["path"] != overlap]
+                self.named_findings(check.validate_path_map(dropped, wanted), overlap)
+        # k3: published A and the current image carry true member ancestry; published parents equal accepted C.
+        k3 = self.inert_facts("k3")
+        with self.subTest(row="vm-published-ancestry"):
+            self.assertEqual(k3["published_identity"]["parents"], vector)
+            self.assertEqual(check.validate_published_identity(k3, expected), [])
+            for substitute in (old, vector[:-1] + [fork], vector[:-1] + [cherry], parents + [VM_MEMBER, h]):
+                # Every record agrees on the substitute vector; only the protected constructor refuses it.
+                altered, wanted = copy.deepcopy(k3), dict(expected, C_parents=list(substitute))
+                altered["published_identity"]["parents"] = list(substitute)
+                altered["accepted_c"]["C_parents"] = list(substitute)
+                self.named_findings(check.validate_published_identity(altered, wanted), "vm-published-ancestry")
+            before, after = self.publication_records(published=True)
+            self.assertEqual(check.validate_publication_transition(before, after, expected), [])
+            for record in (before, after):
+                for doc in (record, record["candidate_readback"], record["api"]["request"], record["api"]["object"]):
+                    doc["parents"] = list(old)
+            self.named_findings(check.validate_publication_transition(before, after, expected), "vm-published-ancestry")
+        with self.subTest(row="vm-image-ancestry"):
+            self.assertIn([VM_MEMBER, a], k3["image"]["ancestry"])
+            self.assertEqual(check.validate_current_image(k3, expected), [])
+            for pairs in ([[a, a], [h, a]], [[a, a], [h, a], [a, VM_MEMBER]], [[a, a], [h, a], [VM_MEMBER, "e" * 40]],
+                          [[a, a], [h, a], ["e" * 40, a]]):
+                altered = copy.deepcopy(k3)
+                altered["image"]["ancestry"] = pairs
+                findings = check.validate_current_image(altered, expected)
+                self.named_findings(findings, "vm-image-ancestry")
+                self.assertNotIn("image-wrong-ancestry " + a, findings)
+        # Unchanged k4 boundary: three rows, 46 controls and three children, independent of the parent list.
+        with self.subTest(row="children-extra-key-unchanged"):
+            three = b"BET-2469\nBET-2483\nBET-2522\n"
+            self.assertEqual(len(check.release_parents(h)), 39)
+            self.assertEqual(check.DELIVERY_CHILDREN, ("BET-2469", "BET-2483", "BET-2522"))
+            self.assertEqual(sorted(check.delivery_control_ids()), sorted(delivery_controls()))
+            self.assertEqual((len(check.delivery_control_ids()), len(check.DELIVERY_ROWS)), (46, 3))
+            self.assertEqual(check.delivery_children_findings(three), [])
+            self.named_findings(check.delivery_children_findings(three + b"BET-2571\n"), "BET-2571")
+            self.core_controls("k4", ("children-extra-key",))
+
     def test_no_restored_defect(self):
         self.core_rule("k2", "validate_parent_carriage",
                          ("d2-comment-restored", "indmerge-present", "indmerge-interface-present"))
@@ -9426,7 +9826,8 @@ class ReleaseCheckTests(unittest.TestCase):
                              [1, 1, 1, 0], "the native spelling table has one owner and no bare-alias allowlist")
             with mock.patch.object(check, "native_carriage_verdict", wraps=check.native_carriage_verdict) as owner:
                 self.assertEqual(check.validate_parent_carriage(facts, expected), [])
-                self.assertEqual(owner.call_count, 37 + 37 + 1 + 1)
+                # 37 paired B reports, 37 paired C reports, H's own report, the F probe and the separate VM member.
+                self.assertEqual(owner.call_count, 37 + 37 + 1 + 1 + 1)
                 raw, captures = self.native_carriage_roots(check, facts, expected)
                 owner.reset_mock()
                 self.assertIsNone(check.authenticate_native_carriage(raw, captures, facts, expected))
@@ -9592,21 +9993,6 @@ class ReleaseCheckTests(unittest.TestCase):
                 with self.assertRaises(check.RecordError):
                     check.capture_leaf(check.capture_from_record(directory), "json")
 
-
-    def test_optional_member_boundary(self):
-        check = self.check()
-        merged = self.fixture_json("representative/G/G4-pr26.json")
-        opened = self.fixture_json("representative/G/G4-pr27.json")
-        self.assertEqual((merged["state"], merged["headRefOid"]), ("MERGED", F))
-        self.assertEqual((opened["state"], opened["mergedAt"]), ("OPEN", None))
-        self.assertEqual(check.optional_member_boundary(merged, "2026-12-08T03:00:00Z",
-                                                        "2026-12-08T03:00:01Z"), "include")
-        self.assertEqual(check.optional_member_boundary(opened, "2026-12-08T03:00:00Z",
-                                                        "2026-12-08T03:00:01Z"), "exclude")
-        self.assertEqual(check.optional_member_boundary(merged, "2026-12-06T00:00:00Z",
-                                                        "2026-12-08T03:00:01Z"), "exclude")
-        with self.assertRaises(check.RecordError):
-            check.optional_member_boundary({}, "2026-12-08T03:00:00Z", "2026-12-08T03:00:01Z")
 
     # ================================================================== parent readers (872-1022)
 
@@ -14343,9 +14729,9 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def publication_records(self, published=False, production=False):
         """Inert normalized before/after receipts consumed by k3, not publisher instructions."""
-        parents = self.fixture_text("baseline-carriage/parents.txt").splitlines() + ["1" * 40]
+        parents = release_parents(self.fixture_text("baseline-carriage/parents.txt").splitlines(), "1" * 40)
         identity = {"H": "1" * 40, "tree": "5" * 40, "parents": parents,
-                    "member_inclusion": ["1" * 40], "resolution": "e" * 64}
+                    "member_inclusion": ["1" * 40, VM_MEMBER], "resolution": "e" * 64}
         record = {"C": "2" * 40, "M": "3" * 40, **copy.deepcopy(identity),
                   "candidate_readback": copy.deepcopy(identity),
                   "review_link": "dispatch://BET-2522/comment/00000000-0000-4000-8000-000000000001",
@@ -14400,8 +14786,8 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_candidate_identity_changed(self):
         changes = {"H": F, "tree": BT, "member_inclusion": [], "resolution": "0" * 64}
-        changes["parents"] = list(reversed(self.fixture_text("baseline-carriage/parents.txt").splitlines()
-                                           + ["1" * 40]))
+        changes["parents"] = list(reversed(release_parents(self.fixture_text("baseline-carriage/parents.txt").splitlines(),
+                                                           "1" * 40)))
         for field, value in changes.items():
             with self.subTest(row=field):
                 before, after = self.publication_records()
@@ -15703,7 +16089,7 @@ class ReleaseCheckTests(unittest.TestCase):
         files = {"dev/ci/forge/" + row + "/unfix.patch":
                  dict(mode="100644", blob=blob, bytes=len(patch), sha256=sha256(patch))}
         tree = check._full_suite_tree(files, True)
-        # Candidate role: the source manifest carries C's 38 ordered parents, as the normal identity does.
+        # Candidate role: the source manifest carries C's 39 ordered parents, as the normal identity does.
         parents = self.k1_bindings()["C_parents"]
         raw_commit = ("tree " + tree + "\n" + "".join("parent " + p + "\n" for p in parents) +
                       "\nINERT source commit\n").encode()
