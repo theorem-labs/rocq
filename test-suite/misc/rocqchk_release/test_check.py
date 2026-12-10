@@ -168,7 +168,9 @@ The interface of check.py that these tests fix (one owner function per rule):
   validate_required_vm_member(facts, expected) -> findings over carriage.required_vm {member, text, exit, ancestry,
       optional content_review}. native_carriage_verdict keeps the member report's native class; a non-positive or
       conflicted report needs a C-bound independent content_review {member, target, tree, parents, report_sha256,
-      session, verdict}; not-carried fails. vm_ancestry_verdict(ancestry, target) -> (True|False|None, findings)
+      session, verdict} whose session is facts.vm_content_authority's native comment author (derived by
+      authenticate_vm_content_review; plan v56), never the block's own field alone; not-carried fails.
+      vm_ancestry_verdict(ancestry, target) -> (True|False|None, findings)
       judges {argv, exit, stdout} of an actual git merge-base --is-ancestor VM_MEMBER C run: exit 0 true, 1 false,
       any other exit operational; empty stdout is normal. authenticate_required_vm(raw, captures, facts, expected,
       records) binds that row to raw vm_member_report (native_carriage_capture) and the execution-kind raw
@@ -10065,6 +10067,10 @@ class ReleaseCheckTests(unittest.TestCase):
         def with_vm(**fields):
             altered = copy.deepcopy(facts)
             altered["carriage"]["required_vm"].update(copy.deepcopy(fields))
+            judgment = fields.get("content_review")
+            if type(judgment) is dict and judgment.get("session"):
+                # The judgment's native Dispatch comment is posted by the session its block names (plan v56).
+                altered["vm_content_authority"] = {"author": {"kind": "session", "id": judgment["session"]}}
             return altered
         def with_parents(candidate):
             altered = copy.deepcopy(facts)
@@ -11065,11 +11071,69 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.assertRaisesRegex(check.RecordError, "vm-content-review-stale needs"):
                 check.plant_fault("k2", "vm-content-review-stale", self.inert_facts("k2"))
 
-    def vm_member_slice(self, check):
+    def test_vm_content_review_native_author(self):
+        """Plan v56 writer/reader inventory and BET-790's approval: the rocq-release-vm-content-review block's own
+        `session` field is never trusted alone. The collector derives vm_content_authority from the judgment comment
+        read's native author (as composition_authority), and the owner binds that author to the block's session:
+        a producer posting a block that names an independent session, or a judgment with no native session author,
+        is refused with vm-content-review-author; a producer that posts in its own name stays vm-content-review-producer;
+        a native author equal to the block's independent session passes."""
+        check = self.check()
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        c, h = expected["C"], expected["H"]
+        vector = release_parents(self.fixture_text("baseline-carriage/parents.txt").splitlines(), h)
+        edited = self.inert_carriage_report(self.native_carries("K3-carries-41c")[0], VM_MEMBER, c, INERT_RELEASE)
+        independent, producer = "inert-independent-vm-reviewer", "inert-producer"
+        self.assertIn(producer, expected["producer_sessions"])
+        self.assertNotIn(independent, expected["producer_sessions"])
+        def judged(session, author=None, authority=True):
+            altered = copy.deepcopy(facts)
+            altered["carriage"]["required_vm"].update(text=edited, exit=3, content_review={
+                "member": VM_MEMBER, "target": c, "tree": expected["C_tree"], "parents": vector,
+                "report_sha256": sha256(edited.encode()), "session": session, "verdict": "pass"})
+            if authority:
+                altered["vm_content_authority"] = {"author": author}
+            return altered
+        session = lambda identifier: {"kind": "session", "id": identifier}
+        for row, altered, needle in (
+                # A producer session posts a block that names another, independent session: a forged session field.
+                ("vm-content-review-author-forged-session", judged(independent, session(producer)),
+                 "vm-content-review-author the block names session %r but its native comment author is %r" %
+                 (independent, producer)),
+                ("vm-content-review-author-other-independent", judged(independent, session("inert-other-reviewer")),
+                 "vm-content-review-author the block names session"),
+                ("vm-content-review-author-absent", judged(independent, authority=False),
+                 "vm-content-review-author the content judgment comment has no native session author"),
+                ("vm-content-review-author-null", judged(independent, None),
+                 "vm-content-review-author the content judgment comment has no native session author"),
+                ("vm-content-review-author-not-a-session", judged(independent, {"kind": "user", "id": independent}),
+                 "vm-content-review-author the content judgment comment has no native session author")):
+            with self.subTest(row=row):
+                self.named_findings(check.validate_required_vm_member(altered, expected), needle)
+                self.named_findings(check.validate_parent_carriage(altered, expected), needle)
+        with self.subTest(row="vm-content-review-producer-native-author"):
+            # The block's session is the native author, and that author is a producer: refused as today.
+            altered = judged(producer, session(producer))
+            findings = check.validate_required_vm_member(altered, expected)
+            self.named_findings(findings, "vm-content-review-producer the judgment is not independent")
+            self.assertFalse([f for f in findings if f.startswith("vm-content-review-author")], findings)
+        with self.subTest(row="vm-content-review-native-author-independent"):
+            altered = judged(independent, session(independent))
+            self.assertEqual(check.validate_required_vm_member(altered, expected), [])
+            self.assertEqual(check.validate_parent_carriage(altered, expected), [])
+        with self.subTest(row="vm-content-authority-derived-not-recipe"):
+            with self.assertRaisesRegex(check.RecordError, "^vm-content-review-author vm_content_authority is derived"):
+                check.authenticate_vm_content_review({"check": "k2", "evidence": {}}, {},
+                                                     {"vm_content_authority": {"author": session(independent)}})
+
+    def vm_member_slice(self, check, judged=False):
         """A strict synthetic k2 release slice holding only the required BET-2571 member's roots: raw.vm_member_report
         (a positive INERT --carries report of VM_MEMBER at C, through an INERT knives executable that this fresh
         module's KNIVES_SHA256 pins), raw.vm_member_ancestry (git merge-base --is-ancestor, exit 0, empty stdout),
         raw.vm_applicability (a native Dispatch comment read) and the carriage.required_vm recipe over the first two.
+        judged makes the report non-positive (the INERT merged-then-edited report at exit 3) and adds its independent
+        C content judgment: one rocq-release-vm-content-review block in a native comment read whose native author is
+        the session the block names, selected by carriage.required_vm.content_review.
         Its independent request is k2_release_header's: no caller audit allowance (_bundle_expected derives the audit
         expectation from the pinned source) and the consumer bindings _bundle_expected requires. Never observed
         release evidence. Returns the bundle path."""
@@ -11079,10 +11143,12 @@ class ReleaseCheckTests(unittest.TestCase):
         header["expected"] = self.k2_release_header()["expected"]
         self.assertEqual(header["identities"]["release"]["C_parents"], header["expected"]["C_parents"])
         c = header["expected"]["C"]
-        report = self.inert_carriage_report(self.native_carries("K2-carries-c8b")[0], VM_MEMBER, c, INERT_RELEASE)
+        report = self.inert_carriage_report(self.native_carries("K3-carries-41c" if judged else "K2-carries-c8b")[0],
+                                            VM_MEMBER, c, INERT_RELEASE)
         self.native_slice_capture(check, root, header, "vm-report", report.encode(),
                                   [self.KNIVES_EXECUTABLE, "release", "--repo", "rocq", "--series", "9.2", "members",
-                                   INERT_RELEASE, "--carries", VM_MEMBER, "--json"], {self.KNIVES_EXECUTABLE: knives})
+                                   INERT_RELEASE, "--carries", VM_MEMBER, "--json"], {self.KNIVES_EXECUTABLE: knives},
+                                  exit_code=3 if judged else 0)
         self.native_slice_capture(check, root, header, "vm-ancestry", b"",
                                   ["git", "merge-base", "--is-ancestor", VM_MEMBER, c])
         comment = {"id": "c0ffee00-0000-4000-8000-0000000000a3", "issue_key": "BET-2522",
@@ -11100,21 +11166,26 @@ class ReleaseCheckTests(unittest.TestCase):
             "exit": leaf("vm-report", "record", "/exit"),
             "ancestry": {"argv": leaf("vm-ancestry", "record", "/argv"), "exit": leaf("vm-ancestry", "record", "/exit"),
                          "stdout": leaf("vm-ancestry", "text")}}}}
+        if judged:
+            expected = header["expected"]
+            judgment = {"member": VM_MEMBER, "target": c, "tree": expected["C_tree"], "parents": expected["C_parents"],
+                        "report_sha256": sha256(report.encode()), "session": "inert-independent-vm-reviewer",
+                        "verdict": "pass"}
+            review = {"id": "c0ffee00-0000-4000-8000-0000000000a4", "issue_key": "BET-2522",
+                      "author": {"kind": "session", "id": judgment["session"]},
+                      "body": "```rocq-release-vm-content-review\n" + json.dumps(judgment, sort_keys=True) + "\n```",
+                      "created_at": "2000-01-02T00:00:00+00:00", "edited_at": None, "deleted_at": None}
+            self.native_slice_capture(check, root, header, "vm-content-review", json.dumps({"comment": review}).encode(),
+                                      ["dispatch", "read", "BET-2522", "--comment", review["id"], "--json"])
+            header["evidence"]["carriage"]["required_vm"]["content_review"] = leaf(
+                "vm-content-review", "dispatch-block:rocq-release-vm-content-review")
         return self.finish_native_slice(check, root, header)
 
-    def test_vm_content_review_mutate_path(self):
-        """Plan v53 k2 item 6: vm-content-review-stale, vm-content-review-producer and vm-edited-old-r3 planted through
-        the real `check.py mutate` entry on a bundle whose BET-2571 member report is positive. The positive report has
-        no content judgment, so the inverse turns the report non-positive in its own capture and adds the judgment as
-        one native comment read (_plant_vm_content_review); each planted bundle then fails with its own named finding.
-        The validator stand-in runs the real loader, collector, authenticate_required_vm and validate_required_vm_member
-        on this member-only slice; only the unrelated applicability collector and the separate VM-proof owner (tested
-        in test_vm_integration_evidence) are replaced, as test_parent_reader_native_controls does."""
-        check = self.check()
-        source = self.vm_member_slice(check)
-        original = {p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
-                    if p.is_file()}
-        invocations = []
+    def vm_member_validator(self, check, invocations):
+        """The k2 validator stand-in of the member-only slice: the real loader, collector, authenticate_required_vm and
+        validate_required_vm_member, run in process in run_validator's place; it retains its own transport and
+        appends (bundle, code, stdout) to invocations. Callers replace only the unrelated applicability collector and
+        the separate VM-proof owner (tested in test_vm_integration_evidence)."""
         def slice_validator(argv, destination, inputs=()):
             try:
                 loaded, captures, blobs = check.load_bundle(argv[-1], "k2")
@@ -11128,10 +11199,45 @@ class ReleaseCheckTests(unittest.TestCase):
             self.transport(destination, text.encode(), exit_code=code, argv=argv)
             invocations.append((argv[-1], code, text))
             return code
-        for case, needle in (("vm-content-review-stale", "vm-content-review-stale report_sha256"),
-                             ("vm-content-review-producer",
-                              "vm-content-review-producer the judgment is not independent of the producer sessions"),
-                             ("vm-edited-old-r3", "vm-edited-old-r3 the judgment compares the exact member tip")):
+        return slice_validator
+
+    def test_vm_content_review_mutate_path(self):
+        """Plan v53 k2 item 6: vm-content-review-stale, vm-content-review-producer and vm-edited-old-r3 planted through
+        the real `check.py mutate` entry on a bundle whose BET-2571 member report is positive. The positive report has
+        no content judgment, so the inverse turns the report non-positive in its own capture and adds the judgment as
+        one native comment read (_plant_vm_content_review) posted by the session its block names (plan v56: the
+        producer control's comment is a producer's own); each planted bundle then fails with its own named finding and
+        no vm-content-review-author finding. On the planted stale bundle, a comment re-authored by a producer while its
+        block keeps the independent session, or one with no native author, is refused with vm-content-review-author.
+        The validator stand-in runs the real loader, collector, authenticate_required_vm and validate_required_vm_member
+        on this member-only slice; only the unrelated applicability collector and the separate VM-proof owner (tested
+        in test_vm_integration_evidence) are replaced, as test_parent_reader_native_controls does."""
+        check = self.check()
+        source = self.vm_member_slice(check)
+        original = {p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
+                    if p.is_file()}
+        invocations = []
+        slice_validator = self.vm_member_validator(check, invocations)
+        def reauthored(planted_root, change):
+            """A copy of one planted bundle whose content-review comment's native author is changed, then rebound."""
+            root = self.tmpdir() / "bundle"
+            shutil.copytree(planted_root, root)
+            path = root / source.name
+            header = json.loads(path.read_text())
+            capture = check._mutable_capture(root, header, header["evidence"]["carriage"]["required_vm"]
+                                             ["content_review"]["capture"])
+            native = check.capture_leaf(capture, "json")
+            change(native["comment"])
+            check.plant_capture_leaf(capture, "json", "", native)
+            check._refresh_copy(root, header, path)
+            return path
+        for case, needle, author in (("vm-content-review-stale", "vm-content-review-stale report_sha256",
+                                      "planted-independent-vm-reviewer"),
+                                     ("vm-content-review-producer",
+                                      "vm-content-review-producer the judgment is not independent of the producer sessions",
+                                      "inert-producer"),
+                                     ("vm-edited-old-r3", "vm-edited-old-r3 the judgment compares the exact member tip",
+                                      "planted-independent-vm-reviewer")):
             with self.subTest(control=case):
                 invocations.clear()
                 out = self.tmpdir() / case
@@ -11148,6 +11254,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 planted = (out / "stdout.txt").read_text()
                 self.assertIn(needle, planted)
                 self.assertNotIn("vm-carriage-status", planted)
+                self.assertNotIn("vm-content-review-author", planted)
                 bundle = json.loads((out / "bundle" / source.name).read_text())
                 recipe = bundle["evidence"]["carriage"]["required_vm"]
                 self.assertEqual(recipe["content_review"]["parser"], "dispatch-block:rocq-release-vm-content-review")
@@ -11158,6 +11265,71 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual((report["checks"][0]["verdict"],
                                   json.loads((out / "bundle" / "vm-report" / "record.json").read_text())["exit"]),
                                  ("merged-then-edited", 3))
+                # The collector reads the judgment comment's native author, never the block's session field.
+                with mock.patch.object(check, "authenticate_composition_applicability"):
+                    loaded, captures, blobs = check.load_bundle(out / "bundle" / source.name, "k2")
+                    facts = check.collect_bundle(loaded, captures, blobs)
+                self.assertEqual(facts["vm_content_authority"], {"author": {"kind": "session", "id": author}})
+                self.assertEqual(facts["carriage"]["required_vm"]["content_review"]["session"], author)
+                if case != "vm-content-review-stale":
+                    continue
+                for row, change, wanted in (
+                        ("forged-session", lambda comment: comment.update(author={"kind": "session", "id": "inert-producer"}),
+                         "vm-content-review-author the block names session 'planted-independent-vm-reviewer' but its "
+                         "native comment author is 'inert-producer'"),
+                        ("no-native-author", lambda comment: comment.pop("author"),
+                         "vm-content-review-author the content judgment comment has no native session author")):
+                    with self.subTest(control=case, native_author=row):
+                        invocations.clear()
+                        path = reauthored(out / "bundle", change)
+                        with mock.patch.object(check, "authenticate_composition_applicability"), \
+                                mock.patch.object(check, "validate_vm_integration", return_value=[]):
+                            code = slice_validator(["python3", "check.py", "k2", "--bundle", str(path)], self.tmpdir())
+                        self.assertEqual(code, 1, invocations)
+                        self.assertIn(wanted, invocations[0][2])
+        self.assertEqual({p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
+                          if p.is_file()}, original)
+
+    def test_vm_content_review_missing_on_judged_report(self):
+        """Plan v56 k2 item 6: vm-content-review-missing through the real `check.py mutate` entry on a source whose
+        BET-2571 member report is already non-positive (merged-then-edited at exit 3) and judged by one native
+        rocq-release-vm-content-review comment. The plant removes the judgment's recipe leaf, its comment read and the
+        native authority derived from it (_drop_vm_content_review), so the planted bundle reaches the validator and
+        gives vm-content-review-missing, never an unconsumed-capture read error. Same validator stand-in as
+        test_vm_content_review_mutate_path."""
+        check = self.check()
+        source = self.vm_member_slice(check, judged=True)
+        original = {p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
+                    if p.is_file()}
+        invocations = []
+        out = self.tmpdir() / "vm-content-review-missing"
+        output = io.StringIO()
+        with mock.patch.object(check, "run_validator", side_effect=self.vm_member_validator(check, invocations)), \
+                mock.patch.object(check, "authenticate_composition_applicability"), \
+                mock.patch.object(check, "validate_vm_integration", return_value=[]), \
+                contextlib.redirect_stdout(output):
+            loaded, captures, blobs = check.load_bundle(source, "k2")
+            facts = check.collect_bundle(loaded, captures, blobs)
+            status = check.main(["mutate", "--check", "k2", "--case", "vm-content-review-missing", "--bundle", str(source),
+                                 "--out", str(out)])
+        # The source is a judged non-positive report whose comment's native author is the block's session.
+        self.assertEqual(facts["vm_content_authority"],
+                         {"author": {"kind": "session", "id": "inert-independent-vm-reviewer"}})
+        self.assertEqual(facts["carriage"]["required_vm"]["exit"], 3)
+        self.assertEqual([code for _, code, _ in invocations], [0, 1], (invocations, output.getvalue()))
+        self.assertEqual(status, 1, output.getvalue())
+        self.assertFalse((out / "preparation.json").exists(), output.getvalue())
+        planted = (out / "stdout.txt").read_text()
+        self.assertIn("vm-content-review-missing no independent C content judgment of the edited BET-2571 member",
+                      planted)
+        self.assertNotIn("unexpected/unconsumed capture", planted + output.getvalue())
+        self.assertNotIn("vm-content-review-author", planted)
+        bundle = json.loads((out / "bundle" / source.name).read_text())
+        self.assertNotIn("content_review", bundle["evidence"]["carriage"]["required_vm"])
+        self.assertEqual(set(bundle["records"]), {"vm-report", "vm-ancestry", "vm-applicability"})
+        self.assertEqual(set(bundle["input_paths"]), set(bundle["records"]))
+        # The judged report itself is unchanged: still merged-then-edited at exit 3, now with no judgment.
+        self.assertEqual(json.loads((out / "bundle" / "vm-report" / "record.json").read_text())["exit"], 3)
         self.assertEqual({p.relative_to(source.parent).as_posix(): p.read_bytes() for p in source.parent.rglob("*")
                           if p.is_file()}, original)
 
@@ -11491,8 +11663,8 @@ class ReleaseCheckTests(unittest.TestCase):
                       raw={}, records={}, input_paths={}, files={}, executions={}, stages={})
         return root, header
 
-    def native_slice_capture(self, check, root, header, name, stdout, argv, inputs=None, create=False):
-        """Retain each input's real test bytes and all five native transport sidecars."""
+    def native_slice_capture(self, check, root, header, name, stdout, argv, inputs=None, create=False, exit_code=0):
+        """Retain each input's real test bytes and all five native transport sidecars, at the given native exit."""
         purpose = "publication-create" if create else "publication-read" if header["check"] == "k3" else "release-read"
         binding = {key: header["identities"]["release"][key] for key in check.CAPTURE_FIELDS[purpose]}
         files = dict(inputs or {})
@@ -11504,7 +11676,7 @@ class ReleaseCheckTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(raw)
             paths[original] = relative
-        self.transport(root / name, stdout, argv=argv,
+        self.transport(root / name, stdout, exit_code=exit_code, argv=argv,
                        inputs={original: sha256(raw) for original, raw in files.items()})
         header["records"][name] = dict(path=name, kind="execution",
             bindings=paths["/w/identities/" + name + ".json"], output="stdout.txt")

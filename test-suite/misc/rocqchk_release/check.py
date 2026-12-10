@@ -202,9 +202,10 @@ The C-only VM controls (VM_K1_CONTROLS, VM_K2_CONTROLS) plant the raw roots' own
 native comments in that copy (_plant_vm_control); the BET-2571 member controls (VM_MEMBER_CONTROLS,
 vm-interp-extra-delta, VM_K3_CONTROLS) are semantic plants inverted into their capture leaves. On a positive
 member report a content-review control also adds the judgment's own native comment read (one
-rocq-release-vm-content-review block, _plant_vm_content_review). A vm-config-* control ends at exit 2 with a
-READ ERROR that names its code: from the build-profile rule that refuses the measured lines first, or else from
-the k1 native-root gate.
+rocq-release-vm-content-review block, posted by the session it names; _plant_vm_content_review); on an
+already judged report, vm-content-review-missing removes that comment read and its native authority with the
+judgment (_drop_vm_content_review). A vm-config-* control ends at exit 2 with a READ ERROR that names its code:
+from the build-profile rule that refuses the measured lines first, or else from the k1 native-root gate.
 
 Native cyclic placements are read from the existing capture's cyclic-placements.json and
 runs/<Spec.name>/placement.json, never aggregate stdout. The 621 native Specs supply 668 CY
@@ -253,7 +254,10 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   vm-audit-review.pin of '<comment id> <raw-body sha256>' and LF, and starts after those captures finished.
   k2 checks the pins that the standing k1 bundle header records (input_paths entry and files hash) and S_acc's
   own pin and start against the review comment, and binds the k1 VM proof only through raw.standing_k1 and
-  raw.vm_applicability.
+  raw.vm_applicability. A non-positive member report's carriage.required_vm.content_review is one
+  rocq-release-vm-content-review block of a native Dispatch comment read; authenticate_vm_content_review derives
+  facts.vm_content_authority from that comment's native author (a recipe field of that name is refused), and
+  the block's `session` must be that author and outside producer_sessions (plan v56; BET-790's approval).
 
 Full-suite protocol (schema 1, no additional collection-header fields):
   authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
@@ -5354,8 +5358,14 @@ def vm_ancestry_verdict(ancestry, target):
     return True,[]
 
 
-def _vm_content_review_findings(row, expected):
-    """The bound independent content judgment that a non-positive or conflicted VM member report needs at C."""
+def _vm_content_review_findings(row, authority, expected):
+    """The bound independent content judgment that a non-positive or conflicted VM member report needs at C.
+
+    authority is the collector's derived vm_content_authority {author}: the native author of the Dispatch comment
+    read that holds the rocq-release-vm-content-review block (authenticate_vm_content_review). The block's own
+    `session` field is never trusted alone (plan v56; BET-790's approval): a judgment whose comment has no native
+    session author, or whose author is not the session the block names, is refused with vm-content-review-author,
+    and that session must be outside producer_sessions (vm-content-review-producer)."""
     review = row.get('content_review')
     if type(review) is not dict or not review:
         return ['vm-content-review-missing no independent C content judgment of the edited BET-2571 member']
@@ -5378,6 +5388,13 @@ def _vm_content_review_findings(row, expected):
         producers = []
     if type(review.get('session')) is not str or not review['session'] or review['session'] in producers:
         findings.append('vm-content-review-producer the judgment is not independent of the producer sessions')
+    author = authority.get('author') if type(authority) is dict else None
+    if (type(author) is not dict or author.get('kind')!='session' or type(author.get('id')) is not str or
+            not author['id']):
+        findings.append('vm-content-review-author the content judgment comment has no native session author')
+    elif author['id']!=review.get('session'):
+        findings.append('vm-content-review-author the block names session %r but its native comment author is %r' %
+                        (review.get('session'),author['id']))
     return findings
 
 
@@ -5386,7 +5403,8 @@ def validate_required_vm_member(facts, expected):
 
     carriage.required_vm is {member, text, exit, ancestry[, content_review]}: the C-only native --carries report
     of VM_MEMBER at C (raw.vm_member_report, read through native_carriage_capture), the actual Git ancestry run
-    (raw.vm_member_ancestry) and, for a report that is not positive, the bound independent content judgment.
+    (raw.vm_member_ancestry) and, for a report that is not positive, the bound independent content judgment, whose
+    native comment author (facts.vm_content_authority, derived by authenticate_vm_content_review) is its session.
     native_carriage_verdict classifies the report and its native classification is kept: a positive needs no
     judgment; merged-then-edited/3 and conflicted/1 continue as non-positive/diagnostic only with a complete
     C-bound judgment, never as positive; not-carried/1 and every operational report fail. vm_ancestry_verdict
@@ -5408,7 +5426,7 @@ def validate_required_vm_member(facts, expected):
         if _json(row['text'],'VM member report')['checks'][0]['verdict']=='not-carried':
             findings.append('vm-not-carried '+VM_MEMBER+' not-carried/1 at '+str(expected['C']))
         elif cls!='positive':
-            findings += _vm_content_review_findings(row,expected)
+            findings += _vm_content_review_findings(row,facts.get('vm_content_authority'),expected)
     findings += vm_ancestry_verdict(row.get('ancestry'),expected['C'])[1]
     findings += validate_vm_integration(facts,expected)
     return findings
@@ -8859,7 +8877,9 @@ def plant_fault(check_name, case, facts, expected=None):
                     native_report(row,native_verdict('merged-then-edited'),exit=3)
                     row.pop('content_review',None)
                 if case=='vm-content-review-missing':
+                    # The judgment goes with its native comment, so the authority derived from that comment goes too.
                     row.pop('content_review',None)
+                    data.pop('vm_content_authority',None)
                 else:
                     review = row.get('content_review')
                     if type(review) is not dict or not review:
@@ -8869,13 +8889,17 @@ def plant_fault(check_name, case, facts, expected=None):
                             tree=expected['C_tree'],parents=copy.deepcopy(expected['C_parents']),
                             report_sha256=sha256(row['text'].encode()),session='planted-independent-vm-reviewer',
                             verdict='pass')
+                        # The added judgment's native comment is posted by the session its block names (plan v56).
+                        data['vm_content_authority'] = dict(author=dict(kind='session',id=review['session']))
                     if case=='vm-content-review-stale':
                         review['report_sha256'] = sha256(b'planted stale BET-2571 member report')
                     elif case=='vm-content-review-producer':
                         producers = expected.get('producer_sessions') if expected is not None else None
                         if type(producers) is not list or not producers:
                             raise RecordError(case+' needs the independent producer_sessions')
+                        # A producer posts the judgment in its own name: block session and native author agree.
                         review['session'] = producers[0]
+                        data['vm_content_authority'] = dict(author=dict(kind='session',id=producers[0]))
                     else:
                         review['target'] = VM_MEMBER
         elif case.startswith('consumer-'):
@@ -10506,6 +10530,37 @@ def authenticate_composition_applicability(header, captures, facts):
             raise RecordError('standing k1 whole-suite inventory mismatch')
 
 
+def authenticate_vm_content_review(header, captures, facts):
+    """Derive facts.vm_content_authority {author}: the native author of the Dispatch comment read that holds the
+    rocq-release-vm-content-review block of carriage.required_vm.content_review (plan v56 writer/reader inventory;
+    BET-790's approval), as authenticate_composition_applicability derives composition_authority. The block's own
+    `session` field never substitutes for it; _vm_content_review_findings binds the two. A positive member report
+    has no judgment and no authority. A supplied vm_content_authority, a judgment that is not exactly one such
+    native comment block, or a failed comment read is refused here."""
+    if header['check']!='k2':
+        return
+    if 'vm_content_authority' in facts:
+        raise RecordError('vm-content-review-author vm_content_authority is derived from the native comment author, '
+                          'not a recipe')
+    carriage = header['evidence'].get('carriage')
+    required = carriage.get('required_vm') if type(carriage) is dict else None
+    node = required.get('content_review') if type(required) is dict else None
+    if node is None:
+        return
+    if (type(node) is not dict or set(node)!={'capture','parser','pointer'} or node.get('capture') not in captures or
+            node.get('parser')!='dispatch-block:'+VM_CONTENT_REVIEW_BLOCK or node.get('pointer')!=''):
+        raise RecordError('vm-content-review-author carriage.required_vm.content_review is not one native '
+                          +VM_CONTENT_REVIEW_BLOCK+' comment block')
+    capture = captures[node['capture']]
+    if capture['record']['exit']!=0:
+        raise RecordError('vm-content-review-author failed native content judgment comment read')
+    native = _capture_value(capture,'json')
+    comment = native.get('comment',native) if type(native) is dict else None
+    if type(comment) is not dict:
+        raise RecordError('vm-content-review-author malformed native content judgment comment')
+    facts['vm_content_authority'] = dict(author=copy.deepcopy(comment.get('author')))
+
+
 def authenticate_notice_captures(header, captures, facts):
     """Require each judgment/publication to select its own native capture, with no claimed author recipe."""
     if header['check']!='k3':
@@ -10639,6 +10694,7 @@ def collect_bundle(header, captures, blobs):
         authenticate_executions(header,captures,facts)
     authenticate_notice_captures(header,captures,facts)
     authenticate_composition_applicability(header,captures,facts)
+    authenticate_vm_content_review(header,captures,facts)
     authenticate_full_suite(header,captures,facts)
     return facts
 
@@ -13949,6 +14005,18 @@ def _plant_captured_facts(root, header, before, after):
             capture=_mutable_capture(root,header,header['stages'][role][name])
             plant_capture_leaf(capture,'status' if field=='status' else 'reason','',replacement)
             continue
+        if path[0]=='vm_content_authority':
+            # The content judgment's native author is its comment's own metadata, never a recipe leaf (plan v56).
+            carriage = header['evidence'].get('carriage')
+            required = carriage.get('required_vm') if type(carriage) is dict else None
+            node = required.get('content_review') if type(required) is dict else None
+            if type(node) is not dict or node.get('capture') not in header['records']:
+                raise RecordError('content-review author control requires the native judgment comment read')
+            capture = _mutable_capture(root,header,node['capture'])
+            native = capture_leaf(capture,'json')
+            native.get('comment',native)['author'] = copy.deepcopy((after.get('vm_content_authority') or {}).get('author'))
+            plant_capture_leaf(capture,'json','',native)
+            continue
         node,previous=header['evidence'],before
         for index,key in enumerate(path):
             if isinstance(node,dict) and any(k in node for k in ('capture','file','concat','manifest')):
@@ -14433,8 +14501,10 @@ def _plant_vm_content_review(root, header, before, after):
     """A BET-2571 content-review control on a positive member report. plant_fault turns the report non-positive and
     adds the judgment under test, but a positive report has no judgment capture and no other recipe leaf means one.
     The private copy gains one native comment read, a copy of raw.vm_applicability's Dispatch read whose body is one
-    VM_CONTENT_REVIEW_BLOCK block holding the planted judgment, and carriage.required_vm.content_review selects it.
-    before then names that judgment, so the generic inverse plants only the report's own text and exit."""
+    VM_CONTENT_REVIEW_BLOCK block holding the planted judgment and whose native author is the planted
+    vm_content_authority author (the session the block names, plan v56), and carriage.required_vm.content_review
+    selects it. before then names that judgment and author, so the generic inverse plants only the report's own text
+    and exit."""
     row = before.get('carriage',{}).get('required_vm')
     planted = after.get('carriage',{}).get('required_vm')
     recipe = header['evidence'].get('carriage',{}).get('required_vm')
@@ -14451,9 +14521,37 @@ def _plant_vm_content_review(root, header, before, after):
     if type(comment) is not dict:
         raise RecordError('content-review control requires a native Dispatch comment')
     comment['body'] = '```'+VM_CONTENT_REVIEW_BLOCK+'\n'+json.dumps(planted['content_review'],sort_keys=True)+'\n```'
+    authority = after.get('vm_content_authority')
+    if type(authority) is dict:
+        comment['author'] = copy.deepcopy(authority.get('author'))
+        before['vm_content_authority'] = copy.deepcopy(authority)
     plant_capture_leaf(capture,'json','',native)
     recipe['content_review'] = dict(capture=node['capture'],parser='dispatch-block:'+VM_CONTENT_REVIEW_BLOCK,pointer='')
     row['content_review'] = copy.deepcopy(planted['content_review'])
+
+
+def _drop_vm_content_review(header, before, after):
+    """vm-content-review-missing on a source whose non-positive BET-2571 member report is already judged: the plant
+    removes the judgment and its native authority, so the private copy loses the judgment's recipe leaf and, as
+    _remove_notice_judgment does, every capture no longer referenced anywhere in the graph (its native comment
+    read). before then matches the plant, so the validator reads the report with no judgment (vm-content-review-
+    missing) instead of refusing an unconsumed capture."""
+    row = before.get('carriage',{}).get('required_vm')
+    planted = after.get('carriage',{}).get('required_vm')
+    carriage = header['evidence'].get('carriage')
+    recipe = carriage.get('required_vm') if type(carriage) is dict else None
+    if (type(row) is not dict or type(planted) is not dict or type(recipe) is not dict or
+            'content_review' not in row or 'content_review' in planted or 'content_review' not in recipe):
+        return
+    removed = recipe.pop('content_review')
+    remaining = {key:value for key,value in header.items() if key not in ('records','input_paths','files')}
+    records = header['records']
+    for identifier in _capture_references(removed,records)-_capture_references(remaining,records):
+        del header['records'][identifier]
+        del header['input_paths'][identifier]
+    row.pop('content_review')
+    if 'vm_content_authority' not in after:
+        before.pop('vm_content_authority',None)
 
 
 def _prepare_control_copy(check_name, case, source, destination):
@@ -14534,6 +14632,7 @@ def _prepare_control_copy(check_name, case, source, destination):
         after = plant_fault(check_name,case,before,expected)
         if check_name=='k2' and case in VM_MEMBER_CONTROLS:
             _plant_vm_content_review(copyroot,header,before,after)
+            _drop_vm_content_review(header,before,after)
         _plant_captured_facts(copyroot,header,before,after)
     _refresh_copy(copyroot,header,target)
     return target
