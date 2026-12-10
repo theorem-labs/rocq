@@ -205,7 +205,9 @@ member report a content-review control also adds the judgment's own native comme
 rocq-release-vm-content-review block, posted by the session it names; _plant_vm_content_review); on an
 already judged report, vm-content-review-missing removes that comment read and its native authority with the
 judgment (_drop_vm_content_review). A vm-config-* control ends at exit 2 with a READ ERROR that names its code:
-from the build-profile rule that refuses the measured lines first, or else from the k1 native-root gate.
+from the build-profile rule that refuses the measured lines first, or else from the k1 native-root gate. Plan v58's
+OM-1 gate controls (VM_GATE_CONTROLS) plant the gate-only capture, raw.vm_source's gate inputs or report,
+raw.vm_source_controls' inputs or a VM-selecting run's own gate record; vm-om1-gate-uncertified has no plant.
 
 Native cyclic placements are read from the existing capture's cyclic-placements.json and
 runs/<Spec.name>/placement.json, never aggregate stdout. The 621 native Specs supply 668 CY
@@ -258,6 +260,17 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   rocq-release-vm-content-review block of a native Dispatch comment read; authenticate_vm_content_review derives
   facts.vm_content_authority from that comment's native author (a recipe field of that name is refused), and
   the block's `session` must be that author and outside producer_sessions (plan v56; BET-790's approval).
+  OM-1 gate (plan v58, VM_OM1_GATE generated from the sealed om1-gate.json): one gate-only k1 capture, an ordinary
+  candidate capture of the sealed r1job_c.sh in gate mode (no raw key, never a support capture), built exact C on
+  PRIMARY_IMAGE and ran om1-gate.json's check_pins.py before raw.vm_source started, with no VM test output.
+  raw.vm_source runs the auditor with `--om1-gate <om1-gate/ record>` and reads that record's files (and
+  om1-gate.json) as pre-command inputs equal by name and hash to the gate capture's retained om1-gate/ outputs;
+  collect_bundle counts the gate capture as consumed through them. raw.vm_source prints exactly the two
+  OM1-LIFTED lines om1-gate.json names, and raw.vm_source_controls takes no gate record. raw.vm_runtime and each
+  full_suite_run retain their own gate record (om1-gate/ outputs) with om1-gate.json's argv shape, bundle hash,
+  counts and build pins; raw.vm_judge reads the runtime's copy and om1-gate.json. No gate capture is accepted while
+  VM_OM1_GATE names an uncertified table. Plan v61 (Q-J): the gate capture's record holds image-digest.txt, one line
+  equal to that capture's image identity (vm-om1-gate-image).
 
 Full-suite protocol (schema 1, no additional collection-header fields):
   authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
@@ -452,10 +465,65 @@ VM_APPLICABILITY_FIELDS = frozenset(('schema_version','H','C','k1_result_id','k1
 # VM_REVIEW_FIELDS): one machine block of a native Dispatch comment read. A positive report needs none, so the mutate
 # inverse of a content-review control on a positive report adds one such comment (_plant_vm_content_review).
 VM_CONTENT_REVIEW_BLOCK = 'rocq-release-vm-content-review'
+# Plan v58 "OM-1 gate record and the gate-only capture" (dispatch://BET-2522/comment/34a00a25-7fd2-44e8-a3be-a203497ab91f,
+# registered at dispatch://BET-2522/comment/cc44a2b5-874e-42ee-aa38-4ccb1ec7fe25): the VM tools' one gate pin
+# om1-gate.json, generated from that file. sha256 is the file's own SHA-256, the pin raw.vm_source's sealed auditor and
+# raw.vm_judge must read; every other value except certified is the file's (its prose notes are left out). certified
+# says whether the named table passed its independent check and BET-790's acceptance with every condition met: table
+# v4 is accepted with two conditions that only its next version meets (00c52c5b), so no gate capture is accepted
+# (vm-om1-gate-uncertified) until this constant and VM_TOOL_SHA256 are re-pinned together to a certified table. Only
+# a test replaces it, on its own fresh module instance.
+VM_OM1_GATE = MappingProxyType({
+    'sha256':'7da0c0bb6f9e2fdc2865a46af0062bbac73817f7226bc2d869bc1bc64c1fb19b',
+    'certified':False,
+    'schema':'bet2522-p3-om1-gate/1',
+    'table_version':'v4',
+    'artifact':'dispatch://BET-2522/artifact/om1-hand-audit-table-v4-tgz@v1',
+    'independent_check':'dispatch://BET-2522/comment/dace1d27-cdd3-4a5f-8f05-b1b1bec9cc3d',
+    'acceptance':'dispatch://BET-2522/comment/00c52c5b-1951-4821-85a4-31e0e25bdbc4',
+    'staged_name':'om1-table-v4.tgz',
+    'bundle':MappingProxyType({'bytes':5803449,
+                               'sha256':'2b79ccf24756ca13783137b595469249cb31bc55ebcb0a34a3a721a3e968258b'}),
+    'bundle_dir':'bet2522-om1',
+    'members':MappingProxyType({
+        'om1-table.md':'00883d755ea2123e37aeccd14dc49a2578f9ed1a44b941290d8135960619f2cd',
+        'pins.json':'673b6a25c82a396d35345122dfd2cd9f2d20dc0f2ab92e5789edeb1e8ce928b2',
+        'check_pins.py':'0115b0eb736d1d0116bee2e072c6217d0b2a7f92cff88eaea15de5e679128a88'}),
+    'pin_count':207,
+    'check_count':5,
+    'gate_options':('--b-src','{src}','--build','{src}/_build/default','--toolchain','{gate}/toolchain.txt',
+                    '--link-log','{gate}/rocqworker-link-stderr.txt','--native-link-log',
+                    '{gate}/rocqnative-link-stderr.txt'),
+    'gate_record_files':('toolchain.txt','rocqworker-link-stderr.txt','rocqnative-link-stderr.txt'),
+    'plugin_set_options':(),
+    'build_pins':MappingProxyType({
+        'config/dune.c_flags':'73b5f8a2bd00141385093c22670a1074ab46f7a3976aab767fb897f796a770d4',
+        'kernel/byterun/rocq_arity.h':'7b2068ff304e47b0f695042efe619aa8dc2778774e9a7edb2db11a90df42d85c',
+        'kernel/byterun/rocq_instruct.h':'10debae353ff23c1ddf77bea1ab5510cd7a4a47d9e8f15f5d69e6a4e595eaae7',
+        'kernel/byterun/rocq_jumptbl.h':'aa260edc6eb324e8c7b623170ed3cb67c57b5ca01d9b785d4831886a1b902277'}),
+    'lifted_forms':((1028,'BINNUMCALL','accu','accu=res->part[0].imm'),(1037,'BINNUMCALL','accu','accu=part->imm')),
+    'row':'RO.30'})
+# The pin's file name in the sealed tools' directory, and the record files every check_pins.py gate run retains under
+# its om1-gate/ directory besides om1-gate.json's gate_record_files: the auditor's OM1_GATE_RECORD and, from plan v61
+# (Q-J), image-digest.txt, the digest of the image its Job ran in.
+VM_OM1_GATE_PIN = 'om1-gate.json'
+VM_OM1_RECORD = ('argv.txt','stdout.txt','stderr.txt','exit.txt','bundle.sha256','build-identity.txt','image-digest.txt')
+# The C Job body's outputs that only a VM test selection writes (r1job_c.sh after its gate step): a gate-only capture
+# holds none of them.
+VM_TEST_OUTPUTS = tuple(name for name in VM_RUNTIME_LOGS if name not in ('done.txt','ocamlopt-config.txt') and
+                        not name.startswith('built-'))+('cases.err','existing.err','v01.stdout')
 # The VM controls (plan v53 input/outcome census), each planted by mutate through its real boundary. Raw controls
 # change the raw roots or their captured bytes (_plant_vm_control); member controls are semantic plant_fault plants.
 VM_ROOT_CONTROLS = ('vm-root-missing','vm-root-empty','vm-root-unreadable','vm-root-wrong-hash',
                     'vm-root-tool-failure','vm-root-undeclared-purpose')
+# Plan v58's OM-1 gate controls, each planted by mutate through the gate capture, raw.vm_source, raw.vm_source_controls
+# or a VM-selecting run (raw.vm_runtime, or the full_suite_run where no raw.vm_runtime exists). vm-om1-gate-uncertified
+# has no plant: certification is a property of VM_OM1_GATE, which no planted byte changes.
+VM_GATE_CONTROLS = ('vm-om1-gate-missing','vm-om1-gate-duplicate','vm-om1-gate-input-hash','vm-om1-gate-exit',
+                    'vm-om1-gate-counts','vm-om1-gate-binding','vm-om1-gate-bundle','vm-om1-gate-late',
+                    'vm-om1-gate-selects-test','vm-om1-gate-support','vm-om1-gate-controls','vm-om1-lift-unbound',
+                    'vm-om1-lift-count','vm-om1-lift-form','vm-runtime-gate-missing','vm-runtime-gate-mismatch',
+                    'vm-om1-gate-image')
 VM_K1_CONTROLS = VM_ROOT_CONTROLS+(
     'vm-support-capture','vm-inventory-absent','vm-inventory-empty','vm-inventory-missing-site',
     'vm-inventory-extra-site','vm-inventory-moved-site','vm-source-stale-header','vm-source-stale-macro',
@@ -464,10 +532,11 @@ VM_K1_CONTROLS = VM_ROOT_CONTROLS+(
     'vm-config-flambda','vm-config-nnp','vm-cases-39','vm-cases-41','vm-cases-omitted','vm-cases-duplicate',
     'vm-cases-unexpected','vm-cases-skip','vm-cases-partial','vm-cases-silent','vm-cases-exit-only',
     'vm-cases-failed','vm-cases-controls','vm-old-source','vm-old-inventory','vm-summary-only',
-    'vm-runtime-before-audit','full-suite-before-vm-audit')
+    'vm-runtime-before-audit','full-suite-before-vm-audit')+VM_GATE_CONTROLS
 VM_K2_CONTROLS = ('vm-audit-review-edited','vm-audit-review-deleted','vm-audit-review-edit-fields-missing',
                   'vm-audit-review-body','vm-audit-review-producer','vm-applicability-stale-k1',
-                  'vm-applicability-producer','full-suite-before-vm-audit')
+                  'vm-applicability-producer','full-suite-before-vm-audit','vm-runtime-gate-missing',
+                  'vm-runtime-gate-mismatch')
 VM_MEMBER_CONTROLS = ('vm-parent-missing','vm-parent-extra','vm-tip','vm-order','vm-ancestry','vm-carriage-status',
                       'vm-content-review-missing','vm-content-review-stale','vm-content-review-producer',
                       'vm-not-carried','vm-edited-old-r3','vm-as-new-port')
@@ -2318,13 +2387,33 @@ def _full_suite_vm_dependency(facts):
                                   vm.get('dependency') if type(vm) is dict else None)
 
 
+def _full_suite_vm_gate(facts, expected):
+    """Plan v58: every complete C suite is a VM-selecting run, so its Job runs the OM-1 gate again on its own build
+    before any case and retains that record under om1-gate/ among its outputs (facts.full_suite.logs).
+    vm_runtime_gate_findings judges it against om1-gate.json, with C's commit as the head its build identity must name.
+    A missing suite is already the composition's own finding."""
+    suite = facts.get('full_suite')
+    if type(suite) is not dict:
+        return []
+    logs = suite.get('logs') if isinstance(suite.get('logs'),dict) else {}
+    record = {}
+    for name in vm_gate_files():
+        try:
+            raw = logs.get('om1-gate/'+name)
+            record[name] = raw.decode('utf-8') if type(raw) is bytes else None
+        except (RecordError,UnicodeDecodeError):
+            record[name] = None
+    return vm_runtime_gate_findings(record,expected.get('C'),'full_suite_run')
+
+
 def validate_full_suite(facts, expected):
     """Compose the exact-C rules in record/build/selection/target/omission/completion/judgment order.
 
     Each rule reads only its parameters and returns what later rules need. Malformed evidence inside a
     rule ends the composition with that rule's finding. An error raised by this composer itself, such
     as a wrong argument list or return shape, is a coding bug, not evidence, and propagates. The suite reaches
-    the six VM paths, so the pre-runtime VM dependency rule (_full_suite_vm_dependency) applies to it too.
+    the six VM paths, so the pre-runtime VM dependency rule (_full_suite_vm_dependency) and the suite's own OM-1 gate
+    record (_full_suite_vm_gate, plan v58) apply to it too.
     """
     if type(facts) is not dict or type(expected) is not dict:
         return ['full-suite malformed facts/expectations']
@@ -2349,6 +2438,7 @@ def validate_full_suite(facts, expected):
         findings.append(exc.reason if isinstance(exc,RecordError) else 'full-suite malformed required evidence')
     findings += validate_composition_applicability(facts,expected)
     findings += _full_suite_vm_dependency(facts)
+    findings += _full_suite_vm_gate(facts,expected)
     return findings
 
 
@@ -5535,11 +5625,13 @@ def _vm_identities(observed, wanted):
 
 
 VM_SITE_LINE = re.compile(r'(ok|FAIL) ((?:<prologue>|[A-Z0-9_]+)#\d+:\w+)(?: (.*))?')
-# The sealed auditor's classification and failure lines, by the control that owns them (first prefix wins). Rule 9's
+# The sealed auditor's classification and failure lines, by the control that owns them (first prefix wins). A refused
+# OM-1 gate (`OM1-GATE refused:` and `FAIL om1-gate:`, rule 15) leaves any lift unbound (plan v58). Rule 9's
 # closure gate (every kernel/byterun file, the generator, its opcodes and derived headers, the Instruct labels) and
 # rule 11's helper closure are the header/helper closure; any other FAIL line is a source violation, including
 # `FAIL closure-unchecked` and the `FAIL <block>#end` lines.
 VM_AUDIT_CLASSES = (
+    (('OM1-GATE ','FAIL om1-gate:'),'vm-om1-lift-unbound'),
     (('UNCLASSIFIED ','UNKNOWN-CALL ','OPEN-METHOD ','FAIL unclassified:','FAIL unknown-call:','FAIL open-method:'),
      'vm-source-unclassified'),
     (('MACRO-BODY ','MACRO-GC ','FAIL macro-body:','FAIL macro-gc:'),'vm-source-stale-macro'),
@@ -5557,11 +5649,12 @@ def parse_vm_audit(text):
     """The sealed C auditor's stdout (audit_gc_roots_c.py main, outside fixture mode), bounded to its own grammar.
 
     Returns {sites: [(ok|FAIL, site ID, detail)] in output order, classified: [(owning control, line)] for its
-    classification, header/helper, macro, inventory and other FAIL lines, required/passed/r4: the integers of its
-    `cases required:`, `cases passed:` and `R4 paths:` lines, equal: its `inventory: equal (` lines, r4_rows: the
-    number of `R4 path` rows, unknown: every other nonblank line}. Nothing is inferred from a line it lacks.
+    classification, header/helper, macro, inventory, OM-1 gate and other FAIL lines, required/passed/r4: the integers of
+    its `cases required:`, `cases passed:` and `R4 paths:` lines, equal: its `inventory: equal (` lines, r4_rows: the
+    number of `R4 path` rows, lifted: its `OM1-LIFTED ` lines, unknown: every other nonblank line}. Nothing is inferred
+    from a line it lacks.
     """
-    report = dict(sites=[],classified=[],required=[],passed=[],r4=[],equal=[],r4_rows=0,unknown=[])
+    report = dict(sites=[],classified=[],required=[],passed=[],r4=[],equal=[],r4_rows=0,lifted=[],unknown=[])
     names = {'cases required':'required','cases passed':'passed','R4 paths':'r4'}
     for line in text.splitlines():
         site = VM_SITE_LINE.fullmatch(line)
@@ -5574,6 +5667,8 @@ def parse_vm_audit(text):
             report['equal'].append(line)
         elif line.startswith('R4 path '):
             report['r4_rows'] += 1
+        elif line.startswith('OM1-LIFTED '):
+            report['lifted'].append(line)
         elif line.strip():
             code = next((code for prefixes,code in VM_AUDIT_CLASSES if line.startswith(prefixes)),
                         'vm-source-violation' if line.startswith('FAIL ') else None)
@@ -5582,6 +5677,142 @@ def parse_vm_audit(text):
             else:
                 report['classified'].append((code,line))
     return report
+
+
+def vm_om1_lifted_lines():
+    """The exact OM1-LIFTED line the sealed auditor prints for each form om1-gate.json lifts (rule 15), in its order."""
+    gate = VM_OM1_GATE
+    return tuple('OM1-LIFTED line %d %s %s %s by OM-1 table %s row %s (om1-table.md sha256=%s; %s sha256=%s); gate: '
+                 'check_pins.py exit 0, %d of %d pins equal, table valid' %
+                 (line,block,slot,form,gate['table_version'],gate['row'],gate['members']['om1-table.md'],
+                  gate['artifact'],gate['bundle']['sha256'],gate['pin_count'],gate['pin_count'])
+                 for line,block,slot,form in gate['lifted_forms'])
+
+
+def vm_gate_files():
+    """The files of one retained OM-1 gate record: VM_OM1_RECORD and om1-gate.json's gate_record_files."""
+    return VM_OM1_RECORD+tuple(VM_OM1_GATE['gate_record_files'])
+
+
+def vm_gate_problems(record):
+    """One retained OM-1 gate record (plan v58) against om1-gate.json (VM_OM1_GATE), as the sealed auditor's rule 15
+    reads it. record is {gate file name: text or None}. Returns (problems, head): problems is {missing: [file names],
+    exit: [check_pins.py exit not 0, a non-empty stderr or an empty check_pins.py input], counts: [the final verdict
+    line, the ok lines and no FAIL/UNFILLED/SKIP/fill line for om1-gate.json's pin and check counts], bundle: [the
+    argv shape <python3> <abs>/<bundle_dir>/check_pins.py <abs src> and exactly the pinned options, and bundle.sha256
+    equal to the pinned bundle and member hashes], build: [build-identity.txt naming the checked src and build, C's
+    kernel/byterun/ closure as its src files and the table's build pins as its build files]}; head is the commit its
+    build identity names, or None."""
+    gate = VM_OM1_GATE
+    record = record if type(record) is dict else {}
+    problems = dict(missing=[],exit=[],counts=[],bundle=[],build=[])
+    text = {}
+    for name in vm_gate_files():
+        if type(record.get(name)) is str:
+            text[name] = record[name]
+        else:
+            problems['missing'].append(name)
+    for name in gate['gate_record_files']:
+        if text.get(name)=='':
+            problems['exit'].append('check_pins.py input om1-gate/%s is empty' % name)
+    if 'exit.txt' in text and text['exit.txt']!='0\n':
+        problems['exit'].append('check_pins.py exit %r, not 0' % text['exit.txt'].strip())
+    if 'stderr.txt' in text and text['stderr.txt']!='':
+        problems['exit'].append('check_pins.py stderr is not empty')
+    src = None
+    if 'argv.txt' in text:
+        argv = text['argv.txt'].split('\n')
+        if argv[-1]!='':
+            problems['bundle'].append('argv.txt does not end with a newline')
+        else:
+            argv.pop()
+        if len(argv)<3:
+            problems['bundle'].append('check_pins.py argv has %d element(s)' % len(argv))
+        else:
+            if not re.fullmatch(VM_PYTHON,Path(argv[0]).name):
+                problems['bundle'].append('argv[0] %r is not python3' % argv[0])
+            script = Path(argv[1])
+            if script.name!='check_pins.py' or script.parent.name!=gate['bundle_dir'] or not argv[1].startswith('/'):
+                problems['bundle'].append('argv[1] %r is not <unpacked bundle>/%s/check_pins.py' % (argv[1],gate['bundle_dir']))
+            src = argv[2]
+            if not src.startswith('/'):
+                problems['bundle'].append('argv[2] %r is not an absolute source root' % src)
+            directory = str(Path(argv[argv.index('--toolchain')+1]).parent) if '--toolchain' in argv[:-1] else '<none>'
+            want = [option.format(src=src,gate=directory) for option in gate['gate_options']+gate['plugin_set_options']]
+            if argv[3:]!=want:
+                problems['bundle'].append('check_pins.py options %r are not the pinned %r' % (argv[3:],want))
+    if 'stdout.txt' in text:
+        pins,checks = gate['pin_count'],gate['check_count']
+        lines = text['stdout.txt'].splitlines()
+        final = next((line for line in reversed(lines) if line.strip()),'')
+        want = '%d of %d pins equal; %d of %d checks made; table valid' % (pins,pins,checks,checks)
+        if final!=want:
+            problems['counts'].append('the verdict line is %r, not %r' % (final,want))
+        bad = [line for line in lines if line.startswith(('FAIL','UNFILLED','SKIP','fill:'))]
+        if bad:
+            problems['counts'].append('%d FAIL/UNFILLED/SKIP/fill line(s), first %r' % (len(bad),bad[0]))
+        oks = sum(line.startswith('ok ') for line in lines)
+        if oks!=pins+checks:
+            problems['counts'].append('%d ok line(s), not %d pins + %d checks' % (oks,pins,checks))
+    if 'bundle.sha256' in text:
+        got = {}
+        for line in text['bundle.sha256'].splitlines():
+            match = re.fullmatch(r'([0-9a-f]{64})  (\S+)',line)
+            if not match or match[2] in got:
+                problems['bundle'].append('bundle.sha256 line %r is not one "<sha256>  <name>"' % line)
+                continue
+            got[match[2]] = match[1]
+        want = {gate['staged_name']:gate['bundle']['sha256']}
+        want.update({gate['bundle_dir']+'/'+name:digest for name,digest in gate['members'].items()})
+        if got!=want:
+            problems['bundle'].append('bundle hashes differ from the pinned table %s at %s' %
+                                      (gate['table_version'],sorted(name for name in set(got)|set(want)
+                                                                    if got.get(name)!=want.get(name))))
+    head = None
+    if 'build-identity.txt' in text:
+        single,src_files,build_files = {},{},{}
+        for line in text['build-identity.txt'].splitlines():
+            match = re.fullmatch(r'(src-file|build-file) ([0-9a-f]{64})  (\S+)',line)
+            files = (src_files if match[1]=='src-file' else build_files) if match else None
+            if match and match[3] not in files:
+                files[match[3]] = match[2]
+                continue
+            match = re.fullmatch(r'(head|source-archive|src|build) (\S+)',line)
+            if match and match[1] not in single:
+                single[match[1]] = match[2]
+            else:
+                problems['build'].append('build-identity.txt line %r is not understood or repeated' % line)
+        head = single.get('head')
+        if src is not None and (single.get('src')!=src or single.get('build')!=src+'/_build/default'):
+            problems['build'].append('the gate checked %s; its build identity names %s and %s' %
+                                     (src,single.get('src'),single.get('build')))
+        closure = {path:digest for path,digest in VM_C_SOURCE_SHA256.items() if path.startswith('kernel/byterun/')}
+        if src_files!=closure:
+            problems['build'].append("the gate's build tree is not C's kernel/byterun/ closure at %s" %
+                                     sorted(path for path in set(src_files)|set(closure)
+                                            if src_files.get(path)!=closure.get(path))[:6])
+        if build_files!=dict(gate['build_pins']):
+            problems['build'].append("the gate's build files differ from the table's build pins at %s" %
+                                     sorted(path for path in set(build_files)|set(gate['build_pins'])
+                                            if build_files.get(path)!=gate['build_pins'].get(path)))
+    return problems,head
+
+
+def vm_runtime_gate_findings(record, head, label):
+    """A VM-selecting C run's own OM-1 gate record (plan v58): raw.vm_runtime, the run raw.vm_judge reads, and each
+    full_suite_run (S_impl, S_acc, a rerun) runs the gate again in its own Job on its own build before any case. It must
+    be present, exit 0 and have the same argv shape, bundle hash, pin count, check count and build pins as the gate
+    capture, which meets exactly om1-gate.json's values, so both are judged against VM_OM1_GATE; head is the commit
+    its build identity must name (the gate capture's for raw.vm_runtime, C for a full suite; None skips that check).
+    The two builds' binary hashes are never compared."""
+    problems,got = vm_gate_problems(record)
+    if problems['missing']:
+        return ['vm-runtime-gate-missing %s has no own om1-gate/ record file %s' % (label,', '.join(problems['missing']))]
+    findings = ['vm-runtime-gate-mismatch %s %s' % (label,problem)
+                for kind in ('exit','counts','bundle','build') for problem in problems[kind]]
+    if head is not None and got!=head:
+        findings.append('vm-runtime-gate-mismatch %s gate record names head %s, not %s' % (label,got,head))
+    return findings
 
 
 def _vm_source_pin_findings(sources, label, code=None):
@@ -5646,8 +5877,10 @@ def _vm_source_findings(source):
     the inventory holds the measured C facts (_vm_inventory_findings); the ordered audited site IDs must equal its
     VM_SITE_COUNT sites and the auditor must print the one full VM_INVENTORY_EQUAL line (sites, blocks, classes,
     root writes by line/block/slot/class, the source closure, the generator and the derived headers). Every
-    classification error, closure failure, source violation and count line is judged as printed, whatever open
-    method question a line names; the required count is declared once, canonically, on stdout and nowhere on stderr."""
+    classification error, closure failure, source violation and count line is judged as printed; the required count is
+    declared once, canonically, on stdout and nowhere on stderr. OM-1 (plan v58): exactly the vm_om1_lifted_lines
+    that om1-gate.json names, two forms of row RO.30, and no OPEN-METHOD line (vm-om1-lift-count, vm-om1-lift-form);
+    a refused gate's lines are vm-om1-lift-unbound, and validate_vm_integration binds the lift to the gate capture."""
     if type(source) is not dict or type(source.get('stdout')) is not str or type(source.get('stderr')) is not str:
         return ['vm-source-violation malformed raw.vm_source evidence']
     findings = []
@@ -5708,6 +5941,17 @@ def _vm_source_findings(source):
     if report['r4']!=[VM_R4_PATHS] or report['r4_rows']!=VM_R4_PATHS:
         findings.append('vm-source-violation R4 paths lines %r with %d path rows, not %d' %
                         (report['r4'],report['r4_rows'],VM_R4_PATHS))
+    lifted,want = report['lifted'],vm_om1_lifted_lines()
+    if len(lifted)!=len(want):
+        findings.append('vm-om1-lift-count raw.vm_source prints %d OM1-LIFTED lines, not the %d forms om1-gate.json '
+                        'lifts' % (len(lifted),len(want)))
+    findings += ['vm-om1-lift-form unexpected OM1-LIFTED line %r' % line for line in lifted if line not in want]
+    findings += ['vm-om1-lift-form raw.vm_source does not lift line %d %s %s %s of row %s' %
+                 (tuple(form)+(VM_OM1_GATE['row'],)) for form,line in zip(VM_OM1_GATE['lifted_forms'],want)
+                 if line not in lifted]
+    opened = [line for _,line in report['classified'] if line.startswith('OPEN-METHOD ')]
+    if opened:
+        findings.append('vm-om1-lift-form raw.vm_source still prints %d OPEN-METHOD line(s)' % len(opened))
     if source.get('exit')!=0:
         findings.append('vm-source-violation the sealed auditor exits %r, not 0' % (source.get('exit'),))
     return findings
@@ -5719,7 +5963,8 @@ def _vm_controls_findings(controls):
     run_controls.py prints `ok <id>` only for a control that has its independently specified outcome in
     controls.json (for a real-text control, also the one canonical count declaration of the kit's rule),
     `FAIL <id> <problems>` otherwise, then `controls required/passed`. Each of the registry's VM_SOURCE_CONTROL_COUNT
-    (220) controls needs exactly one `ok` row, in registry order, and the battery reads C's 15-file source closure."""
+    (220) controls needs exactly one `ok` row, in registry order, and the battery reads C's 15-file source closure. It
+    takes no OM-1 gate record (plan v58): gate_inputs, its pre-command inputs under an om1-gate/ directory, is empty."""
     code = 'vm-source-controls'
     if type(controls) is not dict or type(controls.get('stdout')) is not str:
         return [code+' malformed raw.vm_source_controls evidence']
@@ -5766,6 +6011,10 @@ def _vm_controls_findings(controls):
                         (required,passed,ok,VM_SOURCE_CONTROL_COUNT))
     if controls.get('exit')!=0:
         findings.append(code+' the battery exits %r, not 0' % (controls.get('exit'),))
+    gate = controls.get('gate_inputs')
+    if type(gate) is not list or gate:
+        findings.append('vm-om1-gate-controls raw.vm_source_controls reads gate record files %r: the controls are '
+                        'text-only' % (gate,))
     return findings
 
 
@@ -5941,37 +6190,75 @@ def _vm_applicability_findings(vm, expected):
     return findings
 
 
-VM_K1_EVIDENCE = frozenset(('source','controls','runtime','config','judge','dependency'))
+def _vm_gate_findings(gate, source):
+    """The gate-only capture (plan v58 "OM-1 gate record and the gate-only capture"): one builds-bet Job that built
+    exact C and ran om1-gate.json's check_pins.py before raw.vm_source, and ran no test. Returns (findings, setups,
+    head). Setup failures: its native exit, and its record's check_pins.py exit, stderr and empty inputs
+    (vm-om1-gate-exit) and pin-count and check-count lines (vm-om1-gate-counts). Findings: a missing record file
+    (vm-om1-gate-missing); its argv, bundle and build identity, which authenticate_vm_integration already bound
+    (vm-om1-gate-bundle, vm-om1-gate-binding); a finished not earlier than raw.vm_source's started (vm-om1-gate-late);
+    a selection that is not the sealed Job body's gate mode or that wrote a VM test output (vm-om1-gate-selects-test;
+    a test output also makes it a VM-selecting run before the audit, vm-runtime-before-audit). head is the commit its
+    build identity names."""
+    if type(gate) is not dict or type(gate.get('record')) is not dict:
+        return ['vm-om1-gate-missing malformed gate capture evidence'],[],None
+    problems,head = vm_gate_problems(gate['record'])
+    findings = ['vm-om1-gate-missing the gate capture has no om1-gate/'+name for name in problems['missing']]
+    setups = [] if gate.get('exit')==0 else ['vm-om1-gate-exit the gate capture exits %r, not 0' % (gate.get('exit'),)]
+    setups += ['vm-om1-gate-exit the gate capture '+problem for problem in problems['exit']]
+    setups += ['vm-om1-gate-counts the gate capture '+problem for problem in problems['counts']]
+    findings += ['vm-om1-gate-bundle the gate capture '+problem for problem in problems['bundle']]
+    findings += ['vm-om1-gate-binding the gate capture '+problem for problem in problems['build']]
+    started = source.get('started') if type(source) is dict else None
+    finished,start = _vm_time(gate.get('finished')),_vm_time(started)
+    if finished is None or start is None or not finished<start:
+        findings.append('vm-om1-gate-late the gate capture finished %s, not before raw.vm_source started %s' %
+                        (gate.get('finished'),started))
+    tests = gate.get('tests')
+    if type(tests) is not list or tests or gate.get('mode')!=['gate']:
+        findings.append('vm-om1-gate-selects-test the gate capture runs Job modes %r with VM test outputs %r, not a '
+                        'gate-only selection' % (gate.get('mode'),tests))
+        if type(tests) is not list or tests:
+            findings.append('vm-runtime-before-audit the gate capture %s runs VM tests before raw.vm_source' %
+                            (gate.get('capture'),))
+    return findings,setups,head
+
+
+VM_K1_EVIDENCE = frozenset(('source','controls','runtime','config','judge','dependency','gate'))
 VM_K2_EVIDENCE = frozenset(('review','applicability','standing_k1','dependency'))
 
 
 def validate_vm_integration(facts, expected, setup_errors=None):
-    """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v4).
+    """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v4, plan v58).
 
     facts.vm_integration is derived by authenticate_vm_integration from the raw.vm_* roots and is never a recipe
-    field. k1's object is {source, controls, runtime, config, judge, dependency}: the sealed source audit of C's whole
-    source closure and its control battery, the C runtime's pre-command dependency (vm_dependency_findings,
-    vm-runtime-before-audit) and its three built headers against the derived VM_DERIVED_HEADER_SHA256, the measured
-    ocamlopt -config of its profile (vm_config_findings) and the sealed judge's 40 cases and 12 controls, whose
-    INV-rocq-interp-sites case makes the same header comparison. k2's object is {review, applicability, standing_k1,
-    dependency}: the pre-runtime audit review comment, the independent applicability record and the standing k1
-    bundle header's VM captures and pins. A missing object, unknown fields or mere root presence never pass.
-    vm-config-* findings are setup failures: they also go to setup_errors, which the k1 native-root gate raises as a
-    READ ERROR.
+    field. k1's object is {source, controls, runtime, config, judge, dependency, gate}: the sealed source audit of C's
+    whole source closure, its two OM1-LIFTED lines bound to a valid gate-only capture (_vm_gate_findings;
+    vm-om1-lift-unbound otherwise) and its control battery, the C runtime's pre-command dependency
+    (vm_dependency_findings, vm-runtime-before-audit), its own OM-1 gate record (vm_runtime_gate_findings) and its
+    three built headers against the derived VM_DERIVED_HEADER_SHA256, the measured ocamlopt -config of its profile
+    (vm_config_findings) and the sealed judge's 40 cases and 12 controls, whose INV-rocq-interp-sites case makes the
+    same header comparison. k2's object is {review, applicability, standing_k1, dependency}: the pre-runtime audit
+    review comment, the independent applicability record and the standing k1 bundle header's VM captures and pins. A
+    missing object, unknown fields or mere root presence never pass. vm-config-*, vm-om1-gate-exit,
+    vm-om1-gate-counts and vm-runtime-gate-* findings are setup failures: they also go to setup_errors, which the k1
+    native-root gate raises as a READ ERROR.
 
     Derived k1 members: source and controls {capture, profile, exit, output_sha256, finished, stdout, tools {sealed
     file name: recorded input SHA-256 or None}, sources {each retained C closure path (under kernel/byterun/, and the
-    generator): SHA-256}} plus source.stderr (text), source.inventory {sites, site_count, per_block, per_class, files
-    {path: SHA-256}, generator {path, sha256, opcode_count, last_opcode}, generated_headers {name: SHA-256},
-    root_writes {count, rows [{line, block, slot, class}]}} or None and controls.registry [control IDs] or None;
-    runtime {capture, profile, started, inputs, pins {vm-audit-review.pin path: bytes}, outputs {log name:
-    SHA-256}}; config {capture, profile, stdout}; judge {capture, profile, exit, stdout}; dependency {source_sha256,
-    controls_sha256, source_finished, controls_finished, pin None, review_created_at None}. Derived k2 members:
-    review {capture, comment {the present native fields of id, author, created_at, edited_at, deleted_at,
-    deleted_by}, body_sha256}; applicability {capture, author, deleted_at, record}; standing_k1 {result_id,
-    check_sha256, captures {raw.vm_* key: {id, output_sha256} or None}, pins {VM-selecting capture ID: [{original,
-    bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None, None, pin '<comment id> <raw-body sha256>'
-    and LF or None, review_created_at}.
+    generator): SHA-256}} plus source.started, source.stderr (text), source.inventory {sites, site_count, per_block,
+    per_class, files {path: SHA-256}, generator {path, sha256, opcode_count, last_opcode}, generated_headers {name:
+    SHA-256}, root_writes {count, rows [{line, block, slot, class}]}} or None, controls.registry [control IDs] or None
+    and controls.gate_inputs [its pre-command input paths under an om1-gate/ directory]; runtime {capture, profile,
+    started, inputs, pins {vm-audit-review.pin path: bytes}, outputs {log name: SHA-256}, gate {gate file name: its
+    retained om1-gate/ text or None}}; config {capture, profile, stdout}; judge {capture, profile, exit, stdout};
+    dependency {source_sha256, controls_sha256, source_finished, controls_finished, pin None, review_created_at None};
+    gate {capture, profile, exit, finished, record {gate file name: text}, mode [the values of its stdout's `job mode:`
+    lines], tests [the VM_TEST_OUTPUTS it retains]}. Derived k2 members: review {capture, comment {the present native
+    fields of id, author, created_at, edited_at, deleted_at, deleted_by}, body_sha256}; applicability {capture, author,
+    deleted_at, record}; standing_k1 {result_id, check_sha256, captures {raw.vm_* key: {id, output_sha256} or None},
+    pins {VM-selecting capture ID: [{original, bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None,
+    None, pin '<comment id> <raw-body sha256>' and LF or None, review_created_at}.
     """
     findings = []
     _,setup = _setup_channel(setup_errors,findings)
@@ -5980,6 +6267,15 @@ def validate_vm_integration(facts, expected, setup_errors=None):
         return ['vm-root-missing no authenticated C-only VM evidence (facts.vm_integration)']
     if set(vm)==VM_K1_EVIDENCE:
         findings += _vm_source_findings(vm['source'])
+        gate_findings,gate_setups,head = _vm_gate_findings(vm['gate'],vm['source'])
+        findings += gate_findings
+        for problem in gate_setups:
+            setup(problem)
+        source = vm['source'] if type(vm['source']) is dict else {}
+        lifted = parse_vm_audit(source['stdout'])['lifted'] if type(source.get('stdout')) is str else []
+        if lifted and (gate_findings or gate_setups):
+            findings.append('vm-om1-lift-unbound raw.vm_source prints %d OM1-LIFTED line(s) without a valid gate '
+                            'capture' % len(lifted))
         findings += _vm_controls_findings(vm['controls'])
         config = vm['config'] if type(vm['config']) is dict else {}
         for problem in vm_config_findings(config.get('stdout')):
@@ -5993,6 +6289,8 @@ def validate_vm_integration(facts, expected, setup_errors=None):
                                 'derives' % (name,outputs.get('built-'+name) or 'is absent',digest,VM_GENERATOR))
         findings += vm_dependency_findings('vm-runtime-before-audit',runtime.get('inputs'),runtime.get('started'),
                                            runtime.get('pins'),vm['dependency'])
+        for problem in vm_runtime_gate_findings(runtime.get('gate'),head,'raw.vm_runtime'):
+            setup(problem)
     elif set(vm)==VM_K2_EVIDENCE:
         findings += _vm_review_findings(vm['review'],expected)
         findings += _vm_applicability_findings(vm,expected)
@@ -9362,7 +9660,10 @@ def _assign_vm_purposes(header, identities, bindings, add, run_identity):
     support captures; raw.vm_judge is candidate under raw.vm_runtime's profile. raw.vm_runtime_config names that
     profile's build_identity_record and keeps its existing candidate-build assignment. A raw.vm_* ID that
     support_captures also lists is refused here, so native_support_projection never receives a VM record. A root
-    that names no capture is left to authenticate_native_roots, which refuses it.
+    that names no capture is left to authenticate_native_roots, which refuses it. Plan v58: the gate-only capture is
+    an ordinary candidate capture that the profiled fallback assigns; a support capture that carries an om1-gate/
+    record, or a raw.vm_* root whose om1-gate/ outputs are the gate record raw.vm_source reads (by name and hash in
+    header files), is refused (vm-om1-gate-support).
     """
     raw = header.get('raw')
     if raw is None:
@@ -9375,6 +9676,28 @@ def _assign_vm_purposes(header, identities, bindings, add, run_identity):
             raise RecordError('vm-support-capture raw.'+key+' '+str(raw[key])+' is also listed in support_captures')
     if not any(key in raw for key in VM_K1_ROOTS):
         return
+    files = header.get('files') if type(header.get('files')) is dict else {}
+    def gate_output(identifier, name):
+        descriptor = header['records'].get(identifier)
+        path = descriptor.get('path') if type(descriptor) is dict else None
+        spec = files.get(path.rstrip('/')+'/om1-gate/'+name) if type(path) is str else None
+        return spec.get('sha256') if type(spec) is dict else None
+    for identifier in sorted(support,key=str):
+        if gate_output(identifier,'argv.txt') is not None:
+            raise RecordError('vm-om1-gate-support support capture '+str(identifier)+' carries an om1-gate/ gate record')
+    source = raw.get('vm_source')
+    paths = (header['input_paths'].get(source) if type(source) is str and type(header.get('input_paths')) is dict
+             else None)
+    reads = {}
+    for original,relative in (paths.items() if type(paths) is dict else ()):
+        if type(original) is str and Path(original).parent.name=='om1-gate':
+            spec = files.get(relative) if type(relative) is str else None
+            reads[Path(original).name] = spec.get('sha256') if type(spec) is dict else None
+    for key in VM_K1_ROOTS:
+        identifier = raw.get(key)
+        if (reads and type(identifier) is str and identifier in header['records'] and
+                all(digest is not None and gate_output(identifier,name)==digest for name,digest in reads.items())):
+            raise RecordError('vm-om1-gate-support raw.%s %s is the gate capture that raw.vm_source reads' % (key,identifier))
     if 'candidate' not in identities:
         raise RecordError('vm-root-undeclared-purpose the C-only VM roots need the candidate C phase')
     profiles = {}
@@ -10686,6 +11009,8 @@ def collect_bundle(header, captures, blobs):
     facts = resolve(header['evidence'])
     for field in ('raw','executions','stages','support_captures','mutant_runs','consumer_runs','identities','full_suite_run'):
         used.update(_capture_references(header.get(field,{}),captures))
+    # Plan v58: k1's gate-only capture is consumed through raw.vm_source's own om1-gate/ pre-command inputs.
+    used.update(_vm_gate_references(header,captures))
     if used!=set(captures):
         raise RecordError('unexpected/unconsumed capture IDs '+repr(sorted(set(captures)-used)))
     if header['check']=='k1':
@@ -13270,13 +13595,14 @@ def _vm_invocation(capture, key, script, interpreter, flags):
     return path,dict(zip(names,rest[1::2]))
 
 
-def _vm_tool_run(capture, key, script):
-    """raw.vm_source or raw.vm_source_controls: one text-only sealed tool run on `--root <C checkout>`.
+def _vm_tool_run(capture, key, script, flags=('--root',)):
+    """raw.vm_source or raw.vm_source_controls: one text-only sealed tool run on `--root <C checkout>`; raw.vm_source
+    also takes `--om1-gate <om1-gate/ record>` (plan v58), which flags names.
 
-    Returns (the tool directory, the C root, the stdout report). Exit 0 and 1 are the tool's own verdicts; any
-    other exit is a tool failure, and an empty report is an empty root."""
-    path,values = _vm_invocation(capture,key,script,VM_PYTHON,('--root',))
-    if set(values)!={'--root'}:
+    Returns (the tool directory, the C root, the stdout report, the recorded --om1-gate directory or None). Exit 0
+    and 1 are the tool's own verdicts; any other exit is a tool failure, and an empty report is an empty root."""
+    path,values = _vm_invocation(capture,key,script,VM_PYTHON,flags)
+    if '--root' not in values:
         raise RecordError('vm-root-tool-failure raw.%s runs %s without --root <C checkout>' % (key,script))
     # A source audit is text only: it names no rocq, rocqchk or coqc (the sealed python tool is its only program)
     # and reads no future build-identity.json.
@@ -13289,12 +13615,135 @@ def _vm_tool_run(capture, key, script):
     text = _vm_output_text(capture,key)
     if not text.strip():
         raise RecordError('vm-root-empty raw.%s has an empty %s report' % (key,script))
-    return os.path.dirname(path),_recorded_path(capture['record']['cwd'],values['--root']),text
+    gate = _recorded_path(capture['record']['cwd'],values['--om1-gate']) if '--om1-gate' in values else None
+    return os.path.dirname(path),_recorded_path(capture['record']['cwd'],values['--root']),text,gate
+
+
+def _vm_gate_references(header, captures):
+    """The capture IDs whose retained om1-gate/ outputs equal, by name and hash, the om1-gate/ record files that k1's
+    raw.vm_source read (plan v58). The gate-only capture is consumed through raw.vm_source's own pre-command inputs,
+    never through a raw key, so collect_bundle counts it as used; _authenticate_vm_gate requires exactly one."""
+    raw = header.get('raw') if header.get('check')=='k1' else None
+    identifier = raw.get('vm_source') if type(raw) is dict else None
+    source = captures.get(identifier) if type(identifier) is str else None
+    if source is None:
+        return set()
+    reads = {Path(original).name:digest for original,digest in source['record']['inputs'].items()
+             if Path(original).parent.name=='om1-gate'}
+    if not reads:
+        return set()
+    return {name for name,capture in captures.items()
+            if all((capture['record']['files'].get('om1-gate/'+file) or {}).get('sha256')==digest
+                   for file,digest in reads.items())}
+
+
+def _authenticate_vm_gate(header, captures, selected, tools, directory, others, expected):
+    """Plan v58 "How raw.vm_source reaches it": the one gate-only capture of this k1 collection, reached only through
+    raw.vm_source's own pre-command inputs, as vm-audit-review.pin is carried: the om1-gate/ record files under its
+    --om1-gate directory and the sealed om1-gate.json beside the auditor (VM_OM1_GATE's sha256). It is an ordinary
+    candidate capture of the sealed C Job body in gate mode, never a support capture or a raw.vm_* root, with this C's
+    commit and tree, raw.vm_source's profile and PRIMARY_IMAGE, retained outputs equal by name and hash to what
+    raw.vm_source read, om1-gate.json's argv shape and bundle hashes, C's kernel/byterun/ closure and the build pins,
+    an image-digest.txt (plan v61, Q-J) whose one line is the capture's own image identity, and a certified table. Each
+    fault is a read/setup failure naming its control (vm-om1-gate-missing, -duplicate, -image, -input-hash, -support,
+    -binding, -bundle, -uncertified). Returns the derived gate facts (validate_vm_integration judges its exit, counts,
+    chronology and selection)."""
+    source = captures[selected['vm_source']]
+    inputs = source['record']['inputs']
+    if directory is None or Path(directory).name!='om1-gate':
+        raise RecordError('vm-om1-gate-missing raw.vm_source runs the auditor without --om1-gate <om1-gate/ record>')
+    reads = {original[len(directory)+1:]:digest for original,digest in inputs.items()
+             if original.startswith(directory+'/')}
+    if not reads:
+        raise RecordError('vm-om1-gate-missing raw.vm_source reads no file of its --om1-gate record '+directory)
+    if inputs.get(tools+'/'+VM_OM1_GATE_PIN)!=VM_OM1_GATE['sha256']:
+        raise RecordError('vm-om1-gate-bundle raw.vm_source read %s %s, not the sealed gate pin %s' %
+                          (VM_OM1_GATE_PIN,inputs.get(tools+'/'+VM_OM1_GATE_PIN),VM_OM1_GATE['sha256']))
+    def output(identifier, name):
+        spec = captures[identifier]['record']['files'].get('om1-gate/'+name)
+        return spec.get('sha256') if type(spec) is dict else None
+    support = _capture_references(header.get('support_captures',{}),captures)
+    for identifier in sorted(support):
+        if output(identifier,'argv.txt') is not None:
+            raise RecordError('vm-om1-gate-support support capture '+identifier+' carries an om1-gate/ gate record')
+    for key,identifier in selected.items():
+        if all(output(identifier,name)==digest for name,digest in reads.items()):
+            raise RecordError('vm-om1-gate-support raw.%s %s is the gate capture that raw.vm_source reads' %
+                              (key,identifier))
+    suite = header.get('full_suite_run')
+    selecting = set(selected.values())|({suite.get('record')} if type(suite) is dict else set())
+    population = sorted(identifier for identifier in captures
+                        if identifier not in selecting and output(identifier,'argv.txt') is not None)
+    if not population:
+        raise RecordError('vm-om1-gate-missing the collection holds no gate-only capture of an om1-gate/ record')
+    if len(population)>1:
+        raise RecordError('vm-om1-gate-duplicate %d gate-only captures %s, not exactly one' %
+                          (len(population),', '.join(population)))
+    identifier = population[0]
+    # Plan v61 (Q-J): the gate record carries image-digest.txt; a record without it is refused as vm-om1-gate-image.
+    if output(identifier,'image-digest.txt') is None:
+        raise RecordError('vm-om1-gate-image the gate capture %s retains no om1-gate/image-digest.txt' % identifier)
+    if set(reads)!=set(vm_gate_files()):
+        raise RecordError('vm-om1-gate-input-hash raw.vm_source reads om1-gate/ files %s, not the gate record files '
+                          '%s' % (sorted(reads),list(vm_gate_files())))
+    for name in vm_gate_files():
+        if output(identifier,name)!=reads[name]:
+            raise RecordError("vm-om1-gate-input-hash raw.vm_source input om1-gate/%s is not the gate capture %s's "
+                              "retained output" % (name,identifier))
+    capture = captures[identifier]
+    record = capture['record']
+    if capture.get('purpose')!='candidate' or identifier in others:
+        raise RecordError('vm-om1-gate-binding the gate capture %s has purpose %s or is also an execution, stage, '
+                          'mutant or full-suite record, not an ordinary candidate capture' %
+                          (identifier,capture.get('purpose')))
+    argv = record['argv']
+    if (len(argv)!=2 or Path(argv[0]).name!='bash' or Path(argv[1]).name!='r1job_c.sh' or
+            record['inputs'].get(_recorded_path(record['cwd'],argv[1]))!=VM_TOOL_SHA256['r1job_c.sh']):
+        raise RecordError('vm-om1-gate-binding the gate capture %s runs %r, not the sealed C Job body r1job_c.sh' %
+                          (identifier,argv))
+    bindings = capture.get('bindings') if type(capture.get('bindings')) is dict else {}
+    measured = source.get('bindings') if type(source.get('bindings')) is dict else {}
+    for field in ('C','C_tree','build_profile','image'):
+        if bindings.get(field) is None or bindings.get(field)!=measured.get(field):
+            raise RecordError("vm-om1-gate-binding the gate capture %s binds %s %r, not raw.vm_source's %r" %
+                              (identifier,field,bindings.get(field),measured.get(field)))
+    if bindings['C']!=expected.get('C') or bindings['image']!=PRIMARY_IMAGE:
+        raise RecordError('vm-om1-gate-binding the gate capture %s builds %s on %s, not candidate C %s on '
+                          'PRIMARY_IMAGE' % (identifier,bindings['C'],bindings['image'],expected.get('C')))
+    texts = {}
+    for name in vm_gate_files():
+        try:
+            texts[name] = _text(capture['outputs']['om1-gate/'+name],'gate capture om1-gate/'+name)
+        except RecordError as exc:
+            raise RecordError('vm-om1-gate-input-hash the gate capture %s %s' % (identifier,exc.reason)) from exc
+    if texts['image-digest.txt'].splitlines()!=[bindings['image']]:
+        raise RecordError('vm-om1-gate-image the gate capture %s records image digest %r, not its image identity %s' %
+                          (identifier,texts['image-digest.txt'],bindings['image']))
+    problems,head = vm_gate_problems(texts)
+    if problems['bundle']:
+        raise RecordError('vm-om1-gate-bundle the gate capture %s %s' % (identifier,problems['bundle'][0]))
+    if problems['build'] or head!=expected.get('C'):
+        raise RecordError('vm-om1-gate-binding the gate capture %s %s' %
+                          (identifier,(problems['build'] or ['build identity names head %s, not candidate C %s' %
+                                                             (head,expected.get('C'))])[0]))
+    if VM_OM1_GATE.get('certified') is not True:
+        raise RecordError("vm-om1-gate-uncertified om1-gate.json names OM-1 table %s, which has not passed its "
+                          "independent check and BET-790's acceptance with every condition met" %
+                          VM_OM1_GATE['table_version'])
+    try:
+        stdout = _text(capture['outputs']['stdout.txt'],'gate capture stdout')
+    except RecordError as exc:
+        raise RecordError('vm-om1-gate-input-hash the gate capture %s %s' % (identifier,exc.reason)) from exc
+    return dict(capture=identifier,profile=bindings['build_profile'],exit=record['exit'],finished=record['finished'],
+                record=texts,mode=[line[len('job mode: '):] for line in stdout.splitlines()
+                                   if line.startswith('job mode: ')],
+                tests=[name for name in VM_TEST_OUTPUTS if name in record['files']])
 
 
 def _authenticate_vm_k1(header, captures, raw, expected):
     """k1's five VM roots: join raw.vm_source, raw.vm_source_controls, raw.vm_runtime, raw.vm_runtime_config and
-    raw.vm_judge, and return the derived k1 facts.vm_integration (see validate_vm_integration)."""
+    raw.vm_judge with the gate-only capture raw.vm_source reaches (_authenticate_vm_gate), and return the derived k1
+    facts.vm_integration (see validate_vm_integration)."""
     unknown = sorted(set(raw)-set(VM_K1_ROOTS),key=str)
     if unknown:
         raise RecordError('vm-root-missing unknown k1 raw key '+str(unknown[0]))
@@ -13340,16 +13789,18 @@ def _authenticate_vm_k1(header, captures, raw, expected):
     if type(entry) is not dict or entry.get('build_identity_record')!=selected['vm_runtime_config']:
         raise RecordError("vm-profile raw.vm_runtime_config is not the build_identity_record of raw.vm_runtime's %s "
                           "profile" % runtime_profile)
-    facts = {}
-    for key,script,names in (('vm_source','audit_gc_roots_c.py',VM_SOURCE_TOOLS),
-                             ('vm_source_controls','run_controls.py',VM_CONTROLS_TOOLS)):
+    facts,gates = {},{}
+    for key,script,names,flags in (('vm_source','audit_gc_roots_c.py',VM_SOURCE_TOOLS,('--root','--om1-gate')),
+                                   ('vm_source_controls','run_controls.py',VM_CONTROLS_TOOLS,('--root',))):
         capture = captures[selected[key]]
-        tools,root,text = _vm_tool_run(capture,key,script)
+        tools,root,text,gates[key] = _vm_tool_run(capture,key,script,flags)
         record = capture['record']
         facts[key] = dict(capture=selected[key],profile=source_profile,exit=record['exit'],
                           output_sha256=record['files']['stdout.txt']['sha256'],finished=record['finished'],
                           stdout=text,tools=_vm_digests(capture,tools,names),sources=_vm_closure(capture,root))
         if key=='vm_source':
+            source_tools = tools
+            facts[key]['started'] = record['started']
             facts[key]['stderr'] = _vm_output_text(capture,key,'stderr.txt')
             inventory = _vm_retained_json(capture,key,tools+'/c-inventory.json')
             facts[key]['inventory'] = None if inventory is None else _vm_inventory_facts(inventory)
@@ -13358,6 +13809,9 @@ def _authenticate_vm_k1(header, captures, raw, expected):
             rows = registry.get('controls') if type(registry) is dict else None
             facts[key]['registry'] = ([row.get('id') for row in rows] if type(rows) is list and
                                       all(type(row) is dict for row in rows) else None)
+            facts[key]['gate_inputs'] = sorted(original for original in record['inputs']
+                                               if Path(original).parent.name=='om1-gate')
+    gate = _authenticate_vm_gate(header,captures,selected,source_tools,gates['vm_source'],others,expected)
     runtime = captures[selected['vm_runtime']]
     record = runtime['record']
     path,_ = _vm_invocation(runtime,'vm_runtime','r1job_c.sh','bash',())
@@ -13372,7 +13826,9 @@ def _authenticate_vm_k1(header, captures, raw, expected):
             if Path(original).name==VM_REVIEW_PIN}
     runtime_facts = dict(capture=selected['vm_runtime'],profile=runtime_profile,started=record['started'],
                          inputs=dict(record['inputs']),pins=pins,
-                         outputs={name:record['files'][name]['sha256'] for name in VM_RUNTIME_LOGS})
+                         outputs={name:record['files'][name]['sha256'] for name in VM_RUNTIME_LOGS},
+                         gate={name:(_vm_output_text(runtime,'vm_runtime','om1-gate/'+name)
+                                     if 'om1-gate/'+name in record['files'] else None) for name in vm_gate_files()})
     config = captures[selected['vm_runtime_config']]
     if any(name not in config['record']['files'] for name in ('runtime-command/argv.json','runtime-command/stdout.txt')):
         raise RecordError('vm-profile raw.vm_runtime_config has no native runtime-command record')
@@ -13395,12 +13851,21 @@ def _authenticate_vm_k1(header, captures, raw, expected):
     for name,digest in _vm_digests(judge,tools,VM_JUDGE_TOOLS).items():
         if digest!=VM_TOOL_SHA256[name]:
             raise RecordError('vm-runtime-binding raw.vm_judge read '+name+' '+str(digest)+', not the sealed one')
+    gate_pin = _vm_digests(judge,tools,(VM_OM1_GATE_PIN,))[VM_OM1_GATE_PIN]
+    if gate_pin!=VM_OM1_GATE['sha256']:
+        raise RecordError('vm-runtime-binding raw.vm_judge read %s %s, not the sealed gate pin' % (VM_OM1_GATE_PIN,gate_pin))
     if values['--head']!=expected.get('C'):
         raise RecordError('vm-runtime-binding raw.vm_judge judges '+values['--head']+', not candidate C')
     results = _recorded_path(record['cwd'],values['--results'])
     for name,digest in runtime_facts['outputs'].items():
         if record['inputs'].get(results+'/'+name)!=digest:
             raise RecordError('vm-runtime-binding raw.vm_judge input '+name+' is not the output of raw.vm_runtime')
+    # The judge re-checks raw.vm_runtime's own OM-1 gate record (RESULTS/om1-gate); its absence is the runtime's own
+    # setup failure (vm-runtime-gate-missing), judged by validate_vm_integration.
+    for name in vm_gate_files():
+        spec = runtime['record']['files'].get('om1-gate/'+name)
+        if spec is not None and record['inputs'].get(results+'/om1-gate/'+name)!=spec['sha256']:
+            raise RecordError('vm-runtime-binding raw.vm_judge input om1-gate/'+name+' is not the output of raw.vm_runtime')
     if record['exit'] not in (0,1):
         raise RecordError('vm-root-tool-failure raw.vm_judge native exit %r' % record['exit'])
     source,controls = facts['vm_source'],facts['vm_source_controls']
@@ -13410,7 +13875,7 @@ def _authenticate_vm_k1(header, captures, raw, expected):
                            stdout=_vm_output_text(judge,'vm_judge')),
                 dependency=dict(source_sha256=source['output_sha256'],controls_sha256=controls['output_sha256'],
                                 source_finished=source['finished'],controls_finished=controls['finished'],
-                                pin=None,review_created_at=None))
+                                pin=None,review_created_at=None),gate=gate)
 
 
 def _vm_standing_header(result, bundle):
@@ -14247,7 +14712,11 @@ def _plant_vm_control(root, header, case):
     the sealed tool's own report, native exit, retained pre-command input or native comment that
     authenticate_vm_integration and validate_vm_integration read. A planted input is a private copy under the
     capture's own directory, so no other capture's input changes. _refresh_copy then rebinds the transport hashes
-    (vm-root-wrong-hash changes its bytes after that, in _prepare_control_copy)."""
+    (vm-root-wrong-hash changes its bytes after that, in _prepare_control_copy). Plan v58's gate controls change the
+    gate-only capture (its population, record files, bindings, chronology or outputs), raw.vm_source's om1-gate/
+    inputs or report, raw.vm_source_controls' inputs, or a VM-selecting run's own om1-gate/ record (raw.vm_runtime,
+    with the judge's copy, or else the full_suite_run). A changed gate record file changes the gate capture's output
+    and raw.vm_source's input together, as one gate run would."""
     raw = header.get('raw') if type(header.get('raw')) is dict else {}
     producers = header.get('expected',{}).get('producer_sessions')
     def capture_of(key):
@@ -14301,6 +14770,57 @@ def _plant_vm_control(root, header, case):
         if type(producers) is not list or not producers or type(producers[0]) is not str:
             raise RecordError('VM control '+case+' requires the independent producer_sessions')
         return {'kind':'session','id':producers[0]}
+    def replant(capture, original, data):
+        identifier = capture['bundle_context'][2]
+        relative = header['records'][identifier]['path'].rstrip('/')+'/planted-'+original.strip('/').replace('/','-')
+        _relative(root,relative).write_bytes(data)
+        _capture_input_paths(header,identifier)[original] = relative
+        header['files'][relative] = {}
+    def gate_input(capture, name):
+        matches = [original for original in capture['record']['inputs']
+                   if Path(original).parent.name=='om1-gate' and Path(original).name==name]
+        if len(matches)!=1:
+            raise RecordError('VM control '+case+' requires one retained om1-gate/'+name+' input')
+        return matches[0]
+    def gate_capture():
+        suite = header.get('full_suite_run')
+        selecting = {value for value in raw.values() if type(value) is str}|(
+            {suite.get('record')} if type(suite) is dict else set())
+        found = [identifier for identifier,descriptor in header['records'].items()
+                 if identifier not in selecting and type(descriptor.get('path')) is str and
+                 descriptor['path'].rstrip('/')+'/om1-gate/argv.txt' in header['files']]
+        if len(found)!=1:
+            raise RecordError('VM control '+case+' requires the one gate-only capture')
+        return _mutable_capture(root,header,found[0])
+    def gate_file(name, change):
+        gate = gate_capture()
+        path = gate['directory']/'om1-gate'/name
+        data = change(_bytes(path))
+        path.write_bytes(data)
+        _write_capture(gate)
+        source = capture_of('vm_source')
+        replant(source,gate_input(source,name),data)
+        return gate
+    def gate_stdout(data, delta):
+        pins = VM_OM1_GATE['pin_count']
+        lines = _text(data,'planted gate stdout').splitlines()
+        at = [index for index,line in enumerate(lines) if line.startswith('ok ')]
+        if not at:
+            raise RecordError('VM control '+case+' requires the gate record ok lines')
+        if delta<0:
+            del lines[at[0]]
+        else:
+            lines.insert(at[-1]+1,'ok pin planted-extra')
+        verdict = '%d of %d pins equal' % (pins,pins)
+        return ''.join(line.replace(verdict,'%d of %d pins equal' % (pins+delta,pins+delta))+'\n'
+                       for line in lines).encode()
+    def selecting_run():
+        if 'vm_runtime' in raw:
+            return capture_of('vm_runtime')
+        suite = header.get('full_suite_run')
+        if type(suite) is not dict or suite.get('record') not in header['records']:
+            raise RecordError('VM control '+case+' requires raw.vm_runtime or the actual full_suite_run record')
+        return _mutable_capture(root,header,suite['record'])
     if case=='vm-root-missing':
         capture_of('vm_judge')
         drop(raw.pop('vm_judge'))
@@ -14493,6 +15013,99 @@ def _plant_vm_control(root, header, case):
         plant_capture_leaf(capture,parser,'',block)
     elif case=='vm-applicability-producer':
         comment('vm_applicability',lambda native: native.update(author=producer()))
+    elif case=='vm-om1-gate-missing':
+        drop(gate_capture()['bundle_context'][2])
+    elif case=='vm-om1-gate-duplicate':
+        identifier = gate_capture()['bundle_context'][2]
+        descriptor = header['records'][identifier]
+        path = descriptor['path'].rstrip('/')+'-planted-duplicate'
+        shutil.copytree(_relative(root,descriptor['path']),_relative(root,path))
+        header['records'][identifier+'-planted-duplicate'] = dict(descriptor,path=path)
+        header['input_paths'][identifier+'-planted-duplicate'] = dict(_capture_input_paths(header,identifier))
+        for file in _relative(root,path).rglob('*'):
+            if file.is_file():
+                header['files'][path+'/'+file.relative_to(_relative(root,path)).as_posix()] = {}
+    elif case=='vm-om1-gate-input-hash':
+        source = capture_of('vm_source')
+        original = gate_input(source,'bundle.sha256')
+        replant(source,original,_bytes(source['input_files'][original])+b'planted line the gate never wrote\n')
+    elif case=='vm-om1-gate-exit':
+        # A run of table v4's check_pins.py: exit 2, so the sealed Job body ends with its setup exit 3.
+        gate = gate_file('exit.txt',lambda data: b'2\n')
+        gate['record']['exit'] = 3
+        _write_capture(gate)
+    elif case=='vm-om1-gate-counts':
+        gate_file('stdout.txt',lambda data: gate_stdout(data,-1))
+    elif case=='vm-om1-gate-binding':
+        gate = gate_capture()
+        identifier = gate['bundle_context'][2]
+        relative = header['records'][identifier]['path'].rstrip('/')+'/planted-identity-input.json'
+        _save_json(_relative(root,relative),dict(gate['bindings'],C_tree='0'*40))
+        _capture_input_paths(header,identifier)[gate['binding_file']] = relative
+        header['records'][identifier]['bindings'] = relative
+        header['files'][relative] = {}
+    elif case=='vm-om1-gate-bundle':
+        gate_file('bundle.sha256',lambda data: data.replace(VM_OM1_GATE['bundle']['sha256'].encode(),b'0'*64))
+    elif case=='vm-om1-gate-image':
+        # Plan v61 (Q-J): the gate run recorded another image digest than its capture's image identity.
+        gate_file('image-digest.txt',lambda data: b'sha256:'+b'0'*64+b'\n')
+    elif case=='vm-om1-gate-late':
+        gate = gate_capture()
+        started = capture_of('vm_source')['record']['started']
+        gate['record'].update(started=started,finished=started)
+        _write_capture(gate)
+    elif case=='vm-om1-gate-selects-test':
+        gate = gate_capture()
+        (gate['directory']/'cases.out').write_bytes(b'planted VM case output of a gate-only capture\n')
+        gate['record']['files']['cases.out'] = {}
+        header['files'][header['records'][gate['bundle_context'][2]]['path'].rstrip('/')+'/cases.out'] = {}
+        _write_capture(gate)
+    elif case=='vm-om1-gate-support':
+        header.setdefault('support_captures',{}).setdefault('candidate',[]).append(gate_capture()['bundle_context'][2])
+    elif case=='vm-om1-gate-controls':
+        source,controls = capture_of('vm_source'),capture_of('vm_source_controls')
+        original = gate_input(source,'argv.txt')
+        digest = source['record']['inputs'][original]
+        controls['record']['inputs'][original] = controls['record']['inputs_after'][original] = digest
+        replant(controls,original,_bytes(source['input_files'][original]))
+        _write_capture(controls)
+    elif case.startswith('vm-om1-lift-'):
+        def change(lines):
+            lifted = [index for index,line in enumerate(lines) if line.startswith('OM1-LIFTED ')]
+            if not lifted:
+                raise RecordError('VM control '+case+' requires the OM1-LIFTED lines')
+            if case=='vm-om1-lift-unbound':
+                refused = ['OM1-GATE refused: check_pins.py exit 2, not 0',
+                           'FAIL om1-gate: 1 problem(s) in the gate record; OM-1 stays open']
+                kept = [line for line in lines[lifted[0]:] if not line.startswith('OM1-LIFTED ')]
+                return lines[:lifted[0]]+refused+kept
+            if case=='vm-om1-lift-count':
+                del lines[lifted[-1]]
+                return lines
+            if case=='vm-om1-lift-form':
+                lines[lifted[0]] = lines[lifted[0]].replace(' row '+VM_OM1_GATE['row']+' ',' row planted-row ')
+                return lines
+            raise RecordError('unknown VM control '+case)
+        rewrite(capture_of('vm_source'),change,exit=1 if case=='vm-om1-lift-unbound' else None)
+    elif case=='vm-runtime-gate-missing':
+        run = selecting_run()
+        for name in [name for name in run['record']['files'] if name.startswith('om1-gate/')]:
+            del run['record']['files'][name]
+        _write_capture(run)
+    elif case=='vm-runtime-gate-mismatch':
+        run = selecting_run()
+        path = run['directory']/'om1-gate'/'stdout.txt'
+        if 'om1-gate/stdout.txt' not in run['record']['files']:
+            raise RecordError('VM control '+case+' requires the run\'s own om1-gate/stdout.txt')
+        data = gate_stdout(_bytes(path),1)
+        path.write_bytes(data)
+        _write_capture(run)
+        if 'vm_runtime' in raw:
+            judge = capture_of('vm_judge')
+            matches = [original for original in judge['record']['inputs'] if original.endswith('/om1-gate/stdout.txt')]
+            if len(matches)!=1:
+                raise RecordError('VM control '+case+' requires the judge\'s copy of om1-gate/stdout.txt')
+            replant(judge,matches[0],data)
     else:
         raise RecordError('unknown VM control '+case)
 
