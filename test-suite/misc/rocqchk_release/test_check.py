@@ -6350,6 +6350,17 @@ class ReleaseCheckTests(unittest.TestCase):
                                     "unexpected binary_sha256")
                 self.named_findings(check.identity_findings(purpose, policies[purpose], policies[purpose],
                                     argv=["/sealed/rocqchk", "-norec", "T.X"]), "purpose/command")
+            for argv in (["rocq", "c", "-q", "-R", "prerequisite", "TestSuite", "T.v"], ["coqc", "T.v"],
+                         ["env", "OCAMLRUNPARAM=b", "/sealed/rocqchk", "-norec", "T.X"]):
+                with self.subTest(identity_purpose=purpose, row="test-executable", argv=argv[0]):
+                    self.named_findings(check.identity_findings(purpose, policies[purpose], policies[purpose],
+                                        argv=argv), "purpose/command")
+            # The kit's stage-readback record (the first real B run): sha256sum hashes the built binaries and
+            # executes no test binary, so a pre-build identity binds it.
+            with self.subTest(identity_purpose=purpose, row="readback-hashes-the-binaries"):
+                self.assertEqual(check.identity_findings(purpose, policies[purpose], policies[purpose], argv=[
+                    "sha256sum", "/w/src/_build/install/default/bin/rocq",
+                    "/w/src/_build/install/default/bin/rocqchk"]), [])
         for purpose in ("baseline", "candidate", "mutant-assertion"):
             with self.subTest(identity_purpose=purpose, row="read-is-not-a-test"):
                 self.named_findings(check.identity_findings(purpose, policies[purpose], policies[purpose],
@@ -15130,6 +15141,169 @@ class ReleaseCheckTests(unittest.TestCase):
                     result = check.native_support_projection(changed, "candidate", scripts=(script,))
                     self.assertTrue(any(row["status"] == "fail" for row in result["assertions"]))
 
+    # The real argv of misc/rocqchk_admitted_summary.sh's admitted/checked calls at B (bundle of the first real B run):
+    # `rocqchk -o -silent -R "$d" "" ...` maps the empty logical prefix.
+    B_ADMITTED_ARGV = ["rocqchk", "-o", "-silent", "-R", "/w/tmp/tmp.s4ExeGc87X", "", "-admit", "Lib", "Use"]
+    B_CHECKED_ARGV = ["rocqchk", "-o", "-silent", "-R", "/w/tmp/tmp.s4ExeGc87X", "", "Use"]
+    B_CORELIB_ADMITTED = tuple("Corelib.Init." + name for name in (
+        "Ltac", "Notations", "Logic", "Datatypes", "Specif", "Sumbool", "Tauto", "Tactics", "Wf", "Decimal",
+        "Hexadecimal", "Number", "Nat", "Peano", "Byte", "Equality", "Prelude"))
+    B_INDICES = ("Corelib.Init.Datatypes.eq_true", "Corelib.Init.Logic.eq")
+
+    @staticmethod
+    def b_context_summary(unsafe, indices, admitted):
+        """The CONTEXT SUMMARY text rocqchk -o printed for one admitted_summary row of the first real B run."""
+        lines = ["", "CONTEXT SUMMARY", "===============", "", "* Theory: Set is predicative", "  ",
+                 "* Theory: Rewrite rules are not allowed", "  ", "* Axioms: <none>", "  ",
+                 "* Constants/Inductives relying on type-in-type: <none>", "  "]
+        lines += (["* Constants/Inductives relying on unsafe (co)fixpoints: <none>"] if unsafe is None else
+                  ["* Constants/Inductives relying on unsafe (co)fixpoints:"] + ["    " + name for name in unsafe])
+        lines += ["  ", "* Inductives whose positivity is assumed: <none>", "  ",
+                  "* Inductives relying on indices not mattering:"] + ["    " + name for name in indices] + ["  "]
+        if admitted is not None:
+            lines += ["* Libraries admitted without checking, so the sections above cannot see unsafe flags inside "
+                      "their sealed modules:"] + ["    " + name for name in admitted]
+        return ("\n".join(lines) + "\n\n").encode()
+
+    def reader_b_admitted_records(self, check, texts=None):
+        """rocqchk_admitted_summary transports with the first real B run's argv and summary texts (INERT copies)."""
+        records, roster = self.reader_support_records(check, "rocqchk_admitted_summary")
+        self.assertEqual([row["id"] for row in roster], ["admitted", "checked", "indices"])
+        texts = texts or {
+            "admitted": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED + ("Lib",)),
+            "checked": self.b_context_summary(("Lib.Seal.loop",), self.B_INDICES, None),
+            "indices": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED[:-1])}
+        root = "retention/rocqchk_admitted_summary/records/"
+        for ordinal, row in enumerate(roster, 1):
+            records[0]["outputs"][root + str(ordinal) + "/raw.log"] = texts[row["id"]]
+        records[3]["record"]["argv"] = list(self.B_ADMITTED_ARGV)
+        records[4]["record"]["argv"] = list(self.B_CHECKED_ARGV)
+        self.reader_rehash(records[0])
+        return records, roster
+
+    def test_native_support_argv_may_carry_an_empty_native_argument(self):
+        check = self.check()
+        records, _ = self.reader_b_admitted_records(check)
+        projected = check.native_support_projection(records, "baseline", scripts=("rocqchk_admitted_summary",))
+        self.assertEqual(len(projected["assertions"]), 3)
+        for argv in ([], [""], ["", "-o"], ["rocqchk", "-o", 7]):
+            changed = copy.deepcopy(records)
+            changed[3]["record"]["argv"] = argv
+            with self.subTest(argv=argv), self.assertRaisesRegex(check.RecordError, "support native malformed argv"):
+                check.native_support_projection(changed, "baseline", scripts=("rocqchk_admitted_summary",))
+
+    def test_native_admitted_summary_judges_section_membership_as_the_native_script(self):
+        check = self.check()
+        script = "rocqchk_admitted_summary"
+        records, roster = self.reader_b_admitted_records(check)
+        projected = check.native_support_projection(records, "baseline", scripts=(script,))
+        by_id = {row["id"]: row for row in projected["assertions"]}
+        self.assertEqual({key: row["status"] for key, row in by_id.items()},
+                         {"admitted": "ok", "checked": "ok", "indices": "ok"})
+        # observed keeps the full observed sections.
+        self.assertEqual(by_id["admitted"]["observed"]["assertions"],
+                         {"unsafe_fixpoints": "<none>", "admitted_libraries": list(self.B_CORELIB_ADMITTED) + ["Lib"]})
+        self.assertEqual(by_id["indices"]["observed"]["assertions"], {"indices_not_mattering": list(self.B_INDICES)})
+        for row in roster:
+            self.assertTrue(check._support_expected_holds(script, by_id[row["id"]]["observed"], row["expected"]))
+        # validate_support_runs applies the same rule to these observations.
+        facts, expected = self.inert_k1(), self.k1_expected()
+        before = check.validate_support_runs(facts, expected)
+        for role in ("baseline", "candidate"):
+            for row in facts["support"][role]["assertions"]:
+                if row["script"] == script:
+                    row.update(observed=copy.deepcopy(by_id[row["id"]]["observed"]), status="ok")
+        self.assertEqual(check.validate_support_runs(facts, expected), before)
+        real = {"admitted": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED + ("Lib",)),
+                "checked": self.b_context_summary(("Lib.Seal.loop",), self.B_INDICES, None),
+                "indices": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED[:-1])}
+        for case, row_id, text in (
+                ("admitted-lacks-Lib", "admitted", real["admitted"].replace(b"\n    Lib\n", b"\n", 1)),
+                ("admitted-unsafe-listed", "admitted",
+                 real["admitted"].replace(b"unsafe (co)fixpoints: <none>", b"unsafe (co)fixpoints:\n    Lib.Seal.loop")),
+                ("indices-lacks-eq", "indices", real["indices"].replace(b"    Corelib.Init.Logic.eq\n", b"", 1)),
+                ("checked-lacks-loop", "checked", real["checked"].replace(b"    Lib.Seal.loop\n", b"", 1)),
+                ("checked-names-admitted", "checked", real["checked"] +
+                 b"* Libraries admitted without checking, so the sections above cannot see unsafe flags:\n    Lib\n")):
+            with self.subTest(case=case):
+                self.assertNotEqual(text, real[row_id])
+                changed, _ = self.reader_b_admitted_records(check, dict(real, **{row_id: text}))
+                result = check.native_support_projection(changed, "baseline", scripts=(script,))
+                self.assertEqual({row["id"]: row["status"] for row in result["assertions"]},
+                                 {key: "fail" if key == row_id else "ok" for key in real})
+
+    def reader_support_twin(self, records, coordinate="a3s/good grader j1"):
+        """Add one native honest name-parts twin as the kit records it: a retained honest-twin records.tsv row with
+        its sidecars, and its declared checker call (support-case.json phase honest-twin)."""
+        records = copy.deepcopy(records)
+        make, root = records[0], "retention/rocqchk_name_parts/"
+        table = make["outputs"][root + "records.tsv"].decode().splitlines()
+        ordinal = len(table)
+        argv = ["rocqchk", "-o", "-R", "/INERT/twin", "Twin", "-norec", "Twin.Good"]
+        prefix = root + "records/%d/" % ordinal
+        make["outputs"].update({prefix + "raw.log": b"INERT twin output\n", prefix + "log-state.txt": b"present\n",
+                                prefix + "cwd.txt": b"/INERT/test-suite\n", prefix + "exit.txt": b"0\n",
+                                prefix + "argv.nul": ("\0".join(argv) + "\0").encode()})
+        table.append("\t".join((str(ordinal), "rocqchk_name_parts", coordinate, "honest-twin", "0",
+                                "records/%d/raw.log" % ordinal, "records/%d/argv.nul" % ordinal, "-")))
+        make["outputs"][root + "records.tsv"] = ("\n".join(table) + "\n").encode()
+        summary = [line.split("\t") for line in make["outputs"][root + "summary.txt"].decode().splitlines()]
+        make["outputs"][root + "summary.txt"] = "".join(
+            name + "\t" + (str(int(value) + 1) if name in ("total", "honest-twin") else value) + "\n"
+            for name, value in summary).encode()
+        self.reader_rehash(make)
+        key = "SUPPORT/rocqchk_name_parts/TWIN " + coordinate
+        declaration = json.dumps(dict(key=key, phase="honest-twin")).encode()
+        records.append(self.reader_capture(argv, b"INERT twin output\n",
+                                           inputs={"/INERT/twin/support-case.json": declaration},
+                                           outputs={"support-case.json": declaration}))
+        return records, key, argv
+
+    def test_native_support_honest_twins_are_kept_apart_and_never_runs(self):
+        check = self.check()
+        script = "rocqchk_name_parts"
+        records, roster = self.reader_support_records(check, script)
+        base = check.native_support_projection(records, "candidate", scripts=(script,))
+        twinned, key, argv = self.reader_support_twin(records)
+        projected = check.native_support_projection(twinned, "candidate", scripts=(script,))
+        # Never an assertion and never a checker run: the projection's assertions and run counts are unchanged.
+        self.assertEqual(projected["assertions"], base["assertions"])
+        self.assertEqual(len(projected["assertions"]), len(roster))
+        self.assertEqual(projected["cached_twins"],
+                         base["cached_twins"] + [dict(id="a3s/good grader j1", status="ok", checker_runs=0)])
+        _, _, _, declared, twins = check._support_classify(twinned)
+        self.assertEqual(list(twins), [(key, tuple(argv))])
+        self.assertNotIn(key, {name for name, _ in declared})
+
+        def redeclared(capture, **fields):
+            decl = dict(json.loads(capture["outputs"]["support-case.json"]), **fields)
+            raw = json.dumps(decl).encode()
+            capture["inputs"]["/INERT/twin/support-case.json"] = raw
+            capture["outputs"]["support-case.json"] = raw
+            self.reader_rehash(capture)
+        for case, change, reason in (
+                ("twin-for-an-assertion-key", lambda c: redeclared(c, key="SUPPORT/" + script + "/" + roster[0]["id"]),
+                 "malformed declaration"),
+                ("twin-key-as-checker-call", lambda c: redeclared(c, phase="checker"), "malformed declaration"),
+                ("twin-of-another-script", lambda c: redeclared(
+                    c, key="SUPPORT/rocqchk_private_include/TWIN a3s/good grader j1"), "malformed declaration"),
+                ("twin-not-a-checker", lambda c: c["record"].update(
+                    argv=["rocq", "c", "-R", "/INERT/twin", "Twin", "/INERT/twin/Good.v"]), "is not a checker")):
+            changed = copy.deepcopy(twinned)
+            change(changed[-1])
+            with self.subTest(case=case), self.assertRaisesRegex(check.RecordError, reason):
+                check.native_support_projection(changed, "candidate", scripts=(script,))
+        with self.assertRaisesRegex(check.RecordError, "duplicate honest twin"):
+            check.native_support_projection(twinned + [copy.deepcopy(twinned[-1])], "candidate", scripts=(script,))
+        # A cached twin counted as a checker run still fails support-fixed-log-as-run.
+        facts, expected = self.inert_k1(), self.k1_expected()
+        facts["support"]["candidate"]["cached_twins"] = copy.deepcopy(projected["cached_twins"])
+        self.assertFalse([f for f in check.validate_support_runs(facts, expected)
+                          if f.startswith("support-fixed-log-as-run cached")])
+        facts["support"]["candidate"]["cached_twins"][-1]["checker_runs"] = 1
+        self.named_findings(check.validate_support_runs(facts, expected),
+                            "support-fixed-log-as-run cached a3s/good grader j1")
+
     def reader_support_layout(self, check):
         """INERT whole-run support layout: one Make capture retains every script's native retention."""
         captures, executions, required = {}, {}, []
@@ -15261,6 +15435,15 @@ class ReleaseCheckTests(unittest.TestCase):
         row, capture, provenance = self.reader_grade_capture(check)
         self.assertEqual(check.grade_composition_findings(row, capture), [])
         self.assertTrue(check._raw_row("GRADE/" + row, [capture])[0])
+        # load_bundle gives every capture its inputs and outputs as CaptureBytes (a dict subclass), never a plain dict;
+        # the first real B bundle refused all nine GRADE rows as malformed captures in that form.
+        bundled = dict(capture, inputs=check.CaptureBytes(dict(capture["inputs"]),
+                                                          {path: sha256(raw) for path, raw in capture["inputs"].items()}),
+                       outputs=check.CaptureBytes(dict(capture["outputs"]),
+                                                  {name: sha256(raw) for name, raw in capture["outputs"].items()}))
+        self.assertIsNot(type(bundled["inputs"]), dict)
+        self.assertEqual(check.grade_composition_findings(row, bundled), [])
+        self.assertTrue(check._raw_row("GRADE/" + row, [bundled])[0])
         for field in provenance:
             for state in ("absent", "empty", "wrong-type", "contradictory"):
                 with self.subTest(field=field, state=state):

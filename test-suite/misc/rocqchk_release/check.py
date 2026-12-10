@@ -2771,7 +2771,8 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
     if row not in manifest('forge'):
         setup('grade composition unknown row '+str(row))
         return findings
-    if type(capture) is not dict or type(capture.get('record')) is not dict or type(capture.get('inputs')) is not dict:
+    # collect_bundle gives every capture its inputs as a CaptureBytes (a dict subclass): test the mapping, not the type.
+    if type(capture) is not dict or type(capture.get('record')) is not dict or not isinstance(capture.get('inputs'),dict):
         setup('grade composition malformed capture '+row)
         return findings
     try:
@@ -2892,9 +2893,16 @@ def _support_summary_section(text, title):
     return found,lines
 
 
+# The kit's support producer declares each native rocqchk_name_parts honest twin with this key prefix and phase
+# honest-twin (plan v52 "Complete support roster at B and C": retained apart, never a target invocation).
+SUPPORT_TWIN_PREFIX = 'SUPPORT/rocqchk_name_parts/TWIN '
+
+
 def _support_classify(records):
-    """Sort one role's authenticated support transports: (Make, report, {script: log}, {(key,phase): invocation})."""
-    makes,reports,logs,declared = [],[],{},{}
+    """Sort one role's authenticated support transports: (Make, report, {script: log}, {(key,phase): invocation},
+    {(twin key, argv): honest twin invocation}). Honest twins are kept apart: never an assertion, never a checker
+    run."""
+    makes,reports,logs,declared,twins = [],[],{},{},{}
     for capture in records:
         if type(capture) is not dict or type(capture.get('record')) is not dict:
             raise RecordError('support native malformed capture')
@@ -2907,7 +2915,8 @@ def _support_classify(records):
         for path in record.get('inputs',{}):
             _native_input_bytes(capture,path,'support native')
         argv = record.get('argv',[])
-        if type(argv) is not list or not argv or any(type(a) is not str or not a for a in argv):
+        # A non-empty program; a later empty argument is native data (rocqchk -R "$d" "" maps the empty prefix).
+        if type(argv) is not list or not argv or any(type(a) is not str for a in argv) or not argv[0]:
             raise RecordError('support native malformed argv')
         tool = Path(argv[0]).name
         if tool in ('make','gmake') and 'report' in argv[1:]:
@@ -2928,9 +2937,19 @@ def _support_classify(records):
             if raw_in!=raw_out or sha256(raw_out)!=digest:
                 raise RecordError('support native unbound support-case.json')
             decl = _json(raw_in,'support-case.json')
-            if (type(decl) is not dict or set(decl)!={'key','phase'} or
-                    type(decl['key']) is not str or decl['phase'] not in ('compiler','checker')):
+            if (type(decl) is not dict or set(decl)!={'key','phase'} or type(decl['key']) is not str or
+                    decl['phase'] not in ('compiler','checker','honest-twin') or
+                    (decl['phase']=='honest-twin')!=decl['key'].startswith(SUPPORT_TWIN_PREFIX)):
                 raise RecordError('support native malformed declaration')
+            if decl['phase']=='honest-twin':
+                if _producer(argv)!='checker':
+                    raise RecordError('support native honest twin is not a checker '+decl['key'])
+                # Identity is (coordinate, actual argv): one coordinate may repeat with another library selection.
+                pair = (decl['key'],tuple(argv))
+                if pair in twins:
+                    raise RecordError('support native duplicate honest twin '+decl['key'])
+                twins[pair] = capture
+                continue
             if _producer(argv)!=decl['phase']:
                 raise RecordError('support native phase/argv mismatch '+decl['key'])
             pair = (decl['key'],decl['phase'])
@@ -2939,7 +2958,7 @@ def _support_classify(records):
             declared[pair] = capture
     if len(makes)!=1 or len(reports)!=1:
         raise RecordError('support native requires one make and one report capture')
-    return makes[0],reports[0],logs,declared
+    return makes[0],reports[0],logs,declared,twins
 
 
 # The native shell retention grammar of misc/rocqchk_names/lib.sh (records.tsv, summary.txt).
@@ -3077,20 +3096,41 @@ def _support_observation(script, row, entry, log_text, log_capture, declared, us
             actual['admitted_libraries_section'] = found_admit
         if 'indices_not_mattering' in expected['assertions']:
             actual['indices_not_mattering'] = [line[4:] for line in idx_lines if line.startswith('    ')]
+        # observed keeps the full section lists; the judgment is the native script's (see _support_expected_holds).
         observed = dict(exit=entry['exit'],assertions=actual,occurrences=1)
-        ok = entry['exit']==expected['exit'] and _same(observed,expected)
+        ok = entry['exit']==expected['exit'] and _support_expected_holds(script,observed,expected)
     return dict(script=script,id=case_id,kind=kind,status='ok' if ok else 'fail',
                 checker_runs=0 if fixed else 1,observed=observed)
+
+
+def _support_expected_holds(script, observed, expected):
+    """Whether one support observation meets its frozen roster expectation: the one rule of _support_observation and
+    validate_support_runs. rocqchk_admitted_summary judges as its native script asserts: a list-valued assertion
+    holds when every expected entry is a line of the section (`grep -qx '    Lib'`; the section may list more, such as
+    B's Corelib.Init libraries), while "<none>", admitted_libraries_section and the other fields stay exact. Every
+    other script's observation must equal its expectation."""
+    if script!='rocqchk_admitted_summary':
+        return _same(observed,expected)
+    if (type(observed) is not dict or type(expected) is not dict or set(observed)!=set(expected) or
+            type(observed.get('assertions')) is not dict or type(expected.get('assertions')) is not dict):
+        return False
+    if any(not _same(observed[field],expected[field]) for field in expected if field!='assertions'):
+        return False
+    got,want = observed['assertions'],expected['assertions']
+    if set(got)!=set(want):
+        return False
+    for name,value in want.items():
+        if type(value) is list:
+            if type(got[name]) is not list or any(item not in got[name] for item in value):
+                return False
+        elif not _same(got[name],value):
+            return False
+    return True
 
 
 def _support_declared_script(key):
     """The <script> part of a declared SUPPORT/<script>/<coordinate> invocation key."""
     return key.split('/')[1]
-
-
-def _support_declared_coordinate(key):
-    """The <coordinate> part of a declared SUPPORT/<script>/<coordinate> invocation key."""
-    return key.split('/',2)[2]
 
 
 def native_support_projection(records, role='candidate', scripts=None):
@@ -3102,7 +3142,9 @@ def native_support_projection(records, role='candidate', scripts=None):
         raise RecordError('support native unknown script selection')
     roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
     by_script = {script:[row for row in roster if row['script']==script] for script in selected}
-    make,report,logs,declared = _support_classify(records)
+    # Declared honest twins (_support_classify's last map) stay apart: never projected as an assertion and never
+    # counted as a checker run. The cached twins below are the retention's honest-twin rows, with 0 runs.
+    make,report,logs,declared,_ = _support_classify(records)
     revision = make.get('bindings',{}).get('B' if role=='baseline' else 'C')
     script_rows,assertions,twins,used_pairs = [],[],[],set()
     for script in selected:
@@ -3126,8 +3168,7 @@ def native_support_projection(records, role='candidate', scripts=None):
         for row in by_script[script]:
             assertions.append(_support_observation(script,row,tsv_rows[row['id']],log_text,log_capture,
                                                    declared,used_pairs))
-    extra = {pair for pair in declared if _support_declared_script(pair[0]) in selected and
-             not _support_declared_coordinate(pair[0]).startswith('TWIN')} - used_pairs
+    extra = {pair for pair in declared if _support_declared_script(pair[0]) in selected} - used_pairs
     if extra:
         raise RecordError('support native extra invocation '+repr(sorted(extra)[0]))
     return dict(revision=revision,make_exit=make['record']['exit'],report_exit=report['record']['exit'],
@@ -3296,10 +3337,13 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
     if 'build_profile' in expected and not _recipe_source_ok(observed.get('recipe_source'),expected['build_profile']):
         findings.append('recipe_source')
     if argv is not None:
-        programs = [Path(arg).name for arg in argv if isinstance(arg,str)]
-        if (purpose.endswith('-build') and any(p in ('rocqchk','rocq','coqc') for p in programs)):
+        # The executed program decides (the basename of _effective_argv's first word), never a later argument: the
+        # stage readback `sha256sum <bin>/rocq <bin>/rocqchk` hashes the built binaries and executes no test binary.
+        effective = _effective_argv({'argv':list(argv)}) if all(isinstance(arg,str) for arg in argv) else []
+        executed = Path(effective[0]).name if effective else None
+        if purpose.endswith('-build') and executed in ('rocqchk','rocq','coqc'):
             findings.append('purpose/command: a test executable cannot use a pre-build identity')
-        if purpose in ('baseline','candidate','mutant-assertion') and programs and programs[0] in ('gh','dispatch','knives'):
+        if purpose in ('baseline','candidate','mutant-assertion') and executed in ('gh','dispatch','knives'):
             findings.append('purpose/command: an API read is not a test execution')
     return findings
 
@@ -3449,7 +3493,8 @@ def validate_support_runs(facts, expected):
                 for missing in set(by_key)-set(keys):
                     findings.append('support-substituted-case missing '+missing)
                 continue
-            if row.get('status') != 'ok' or not _same(row.get('observed'),target['expected']):
+            if row.get('status') != 'ok' or not _support_expected_holds(target['script'],row.get('observed'),
+                                                                        target['expected']):
                 findings.append('support-fail-under-make-zero '+key)
             runs = 0 if target['kind']=='fixed-log policy assertion' else 1
             if row.get('kind') != target['kind'] or type(row.get('checker_runs')) is not int or row['checker_runs'] != runs:
