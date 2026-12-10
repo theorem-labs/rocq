@@ -3759,6 +3759,25 @@ class ReleaseCheckTests(unittest.TestCase):
                 else:
                     with self.assertRaises(check.RecordError):
                         check.authenticate_composition_applicability(metadata, {"review": capture, "suite": suite, "standing": standing}, changed)
+            if state == "complete":
+                # load_bundle keeps the standing capture's inputs as a CaptureBytes of retained paths: the k1 bundle
+                # is read through its SHA-256 check, never as a stored path, and a tampered retained file is refused.
+                for control, retained in (("standing-k1-capture-bytes", raw),
+                                          ("standing-k1-capture-bytes-tampered", raw + b" ")):
+                    path = self.tmpdir() / "k1.json"
+                    path.write_bytes(retained)
+                    bundled = dict(standing, inputs=check.CaptureBytes({"/inert/k1.json": path},
+                                                                       {"/inert/k1.json": sha256(raw)}))
+                    bundle_captures = {"review": capture, "suite": suite, "standing": bundled}
+                    changed = copy.deepcopy(facts)
+                    changed.pop("composition_authority")
+                    with self.subTest(control=control):
+                        if retained == raw:
+                            check.authenticate_composition_applicability(metadata, bundle_captures, changed)
+                            self.assertEqual(check.validate_composition_applicability(changed, selection), [])
+                        else:
+                            with self.assertRaisesRegex(check.RecordError, "contradictory retained bytes"):
+                                check.authenticate_composition_applicability(metadata, bundle_captures, changed)
 
     def full_suite_source_fixture(self, targets, rules, production=None):
         """Real Git object proofs and deterministic native-format archives of explicitly synthetic source bytes."""
@@ -6491,6 +6510,59 @@ class ReleaseCheckTests(unittest.TestCase):
             return [r["id"] for r in facts["carriage"]["candidate"]["verify_audits"]]
         raise AssertionError("unknown count source: " + source)
 
+    def test_purpose_command_resolves_known_wrappers(self):
+        """identity_findings' one command rule resolves the executed program through env, timeout, nice, stdbuf,
+        nohup and a -c shell. A test executable started through one stays refused under a pre-build identity, and
+        an API read under a test identity. INERT argv shapes, not captured executions."""
+        check = self.check()
+        values = dict(self.k1_bindings(), mutant="mu-w1-opaques", patch_sha256="9" * 64)
+        policies = {purpose: {field: copy.deepcopy(values[field]) for field in check.CAPTURE_FIELDS[purpose]}
+                    for purpose in ("baseline-build", "candidate-build", "mutant-build",
+                                    "baseline", "candidate", "mutant-assertion")}
+
+        def findings(purpose, argv):
+            return check.identity_findings(purpose, policies[purpose], policies[purpose], argv=argv)
+        installed = "/w/src/_build/install/default/bin/"
+        wrapped_tests = (
+            ["env", "-i", "/bin/rocqchk", "-norec", "T.X"],
+            ["env", "--", "rocqchk", "-norec", "T.X"],
+            ["env", "-u", "X", "-C", "/d", "rocqchk", "-norec", "T.X"],
+            ["timeout", "60", "rocqchk", "-norec", "T.X"],
+            ["timeout", "-s", "KILL", "60", "rocqchk", "-norec", "T.X"],
+            ["nice", "-n", "5", "rocqchk", "-norec", "T.X"],
+            ["stdbuf", "-oL", "rocqchk", "-norec", "T.X"],
+            ["nohup", "rocqchk", "-norec", "T.X"],
+            ["sh", "-c", "rocqchk -norec T.X"],
+            ["bash", "-c", installed + "coqc T.v"],
+            # The kit's votour-guided shape (producer_c.py): the executable is a positional argument of the shell.
+            ["bash", "-c", 'exec "$1" -norec T.X', "_", installed + "rocqchk"],
+            ["sh", "-c", 'exec "$@"', "sh", "rocq", "c", "T.v"],
+            ["env", "-i", "timeout", "--foreground", "600", "nice", "/sealed/rocq", "c", "T.v"])
+        accepted_stages = (
+            # The kit's stage readback (the first real B run): sha256sum hashes the built binaries.
+            ["sha256sum", installed + "rocq", installed + "rocqchk"],
+            ["ocamlfind", "ocamlopt", "-config"],
+            ["timeout", "60", "make", "-j1", "world"],
+            # The kit's build stage (modejob.shell): a -c shell whose words name no test executable.
+            ["bash", "-c", '. "$1/treebuild.sh"; if [ -n "${TB_NJOBS:-}" ]; then tb_cpu_budget || exit 2; fi; '
+             'tb_build "$W/out/build.log"', "treebuild", "/w/input/kit"])
+        for purpose in ("baseline-build", "candidate-build", "mutant-build"):
+            for argv in wrapped_tests:
+                with self.subTest(identity_purpose=purpose, wrapped_test=argv):
+                    self.named_findings(findings(purpose, argv), "purpose/command: a test executable")
+            for argv in accepted_stages:
+                with self.subTest(identity_purpose=purpose, accepted_stage=argv):
+                    self.assertEqual(findings(purpose, argv), [])
+        for purpose in ("baseline", "candidate", "mutant-assertion"):
+            for argv in (["env", "-i", "gh", "api", "/repos/sjawhar/rocq"],
+                         ["timeout", "60", "dispatch", "api", "--path", "/api/v1/issues/BET-2522"],
+                         ["bash", "-c", "dispatch api --path /api/v1/issues/BET-2522"]):
+                with self.subTest(identity_purpose=purpose, api_read=argv):
+                    self.named_findings(findings(purpose, argv), "purpose/command: an API read")
+            with self.subTest(identity_purpose=purpose, row="wrapped-test-run-is-a-test"):
+                self.assertEqual(findings(purpose, ["timeout", "--foreground", "600", "/sealed/rocqchk", "-norec", "T.X"]),
+                                 [])
+
     def test_record_states(self):
         root = self.tmpdir()
         check = self.check()
@@ -7723,6 +7795,35 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertTrue(check.mutant_assertion_red("crafted/UT-namelen:zero", capture))
             for text in (passed.replace("Ran 1", "Ran 81"), passed.replace(":0:zero", ":1:zero")):
                 self.assertTrue(check.crafted_unit_findings("UT-namelen", text, 0))
+
+    def test_mutant_unit_log_is_read_through_capture_bytes(self):
+        """A pair-scope mutant run reaches _mutant_assertion_text with its outputs as load_bundle builds them: a
+        CaptureBytes of retained file paths. The unit log is read through its SHA-256 check, never as a stored path,
+        and a tampered retained file is refused."""
+        check = self.check()
+        group, name = "UT-namelen", "left+1"
+        chosen = group + ":" + str(check.CRAFTED_UNIT_ROWS[group].index(name)) + ":" + name
+        labels = [g + ":" + str(i) + ":" + n for g, names in check.CRAFTED_UNIT_ROWS.items()
+                  for i, n in enumerate(names)]
+        lines = [("TEST FAILED: " + label + " (INERT intended assertion)" if label == chosen else
+                  "TEST SUCCEEDED: " + label) for label in labels]
+        text = "\n".join(lines + ["*** Ran 81 tests, with 80 successes and 1 failures ***"]) + "\n"
+        key = "crafted/" + group + ":" + name
+        capture = self.inert_capture(check, "unit", b"", ["make", "unit-tests/lib/objFile_test.ml.log"])
+        directory = self.tmpdir()
+        files = {"stdout.txt": b"", "stderr.txt": b"", "unit-tests/lib/objFile_test.ml.log": text.encode()}
+        for relative, raw in files.items():
+            (directory / relative).parent.mkdir(parents=True, exist_ok=True)
+            (directory / relative).write_bytes(raw)
+        bundled = dict(capture, outputs=check.CaptureBytes({relative: directory / relative for relative in files},
+                                                           {relative: sha256(raw) for relative, raw in files.items()}))
+        self.assertEqual(check._mutant_assertion_text(key, bundled), text)
+        self.assertTrue(check.mutant_assertion_red(key, bundled))
+        (directory / "unit-tests/lib/objFile_test.ml.log").write_bytes(
+            text.replace("TEST FAILED: " + chosen, "TEST SUCCEEDED: " + chosen).encode())
+        with self.assertRaisesRegex(check.RecordError, "contradictory retained bytes"):
+            check._mutant_assertion_text(key, bundled)
+        self.assertFalse(check.mutant_assertion_red(key, bundled))
 
     def test_mutant_native_assertions(self):
         check = self.check()
@@ -15165,14 +15266,18 @@ class ReleaseCheckTests(unittest.TestCase):
                       "their sealed modules:"] + ["    " + name for name in admitted]
         return ("\n".join(lines) + "\n\n").encode()
 
+    def b_admitted_texts(self):
+        """The first real B run's summary text for each rocqchk_admitted_summary row (INERT copies), the one source
+        of every test that reads or mutates them."""
+        return {"admitted": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED + ("Lib",)),
+                "checked": self.b_context_summary(("Lib.Seal.loop",), self.B_INDICES, None),
+                "indices": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED[:-1])}
+
     def reader_b_admitted_records(self, check, texts=None):
         """rocqchk_admitted_summary transports with the first real B run's argv and summary texts (INERT copies)."""
         records, roster = self.reader_support_records(check, "rocqchk_admitted_summary")
         self.assertEqual([row["id"] for row in roster], ["admitted", "checked", "indices"])
-        texts = texts or {
-            "admitted": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED + ("Lib",)),
-            "checked": self.b_context_summary(("Lib.Seal.loop",), self.B_INDICES, None),
-            "indices": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED[:-1])}
+        texts = texts or self.b_admitted_texts()
         root = "retention/rocqchk_admitted_summary/records/"
         for ordinal, row in enumerate(roster, 1):
             records[0]["outputs"][root + str(ordinal) + "/raw.log"] = texts[row["id"]]
@@ -15214,9 +15319,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 if row["script"] == script:
                     row.update(observed=copy.deepcopy(by_id[row["id"]]["observed"]), status="ok")
         self.assertEqual(check.validate_support_runs(facts, expected), before)
-        real = {"admitted": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED + ("Lib",)),
-                "checked": self.b_context_summary(("Lib.Seal.loop",), self.B_INDICES, None),
-                "indices": self.b_context_summary(None, self.B_INDICES, self.B_CORELIB_ADMITTED[:-1])}
+        real = self.b_admitted_texts()
         for case, row_id, text in (
                 ("admitted-lacks-Lib", "admitted", real["admitted"].replace(b"\n    Lib\n", b"\n", 1)),
                 ("admitted-unsafe-listed", "admitted",
@@ -15232,11 +15335,12 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual({row["id"]: row["status"] for row in result["assertions"]},
                                  {key: "fail" if key == row_id else "ok" for key in real})
 
-    def reader_support_twin(self, records, coordinate="a3s/good grader j1"):
-        """Add one native honest name-parts twin as the kit records it: a retained honest-twin records.tsv row with
-        its sidecars, and its declared checker call (support-case.json phase honest-twin)."""
+    def reader_support_twin(self, records, coordinate="a3s/good grader j1", script="rocqchk_name_parts"):
+        """Add one native honest twin as the kit records it: a retained honest-twin records.tsv row of the script with
+        its sidecars, its TWIN line in the script log (rocqchk_forge_common.bash record_run), and its declared checker
+        call (support-case.json, key SUPPORT/rocqchk_name_parts/TWIN <coordinate>, phase honest-twin)."""
         records = copy.deepcopy(records)
-        make, root = records[0], "retention/rocqchk_name_parts/"
+        make, logged, root = records[0], records[2], "retention/" + script + "/"
         table = make["outputs"][root + "records.tsv"].decode().splitlines()
         ordinal = len(table)
         argv = ["rocqchk", "-o", "-R", "/INERT/twin", "Twin", "-norec", "Twin.Good"]
@@ -15244,13 +15348,21 @@ class ReleaseCheckTests(unittest.TestCase):
         make["outputs"].update({prefix + "raw.log": b"INERT twin output\n", prefix + "log-state.txt": b"present\n",
                                 prefix + "cwd.txt": b"/INERT/test-suite\n", prefix + "exit.txt": b"0\n",
                                 prefix + "argv.nul": ("\0".join(argv) + "\0").encode()})
-        table.append("\t".join((str(ordinal), "rocqchk_name_parts", coordinate, "honest-twin", "0",
+        table.append("\t".join((str(ordinal), script, coordinate, "honest-twin", "0",
                                 "records/%d/raw.log" % ordinal, "records/%d/argv.nul" % ordinal, "-")))
         make["outputs"][root + "records.tsv"] = ("\n".join(table) + "\n").encode()
         summary = [line.split("\t") for line in make["outputs"][root + "summary.txt"].decode().splitlines()]
         make["outputs"][root + "summary.txt"] = "".join(
             name + "\t" + (str(int(value) + 1) if name in ("total", "honest-twin") else value) + "\n"
             for name, value in summary).encode()
+        lines = logged["stdout"].decode().splitlines(keepends=True)
+        at = lines.index("==========> SUCCESS <==========\n")
+        lines[at:at] = ["TWIN " + coordinate + " observed=accepted exit=0 verdict=absent first-fatal=- last-fatal=- "
+                        "trace=-\n", "  row=G1 blocks=0\n"]
+        logged["stdout"] = "".join(lines).encode()
+        logged["inputs"]["/INERT/test-suite/misc/" + script + ".log"] = logged["stdout"]
+        make["outputs"][script + ".log"] = logged["stdout"]
+        self.reader_rehash(logged)
         self.reader_rehash(make)
         key = "SUPPORT/rocqchk_name_parts/TWIN " + coordinate
         declaration = json.dumps(dict(key=key, phase="honest-twin")).encode()
@@ -15271,8 +15383,8 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(len(projected["assertions"]), len(roster))
         self.assertEqual(projected["cached_twins"],
                          base["cached_twins"] + [dict(id="a3s/good grader j1", status="ok", checker_runs=0)])
-        _, _, _, declared, twins = check._support_classify(twinned)
-        self.assertEqual(list(twins), [(key, tuple(argv))])
+        _, _, _, declared, twin_invocations = check._support_classify(twinned)
+        self.assertEqual(list(twin_invocations), [(key, tuple(argv))])
         self.assertNotIn(key, {name for name, _ in declared})
 
         def redeclared(capture, **fields):
@@ -15295,6 +15407,50 @@ class ReleaseCheckTests(unittest.TestCase):
                 check.native_support_projection(changed, "candidate", scripts=(script,))
         with self.assertRaisesRegex(check.RecordError, "duplicate honest twin"):
             check.native_support_projection(twinned + [copy.deepcopy(twinned[-1])], "candidate", scripts=(script,))
+
+        # Each declared twin invocation is bound to its retention twin row, at least as the kit's support producer
+        # binds it (support_producer.py native_twins and expand): one (coordinate, argv) population, one TWIN log line
+        # per row, and the row's exit, cwd and output.
+        def relogged(changed):
+            logged, make = changed[2], changed[0]
+            logged["stdout"] = b"".join(line for line in logged["stdout"].splitlines(keepends=True)
+                                        if not line.startswith(b"TWIN "))
+            logged["inputs"]["/INERT/test-suite/misc/" + script + ".log"] = logged["stdout"]
+            make["outputs"][script + ".log"] = logged["stdout"]
+            self.reader_rehash(logged)
+            self.reader_rehash(make)
+
+        def extra_twin(changed):
+            other = copy.deepcopy(changed[-1])
+            other["record"]["argv"] = argv[:-1] + ["Twin.Other"]
+            changed.append(other)
+
+        def restdout(changed):
+            changed[-1]["stdout"] = b"INERT other twin output\n"
+            self.reader_rehash(changed[-1])
+        for case, change, reason in (
+                ("twin-exit-1-row-claims-0", lambda c: c[-1]["record"].update(exit=1), "unbound honest twin exit"),
+                ("extra-twin-capture", extra_twin, "missing/extra honest twin"),
+                ("row-without-twin-capture", lambda c: c.pop(), "missing/extra honest twin"),
+                ("twin-argv-is-not-the-row-argv", lambda c: c[-1]["record"].update(argv=argv[:-1] + ["Twin.Other"]),
+                 "missing/extra honest twin"),
+                ("twin-cwd-is-not-the-row-cwd", lambda c: c[-1]["record"].update(cwd="/INERT/elsewhere"),
+                 "unbound honest twin cwd"),
+                ("twin-output-is-not-the-row-log", restdout, "unbound honest twin raw"),
+                ("twin-line-missing-from-log", relogged, "TWIN log/retention population")):
+            changed = copy.deepcopy(twinned)
+            change(changed)
+            with self.subTest(case=case), self.assertRaisesRegex(check.RecordError, reason):
+                check.native_support_projection(changed, "candidate", scripts=(script,))
+        unknown, _, _ = self.reader_support_twin(records, coordinate="a3s/good fixed j1")
+        with self.subTest(case="twin-coordinate-of-no-checker-mode"), \
+                self.assertRaisesRegex(check.RecordError, "unknown honest twin coordinate"):
+            check.native_support_projection(unknown, "candidate", scripts=(script,))
+        alias, _ = self.reader_support_records(check, "rocqchk_alias_label")
+        outside, _, _ = self.reader_support_twin(alias, script="rocqchk_alias_label")
+        with self.subTest(case="twin-row-outside-name-parts"), \
+                self.assertRaisesRegex(check.RecordError, "honest twin outside rocqchk_name_parts"):
+            check.native_support_projection(outside, "candidate", scripts=("rocqchk_alias_label",))
         # A cached twin counted as a checker run still fails support-fixed-log-as-run.
         facts, expected = self.inert_k1(), self.k1_expected()
         facts["support"]["candidate"]["cached_twins"] = copy.deepcopy(projected["cached_twins"])

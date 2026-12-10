@@ -244,6 +244,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -2771,7 +2772,7 @@ def grade_composition_findings(row, capture, role=None, setup_errors=None):
     if row not in manifest('forge'):
         setup('grade composition unknown row '+str(row))
         return findings
-    # collect_bundle gives every capture its inputs as a CaptureBytes (a dict subclass): test the mapping, not the type.
+    # load_bundle gives every capture its inputs as a CaptureBytes (a dict subclass): test the mapping, not the type.
     if type(capture) is not dict or type(capture.get('record')) is not dict or not isinstance(capture.get('inputs'),dict):
         setup('grade composition malformed capture '+row)
         return findings
@@ -2900,9 +2901,9 @@ SUPPORT_TWIN_PREFIX = 'SUPPORT/rocqchk_name_parts/TWIN '
 
 def _support_classify(records):
     """Sort one role's authenticated support transports: (Make, report, {script: log}, {(key,phase): invocation},
-    {(twin key, argv): honest twin invocation}). Honest twins are kept apart: never an assertion, never a checker
-    run."""
-    makes,reports,logs,declared,twins = [],[],{},{},{}
+    {(twin key, argv): declared honest twin invocation}). Declared twin invocations are kept apart: never an
+    assertion, never a checker run; native_support_projection binds each one to its retention twin row."""
+    makes,reports,logs,declared,twin_invocations = [],[],{},{},{}
     for capture in records:
         if type(capture) is not dict or type(capture.get('record')) is not dict:
             raise RecordError('support native malformed capture')
@@ -2946,9 +2947,9 @@ def _support_classify(records):
                     raise RecordError('support native honest twin is not a checker '+decl['key'])
                 # Identity is (coordinate, actual argv): one coordinate may repeat with another library selection.
                 pair = (decl['key'],tuple(argv))
-                if pair in twins:
+                if pair in twin_invocations:
                     raise RecordError('support native duplicate honest twin '+decl['key'])
-                twins[pair] = capture
+                twin_invocations[pair] = capture
                 continue
             if _producer(argv)!=decl['phase']:
                 raise RecordError('support native phase/argv mismatch '+decl['key'])
@@ -2958,7 +2959,7 @@ def _support_classify(records):
             declared[pair] = capture
     if len(makes)!=1 or len(reports)!=1:
         raise RecordError('support native requires one make and one report capture')
-    return makes[0],reports[0],logs,declared,twins
+    return makes[0],reports[0],logs,declared,twin_invocations
 
 
 # The native shell retention grammar of misc/rocqchk_names/lib.sh (records.tsv, summary.txt).
@@ -2970,7 +2971,9 @@ SUPPORT_SUMMARY_KEYS = ('script','total')+SUPPORT_KINDS+('exit',)
 def _support_retention(make, script):
     """One script's retained records.tsv, summary.txt and per-record sidecars in the support Make capture.
 
-    Returns ({case id: retained row}, honest twins). Twins stay separate and are never projected as assertions.
+    Returns ({case id: retained row}, [retention twin row]). A retention twin row carries what the kit's support
+    producer binds a declared twin invocation to (support_producer.py native_twins): its coordinate (id), exit,
+    argv (argv.nul, NUL-terminated, no empty argument), cwd and raw log. It is never projected as an assertion.
     """
     root = 'retention/'+script+'/'
     tsv_lines = _text(_native_output_bytes(make,root+'records.tsv','support retention '+script),'records.tsv').splitlines()
@@ -2986,7 +2989,7 @@ def _support_retention(make, script):
     if tuple(summary)!=SUPPORT_SUMMARY_KEYS or summary['script']!=script:
         raise RecordError('support native summary.txt fields '+script)
     _native_output_bytes(make,root+'fixtures.sha256','support retention '+script)
-    tsv_rows,twins,counts = {},[],collections.Counter()
+    tsv_rows,twin_rows,counts = {},[],collections.Counter()
     for index,line in enumerate(tsv_lines[1:],1):
         cols = line.split('\t')
         if len(cols)!=len(SUPPORT_TSV_HEADER):
@@ -3007,18 +3010,20 @@ def _support_retention(make, script):
         raw_case = _native_output_bytes(make,root+log_rel,'support raw log') if state=='present' else b''
         if _text(_native_output_bytes(make,rec_prefix+'exit.txt','support exit'),'exit.txt').strip()!=exit_str:
             raise RecordError('support native contradictory exit.txt '+script+'/'+case_id)
-        _native_output_bytes(make,rec_prefix+'cwd.txt','support cwd')
-        if argv_rel!='-':
-            _native_output_bytes(make,root+argv_rel,'support argv.nul')
+        cwd_raw = _native_output_bytes(make,rec_prefix+'cwd.txt','support cwd')
+        argv_raw = _native_output_bytes(make,root+argv_rel,'support argv.nul') if argv_rel!='-' else None
         if kind=='honest-twin':
-            twins.append(dict(id=case_id,status='ok' if rc==0 else 'fail',checker_runs=0))
+            if state!='present' or argv_raw is None or not argv_raw.endswith(b'\0') or b'\0\0' in argv_raw:
+                raise RecordError('support native malformed honest twin row '+script+'/'+case_id)
+            twin_rows.append(dict(id=case_id,exit=rc,argv=tuple(_text(argv_raw[:-1],'argv.nul').split('\0')),
+                                  cwd=_text(cwd_raw,'cwd.txt').removesuffix('\n'),raw=raw_case))
             continue
         if case_id in tsv_rows:
             raise RecordError('support native duplicate records.tsv case '+script+'/'+case_id)
         tsv_rows[case_id] = dict(kind=kind,exit=rc,raw=raw_case,argv_rel=argv_rel,log_state=state)
     if summary['total']!=str(sum(counts.values())) or any(summary[k]!=str(counts[k]) for k in SUPPORT_KINDS):
         raise RecordError('support native summary.txt count mismatch '+script)
-    return tsv_rows,twins
+    return tsv_rows,twin_rows
 
 
 def _support_observation(script, row, entry, log_text, log_capture, declared, used_pairs):
@@ -3104,11 +3109,12 @@ def _support_observation(script, row, entry, log_text, log_capture, declared, us
 
 
 def _support_expected_holds(script, observed, expected):
-    """Whether one support observation meets its frozen roster expectation: the one rule of _support_observation and
-    validate_support_runs. rocqchk_admitted_summary judges as its native script asserts: a list-valued assertion
-    holds when every expected entry is a line of the section (`grep -qx '    Lib'`; the section may list more, such as
-    B's Corelib.Init libraries), while "<none>", admitted_libraries_section and the other fields stay exact. Every
-    other script's observation must equal its expectation."""
+    """Whether one support observation meets its frozen roster expectation: the membership rule of
+    _support_observation and validate_support_runs. (_raw_row's non-native SUPPORT fallback judges the same roster
+    rows with its own substring rule.) rocqchk_admitted_summary judges as its native script asserts: a list-valued
+    assertion holds when every expected entry is a line of the section (`grep -qx '    Lib'`; the section may list
+    more, such as B's Corelib.Init libraries), while "<none>", admitted_libraries_section and the other fields stay
+    exact. Every other script's observation must equal its expectation."""
     if script!='rocqchk_admitted_summary':
         return _same(observed,expected)
     if (type(observed) is not dict or type(expected) is not dict or set(observed)!=set(expected) or
@@ -3133,6 +3139,42 @@ def _support_declared_script(key):
     return key.split('/')[1]
 
 
+def _support_bound_twins(twin_invocations, twin_rows, log_text, roster_rows):
+    """Bind rocqchk_name_parts' declared twin invocations to its retention twin rows; return its cached twins.
+
+    The reader checks at least what the kit's support producer binds (support_producer.py native_twins and expand).
+    Each row's coordinate is '<case dir> <mode> <j1|j2>', with the mode and worker mode of a frozen checker row. The
+    rows' (SUPPORT_TWIN_PREFIX+coordinate, argv.nul) pairs and the declared invocations' (key, argv) pairs are one
+    population. The script log prints one TWIN line per row. Each invocation has its row's exit, cwd and
+    stdout+stderr bytes. A cached twin is one bound row, with 0 checker runs.
+    """
+    modes = {tuple(row['id'].rsplit(' ',2)[1:]) for row in roster_rows if row['kind']!='fixed-log policy assertion'}
+    rows = {}
+    for row in twin_rows:
+        parts = row['id'].rsplit(' ',2)
+        if (len(parts)!=3 or tuple(parts[1:]) not in modes or parts[0].startswith('/') or
+                any(part in ('','.','..') for part in parts[0].split('/'))):
+            raise RecordError('support native unknown honest twin coordinate '+row['id'])
+        pair = (SUPPORT_TWIN_PREFIX+row['id'],row['argv'])
+        if pair in rows:
+            raise RecordError('support native duplicate retention twin row '+row['id'])
+        rows[pair] = row
+    if set(rows)!=set(twin_invocations):
+        raise RecordError('support native missing/extra honest twin '+repr(sorted(set(rows)^set(twin_invocations))[0]))
+    printed = re.findall(r'^TWIN (.+) observed=',log_text,re.M)
+    if collections.Counter(printed)!=collections.Counter(row['id'] for row in twin_rows):
+        raise RecordError('support native TWIN log/retention population mismatch')
+    for pair,row in rows.items():
+        capture = twin_invocations[pair]
+        bound = dict(exit=capture['record']['exit'],cwd=capture['record'].get('cwd'),
+                     raw=_native_output_bytes(capture,'stdout.txt','support twin')+
+                         _native_output_bytes(capture,'stderr.txt','support twin'))
+        wrong = [field for field in ('exit','cwd','raw') if bound[field]!=row[field]]
+        if wrong:
+            raise RecordError('support native unbound honest twin '+'/'.join(wrong)+' '+pair[0])
+    return [dict(id=row['id'],status='ok' if row['exit']==0 else 'fail',checker_runs=0) for row in twin_rows]
+
+
 def native_support_projection(records, role='candidate', scripts=None):
     """Project native support Make/report/log/invocation transports into validate_support_runs facts."""
     if role not in ('baseline','candidate') or type(records) is not list or not records:
@@ -3142,11 +3184,9 @@ def native_support_projection(records, role='candidate', scripts=None):
         raise RecordError('support native unknown script selection')
     roster = _source_json('audited-reaching-map/misc-support-roster.json')['rows']
     by_script = {script:[row for row in roster if row['script']==script] for script in selected}
-    # Declared honest twins (_support_classify's last map) stay apart: never projected as an assertion and never
-    # counted as a checker run. The cached twins below are the retention's honest-twin rows, with 0 runs.
-    make,report,logs,declared,_ = _support_classify(records)
+    make,report,logs,declared,twin_invocations = _support_classify(records)
     revision = make.get('bindings',{}).get('B' if role=='baseline' else 'C')
-    script_rows,assertions,twins,used_pairs = [],[],[],set()
+    script_rows,assertions,cached_twins,used_pairs = [],[],[],set()
     for script in selected:
         if script not in logs:
             raise RecordError('support native missing log capture '+script)
@@ -3160,8 +3200,12 @@ def native_support_projection(records, role='candidate', scripts=None):
             raise RecordError('support native wrong script log '+script)
         script_rows.append(dict(id=script,log_state='present' if log_raw else 'empty',
                                 success=not support_script_findings(script,log_text)))
-        tsv_rows,script_twins = _support_retention(make,script)
-        twins += script_twins
+        tsv_rows,twin_rows = _support_retention(make,script)
+        # Twins stay apart: never projected as an assertion and never counted as a checker run.
+        if script=='rocqchk_name_parts':
+            cached_twins += _support_bound_twins(twin_invocations,twin_rows,log_text,by_script[script])
+        elif twin_rows:
+            raise RecordError('support native honest twin outside rocqchk_name_parts '+script)
         want_ids = [row['id'] for row in by_script[script]]
         if set(tsv_rows)!=set(want_ids):
             raise RecordError('support native records.tsv population mismatch '+script)
@@ -3172,7 +3216,7 @@ def native_support_projection(records, role='candidate', scripts=None):
     if extra:
         raise RecordError('support native extra invocation '+repr(sorted(extra)[0]))
     return dict(revision=revision,make_exit=make['record']['exit'],report_exit=report['record']['exit'],
-                scripts=script_rows,assertions=assertions,cached_twins=twins)
+                scripts=script_rows,assertions=assertions,cached_twins=cached_twins)
 
 
 def _native_support_layout(captures):
@@ -3293,6 +3337,111 @@ def role_expectation(expected, role):
     return resolved
 
 
+# identity_findings' purpose/command rule: a pre-build identity cannot bind a test executable, and a test identity
+# cannot bind an API read.
+TEST_EXECUTABLES = frozenset(('rocqchk','rocq','coqc'))
+API_READERS = frozenset(('gh','dispatch','knives'))
+# Command wrappers and the GNU coreutils option grammar _executed_programs resolves them with: (options that take a
+# value, options that take none, operands before the wrapped command, such as timeout's DURATION). Each wrapper stops
+# reading options at its first operand; env then takes NAME=VALUE operands, and splits -S's value into words that it
+# reads again as arguments.
+COMMAND_WRAPPERS = {
+    'env':(('-u','--unset','-C','--chdir','-S','--split-string'),
+           ('-i','--ignore-environment','-0','--null','-v','--debug','--list-signal-handling',
+            '--default-signal','--ignore-signal','--block-signal'),0),
+    'timeout':(('-k','--kill-after','-s','--signal'),('-f','--foreground','-p','--preserve-status','-v','--verbose'),1),
+    'nice':(('-n','--adjustment'),(),0),
+    'stdbuf':(('-i','--input','-o','--output','-e','--error'),(),0),
+    'nohup':((),(),0),
+}
+# A shell given -c runs its command string, with its later arguments as $0, $1, ...
+COMMAND_SHELLS = frozenset(('sh','bash','dash','ksh','zsh'))
+_SHELL_QUOTING = re.compile(r'''['"\\]''')
+_SHELL_WORD_BREAK = re.compile(r'[\s;&|()<>`{}$=:]+')
+
+
+def _wrapped_command(wrapper, args):
+    """The command one known wrapper runs with these arguments, or None when its options do not parse."""
+    valued,flags,operands = COMMAND_WRAPPERS[wrapper]
+    short_flags = ''.join(flag[1] for flag in flags if len(flag)==2)
+    args = list(args)
+    while args and args[0].startswith('-') and args[0]!='-':
+        arg = args.pop(0)
+        if arg=='--':
+            break
+        if wrapper=='nice' and re.fullmatch(r'-[-+]?[0-9]+',arg):
+            continue  # nice's obsolete -ADJUSTMENT form
+        if arg.startswith('--'):
+            option,attached,value = arg.partition('=')
+        else:
+            # A cluster of short flags, then at most one valued option whose value is the rest or the next word.
+            rest = arg[1:].lstrip(short_flags)
+            if not rest:
+                continue
+            option,value = '-'+rest[0],rest[1:]
+            attached = value
+        if option not in valued:
+            if option in flags:
+                continue
+            return None
+        if not attached:
+            if not args:
+                return None
+            value = args.pop(0)
+        if option in ('-S','--split-string'):
+            try:
+                args = shlex.split(value)+args
+            except ValueError:
+                return None
+    if wrapper=='env':
+        if args[:1]==['-']:
+            args.pop(0)
+        while args and '=' in args[0]:
+            args.pop(0)
+    return args[operands:]
+
+
+def _shell_runs_string(args):
+    """Whether a shell's options, before its first operand, select -c."""
+    index = 0
+    while index<len(args) and args[index][:1] in ('-','+') and args[index] not in ('-','--'):
+        option = args[index]
+        if option[0]=='-' and not option.startswith('--') and 'c' in option[1:]:
+            return True
+        # -o/+o and -O/+O, alone or ending a cluster, and bash's --rcfile/--init-file take the next word.
+        takes_word = option in ('--rcfile','--init-file') or (not option.startswith('--') and option[-1] in 'oO')
+        index += 2 if takes_word else 1
+    return False
+
+
+def _named_programs(args):
+    """The basename of every shell word of these arguments, with quotes and backslashes removed."""
+    return {Path(word).name for arg in args for word in _SHELL_WORD_BREAK.split(_SHELL_QUOTING.sub('',arg)) if word}
+
+
+def _executed_programs(argv):
+    """Basenames of the programs one recorded argv may execute: the one command rule of identity_findings.
+
+    A known wrapper (COMMAND_WRAPPERS) runs the command its option grammar leaves; when its options do not parse,
+    every program its arguments name counts. A shell given -c (COMMAND_SHELLS) may run any program its command string
+    or positional arguments name. Any other program runs only itself, never a later argument: the stage readback
+    `sha256sum <bin>/rocq <bin>/rocqchk` hashes the built binaries and executes neither."""
+    while argv:
+        program = Path(argv[0]).name
+        if program in COMMAND_WRAPPERS:
+            wrapped = _wrapped_command(program,argv[1:])
+            if wrapped is None:
+                return {program}|_named_programs(argv[1:])
+            if not wrapped:
+                return {program}
+            argv = wrapped
+        elif program in COMMAND_SHELLS and _shell_runs_string(argv[1:]):
+            return {program}|_named_programs(argv[1:])
+        else:
+            return {program}
+    return set()
+
+
 def identity_findings(purpose, observed, expected, exact=True, argv=None):
     """Field names whose observed identity is absent, mistyped or not the expected one.
 
@@ -3337,13 +3486,11 @@ def identity_findings(purpose, observed, expected, exact=True, argv=None):
     if 'build_profile' in expected and not _recipe_source_ok(observed.get('recipe_source'),expected['build_profile']):
         findings.append('recipe_source')
     if argv is not None:
-        # The executed program decides (the basename of _effective_argv's first word), never a later argument: the
-        # stage readback `sha256sum <bin>/rocq <bin>/rocqchk` hashes the built binaries and executes no test binary.
-        effective = _effective_argv({'argv':list(argv)}) if all(isinstance(arg,str) for arg in argv) else []
-        executed = Path(effective[0]).name if effective else None
-        if purpose.endswith('-build') and executed in ('rocqchk','rocq','coqc'):
+        # read_record has already required a non-empty list of strings (load_bundle passes record['argv']).
+        executed = _executed_programs(argv)
+        if purpose.endswith('-build') and executed & TEST_EXECUTABLES:
             findings.append('purpose/command: a test executable cannot use a pre-build identity')
-        if purpose in ('baseline','candidate','mutant-assertion') and executed in ('gh','dispatch','knives'):
+        if purpose in ('baseline','candidate','mutant-assertion') and executed & API_READERS:
             findings.append('purpose/command: an API read is not a test execution')
     return findings
 
@@ -3846,8 +3993,10 @@ def validate_mutant_red(facts, expected):
 
 def _mutant_assertion_text(key, capture):
     if key.startswith('crafted/UT-') and ':' in key:
-        logs = [value for path,value in capture.get('outputs',{}).items()
-                if path in ('unit-tests/lib/objFile_test.ml.log','objFile_test.ml.log')]
+        outputs = capture.get('outputs',{})
+        # Read by key, never .items(): a load_bundle CaptureBytes stores paths and authenticates bytes on read.
+        logs = [outputs[path] for path in ('unit-tests/lib/objFile_test.ml.log','objFile_test.ml.log')
+                if path in outputs]
         if logs:
             if len(logs)!=1:
                 raise RecordError('duplicate crafted mutant unit logs '+key)
@@ -8658,11 +8807,13 @@ def authenticate_composition_applicability(header, captures, facts):
                               str(result.get('run',''))+'\n'+str(result.get('observed','')),re.M)
         if locators!=[(descriptor['ref'],descriptor['sha256'])]:
             raise RecordError('standing k1 native bundle locator mismatch')
-        inputs = [raw for original,raw in captures[selector]['inputs'].items()
-                  if captures[selector]['record']['inputs'][original]==descriptor['sha256']]
-        if len(inputs)!=1:
+        inputs = captures[selector]['inputs']
+        # Read by key, never .items(): a load_bundle CaptureBytes stores paths and authenticates bytes on read.
+        matches = [original for original in inputs
+                   if captures[selector]['record']['inputs'][original]==descriptor['sha256']]
+        if len(matches)!=1:
             raise RecordError('missing/duplicate authenticated standing k1 bundle')
-        bundle = _json(inputs[0],'standing k1 bundle')
+        bundle = _json(inputs[matches[0]],'standing k1 bundle')
         if (bundle.get('check')!='k1' or bundle.get('collection_contract')!=COLLECTION_CONTRACT or
                 bundle.get('identities',{}).get('candidate',{}).get('H')!=header['identities']['release']['H'] or
                 not _same(bundle.get('full_suite_run',{}).get('receipt'),selected)):
