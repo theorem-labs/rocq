@@ -13806,7 +13806,8 @@ class ReleaseCheckTests(unittest.TestCase):
         # aggregation line, and the record-change assertion lines of scanner_refusal_cases.py.
         expected = {"seal8":(False,514,(306,308)),"seal9":(False,514,(306,308)),
                     "seal10":(True,512,(306,308)),"seal11":(True,512,(308,310))}
-        self.assertEqual(set(check.CONSUMER_PROFILES),set(expected))
+        # seal12's own sites (seal-10 reuse lines moved 402) are checked in test_consumer_seal12_assertion_sites.
+        self.assertEqual(set(check.CONSUMER_PROFILES),set(expected)|{"seal12"})
         message = "test_scanner_refusal_readers.EvidenceError: the Lean parse_coqchk answer has no fatal_library or fatal_constant: []"
         row = {"node":readers+"::test_scanner_table_uses_all_three_readers"}
         for name,(current,aggregation,helper_lines) in expected.items():
@@ -14560,7 +14561,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 # Without the archive these profiles look for the seal inside the packet, which holds none.
                 report = run_sealed(profile=profile,**unsealed)
                 self.assertEqual(report["findings"],["READ ERROR missing consumer packet seal.json"])
-        for profile in ("seal12","SEAL11","seal11 "):
+        for profile in ("seal13","SEAL11","seal11 "):
             with self.subTest(profile=profile):
                 report = run_sealed(profile=profile)
                 self.assertEqual((report["exit_code"],report["findings"]),
@@ -14782,6 +14783,800 @@ class ReleaseCheckTests(unittest.TestCase):
         params["run_label"] = "final-before-seal10-869aa3ed"
         report = run_sealed(sealed=dict(archive,**{"before-params.json":json.dumps(params).encode()}))
         self.assertEqual(report["findings"],["READ ERROR consumer seal11 before run label prefix binding"])
+
+    def consumer_seal12_packet(self):
+        """INERT seal-12 transport in seal 12's own layout, never runtime evidence.
+
+        The seal9 helper supplies the stage adapter, resolver stub and inert cases. As in the real
+        artifacts, the seal archive holds seal.json, each stage's params at execution-profile/<stage>/params.json,
+        each stage's lean and oracle build records under build-records/, 17 rendered Job manifests and
+        static-validation-seal12.json, which lists them by stage and file name. The packet holds the collected
+        JUnit, one run record per Job, each stage's own jobs.tsv in its run directory, each stage's object
+        listing (one gs:// URL per line), location-coverage JUnit, the real-beta wrapper's positive JUnit and
+        the runtime summary. INERT build records, overlay and carry record cannot carry the real SHA-256
+        values, so this module instance pins theirs in its seal12 profile; every other pin is the module's own.
+        run_sealed is the seal-11 helper's runner with profile seal12; carry_path names the INERT carry
+        record that the helper also returns.
+        """
+        check,original,_ = self.consumer_seal9_packet()
+        root = self.tmpdir()
+        commits = {"before":("f74e1549510f7048c4e5949685ebd82d52028956","6d175c690849f42f0f453a3c831b1f1e8cf73cb5"),
+                   "after":("a18dc6a95b153c7cd188d652993f9a1967797142","1d66cb897ca2f1340b52dd19e613b3f30ccf2ca4")}
+        out = "gs://theorem-build-io/out/BET-2533/"
+        lean = {"before":out+"current-f74e1549-lean-15681f/bet2533-cand-lean-jsgb7-zg98q/",
+                "after":out+"current-a18dc6a9-lean-408064/bet2533-cand-lean-4vccd-ftsfn/"}
+        oracle = {"before":out+"current-f74e1549-oracle-15681f/bet2533-cand-oracle-rwcwp-6vx29/",
+                  "after":out+"current-a18dc6a9-oracle-408064/bet2533-cand-oracle-x6fln-ppljf/"}
+        objects = {  # stage: name: (binary URL, binary generation, binary SHA-256, record URL, record generation, record SHA-256)
+            "before":{
+                "bet_grade":(lean["before"]+"bet-grade","1796879040362895",
+                             "35fd1de63c449fad9e8a67676c628843bdbae3e8459b47dd6a6e25e5e89f9b91",lean["before"]+"build-identity.json",
+                             "1796879043415923","11fdc545784c750725a6b78aba4d2a14e84e2fb3d83ebeae69d9630037958741"),
+                "rocq_check":(lean["before"]+"rocq-check","1796879047968849",
+                              "d6b175021dcc9a417cc86c7145e508f218098fa46cb63e311fccb81f181624ef",lean["before"]+"build-identity.json",
+                              "1796879043415923","11fdc545784c750725a6b78aba4d2a14e84e2fb3d83ebeae69d9630037958741"),
+                "oracle_main":(oracle["before"]+"main.exe","1796879816924031",
+                               "ecfe2869fff29b658f3c9213d32a36f023ebb5635ba85bd6c24a34f362a156e9",oracle["before"]+"build-identity.json",
+                               "1796879815231340","285b34994c2151a912fa138540cdc19fe63973ec6e3d56a2ab03c1856f6735cd")},
+            "after":{
+                "bet_grade":(lean["after"]+"bet-grade","1796878965041148",
+                             "b21092838b381afcc8bad9b2f6ad9b21503f8b4e8cc862d49fc81221a1eb6dc6",lean["after"]+"build-identity.json",
+                             "1796878967723095","6d3af5739d95225476029ea74dcd6dd2c4516f8db2cf8259c2243380e2cdb7fc"),
+                "rocq_check":(lean["after"]+"rocq-check","1796878970965310",
+                              "d7733c061b9af192324f399d3b15fca800e0a5e64257c66ff47554722d14b571",lean["after"]+"build-identity.json",
+                              "1796878967723095","6d3af5739d95225476029ea74dcd6dd2c4516f8db2cf8259c2243380e2cdb7fc"),
+                "oracle_main":(oracle["after"]+"main.exe","1796879671634597",
+                               "51ab850df73b0863013b151f7bef03825b6b870ae241dcd8ec4a1ae2d9f3623f",oracle["after"]+"build-identity.json",
+                               "1796879669629887","f0505a2f93d6572f42d11187f1dbcc09988defbbe69c279025b78b7f6d5f9e80")}}
+        sources = {"before":("current-f74e1549-2",("1796878452226277","ff678329fafceb07c21ac57fd64b613a8b4f9896f68b58e5e92f2f5536d2145a"),
+                             ("1796878452238293","320bd8610d916ab87db42a343092fdb6838f7524b8420fd979e3bc5c7c9781ba")),
+                   "after":("current-a18dc6a9-3",("1796878447273828","7aef80663a3c21aca5e0b7141c65f999583d1b98b66c11087bcb85ca7f487440"),
+                            ("1796878447256588","8747b14166c27f4d70985f8381fd2d1f3c1cc3060b8f6acfdedb151e07fa9738"))}
+        seal = {
+            "consumer_head":commits["after"][0],"consumer_tree":commits["after"][1],
+            "before_base":commits["before"][0],"before_tree":commits["before"][1],
+            "parents_of_head":["345a2a7198cfe2b99cf2fbe7852e06cc95a9a670","f74e1549510f7048c4e5949685ebd82d52028956"],
+            "authorization":"dispatch://BET-2533/comment/fc9994b7-e10b-4415-92f4-3b04cc1f19e2",
+            "previous_seal":{
+                "name":"seal 11","archive":"dispatch://BET-2533/artifact/final-harness-seal11-v1-tgz@v1",
+                "archive_sha256":"522029573bff282d117d374a44207c22443660c7ba3247c9d611c3559fc64e16",
+                "harness_sha256":"4a8659174230742172e6212e83c22b0f270677e37c173ee5f746374ec9d35d74",
+                "harness_file_map_sha256":"9d976911a3b81b5a813f867568fbee6b346407d4ab69292a255165d7c8ad159a"},
+            "harness_sha256":"eb455c17c363d7899b55ede1e6055ade7a8bd873000517908688dd81b4dba703",
+            "harness_file_count":90,
+            "harness_file_map_sha256":"b4cca41e1fbd2a1b79e2f83aa99fd1ad7cef01b6485013d345b3b2b9d5d3d401",
+            "changed_harness_files_from_seal11":{
+                "bet-grader/tests/test_lean_vendor_carried_reuse.py":{
+                    "seal11_sha256":"a78f5dd7ee8b683ff9d89be3ac7e8c9b5dc25cecd48def8106e93bf126380088",
+                    "seal12_sha256":"109c30fcd8d915aefa448259e0ba4f0f6bcd700536245bf25d79414617f4a181",
+                    "equals_blob_at":"a18dc6a95b153c7cd188d652993f9a1967797142"}},
+            "overlay":{
+                "tar":{
+                    "url":"gs://theorem-build-io/in/BET-2533/overlay-final-seal12-b4cca41e-8d5e2e99/overlay.tar.gz",
+                    "generation":"1796878614445028",
+                    "sha256":"19b4127f99417ee64c03fed47c7b253b30883d71893bd52726b285a755b2ba5b"},
+                "manifest":{
+                    "url":"gs://theorem-build-io/in/BET-2533/overlay-final-seal12-b4cca41e-8d5e2e99/overlay-manifest.json",
+                    "generation":"1796878614550838",
+                    "sha256":"8d5e2e99a976ceb636106c6fd517495956dde7dd8de61062d3b3bacb094297e6"}},
+            "binary_provenance":{
+                stage:{name:{"commit":commits[stage][0],"tree":commits[stage][1],
+                             "binary":{"url":url,"generation":generation,"sha256":digest},
+                             "build_record":{"url":record,"generation":record_generation,"sha256":record_digest}}
+                       for name,(url,generation,digest,record,record_generation,record_digest) in entries.items()}
+                for stage,entries in objects.items()},
+            "sources":{
+                stage:{"source_tar":{"url":"gs://theorem-build-io/in/BET-2533/"+folder+"/source.tar.gz",
+                                     "generation":tar[0],"sha256":tar[1]},
+                       "source_git_tar":{"url":"gs://theorem-build-io/in/BET-2533/"+folder+"/source-git.tar.gz",
+                                         "generation":git[0],"sha256":git[1]}}
+                for stage,(folder,tar,git) in sources.items()},
+            "run_labels":{"before":"final-before-seal12-f74e1549","after":"final-after-seal12-a18dc6a9"},
+            "equivalence_basis":"Each stage uses binaries built from its own execution commit and tree."}
+        node = "bet-grader/tests/test_lean_coqchk_output_differential.py::test_parse_coqchk_answers_carry_both_fatal_locations"
+        paths = "".join(("differential-location-projection\t"+node if line==7 else
+                         "inert-path\tinert/test_inert.py::test_line_%d"%line)+"\n" for line in range(1,13))
+        overlay = self.consumer_test_archive(
+            {"bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv":paths.encode()})
+        seal["overlay"]["tar"]["sha256"] = sha256(overlay)
+        archive = {"overlay.tar.gz":overlay}
+        for stage,(commit,tree) in commits.items():
+            provenance = seal["binary_provenance"][stage]
+            for surface,names in (("lean",{"bet_grade":"bet-grade","rocq_check":"rocq-check"}),
+                                  ("oracle",{"oracle_main":"main.exe"})):
+                record = json.dumps({"base_commit":commit,"base_tree":tree,"surface":surface,"binaries":{
+                    binary:{"sha256":provenance[name]["binary"]["sha256"]} for name,binary in names.items()}}).encode()
+                archive["build-records/"+stage+"/"+surface+"/build-identity.json"] = record
+                for name in names:
+                    provenance[name]["build_record"]["sha256"] = sha256(record)
+        carry_raw = b'{"INERT": "seal-12 carry review stand-in"}\n'
+        carry = root/"carry.json"
+        carry.write_bytes(carry_raw)
+        pinned = json.loads(json.dumps(check.CONSUMER_PROFILES["seal12"],default=dict))
+        pinned["seal"]["overlay"]["tar"]["sha256"] = sha256(overlay)
+        for stage in commits:
+            for name,provenance in seal["binary_provenance"][stage].items():
+                pinned["seal"]["binary_provenance"][stage][name]["build_record"]["sha256"] = provenance["build_record"]["sha256"]
+        pinned["after_build_records"] = {name:pinned["seal"]["binary_provenance"]["after"][name]["build_record"]
+                                         for name in pinned["after_build_records"]}
+        pinned["carry"].update(bytes=len(carry_raw),sha256=sha256(carry_raw))
+        patcher = mock.patch.object(check,"CONSUMER_PROFILES",check._consumer_profile_pins(
+            dict(check.CONSUMER_PROFILES,seal12=check._consumer_profile_pins(pinned))))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        archive["seal.json"] = json.dumps(seal).encode()
+        evidence = {}
+        for stage,(commit,tree) in commits.items():
+            provenance = seal["binary_provenance"][stage]
+            params = json.loads(original[stage+"-params.json"])
+            params.update(commit=commit,tree=tree,overlay=seal["overlay"],run_label=seal["run_labels"][stage],
+                          binaries={name:copy.deepcopy(pin["binary"]) for name,pin in provenance.items()},
+                          binary_provenance={name:{key:copy.deepcopy(value) for key,value in pin.items() if key!="binary"}
+                                             for name,pin in provenance.items()},
+                          **copy.deepcopy(seal["sources"][stage]))
+            archive["execution-profile/"+stage+"/params.json"] = json.dumps(params).encode()
+            digests = {name:pin["binary"]["sha256"] for name,pin in provenance.items()}
+            inert = {"a"*64:digests["oracle_main"],"b"*64:digests["bet_grade"],"c"*64:digests["rocq_check"]}
+            for name,raw in original.items():
+                if not name.startswith("final-"+stage+"-seal9/"):
+                    continue
+                suite = ET.fromstring(raw)
+                for prop in suite.iter("property"):
+                    payload = json.loads(prop.get("value"))
+                    payload.update(consumer_sha=commit,harness_sha256=seal["harness_sha256"],
+                                   binary_sha256={key:inert[value] for key,value in payload["binary_sha256"].items()})
+                    prop.set("value",json.dumps(payload))
+                evidence[name.replace("final-"+stage+"-seal9/","evidence-"+stage+"-seal12/")] = ET.tostring(suite)
+        prefixes = {stage:out+label+"/" for stage,label in seal["run_labels"].items()}
+        coverage = {}
+        for stage in ("before","after"):
+            suites = ET.Element("testsuites")
+            suite = ET.SubElement(suites,"testsuite",tests="1",failures="1" if stage=="before" else "0",errors="0",skipped="0")
+            case = ET.SubElement(suite,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",
+                                 name="test_parse_coqchk_answers_carry_both_fatal_locations")
+            if stage=="before":
+                ET.SubElement(case,"failure",message="AssertionError: 2 of 2 answers lack a location key: []").text = (
+                    "    assert not missing\nbet-grader/tests/test_lean_coqchk_output_differential.py:286: AssertionError")
+            coverage[stage] = ET.tostring(suites)
+        positive = ET.Element("testsuite")
+        for function in ("test_parse_coqchk_agrees_with_cpython","test_parse_coqchk_answers_carry_both_fatal_locations"):
+            ET.SubElement(positive,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",name=function)
+        slugs = ("group-c","group-real-beta","group-rocq-check","group-isolated","p1-regression","existing-controls",
+                 "paths-p1","paths-c","paths-isolated","paths-real-beta","paths-rocq-check")
+        jobs = []
+        for stage in ("before","after"):
+            listed,lines = [],[]
+            for index,slug in enumerate(slugs[:6] if stage=="before" else slugs,1):
+                manifest,job = "%02d-test-%s.yaml"%(index,slug),"inert-"+stage+"-"+slug
+                archive["execution-profile/"+stage+"/"+manifest] = ('# INERT rendered Job\n"job_slug": "'+slug+'",\n').encode()
+                jobs.append({"stage":stage,"file":manifest})
+                lines.append("/inert/seal12/execution-profile/"+stage+"/"+manifest+"\t"+job+"\n")
+                folder = "evidence-"+stage+"-seal12/collected/"+job+"-pod0/"
+                evidence[folder+"run-record.json"] = json.dumps(
+                    {"stage":stage,"job_slug":slug,"run_label":seal["run_labels"][stage],"pod":job+"-pod0"}).encode()
+                listed.append(prefixes[stage]+job+"-pod0/run-record.json\n")
+                if slug=="existing-controls":
+                    evidence[folder+"location-coverage.xml"] = coverage[stage]
+                if slug=="paths-real-beta":
+                    evidence[folder+"positive.xml"] = ET.tostring(positive)
+            evidence[stage+"-run/jobs.tsv"] = "".join(lines).encode()
+            evidence["evidence-"+stage+"-seal12/object-listing.txt"] = "".join(listed).encode()
+        archive["execution-profile/static-validation-seal12.json"] = json.dumps({"jobs":jobs}).encode()
+        named = {"seal":"dispatch://BET-2533/artifact/final-harness-seal12-v1-tgz@v1","harness_sha256":seal["harness_sha256"],
+                 "before":{"commit":commits["before"][0],"tree":commits["before"][1],"prefix":prefixes["before"]},
+                 "after":{"commit":commits["after"][0],"tree":commits["after"][1],"prefix":prefixes["after"]}}
+
+        def run_sealed(sealed=None,evidence_members=None,profile="seal12",summary=True,cli=False,**kwargs):
+            seal_raw = self.consumer_test_archive(archive if sealed is None else sealed)
+            members = dict(evidence if evidence_members is None else evidence_members)
+            if summary is not None:
+                stated = dict(copy.deepcopy(named),seal_archive_sha256=sha256(seal_raw))
+                if callable(summary):
+                    replaced = summary(stated)
+                    stated = stated if replaced is None else replaced
+                members["paired-packet/paired-runtime-summary.json"] = json.dumps(stated).encode()
+            packet_raw = self.consumer_test_archive(members)
+            packet,seal_path = root/"packet.tgz",root/"seal.tgz"
+            packet.write_bytes(packet_raw)
+            seal_path.write_bytes(seal_raw)
+            arguments = dict(packet_sha256=sha256(packet_raw),packet_bytes=len(packet_raw),seal_path=seal_path,
+                             seal_sha256=sha256(seal_raw),seal_bytes=len(seal_raw))
+            if profile is not None:
+                arguments["profile"] = profile
+            arguments.update(kwargs)
+            if not cli:
+                return check.validate_consumer_packet(packet,root/"rosters.tgz",root/"supplement.tgz",root/"bundle.tgz",
+                                                      **arguments)
+            argv = ["consumer-packet","--packet",str(packet),"--rosters","inert","--supplement","inert","--bundle","inert"]
+            for key,value in arguments.items():
+                if value is not None and value is not check._CONSUMER_MISSING:
+                    argv += ["--"+{"seal_path":"seal","out_dir":"out","carry_path":"carry"}.get(key,key).replace("_","-"),
+                             str(value)]
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                code = check.main(argv)
+            return code,json.loads(output.getvalue())
+
+        return check,archive,evidence,run_sealed,carry
+
+    def test_consumer_seal12_profile_packet(self):
+        # The designated pins (dispatch://BET-2522/comment/177c95cd-94b2-4aac-a546-3f67e301bdba), as the module holds them.
+        module = self.check()
+        pins = module.CONSUMER_PROFILES["seal12"]
+        self.assertEqual((pins["packet_bytes"],pins["packet_sha256"]),
+                         (1613250,"466fb734afd3d7555f3456211c3dfc08fe23ee44718feea3096a9e004793edd2"))
+        self.assertEqual(json.loads(json.dumps(pins["seal_archive"],default=dict)),{
+            "ref":"dispatch://BET-2533/artifact/final-harness-seal12-v1-tgz@v1","bytes":1963787,
+            "sha256":"993385469fe4784ffb3fe6cf28f2e4adc1e3cdc49a54e0b4f0ecba547bbdfb5f",
+            "packet_summary":"paired-packet/paired-runtime-summary.json",
+            "descriptors":["seal.json","execution-profile/before/params.json","execution-profile/after/params.json"],
+            "build_records":{stage:{"oracle_main":["build-records/"+stage+"/oracle/build-identity.json","main.exe"],
+                                    "bet_grade":["build-records/"+stage+"/lean/build-identity.json","bet-grade"],
+                                    "rocq_check":["build-records/"+stage+"/lean/build-identity.json","rocq-check"]}
+                             for stage in ("before","after")}})
+        self.assertEqual((pins["before_base"],pins["after_head"]),
+                         ("f74e1549510f7048c4e5949685ebd82d52028956","a18dc6a95b153c7cd188d652993f9a1967797142"))
+        # The reviewed carry (dispatch://BET-2522/comment/bc998e37-f779-4dab-923f-b26d76086ec2) names da38e5d9 only.
+        self.assertEqual(dict(pins["carry"]),{
+            "ref":"dispatch://BET-2522/artifact/seal12-carry-review-v3-json@v1","bytes":27896,
+            "sha256":"2b6d7bfa3111221345b9f3dc2fadeaabf609908edc299632dfe1591436bbcc06",
+            "from_head":"a18dc6a95b153c7cd188d652993f9a1967797142",
+            "final_head":"da38e5d90d392d1520b2c04f826c2a74b301fc83"})
+        self.assertEqual(dict(pins["stage_dirs"]),
+                         {"baseline":"evidence-before-seal12/collected/","repair":"evidence-after-seal12/collected/"})
+        seal = pins["seal"]
+        self.assertEqual((seal["harness_sha256"],seal["harness_file_count"],seal["harness_file_map_sha256"]),
+                         ("eb455c17c363d7899b55ede1e6055ade7a8bd873000517908688dd81b4dba703",90,
+                          "b4cca41e1fbd2a1b79e2f83aa99fd1ad7cef01b6485013d345b3b2b9d5d3d401"))
+        self.assertEqual(seal["overlay"]["tar"]["sha256"],"19b4127f99417ee64c03fed47c7b253b30883d71893bd52726b285a755b2ba5b")
+        self.assertEqual(dict(seal["run_labels"]),{"before":"final-before-seal12-f74e1549","after":"final-after-seal12-a18dc6a9"})
+        paired = pins["paired_run"]
+        self.assertEqual(dict(paired["stage_prefixes"]),
+                         {stage:"gs://theorem-build-io/out/BET-2533/"+label+"/" for stage,label in seal["run_labels"].items()})
+        self.assertEqual((paired["checker"],paired["rendered_jobs"],dict(paired["stage_jobs"])),
+                         ("seal12",17,{"before":"before-run/jobs.tsv","after":"after-run/jobs.tsv"}))
+        self.assertEqual({name:dict(record) for name,record in pins["after_build_records"].items()},
+                         {name:dict(provenance["build_record"]) for name,provenance in seal["binary_provenance"]["after"].items()})
+        self.assertEqual(module.CONSUMER_PROFILES["seal11"]["paired_run"]["checker"],"seal11")
+        for target,key in ((module.CONSUMER_PROFILES,"seal12"),(pins,"carry"),(pins["carry"],"sha256"),
+                           (pins["seal_archive"],"build_records"),(seal["run_labels"],"after"),
+                           (seal["binary_provenance"]["after"]["bet_grade"]["binary"],"sha256")):
+            with self.subTest(immutable=key),self.assertRaises(TypeError):
+                target[key] = None
+        self.assertIsInstance(seal["parents_of_head"],tuple)
+        check,archive,evidence,run_sealed,carry = self.consumer_seal12_packet()
+        destination = self.tmpdir()/"report"
+        report = run_sealed(out_dir=destination)
+        self.assertEqual((report["profile"],report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),
+                         ("seal12",0,"PASS","PASS"))
+        self.assertEqual(report["findings"]+report["baseline"]["findings"]+report["repair"]["findings"],[])
+        self.assertEqual(report["seal_archive_sha256"],sha256(self.consumer_test_archive(archive)))
+        # Baseline and repair are reported separately, each at its own stage commit; no carry, no final head.
+        self.assertEqual((report["baseline"]["commit"],report["repair"]["commit"]),(pins["before_base"],pins["after_head"]))
+        self.assertEqual((report["final_consumer_head"],report["carry"]),(None,None))
+        self.assertEqual(json.loads((destination/"consumer-packet-report.json").read_text()),report)
+        self.assertEqual(run_sealed(cli=True),(0,report))
+        for stage,name,verdicts in (("after","evidence-after-seal12/collected/inert/isolated.xml",("PASS","FAIL")),
+                                    ("before","evidence-before-seal12/collected/inert/isolated.xml",("FAIL","PASS"))):
+            tree = ET.fromstring(evidence[name])
+            ET.SubElement(tree.find("testcase"),"failure",type="AssertionError")
+            with self.subTest(failed_stage=stage):
+                failed = run_sealed(evidence_members=dict(evidence,**{name:ET.tostring(tree)}))
+                self.assertEqual((failed["exit_code"],failed["baseline"]["verdict"],failed["repair"]["verdict"]),(1,*verdicts))
+
+    def test_consumer_seal12_carried_final_head(self):
+        check,archive,evidence,run_sealed,carry = self.consumer_seal12_packet()
+        final = "da38e5d90d392d1520b2c04f826c2a74b301fc83"
+        pinned = check.CONSUMER_PROFILES["seal12"]["carry"]
+        named = {"ref":"dispatch://BET-2522/artifact/seal12-carry-review-v3-json@v1","bytes":pinned["bytes"],
+                 "sha256":pinned["sha256"],"from_head":"a18dc6a95b153c7cd188d652993f9a1967797142"}
+        self.assertEqual((pinned["bytes"],pinned["sha256"]),(len(carry.read_bytes()),sha256(carry.read_bytes())))
+        # An accepted report with the authenticated carry names the final head beside the carry pin; the
+        # observations still bind a18dc6a9, the repair commit.
+        report = run_sealed(carry_path=carry)
+        self.assertEqual((report["exit_code"],report["final_consumer_head"],report["carry"],report["repair"]["commit"]),
+                         (0,final,named,"a18dc6a95b153c7cd188d652993f9a1967797142"))
+        self.assertEqual(run_sealed(cli=True,carry_path=carry),(0,report))
+        # A changed carry pin, or a record that does not match it, is a read error and names no head.
+        changed = self.tmpdir()/"changed-carry.json"
+        raw = carry.read_bytes()
+        changed.write_bytes(raw[:-2]+b"X\n")
+        missing = check._CONSUMER_MISSING
+        for fault,arguments,finding in (
+                ("pin-sha256",dict(carry_sha256="0"*64),"wrong hash consumer carry record"),
+                ("pin-bytes",dict(carry_bytes=len(raw)+1),"wrong size consumer carry record"),
+                ("pin-zero-bytes",dict(carry_bytes=0),"consumer expected carry record descriptor"),
+                ("pin-upper-sha256",dict(carry_sha256=sha256(raw).upper()),"consumer expected carry record descriptor"),
+                ("changed-record",dict(carry_path=changed),"wrong hash consumer carry record"),
+                ("absent-record",dict(carry_path=self.tmpdir()/"absent.json"),None),
+                ("overrides-without-record",dict(carry_path=None,carry_sha256=sha256(raw)),
+                 "consumer seal12 carry pin overrides need a carry record")):
+            arguments = dict(dict(carry_path=carry),**arguments)
+            if finding is None:
+                finding = "missing "+str(arguments["carry_path"])
+            with self.subTest(fault=fault):
+                report = run_sealed(**arguments)
+                self.assertEqual((report["exit_code"],report["findings"],report["final_consumer_head"],report["carry"]),
+                                 (2,["READ ERROR "+finding],None,None))
+        profile = json.loads(json.dumps(check.CONSUMER_PROFILES["seal12"],default=dict))
+        profile["carry"]["sha256"] = "0"*64
+        with mock.patch.object(check,"CONSUMER_PROFILES",check._consumer_profile_pins(
+                dict(check.CONSUMER_PROFILES,seal12=check._consumer_profile_pins(profile)))):
+            report = run_sealed(carry_path=carry)
+        self.assertEqual((report["exit_code"],report["findings"],report["final_consumer_head"]),
+                         (2,["READ ERROR wrong hash consumer carry record"],None))
+        # Only seal12 reads a carry record.
+        self.assertEqual(run_sealed(profile="seal11",carry_path=carry)["findings"],
+                         ["READ ERROR consumer seal11 reads no carry record"])
+        self.assertEqual(run_sealed(profile="seal11",carry_bytes=1)["findings"],
+                         ["READ ERROR consumer seal11 reads no carry record"])
+        # The final head is never an execution head: as --after-head it is refused, with or without the carry.
+        for arguments in (dict(after_head=final),dict(after_head=final,carry_path=carry)):
+            with self.subTest(after_head=final,carry="carry_path" in arguments):
+                report = run_sealed(**arguments)
+                self.assertEqual((report["exit_code"],report["findings"],report["final_consumer_head"]),
+                                 (2,["READ ERROR consumer seal12 after head "+final+" is the carried final head, "
+                                     "not an execution head"],None))
+        code,report = run_sealed(cli=True,after_head=final)
+        self.assertEqual((code,report["findings"]),
+                         (2,["READ ERROR consumer seal12 after head "+final+" is the carried final head, not an execution head"]))
+        # A transport that claims its AFTER captures at the final head is refused at the AFTER stage binding.
+        sealed = dict(archive)
+        params = json.loads(archive["execution-profile/after/params.json"])
+        params["commit"] = final
+        for provenance in params["binary_provenance"].values():
+            provenance["commit"] = final
+        seal = json.loads(archive["seal.json"])
+        seal["consumer_head"] = final
+        sealed.update({"execution-profile/after/params.json":json.dumps(params).encode(),"seal.json":json.dumps(seal).encode()})
+        report = run_sealed(sealed=sealed,carry_path=carry,summary=lambda summary:summary["after"].update(commit=final))
+        self.assertEqual((report["exit_code"],report["findings"],report["final_consumer_head"]),
+                         (2,["READ ERROR consumer after commit/stage binding"],None))
+        # Observations that name the final head as their consumer fail the repair, and no head is named.
+        name = "evidence-after-seal12/collected/inert/real-beta.xml"
+        tree = ET.fromstring(evidence[name])
+        prop = tree.find("./testcase/properties/property")
+        prop.set("value",json.dumps(dict(json.loads(prop.get("value")),consumer_sha=final)))
+        report = run_sealed(evidence_members=dict(evidence,**{name:ET.tostring(tree)}),carry_path=carry)
+        self.assertEqual((report["exit_code"],report["repair"]["verdict"],report["repair"]["findings"],
+                          report["final_consumer_head"],report["carry"]),
+                         (1,"FAIL",["inert/test_real.py::test_real[inert] consumer_sha"],None,None))
+
+    def test_consumer_seal12_artifact_authentication(self):
+        check,archive,evidence,run_sealed,carry = self.consumer_seal12_packet()
+        missing = check._CONSUMER_MISSING
+        sealed_raw = self.consumer_test_archive(archive)
+        absent = self.tmpdir()/"absent.tgz"
+        for fault,arguments,finding in (
+                # Without overrides the profile pins apply, and these INERT artifacts match neither pin.
+                ("packet-pins",dict(packet_sha256=missing,packet_bytes=missing),"wrong size consumer packet"),
+                ("packet-hash",dict(packet_sha256="0"*64),"wrong hash consumer packet"),
+                ("packet-size",dict(packet_bytes=1),"wrong size consumer packet"),
+                ("seal-pins",dict(seal_sha256=missing,seal_bytes=missing),"wrong size consumer seal archive"),
+                ("seal-hash",dict(seal_sha256="0"*64),"wrong hash consumer seal archive"),
+                ("seal-size",dict(seal_bytes=len(sealed_raw)+1),"wrong size consumer seal archive"),
+                ("seal-hash-case",dict(seal_sha256=sha256(sealed_raw).upper()),"consumer expected seal archive descriptor"),
+                ("packet-only",dict(seal_path=None),"consumer seal12 requires a seal archive"),
+                ("seal-absent",dict(seal_path=absent),"missing "+str(absent))):
+            with self.subTest(fault=fault):
+                report = run_sealed(**arguments)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR "+finding]))
+        code,report = run_sealed(cli=True,seal_path=None,seal_sha256=missing,seal_bytes=missing)
+        self.assertEqual((code,report["findings"]),(2,["READ ERROR consumer seal12 requires a seal archive"]))
+        for name in archive:
+            with self.subTest(seal_member=name):
+                # Each seal-archive member is read, and only from the seal archive: a packet copy never replaces it.
+                report = run_sealed(sealed={key:raw for key,raw in archive.items() if key!=name},
+                                    evidence_members=dict(evidence,**{name:archive[name]}))
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR missing consumer seal archive "+name]))
+
+    def test_consumer_seal12_member_selection(self):
+        check,archive,evidence,_,_ = self.consumer_seal12_packet()
+        pins = check.CONSUMER_PROFILES["seal12"]
+        self.assertEqual(check._consumer_descriptors(pins),
+                         ("seal.json","execution-profile/before/params.json","execution-profile/after/params.json"))
+        self.assertEqual(check._consumer_descriptors(check.CONSUMER_PROFILES["seal11"]),
+                         ("seal.json","before-params.json","after-params.json"))
+        name = "paired-packet/paired-runtime-summary.json"
+        # Selection leaves the summary unparsed so identity/seal errors still precede malformed JSON.
+        raw = self.consumer_test_archive(dict(evidence,**{name:b"INERT malformed JSON"}))
+        # Seal-11 descriptor names inside a seal-12 archive are not seal 12's descriptors and are not read.
+        sealed_raw = self.consumer_test_archive(dict(archive,**{"before-params.json":b"INERT","after-params.json":b"INERT"}))
+        members,sealed,summary,paired = check._consumer_packet_members(raw,pins,sealed_raw)
+        self.assertEqual(summary,b"INERT malformed JSON")
+        self.assertIs(paired,pins["paired_run"])
+        self.assertEqual(sealed,archive)
+        for listed in ("before-run/jobs.tsv","after-run/jobs.tsv","evidence-before-seal12/object-listing.txt",
+                       "evidence-after-seal12/object-listing.txt"):
+            self.assertEqual(members[listed],evidence[listed])
+        self.assertNotIn("seal.json",members)
+
+    def test_consumer_seal12_descriptor_controls(self):
+        check,original,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        seal = json.loads(original["seal.json"])
+        parents,previous,sources = seal["parents_of_head"],seal["previous_seal"],seal["sources"]
+        self.assert_consumer_seal_field_bindings(original,run_sealed,"seal12",(
+            ("consumer_head","0"*40," binding"),("consumer_tree","0"*40," binding"),
+            ("before_base","0"*40," binding"),("before_tree","0"*40," binding"),
+            ("parents_of_head",parents[::-1],"[0] binding"),("parents_of_head",parents[:1]," list"),
+            ("authorization","changed"," binding"),
+            ("previous_seal",dict(previous,archive_sha256="0"*64),".archive_sha256 binding"),
+            ("harness_sha256","0"*64," binding"),("harness_file_count",91," binding"),
+            ("harness_file_count",90.0," binding"),
+            ("harness_file_map_sha256","9d976911a3b81b5a813f867568fbee6b346407d4ab69292a255165d7c8ad159a"," binding"),
+            ("changed_harness_files_from_seal11",{}," keys"),
+            ("run_labels",{"before":"final-before-seal11-869aa3ed","after":"final-after-seal12-a18dc6a9"},".before binding"),
+            ("sources",dict(sources,before=sources["after"]),".before.source_tar.url binding"),
+            ("equivalence_basis","changed"," binding")))
+        for fault in ("missing-run_labels","missing-sources","plan_version","rendered_jobs","binaries","corpus_binaries"):
+            files = dict(original)
+            changed = json.loads(files["seal.json"])
+            if fault.startswith("missing-"):
+                del changed[fault.removeprefix("missing-")]
+            else:
+                changed[fault] = "changed"  # Keys that only the seal-11 seal carries.
+            files["seal.json"] = json.dumps(changed).encode()
+            with self.subTest(seal_keys=fault):
+                self.assertEqual(run_sealed(files)["findings"],["READ ERROR consumer seal12 seal keys"])
+        self.assert_consumer_overlay_bindings(original,run_sealed,"seal12",{
+            "seal.json":"seal.overlay.{kind}.{field}",
+            "execution-profile/before/params.json":"before overlay","execution-profile/after/params.json":"after overlay"})
+        # Each stage descriptor equals the seal's own statement of that stage.
+        for stage in ("before","after"):
+            member = "execution-profile/"+stage+"/params.json"
+            for fault,reason in (("binary-url","binaries"),("binary-generation","binaries"),("binary-digest","binaries"),
+                                 ("binary-extra","binaries"),("provenance-extra","binary provenance"),
+                                 ("source-tar","sources"),("source-missing","sources"),("run-label","run_label")):
+                params = json.loads(original[member])
+                if fault=="binary-url":
+                    params["binaries"]["bet_grade"]["url"] = "gs://inert/bet-grade"
+                elif fault=="binary-generation":
+                    params["binaries"]["oracle_main"]["generation"] = "1"
+                elif fault=="binary-digest":
+                    params["binaries"]["rocq_check"]["sha256"] = "e"*64
+                elif fault=="binary-extra":
+                    params["binaries"]["inert"] = copy.deepcopy(params["binaries"]["bet_grade"])
+                elif fault=="provenance-extra":
+                    params["binary_provenance"]["bet_grade"]["extra"] = True
+                elif fault=="source-tar":
+                    params["source_tar"]["sha256"] = "0"*64
+                elif fault=="source-missing":
+                    del params["source_git_tar"]
+                else:
+                    params["run_label"] = "final-"+stage+"-seal11-869aa3ed"
+                with self.subTest(stage=stage,params=fault):
+                    report = run_sealed(dict(original,**{member:json.dumps(params).encode()}))
+                    self.assertEqual((report["exit_code"],report["findings"]),
+                                     (2,["READ ERROR consumer seal12 "+stage+" "+reason+" seal binding"]))
+        # The paired-run binaries also bind the observations: each payload names its own stage's digest.
+        digests = {stage:provenance["bet_grade"]["binary"]["sha256"] for stage,provenance in seal["binary_provenance"].items()}
+        for stage,other,section in (("before","after","baseline"),("after","before","repair")):
+            name = "evidence-"+stage+"-seal12/collected/inert/real-beta.xml"
+            tree = ET.fromstring(evidence[name])
+            prop = tree.find("./testcase/properties/property")
+            prop.set("value",json.dumps(dict(json.loads(prop.get("value")),binary_sha256={"bet-grade":digests[other]})))
+            with self.subTest(stage=stage,observation="other-stage-binary"):
+                report = run_sealed(evidence_members=dict(evidence,**{name:ET.tostring(tree)}))
+                self.assertEqual((report["exit_code"],report[section]["verdict"],report[section]["findings"]),
+                                 (1,"FAIL",["inert/test_real.py::test_real[inert] binary_sha256"]))
+
+    def test_consumer_seal12_identity_pins(self):
+        """Each a18dc6a9 capture identity mutated is a read error: harness, BEFORE/AFTER commit and tree, run
+        labels, build records, downloaded objects, Jobs and run records."""
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        seal = json.loads(archive["seal.json"])
+
+        def sealed(member,edit):
+            data = json.loads(archive[member])
+            edit(data)
+            return dict(archive,**{member:json.dumps(data).encode()})
+
+        def follow(field,value):
+            def apply(params):
+                params[field] = value
+                for provenance in params["binary_provenance"].values():
+                    provenance[field] = value
+            return apply
+
+        before,after = "execution-profile/before/params.json","execution-profile/after/params.json"
+        record = ("binary_provenance","before","bet_grade","build_record","sha256")
+
+        def seal_path(path,value):
+            def apply(data):
+                target = data
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = value
+            return apply
+
+        for fault,changes,kwargs,reason in (
+                ("seal-harness",sealed("seal.json",seal_path(("harness_sha256",),"0"*64)),{},"seal.harness_sha256 binding"),
+                ("before-commit",sealed(before,follow("commit","0"*40)),{"before_base":"0"*40},"before_base params binding"),
+                ("before-commit-unfollowed",sealed(before,follow("commit","0"*40)),{},None),
+                ("before-tree",sealed(before,follow("tree","0"*40)),{},"before_tree params binding"),
+                ("before-tree-unfollowed",sealed(before,seal_path(("tree",),"0"*40)),{},
+                 "before binary provenance tree oracle_main"),
+                ("after-commit",sealed(after,follow("commit","0"*40)),{"after_head":"0"*40},"consumer_head params binding"),
+                ("after-tree",sealed(after,follow("tree","0"*40)),{},"consumer_tree params binding"),
+                ("seal-before-base",sealed("seal.json",seal_path(("before_base",),"0"*40)),{},"seal.before_base binding"),
+                ("seal-consumer-tree",sealed("seal.json",seal_path(("consumer_tree",),"0"*40)),{},"seal.consumer_tree binding"),
+                ("params-run-label",sealed(before,seal_path(("run_label",),"final-before-seal11-869aa3ed")),{},
+                 "before run_label seal binding"),
+                ("seal-run-label",sealed("seal.json",seal_path(("run_labels","after"),"final-after-seal11-beb6785f")),{},
+                 "seal.run_labels.after binding"),
+                ("before-record-in-params",sealed(before,seal_path(("binary_provenance",)+record[2:],"0"*64)),{},
+                 "before binary provenance seal binding"),
+                ("after-record-in-params",sealed(after,seal_path(("binary_provenance","oracle_main","build_record","url"),
+                                                                 "gs://inert/build-identity.json")),{},
+                 "after build_record oracle_main.url binding"),
+                ("record-in-seal",sealed("seal.json",seal_path(record,"0"*64)),{},
+                 "seal.binary_provenance.before.bet_grade.build_record.sha256 binding"),
+                ("sealed-build-record",dict(archive,**{"build-records/before/lean/build-identity.json":b'{"inert": true}'}),{},
+                 "before build record bet_grade sha256 binding")):
+            with self.subTest(fault=fault):
+                report = run_sealed(changes,**kwargs)
+                finding = ("READ ERROR consumer before commit/stage binding" if reason is None else
+                           "READ ERROR consumer seal12 "+reason)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,[finding]))
+
+        def summary_edit(path,value):
+            def apply(summary):
+                target = summary
+                for key in path[:-1]:
+                    target = target[key]
+                if value is None:
+                    del target[path[-1]]
+                else:
+                    target[path[-1]] = value
+            return apply
+
+        for path,value,reason in (
+                (("seal",),"dispatch://BET-2533/artifact/final-harness-seal11-v1-tgz@v1","runtime summary seal binding"),
+                (("seal_archive_sha256",),"0"*64,"runtime summary seal_archive_sha256 binding"),
+                (("harness_sha256",),"4a8659174230742172e6212e83c22b0f270677e37c173ee5f746374ec9d35d74",
+                 "runtime summary harness_sha256 binding"),
+                (("before","commit"),seal["consumer_head"],"runtime summary before commit binding"),
+                (("after","tree"),seal["before_tree"],"runtime summary after tree binding"),
+                (("after","prefix"),"gs://theorem-build-io/out/BET-2533/final-after-seal11-beb6785f/",
+                 "runtime summary after prefix binding")):
+            with self.subTest(summary=path):
+                report = run_sealed(summary=summary_edit(path,value))
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal12 "+reason]))
+        listing = {stage:"evidence-"+stage+"-seal12/object-listing.txt" for stage in ("before","after")}
+        prefix = "gs://theorem-build-io/out/BET-2533/final-before-seal12-f74e1549/"
+        run_record = "evidence-before-seal12/collected/inert-before-group-c-pod0/run-record.json"
+
+        def objects(stage,line,first=False):
+            text = evidence[listing[stage]].decode()
+            return dict(evidence,**{listing[stage]:((line+"\n"+text) if first else (text+line+"\n")).encode()})
+
+        def recorded(**changes):
+            return dict(evidence,**{run_record:json.dumps(dict(json.loads(evidence[run_record]),**changes)).encode()})
+
+        other_run = "gs://theorem-build-io/out/BET-2533/final-before-seal11-869aa3ed/inert/run-record.json"
+        other_stage = "gs://theorem-build-io/out/BET-2533/final-after-seal12-a18dc6a9/inert/run-record.json"
+        relative = "out/BET-2533/final-before-seal12-f74e1549/inert/run-record.json"
+        for fault,members,reason in (
+                ("object-from-other-run",objects("before",other_run),"before run object outside prefix "+other_run),
+                ("object-from-other-stage",objects("before",other_stage),"before run object outside prefix "+other_stage),
+                ("object-without-scheme",objects("before",relative),"before run object outside prefix "+relative),
+                ("object-escaping-prefix",objects("before",prefix+"../inert"),"before run object outside prefix "+prefix+"../inert"),
+                ("object-blank-line",objects("after","",first=True),"after run object outside prefix "),
+                ("record-other-run-label",recorded(run_label="final-before-seal11-869aa3ed"),
+                 "before run record run_label "+run_record),
+                ("record-other-stage",recorded(stage="after"),"before run record stage "+run_record),
+                ("record-other-slug",recorded(job_slug="group-real-beta"),"jobs run record job_slug inert-before-group-c")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=members)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal12 "+reason]))
+        for name in (listing["before"],"after-run/jobs.tsv"):
+            with self.subTest(missing=name):
+                members = {key:raw for key,raw in evidence.items() if key!=name}
+                self.assertEqual(run_sealed(evidence_members=members)["findings"],["READ ERROR missing consumer packet "+name])
+        lines = {stage:evidence[stage+"-run/jobs.tsv"].decode().splitlines(keepends=True) for stage in ("before","after")}
+
+        def jobs(before_lines=None,after_lines=None):
+            return dict(evidence,**{"before-run/jobs.tsv":"".join(lines["before"] if before_lines is None else before_lines).encode(),
+                                    "after-run/jobs.tsv":"".join(lines["after"] if after_lines is None else after_lines).encode()})
+
+        first = lines["before"][0].split("\t")[0]
+        for fault,members,reason in (
+                ("deleted-line",jobs(lines["before"][1:]),"missing manifest before/01-test-group-c.yaml"),
+                ("doubled-line",jobs(lines["before"]+lines["before"][:1]),"duplicate manifest before/01-test-group-c.yaml"),
+                ("eighteenth-job",jobs(after_lines=lines["after"]+[
+                    "/inert/seal12/execution-profile/after/12-test-inert.yaml\tinert-after-inert\n"]),
+                 "unknown manifest after/12-test-inert.yaml"),
+                ("job-in-other-stage-listing",jobs(lines["before"][1:],lines["after"]+lines["before"][:1]),
+                 "after line 12 manifest before/01-test-group-c.yaml"),
+                ("unrun-job",jobs([first+"\tinert-before-unrun\n"]+lines["before"][1:]),"run record inert-before-unrun"),
+                ("malformed-line",jobs(["inert\n"]+lines["before"]),"before line 1")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=members)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal12 jobs "+reason]))
+        # The seal-11 layout's single listing is not seal 12's.
+        members = {key:raw for key,raw in evidence.items() if not key.endswith("-run/jobs.tsv")}
+        members["paired-seal11-run/jobs.tsv"] = "".join(lines["before"]+lines["after"]).encode()
+        self.assertEqual(run_sealed(evidence_members=members)["findings"],["READ ERROR missing consumer packet before-run/jobs.tsv"])
+        validation = json.loads(archive["execution-profile/static-validation-seal12.json"])
+        entries = validation["jobs"]
+        for fault,listed,reason in (
+                ("seal11-shape",{"manifests":[{"file":"/inert/before/"+entry["file"]} for entry in entries]},"manifests"),
+                ("entry-with-path",dict(validation,jobs=[dict(entries[0],file="before/01-test-group-c.yaml")]+entries[1:]),
+                 "manifest entry"),
+                ("entry-other-stage",dict(validation,jobs=[dict(entries[0],stage="other")]+entries[1:]),
+                 "manifest other/01-test-group-c.yaml"),
+                ("entry-listed-twice",dict(validation,jobs=entries+entries[:1]),"manifest before/01-test-group-c.yaml")):
+            with self.subTest(fault=fault):
+                report = run_sealed(sealed=dict(archive,**{"execution-profile/static-validation-seal12.json":json.dumps(listed).encode()}))
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR consumer seal12 jobs "+reason]))
+        # Matching shortened lists must not reduce the profile's 17-Job requirement.
+        with self.subTest(fault="sixteen-manifests-and-jobs"):
+            report = run_sealed(sealed=dict(archive,**{"execution-profile/static-validation-seal12.json":json.dumps(
+                                    dict(validation,jobs=entries[:-1])).encode()}),
+                                evidence_members=jobs(after_lines=lines["after"][:-1]))
+            self.assertEqual((report["exit_code"],report["findings"]),
+                             (2,["READ ERROR consumer seal12 jobs rendered_jobs binding"]))
+
+    def test_consumer_seal12_build_records(self):
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        records = check.CONSUMER_PROFILES["seal12"]["seal_archive"]["build_records"]
+        before,after = (json.loads(archive["execution-profile/"+stage+"/params.json"]) for stage in ("before","after"))
+        self.assertIsNone(check._consumer_build_records(archive,before,after,records,"seal12"))
+        member = "build-records/after/oracle/build-identity.json"
+        base = json.loads(archive[member])
+        other = json.loads(archive["build-records/before/oracle/build-identity.json"])
+        for fault,record,reason in (
+                ("other-stage-record",other,"base_commit binding"),
+                ("commit",dict(base,base_commit=before["commit"]),"base_commit binding"),
+                ("tree",dict(base,base_tree=before["tree"]),"base_tree binding"),
+                ("digest",dict(base,binaries={"main.exe":{"sha256":"0"*64}}),"main.exe binding"),
+                ("missing-binary",dict(base,binaries={"bet-grade":base["binaries"]["main.exe"]}),"main.exe binding"),
+                ("not-object",[base],"object")):
+            raw = json.dumps(record).encode()
+            params = copy.deepcopy(after)
+            params["binary_provenance"]["oracle_main"]["build_record"]["sha256"] = sha256(raw)
+            with self.subTest(fault=fault),self.assertRaises(check.RecordError) as error:
+                check._consumer_build_records(dict(archive,**{member:raw}),before,params,records,"seal12")
+            self.assertEqual(str(error.exception),"consumer seal12 after build record oracle_main "+reason)
+        with self.assertRaises(check.RecordError) as error:
+            check._consumer_build_records(dict(archive,**{member:archive[member]+b" "}),before,after,records,"seal12")
+        self.assertEqual(str(error.exception),"consumer seal12 after build record oracle_main sha256 binding")
+        # Through the reader, the build records come only from the seal archive and bind both stages.
+        report = run_sealed(dict(archive,**{"build-records/after/lean/build-identity.json":archive[
+            "build-records/before/lean/build-identity.json"]}))
+        self.assertEqual((report["exit_code"],report["findings"]),
+                         (2,["READ ERROR consumer seal12 after build record bet_grade sha256 binding"]))
+
+    def test_consumer_seal12_refuses_other_seal_archives(self):
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        _,archive11,evidence11,run_sealed11 = self.consumer_seal11_packet()
+        pins12,pins11 = (check.CONSUMER_PROFILES[name]["seal_archive"] for name in ("seal12","seal11"))
+        self.assertNotEqual((pins12["sha256"],pins12["bytes"]),(pins11["sha256"],pins11["bytes"]))
+        heads11 = dict(before_base="869aa3eda1590419ae48be6fd3fee98eb252e3a2",after_head="beb6785f5c34da19b7d237129afac50c37b91d24")
+        heads12 = dict(before_base="f74e1549510f7048c4e5949685ebd82d52028956",after_head="a18dc6a95b153c7cd188d652993f9a1967797142")
+        descriptors11 = {"seal.json":archive11["seal.json"],"execution-profile/before/params.json":archive11["before-params.json"],
+                         "execution-profile/after/params.json":archive11["after-params.json"]}
+        descriptors12 = {"seal.json":archive["seal.json"],"before-params.json":archive["execution-profile/before/params.json"],
+                         "after-params.json":archive["execution-profile/after/params.json"]}
+        for fault,run,arguments,finding in (
+                # Seal 11's archive under seal12: its stage parameters are not where seal 12 keeps them.
+                ("seal11-archive",run_sealed,dict(sealed=archive11),"missing consumer seal archive execution-profile/before/params.json"),
+                ("seal11-descriptors",run_sealed,dict(sealed=dict(archive,**descriptors11)),"consumer before commit/stage binding"),
+                ("seal11-descriptors-heads",run_sealed,dict(sealed=dict(archive,**descriptors11),**heads11),
+                 "consumer seal12 after build_record oracle_main.url binding"),
+                ("seal11-packet",run_sealed,dict(evidence_members=evidence11),"consumer baseline requires exactly one C.xml"),
+                # Seal 12's archive under seal11.
+                ("seal12-archive",run_sealed11,dict(sealed=archive),"missing consumer seal archive before-params.json"),
+                ("seal12-descriptors",run_sealed11,dict(sealed=dict(archive11,**descriptors12)),"consumer before commit/stage binding"),
+                ("seal12-descriptors-heads",run_sealed11,dict(sealed=dict(archive11,**descriptors12),**heads12),
+                 "consumer seal11 after build_record oracle_main.url binding"),
+                ("seal12-packet",run_sealed11,dict(evidence_members=evidence),"consumer baseline requires exactly one C.xml")):
+            with self.subTest(fault=fault):
+                report = run(**arguments)
+                self.assertEqual((report["exit_code"],report["findings"]),(2,["READ ERROR "+finding]))
+
+    def test_consumer_seal12_assertion_sites(self):
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        reuse = "bet-grader/tests/test_lean_vendor_carried_reuse.py"
+        readers = "formal/tests/test_scanner_refusal_readers.py"
+        helper = "grading-tools/tests/scanner_refusal_cases.py"
+        function = "test_bet2522_scanner_refusal_is_not_a_stale_object_recovery"
+        seal11,seal12 = (check.CONSUMER_PROFILES[name] for name in ("seal11","seal12"))
+        self.assertEqual({path:dict(functions) for path,functions in seal12["assertion_sites"].items()},
+                         {reuse:{function:(2978,2986,2987,2988,2989,2990,2991,2992,2995,2996)},
+                          readers:{"test_scanner_table_rejects_what_it_cannot_prove":(762,763),
+                                   "test_scanner_table_uses_all_three_readers":(493,512)}})
+        self.assertEqual((seal12["aggregation_site"],tuple(seal12["helper_sites"])),(512,(308,310)))
+        # The a18dc6a9 blob moves each identical statement of that function 402 lines.
+        moved = dict(zip(seal11["assertion_sites"][reuse][function],seal12["assertion_sites"][reuse][function]))
+        self.assertEqual({new-old for old,new in moved.items()},{402})
+        for old,new in moved.items():
+            for line,name,profile,intended in ((old,"seal11",seal11,True),(old,"seal12",seal12,False),
+                                               (new,"seal11",seal11,False),(new,"seal12",seal12,True)):
+                native = {"failure_traceback":reuse+":"+str(line)+": AssertionError","failure_type":"AssertionError"}
+                with self.subTest(line=line,profile=name):
+                    self.assertEqual(check._consumer_intended_failure({"node":reuse+"::"+function},native,profile),intended)
+        self.assert_consumer_packet_assertion_sites(check,evidence,lambda members:run_sealed(evidence_members=members),
+                                                    "evidence-{stage}-seal12/collected/inert/",(
+            (512,reuse,2989,None),(514,reuse,2989,"C"),(512,reuse,2587,"isolated"),
+            (512,helper,308,None),(512,helper,310,None),(512,helper,306,"isolated")))
+
+    def test_consumer_seal12_location_coverage(self):
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        folders = {stage:"evidence-"+stage+"-seal12/collected/inert-"+stage+"-" for stage in ("before","after")}
+        coverage = {stage:folders[stage]+"existing-controls-pod0/location-coverage.xml" for stage in folders}
+        wrapper = folders["after"]+"paths-real-beta-pod0/positive.xml"
+        line = "bet-grader/tests/test_lean_coqchk_output_differential.py:286: AssertionError"
+        stated = ("AssertionError: 2 of 2 answers lack a location key: []","    assert not missing\n"+line)
+
+        def junit(tests,failures,errors,skipped,failure=None,error=None):
+            suites = ET.Element("testsuites")
+            suite = ET.SubElement(suites,"testsuite",tests=tests,failures=failures,errors=errors,skipped=skipped)
+            case = ET.SubElement(suite,"testcase",classname="bet-grader.tests.test_lean_coqchk_output_differential",
+                                 name="test_parse_coqchk_answers_carry_both_fatal_locations")
+            for tag,body in (("failure",failure),("error",error)):
+                if body is not None:
+                    ET.SubElement(case,tag,message=body[0]).text = body[1]
+            return ET.tostring(suites)
+
+        setup = ("failed on setup with \"KeyError: 'inert'\"","inert/conftest.py:1: KeyError")
+        for fault,stage,raw,reason in (
+                ("before-pass","before",junit("1","0","0","0"),"counts"),
+                ("before-error","before",junit("1","0","1","0",error=setup),"counts"),
+                ("before-other-line","before",junit("1","1","0","0",failure=(stated[0],stated[1].replace(":286:",":287:"))),
+                 "failure"),
+                ("before-other-assertion","before",junit("1","1","0","0",failure=("AssertionError: inert",stated[1])),"failure"),
+                ("after-failure","after",junit("1","1","0","0",failure=stated),"counts")):
+            with self.subTest(fault=fault):
+                report = run_sealed(evidence_members=dict(evidence,**{coverage[stage]:raw}))
+                self.assertEqual((report["exit_code"],report["findings"]),
+                                 (2,["READ ERROR consumer seal12 "+stage+" location-coverage "+reason]))
+        positive = ET.fromstring(evidence[wrapper])
+        ET.SubElement(positive[1],"failure",message="AssertionError: inert").text = line
+        report = run_sealed(evidence_members=dict(evidence,**{wrapper:ET.tostring(positive)}))
+        self.assertEqual((report["exit_code"],report["findings"]),
+                         (2,["READ ERROR consumer seal12 after location-coverage wrapper"]))
+        report = run_sealed(sealed=dict(archive,**{"overlay.tar.gz":self.consumer_test_archive({"inert.tsv":b"INERT\n"})}))
+        self.assertEqual((report["exit_code"],report["findings"]),
+                         (2,["READ ERROR consumer seal12 after location-coverage overlay sha256 binding"]))
+        tsv = "bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv"
+        rows = check._consumer_archive(archive["overlay.tar.gz"],"inert overlay",select=lambda name:True)[tsv]
+        rows = rows.decode().splitlines(keepends=True)
+        sealed = dict(archive,**{"overlay.tar.gz":self.consumer_test_archive({tsv:"".join(rows[:5]+[rows[6],rows[5]]+rows[7:]).encode()})})
+        seal = json.loads(archive["seal.json"])
+        seal["overlay"]["tar"]["sha256"] = sha256(sealed["overlay.tar.gz"])
+        job_folders = {(stage,"existing-controls"):folders[stage]+"existing-controls-pod0/" for stage in ("before","after")}
+        job_folders[("after","paths-real-beta")] = wrapper.rsplit("/",1)[0]+"/"
+        with self.assertRaises(check.RecordError) as error:
+            check._consumer_location_coverage(evidence,sealed,job_folders,check.CONSUMER_PROFILES["seal12"]["paired_run"],seal)
+        self.assertEqual(str(error.exception),"consumer seal12 after location-coverage tsv line 7")
+
+    def test_consumer_seal12_reads_no_summary_claims(self):
+        """A summary, checker output or derivation record is never a comparison input."""
+        check,archive,evidence,run_sealed,_ = self.consumer_seal12_packet()
+        claims = {
+            "paired-packet/packet-rules-seal12.json":b'{"failures": ["INERT claimed failure"]}',
+            "paired-packet/observation-totals-seal12.json":b'{"before": {"rows": 0}}',
+            "paired-packet/count-comparison-before.json":b"{}","paired-packet/count-comparison-after.json":b"{}",
+            "paired-packet/ci-trial-run-text-identity.json":b"{}",
+            "paired-packet/check_packet_rules.py":b"raise SystemExit(1)\n",
+            "paired-packet/compare_counts.py":b"raise SystemExit(1)\n",
+            "checks-before-seal12.out":b"exit status 1\n","checks-after-seal12/resolve-results.json":b'{"exit_status": 1}',
+            "before-run/bet2533-inert.test.log":b"INERT\n",
+            "evidence-after-seal12/collected/paths/positive.xml":b"<testsuite/>"}
+
+        def claimed(summary):
+            summary.update(checker_exit={"before":1,"after":1},all_jobs_complete=False,authorization="changed",
+                           jobs={"before":[],"after":[]},packet_rules_d96aafc2={"failures":["INERT"]})
+
+        report = run_sealed(evidence_members=dict(evidence,**claims),summary=claimed)
+        self.assertEqual((report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),(0,"PASS","PASS"))
+        unread = {"SHA256SUMS":b"0"*64+b"  ./seal.json\n","derivation-report.json":b'{"residual_seal11_pins": ["INERT"]}',
+                  "pin-map.json":b"{}","derivation/after__params.json.diff":b"INERT\n","README.md":b"INERT\n",
+                  "execution-profile/static-validation.json":b"INERT not JSON",
+                  "build-records/after/lean/output-index.json":b"INERT not JSON"}
+        report = run_sealed(sealed=dict(archive,**unread))
+        self.assertEqual((report["exit_code"],report["baseline"]["verdict"],report["repair"]["verdict"]),(0,"PASS","PASS"))
 
     # ================================================================== k3 publication and production (701-755)
 
