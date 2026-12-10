@@ -181,6 +181,14 @@ Example after the REAL recorder runs knives audit rocq --json:
 Retain the original sidecars and pre-command inputs; native exit 3 stays 3.
 These projections alone are not a complete k2 bundle.
 
+k2's provenance (validate_provenance) is the knives notch on legion/BET-2522: one fenced
+rocq-release-provenance-notch JSON block in its note's -m text (parser knives-note-block:rocq-release-provenance-notch,
+pointer /entries/<n>, optionally continued into the value). Only the exact native `knives notch legion/BET-2522
+--repo rocq --json` read at exit 0, with matched equal to its entries, is read. The selected entry must be a note on
+that subject holding exactly one such block with exactly the seven notch fields. subject, kind, anchor and evidence
+come from the knives entry; a block naming one is refused, never merged. Every such leaf of one collection reads the
+same entry, and the review is a separate leaf (dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2).
+
 Consumer JUnit/collection/runtime maps are documented by authenticate_consumer.
 Object-only observations, exact independent stage-value checks and 2073/454
 frozen populations remain strict. Reviewed typed/prose/symbol bindings are an
@@ -4291,6 +4299,14 @@ def validate_port_hunks(facts, expected):
               any(type(target.get(field)) is not int or target[field]<0 for field in ('start','count')) or
               type(target.get('body_sha256')) is not str or re.fullmatch('[0-9a-f]{64}',target['body_sha256']) is None):
             findings.append(key+' invalid target hunk correspondence')
+    # The recorded targets of the three hunks the crafted v2 bytes change bind both the supplied expectation and the
+    # observed rows (decision dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2 item 4).
+    observed = dict(rows)
+    for key,target in CRAFTED_PORT_TARGETS.items():
+        for side,row in (('expected',wanted.get(key)),('observed',observed.get(key))):
+            if type(row) is not dict or row.get('disposition')!='adapted' or not _same(row.get('target'),target):
+                findings.append('crafted-target-pinned %s %s hunk is not the recorded adapted target %d,%d %s' % (
+                    key,side,target['start'],target['count'],target['body_sha256']))
     findings += _review_findings(facts.get('review'),expected)
     findings += validate_path_map(facts,expected)
     return findings
@@ -4973,6 +4989,127 @@ PROVENANCE_UNTOUCHED = ('bet-2469/base',F,'bet-2483/base',G)
 DEPENDENCY_HISTORY = (('dependency-old-release',('release/',O[:12])),
                       ('dependency-pr26-history',(F[:12],'bet-2469','sjawhar/rocq#26')),
                       ('dependency-pr27-history',(G[:12],'bet-2483','sjawhar/rocq#27')))
+# Every (original, path) -> disposition of the provenance notch's hunk_maps, generated from its block by
+# the notch work's gen_constants.py (decision dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-
+# 1075603bf1f2 item 4). test_provenance_notch_capture reads both copies: the captured notch and this one.
+PROVENANCE_DISPOSITIONS = {
+ F:{'checker/analyze.ml':'adapted',
+    'checker/analyze.mli':'adapted',
+    'checker/checkLibrary.ml':'ported',
+    'checker/checkLibrary.mli':'ported',
+    'checker/checkWorkers.ml':'ported',
+    'checker/checkWorkers.mli':'ported',
+    'checker/check_closure.ml':'ported',
+    'checker/check_compare.ml':'adapted',
+    'checker/coqchk_main.ml':'adapted',
+    'checker/marshalScan.ml':'ported',
+    'checker/marshalScan.mli':'ported',
+    'checker/mod_checking.ml':'ported',
+    'checker/scanPool.ml':'ported',
+    'checker/scanPool.mli':'ported',
+    'checker/votour.ml':'ported',
+    'doc/changelog/09-cli-tools/XXXXX-rocqchk-cyclic-values-Fixed.rst':'adapted',
+    'doc/sphinx/practical-tools/coq-commands.rst':'adapted',
+    'lib/system.mli':'ported',
+    'test-suite/misc/rocqchk_cyclic.sh':'adapted',
+    'test-suite/misc/rocqchk_cyclic/cases.py':'adapted',
+    'test-suite/misc/rocqchk_cyclic/chaldep/ClC4.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/compare-config.json':'ported',
+    'test-suite/misc/rocqchk_cyclic/diff.ml':'ported',
+    'test-suite/misc/rocqchk_cyclic/forge.ml':'ported',
+    'test-suite/misc/rocqchk_cyclic/judges.py':'adapted',
+    'test-suite/misc/rocqchk_cyclic/lazyu/Dep.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/run.py':'adapted',
+    'test-suite/misc/rocqchk_cyclic/src/C2.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/C4.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/C5.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/C5s.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/ClC2.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/ClC4.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/ClC5.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/ClC5s.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/ClX.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/Swap.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/UseSwap.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/src/X.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/swapj/Swap.v':'ported',
+    'test-suite/misc/rocqchk_cyclic/test_judges.py':'adapted',
+    'test-suite/misc/rocqchk_cyclic/vobytes.py':'ported',
+    'test-suite/misc/rocqchk_lazyopaque.sh':'adapted',
+    'test-suite/unit-tests/checker/marshalScan_test.ml':'adapted'},
+ G:{'.gitignore':'ported',
+    'checker/checkLibrary.ml':'adapted',
+    'checker/checkLibrary.mli':'adapted',
+    'checker/checkNames.ml':'adapted',
+    'checker/checkNames.mli':'adapted',
+    'checker/check_closure.ml':'adapted',
+    'checker/check_closure.mli':'adapted',
+    'checker/check_compare.mli':'ported',
+    'checker/coqchk_main.ml':'adapted',
+    'checker/loadRefusal.ml':'dropped-by-resolution',
+    'checker/loadRefusal.mli':'dropped-by-resolution',
+    'checker/mod_checking.ml':'ported',
+    'checker/mod_checking.mli':'ported',
+    'doc/changelog/09-cli-tools/XXXXX-rocqchk-crafted-vo-Fixed.rst':'ported',
+    'doc/sphinx/practical-tools/coq-commands.rst':'adapted',
+    'lib/objFile.ml':'ported',
+    'lib/objFile.mli':'ported',
+    'lib/system.ml':'ported',
+    'lib/system.mli':'adapted',
+    'test-suite/misc/rocqchk_crafted.sh':'adapted',
+    'test-suite/misc/rocqchk_crafted/cases.tsv':'adapted',
+    'test-suite/misc/rocqchk_crafted/edit.ml':'adapted',
+    'test-suite/misc/rocqchk_crafted/repro/make_inputs.py':'ported',
+    'test-suite/misc/rocqchk_crafted/repro/recdep.ml':'ported',
+    'test-suite/misc/rocqchk_crafted/repro/src/ClX.v':'ported',
+    'test-suite/misc/rocqchk_crafted/repro/src/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/runner.py':'adapted',
+    'test-suite/misc/rocqchk_crafted/src/c3/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c3/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c3/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5a/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5a/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5a/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5as/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5as/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5as/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5d/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5d/Holder.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5d/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5d/Target.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5s/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5s/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5s/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5u/Client.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5u/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/c5u/X.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/chain/A.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/chain/B.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/chain/C.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/chain/D.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/chain/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/diamond/A.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/diamond/B.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/diamond/C.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/diamond/D.v':'ported',
+    'test-suite/misc/rocqchk_crafted/src/diamond/ORDER':'ported',
+    'test-suite/misc/rocqchk_crafted/src/use/Use.v':'ported',
+    'test-suite/misc/rocqchk_crafted/vot.py':'ported',
+    'test-suite/misc/rocqchk_lazyopaque.sh':'adapted',
+    'test-suite/unit-tests/lib/objFile_test.ml':'adapted'}}
+# k1's targets of the three hunks the crafted v2 bytes change: the recorded collection's O..H hunks
+# (dispatch://BET-2522/artifact/k2-hunk-collection-crafted-v2-v1-tgz@v1 records/v2/diff/030-032), each
+# adapted (decision dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2 item 4).
+CRAFTED_PORT_TARGETS = {
+    'G:test-suite/misc/rocqchk_crafted.sh#h1':dict(path='test-suite/misc/rocqchk_crafted.sh',start=1,count=494,
+        body_sha256='d72441cf53be4de86ea55c4368e6a1737dec0b641728e7c1dd00adfebbc0df2d'),
+    'G:test-suite/misc/rocqchk_crafted/cases.tsv#h1':dict(path='test-suite/misc/rocqchk_crafted/cases.tsv',start=1,count=428,
+        body_sha256='d9cdaa16dcd152c566d57c7c807110bf247e27c50bdf83ae488627d95d8af14e'),
+    'G:test-suite/misc/rocqchk_crafted/edit.ml#h1':dict(path='test-suite/misc/rocqchk_crafted/edit.ml',start=1,count=372,
+        body_sha256='f173f605685b1454b72c157a0c03422284e976567802c75e89e346813b1ade69')}
 
 
 def original_source_paths(hunks_source):
@@ -5024,7 +5161,7 @@ def validate_dependencies(facts, expected):
 
 def validate_provenance(facts, expected):
     """k2 item 3: one H notch binding F and G, both hunk maps, plan28 items 1-6, legacy exclusions,
-    the sole-active disposition and its review."""
+    the sole-active disposition and its review. Each hunk map disposition is the pinned PROVENANCE_DISPOSITIONS one."""
     row = facts.get('provenance',{})
     findings = []
     if row.get('subject')!='legion/BET-2522':
@@ -5054,6 +5191,10 @@ def validate_provenance(facts, expected):
                     hunk.get('target')!=(None if dropped else path) or not hunk.get('evidence') or
                     hunk.get('disposition') not in (('dropped-by-resolution',) if dropped else ('ported','adapted','already-present'))):
                 findings.append('provenance-hunk-missing '+original+' '+path)
+            want = PROVENANCE_DISPOSITIONS[original].get(path)
+            if type(hunk) is dict and want is not None and hunk.get('disposition')!=want:
+                findings.append('provenance-hunk-disposition %s %s %s, required %s' % (
+                    original,path,hunk.get('disposition'),want))
         entry = legacy.get(original)
         excluded = entry.get('paths') if type(entry) is dict else None
         if (type(excluded) is not list or any(type(path) is not str for path in excluded) or entry.get('base')!=O or
@@ -9536,8 +9677,80 @@ def capture_from_record(path, output='stdout.txt', input_paths=None):
                 input_files={name:Path(actual) for name,actual in (input_paths or {}).items()})
 
 
+# The provenance notch (dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2): one fenced machine block in
+# the -m text of a knives note on legion/BET-2522, holding validate_provenance's structured fields. The note's own
+# subject, kind, anchor and evidence are the knives entry's, never the block's.
+KNIVES_NOTE_SUBJECT = 'legion/BET-2522'
+KNIVES_NOTE_READ = ('notch',KNIVES_NOTE_SUBJECT,'--repo','rocq','--json')
+KNIVES_NOTE_ENTRY_FIELDS = ('subject','kind','anchor','evidence')
+KNIVES_NOTE_BLOCKS = {'rocq-release-provenance-notch':('originals','hunk_maps','legacy_exclusions','release_resolution',
+                                                       'sole_active_member','exclusions','untouched')}
+
+
+def _knives_note_entry(pointer):
+    """A knives-note-block leaf pointer: (the selected /entries/<n> index, the rest of the pointer into its value)."""
+    match = re.fullmatch(r'/entries/(0|[1-9][0-9]*)(/.*)?',pointer) if type(pointer) is str else None
+    if match is None:
+        raise RecordError('knives note block pointer must select /entries/<n>: '+repr(pointer))
+    return int(match[1]),match[2] or ''
+
+
+def knives_note_block(capture, parser, pointer):
+    """parser knives-note-block:<block>: the one fenced <block> JSON of the knives note that pointer /entries/<n> selects.
+
+    Only the exact native `knives notch legion/BET-2522 --repo rocq --json` read at exit 0 is accepted: no other
+    subject or repository, no filter (--events, --dispositions, --verify, --pr), no write and no --jq. Its entries are
+    complete (matched equals their number). The selected entry is a note on that subject whose text holds exactly
+    one such block with exactly the block's fields. The value is the block plus the entry's own subject, kind, anchor
+    and evidence; a block naming one of them is refused, never merged over the entry. The rest of the pointer selects
+    within that value.
+    """
+    name = parser.partition(':')[2]
+    if name not in KNIVES_NOTE_BLOCKS:
+        raise RecordError('unknown knives note block '+name)
+    index,rest = _knives_note_entry(pointer)
+    record = capture['record']
+    argv = record['argv']
+    if Path(argv[0]).name!='knives' or tuple(argv[1:])!=KNIVES_NOTE_READ:
+        raise RecordError('unsupported knives note read '+' '.join(argv[1:]))
+    if record['exit']!=0:
+        raise RecordError('failed native knives note read exit '+str(record['exit']))
+    native = _capture_value(capture,'json')
+    entries = native.get('entries') if type(native) is dict else None
+    if type(entries) is not list or native.get('repo')!='rocq' or native.get('matched')!=len(entries):
+        raise RecordError('malformed or truncated knives note read')
+    if index>=len(entries) or type(entries[index]) is not dict:
+        raise RecordError('missing knives note entry /entries/'+str(index))
+    entry = entries[index]
+    if entry.get('subject')!=KNIVES_NOTE_SUBJECT:
+        raise RecordError('knives note entry subject %r, required %s' % (entry.get('subject'),KNIVES_NOTE_SUBJECT))
+    if entry.get('kind')!='note':
+        raise RecordError('knives note entry kind %r, required note' % (entry.get('kind'),))
+    text = entry.get('text')
+    blocks = re.findall(r'```'+re.escape(name)+r'\n(.*?)\n```',text,re.S) if type(text) is str else []
+    if len(blocks)!=1:
+        raise RecordError('%d %s blocks in the knives note, required 1' % (len(blocks),name))
+    block = _json(blocks[0],name)
+    if type(block) is not dict:
+        raise RecordError(name+' block is not an object')
+    named = [field for field in KNIVES_NOTE_ENTRY_FIELDS if field in block]
+    if named:
+        raise RecordError(name+' block names knives entry field '+', '.join(named))
+    fields = set(KNIVES_NOTE_BLOCKS[name])
+    if set(block)!=fields:
+        raise RecordError(name+' block fields '+', '.join(sorted(set(block)^fields)))
+    return _pointer(dict(block,**{field:entry.get(field) for field in KNIVES_NOTE_ENTRY_FIELDS}),rest)
+
+
+def _leaf_value(capture, parser, pointer):
+    """One evidence leaf: the parser's value at pointer. A knives note block is read at the entry its pointer selects."""
+    if parser.startswith('knives-note-block:'):
+        return knives_note_block(capture,parser,pointer)
+    return _pointer(_capture_value(capture,parser),pointer)
+
+
 def capture_leaf(capture, parser, pointer=''):
-    return copy.deepcopy(_pointer(_capture_value(capture,parser),pointer))
+    return copy.deepcopy(_leaf_value(capture,parser,pointer))
 
 
 def _write_capture(capture):
@@ -10053,6 +10266,8 @@ def _capture_value(capture, parser):
             raise RecordError('notice judgment author is native metadata, not a body field')
         # Never read an author claim from the machine block. Dispatch's current API metadata owns it.
         return dict(judgment,author=copy.deepcopy(comment.get('author')))
+    if parser.startswith('knives-note-block:'):
+        raise RecordError('knives-note-block reads the note entry its leaf pointer selects, never the whole read')
     if parser.startswith('dispatch-block:'):
         native = _capture_value(capture,'json')
         comment = native.get('comment',native)
@@ -10297,7 +10512,7 @@ def collect_bundle(header, captures, blobs):
     from a leaf {capture: ID, parser: NAME, pointer: JSON_POINTER} or
     {file: PATH, parser: text|json}. File leaves must be retained input/output of
     a capture, not standalone asserted facts. Native json, text, record, outcome,
-    cyclic, unit, forge, compare, reader and junit parsers are available.
+    cyclic, unit, forge, compare, reader, junit and knives-note-block parsers are available.
     Keys/grouping are the runner's recipe, not observations. Pointer is RFC6901.
     The resulting root is the public facts shape, then all semantic owners run.
 
@@ -10313,6 +10528,8 @@ def collect_bundle(header, captures, blobs):
         for name in ('stdout.txt','stderr.txt','argv.json','status.txt','record.json'):
             retained.add(str(Path(descriptor['path'])/name))
     used = set()
+    # Each knives-note-block parser's leaves read one (capture, entry): never a newer notch's fields over an older one's.
+    notes = {}
     def resolve(node):
         if isinstance(node,list):
             return [resolve(v) for v in node]
@@ -10330,7 +10547,12 @@ def collect_bundle(header, captures, blobs):
                 used.update(ids)
                 projected = native_support_projection([captures[i] for i in ids],role)
                 return copy.deepcopy(_pointer(projected,node['pointer']))
-            return copy.deepcopy(_pointer(_capture_value(captures[node['capture']],node['parser']),node['pointer']))
+            if node['parser'].startswith('knives-note-block:'):
+                selected = (node['capture'],_knives_note_entry(node['pointer'])[0])
+                if notes.setdefault(node['parser'],selected)!=selected:
+                    raise RecordError('knives note block leaves select different note entries: %s /entries/%d and '
+                                      '%s /entries/%d' % (notes[node['parser']]+selected))
+            return copy.deepcopy(_leaf_value(captures[node['capture']],node['parser'],node['pointer']))
         if set(node)=={'concat'}:
             parts = [resolve(part) for part in node['concat']]
             if any(type(part) is not list for part in parts):

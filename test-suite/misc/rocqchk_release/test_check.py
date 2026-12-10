@@ -91,7 +91,9 @@ The interface of check.py that these tests fix (one owner function per rule):
       VM_MEMBER_PATHS is the separate six-path BET-2571 member-contribution map: vm_evidence rows also bind
       member_delta_sha256 and c_delta_sha256. candidate_paths is the exact union of H's map, that map, the conflict
       paths and the harness paths; a path both maps name keeps both rows, and a C change to
-      kernel/byterun/rocq_interp.c beyond the carried member delta is vm-interp-extra-delta.
+      kernel/byterun/rocq_interp.c beyond the carried member delta is vm-interp-extra-delta. The three crafted v2
+      hunks (check.CRAFTED_PORT_TARGETS, this file's CRAFTED_V2_TARGETS) bind both the supplied target_hunks and the
+      observed rows to the recorded adapted targets (crafted-target-pinned).
       Candidate targets, new G-only reaching rows and reviews in these tests are strict synthetic records,
       labelled INERT, never claimed C measurements, source audits or approvals.
   MUTANT_BINDINGS {mutant: {"red": [ids], "kind": "runtime"|"compile"}} has 76 identities;
@@ -188,7 +190,8 @@ The interface of check.py that these tests fix (one owner function per rule):
   k2 normalized item shapes (plan v40 k2 items 1-4, 8, 9; strict synthetic INERT records, no captured H/C exists):
       baseline_content {B, comparison_base O, direct_read, censuses [{original F|G, source_paths, dropped_paths,
       blob_census}]} against both pinned B ls-tree reads; provenance {subject, kind, anchor H, originals [F, G],
-      evidence including H/F/G, hunk_maps {F: 44, G: 63 incl. 2 dropped-by-resolution}, release_resolution items 1-6
+      evidence including H/F/G, hunk_maps {F: 44, G: 63 incl. 2 dropped-by-resolution; each disposition the pinned
+      check.PROVENANCE_DISPOSITIONS one, else provenance-hunk-disposition}, release_resolution items 1-6
       of BET-2483 plan v28, legacy_exclusions {F|G: {base O, paths including indmerge.ml(i)}}, sole_active_member H,
       exclusions [F, G], untouched [bet-2469/base, F, bet-2483/base, G], review}; flat_parents {baseline, candidate
       release_parents(H), new_ports [H], required_vm VM_MEMBER};
@@ -201,6 +204,11 @@ The interface of check.py that these tests fix (one owner function per rule):
       context binds parent/B/C/H/source/tool; disposition binds those identities, full witnesses and
       reviewed source. The test's explicitly inert review is not captured approval.
   provenance_note_findings(notch, subject, anchor) -> findings; only Kind::Note with anchored evidence counts.
+  capture_leaf(capture, "knives-note-block:rocq-release-provenance-notch", "/entries/<n>[/...]") -> the selected
+      Kind::Note entry's one fenced rocq-release-provenance-notch block plus that entry's own subject, kind, anchor
+      and evidence, at the rest of the pointer. Only the exact native `knives notch legion/BET-2522 --repo rocq
+      --json` read (exit 0, untruncated) is read; a block naming an entry field, or a field other than
+      validate_provenance's seven notch fields, is a RecordError. collect_bundle reads one entry per parser.
   fold_requirements(notch, subject) -> current ordered requirement set, folding the complete subject history.
   audit_verdict(text, exit, argv) -> (accepted, findings); skipped reconciliation is never a pass.
   review_result_findings(result, head, session) -> findings (structured Dispatch result, not prose headers).
@@ -455,6 +463,20 @@ HARNESS_PATHS = ("test-suite/misc/rocqchk_admitted_summary.sh", "test-suite/misc
 ADAPT_PATHS = ("checker/checkLibrary.ml", "checker/checkNames.ml", "checker/checkNames.mli",
                "checker/checkWorkers.ml", "checker/coqchk_main.ml", "checker/mod_checking.ml",
                "checker/mod_checking.mli")
+# dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2 item 4: the recorded O..H targets (start, count,
+# body_sha256) of the three hunks the crafted v2 bytes change, each adapted (dispatch://BET-2522/artifact/k2-hunk-
+# collection-crafted-v2-v1-tgz@v1 records/v2/diff/030-032). check.CRAFTED_PORT_TARGETS is the other copy; a test reads
+# both. CRAFTED_V1_TARGETS are the same hunks' targets at 5594815a, before the v2 bytes (records/h-5594815a/diff).
+CRAFTED_V2_TARGETS = {
+    "G:test-suite/misc/rocqchk_crafted.sh#h1": (1, 494, "d72441cf53be4de86ea55c4368e6a1737dec0b641728e7c1dd00adfebbc0df2d"),
+    "G:test-suite/misc/rocqchk_crafted/cases.tsv#h1":
+        (1, 428, "d9cdaa16dcd152c566d57c7c807110bf247e27c50bdf83ae488627d95d8af14e"),
+    "G:test-suite/misc/rocqchk_crafted/edit.ml#h1": (1, 372, "f173f605685b1454b72c157a0c03422284e976567802c75e89e346813b1ade69")}
+CRAFTED_V1_TARGETS = {
+    "G:test-suite/misc/rocqchk_crafted.sh#h1": (1, 462, "538eadd58d11e5eaba6db942e8153e38ccde0782c2b3463c78bfd418dda3e53f"),
+    "G:test-suite/misc/rocqchk_crafted/cases.tsv#h1":
+        (1, 428, "16fd8bb8e517d3d2c3fc06573bd31011349c47a96bde0d897470caed103ea400"),
+    "G:test-suite/misc/rocqchk_crafted/edit.ml#h1": (1, 313, "62e06fce33ba7aed63841c4c7b97eb1dbf26bc4f791f38422ae20294a6871780")}
 
 # Plan v31 lines 512-545, verbatim per row. A row's identities share its red set.
 _U1 = "U1-tag-246/247/248s1/248s2/249/250s2/251/252/253/254/255, U1-fwd-int, U1-fwd-block"
@@ -748,6 +770,9 @@ NO_REAL_CAPTURE = {
                            "approved public excerpt of the real k7 PASS output on inert inputs"),
     "k7-failure-output": ("delivery-reader/delivery-child-record-still-required/stdout.txt",
                           "approved public excerpt of the real k7 FAIL output on inert inputs"),
+    # dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2: the parent adds it after writing the notch.
+    "provenance-notch": ("representative/K/K8-provenance-notch.json",
+                         "native knives notch legion/BET-2522 --repo rocq --json read of the provenance notch"),
 }
 
 
@@ -7382,9 +7407,15 @@ class ReleaseCheckTests(unittest.TestCase):
                 target = None if dropped else {
                     "path": path["path"], "start": source["new_start"], "count": source["new_count"],
                     "body_sha256": sha256(("INERT reviewed target " + source["id"]).encode())}
+                disposition = ("dropped-by-resolution" if dropped else
+                               "adapted" if path["path"] in ADAPT_PATHS else "ported")
+                if source["id"] in CRAFTED_V2_TARGETS:
+                    # The three recorded crafted v2 targets are real values, adapted (check.CRAFTED_PORT_TARGETS).
+                    start, count, body = CRAFTED_V2_TARGETS[source["id"]]
+                    target = {"path": path["path"], "start": start, "count": count, "body_sha256": body}
+                    disposition = "adapted"
                 hunks.append({"source": copy.deepcopy(source), "path": path["path"], "target": target,
-                              "disposition": "dropped-by-resolution" if dropped else
-                                             "adapted" if path["path"] in ADAPT_PATHS else "ported"})
+                              "disposition": disposition})
         review = dict(bindings, approved=True, hunk_ids=[h["source"]["id"] for h in hunks],
                       target_sha256=sha256(json.dumps([h["target"] for h in hunks], sort_keys=True).encode()))
         resolutions = [{"path": path, "kind": kind, "B_blob": b_blobs[path],
@@ -7739,6 +7770,34 @@ class ReleaseCheckTests(unittest.TestCase):
                 altered = copy.deepcopy(facts)
                 next(r for r in altered["evidence"] if r["path"] == "checker/marshalScan.ml")["kind"] = kind
                 self.named_findings(check.validate_port_hunks(altered, expected), "checker/marshalScan.ml", "runtime")
+
+    def test_crafted_v2_port_targets(self):
+        """dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2 item 4: k1's source_map rows of the three
+        hunks the crafted v2 bytes change carry exactly the recorded collection's targets, adapted. A supplied
+        expectation that differs is refused, not only an observation that differs from the expectation."""
+        check = self.check()
+        # The two copies of the recorded targets: check.py's pin and this file's.
+        self.assertEqual({key: (t["path"], t["start"], t["count"], t["body_sha256"])
+                          for key, t in check.CRAFTED_PORT_TARGETS.items()},
+                         {key: (key[2:].rpartition("#")[0],) + value for key, value in CRAFTED_V2_TARGETS.items()})
+        facts, expected = self.source_map_inputs()
+        self.assertEqual(check.validate_port_hunks(facts, expected), [])
+        for key in CRAFTED_V2_TARGETS:
+            start, count, body = CRAFTED_V1_TARGETS[key]
+            for row_id, sides, change in (
+                    ("pre-v2-target", ("facts", "expected"),
+                     lambda h: h["target"].update(start=start, count=count, body_sha256=body)),
+                    ("not-adapted", ("facts", "expected"), lambda h: h.update(disposition="ported")),
+                    ("supplied-expected-differs", ("expected",), lambda h: h["target"].update(body_sha256="0" * 64))):
+                with self.subTest(hunk=key, row=row_id):
+                    altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                    for side in sides:
+                        change(next(h for h in (altered["hunks"] if side == "facts" else wanted["target_hunks"])
+                                    if h["source"]["id"] == key))
+                    needles = ["crafted-target-pinned " + key + " expected"]
+                    if "facts" in sides:
+                        needles.append("crafted-target-pinned " + key + " observed")
+                    self.named_findings(check.validate_port_hunks(altered, wanted), *needles)
 
 
     # ================================================================== source mutants (plan 508-547)
@@ -8476,16 +8535,25 @@ class ReleaseCheckTests(unittest.TestCase):
             check.update(target=name, commit=target)
         return self.native_variant(text, rebind)
 
+    def provenance_dispositions(self):
+        """check.py's pinned PROVENANCE_DISPOSITIONS, read once per test from a fresh module. Its other copy is the
+        real notch's block, which test_provenance_notch_capture compares with it."""
+        if not hasattr(self, "_provenance_dispositions"):
+            self._provenance_dispositions = copy.deepcopy(self.fresh_module().PROVENANCE_DISPOSITIONS)
+        return self._provenance_dispositions
+
     def inert_hunk_maps(self, audited_paths):
-        """Strict synthetic per-original hunk maps of the plan's declared notch record; G's two loadRefusal paths are
-        dropped by release-resolution item 1. Not a reviewed H correspondence."""
+        """Strict synthetic per-original hunk maps of the plan's declared notch record, each with its pinned
+        disposition; G's two loadRefusal paths are dropped by release-resolution item 1. Not a reviewed H
+        correspondence."""
+        dispositions = self.provenance_dispositions()
         maps = {}
         for original, rel in ((F, "derived/o-f-hunks.json"), (G, "derived/o-g-hunks.json")):
             maps[original] = {}
             for row in self.fixture_json(rel)["paths"]:
                 path, dropped = row["path"], row["path"] in DROPPED_PATHS
                 maps[original][path] = {"original": original, "comparison_base": O, "target": None if dropped else path,
-                                        "disposition": "dropped-by-resolution" if dropped else "ported",
+                                        "disposition": dispositions[original][path],
                                         "evidence": audited_paths.get(path, "INERT reviewed hunk correspondence " + path)}
         return maps
 
@@ -8713,6 +8781,18 @@ class ReleaseCheckTests(unittest.TestCase):
         dropped = sorted(p for p, hunk in maps[G].items() if hunk["disposition"] == "dropped-by-resolution")
         self.assertEqual((len(maps[F]), len(maps[G]), len(kept), dropped), (44, 63, 97, sorted(DROPPED_PATHS)))
         port = next(p for p in maps[G] if p not in DROPPED_PATHS)
+        # The pinned dispositions (decision 9d9ef322 item 4) cover every census path of each original exactly once.
+        pinned = check.PROVENANCE_DISPOSITIONS
+        self.assertEqual({original: sorted(paths) for original, paths in pinned.items()},
+                         {F: sorted(r["path"] for r in self.fixture_json("derived/o-f-hunks.json")["paths"]),
+                          G: sorted(self.g_source_paths())})
+        self.assertEqual({(o, p) for o, paths in pinned.items() for p, d in paths.items() if d == "dropped-by-resolution"},
+                         {(G, p) for p in DROPPED_PATHS})
+        self.assertEqual({p: pinned[G][p] for p in self.CRAFTED_ADAPTED_PATHS},
+                         dict.fromkeys(self.CRAFTED_ADAPTED_PATHS, "adapted"))
+        self.assertLessEqual({d for paths in pinned.values() for d in paths.values()},
+                             {"ported", "adapted", "already-present", "dropped-by-resolution"})
+        crafted = "test-suite/misc/rocqchk_crafted/edit.ml"
         for row, change, needles in (
                 ("one-original", lambda p: p.update(originals=[F]), ("provenance-original-missing",)),
                 ("originals-reordered", lambda p: p.update(originals=[G, F]), ("provenance-original-missing",)),
@@ -8762,11 +8842,186 @@ class ReleaseCheckTests(unittest.TestCase):
                 ("review-absent", lambda p: p.pop("review"), ("provenance-review-missing",)),
                 ("review-other-head", lambda p: p.update(review=dict(p["review"], head=F)), ("provenance-review-missing",)),
                 ("review-blocking", lambda p: p.update(review=dict(p["review"], verdict="changes-requested")),
-                 ("provenance-review-missing",))):
+                 ("provenance-review-missing",)),
+                ("edit-ml-not-adapted", lambda p: p["hunk_maps"][G][crafted].update(disposition="ported"),
+                 ("provenance-hunk-disposition %s %s ported, required adapted" % (G, crafted),)),
+                ("ported-path-marked-adapted", lambda p: p["hunk_maps"][F]["checker/marshalScan.ml"].update(
+                    disposition="adapted"),
+                 ("provenance-hunk-disposition %s checker/marshalScan.ml adapted, required ported" % F,)),
+                ("dropped-path-marked-ported", lambda p: p["hunk_maps"][G][DROPPED_PATHS[0]].update(
+                    disposition="ported", target=DROPPED_PATHS[0]),
+                 ("provenance-hunk-disposition %s %s ported, required dropped-by-resolution" % (G, DROPPED_PATHS[0]),))):
             with self.subTest(row=row):
                 altered = copy.deepcopy(facts)
                 change(altered["provenance"])
                 self.named_findings(check.validate_provenance(altered, expected), *needles)
+
+    # dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2: the provenance notch's machine block, its fields
+    # and the one native read its parser accepts. The three crafted paths are adapted (decision point 4).
+    PROVENANCE_NOTCH_PARSER = "knives-note-block:rocq-release-provenance-notch"
+    PROVENANCE_NOTCH_READ = ["knives", "notch", "legion/BET-2522", "--repo", "rocq", "--json"]
+    PROVENANCE_NOTCH_FIELDS = ("originals", "hunk_maps", "legacy_exclusions", "release_resolution",
+                               "sole_active_member", "exclusions", "untouched")
+    CRAFTED_ADAPTED_PATHS = ("test-suite/misc/rocqchk_crafted.sh", "test-suite/misc/rocqchk_crafted/cases.tsv",
+                             "test-suite/misc/rocqchk_crafted/edit.ml")
+
+    def provenance_notch_block(self, facts):
+        """The INERT k2 provenance facts without the knives entry's own fields and without the separate review."""
+        return {field: copy.deepcopy(facts["provenance"][field]) for field in self.PROVENANCE_NOTCH_FIELDS}
+
+    def provenance_notch_read(self, block, anchor="1" * 40, subject="legion/BET-2522", blocks=1, text=None):
+        """INERT rebinding of the captured K6 read (five entries, index 3 its one note) to subject. The note's text
+        becomes one prose sentence and `blocks` fenced provenance blocks (or text), anchored at anchor with evidence
+        [anchor, F, G]. A mutated copy of a real read, never a recorded notch."""
+        notch = self.fixture_json("representative/K/K6-notch.json")
+        for entry in notch["entries"]:
+            entry["subject"] = subject
+        fence = "\n\n```rocq-release-provenance-notch\n" + json.dumps(block, sort_keys=True) + "\n```"
+        note = "INERT provenance notch of the port member." + fence * blocks if text is None else text
+        notch["entries"][3].update(text=note, anchor=anchor, evidence=[anchor, F, G])
+        return notch
+
+    def provenance_notch_capture(self, check, notch, argv=None, exit_code=0):
+        stdout = (json.dumps(notch, indent=2) + "\n").encode()
+        return self.inert_carriage_capture(check, "provenance-notch", stdout,
+                                           self.PROVENANCE_NOTCH_READ if argv is None else argv, exit_code)
+
+    def test_provenance_notch_block(self):
+        """k2 item 3's provenance is the one fenced rocq-release-provenance-notch block of a knives note on
+        legion/BET-2522, read only from the native `knives notch legion/BET-2522 --repo rocq --json` capture
+        (dispatch://BET-2522/comment/9d9ef322-23c4-41d4-9d32-1075603bf1f2). subject, kind, anchor and evidence come
+        from the knives entry: a block that names one is refused, never merged over the entry. The review is a
+        separate input, never a block field."""
+        check = self.check()
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        h, parser, read = expected["H"], self.PROVENANCE_NOTCH_PARSER, self.PROVENANCE_NOTCH_READ
+        review = facts["provenance"]["review"]
+        block = self.provenance_notch_block(facts)
+        good = self.provenance_notch_read(block)
+        row = check.capture_leaf(self.provenance_notch_capture(check, good), parser, "/entries/3")
+        self.assertEqual(row, dict(block, subject="legion/BET-2522", kind="note", anchor=h, evidence=[h, F, G]))
+        self.assertEqual(check.validate_provenance({"provenance": dict(row, review=review)}, expected), [])
+        self.assertEqual(check.capture_leaf(self.provenance_notch_capture(check, good), parser,
+                                            "/entries/3/hunk_maps/" + G), block["hunk_maps"][G])
+
+        def named(field, value):
+            return dict(block, **{field: value})
+
+        events = self.fixture_json("representative/K/K6e-notch-events.json")
+        for entry in events["entries"]:
+            entry["subject"] = "legion/BET-2522"
+        truncated = dict(copy.deepcopy(good), matched=len(good["entries"]) + 1)
+        for row_id, notch, argv, code, pointer, reason in (
+                ("missing-block", self.provenance_notch_read(block, text="INERT provenance notch without its block."),
+                 read, 0, "/entries/3", "0 rocq-release-provenance-notch blocks in the knives note, required 1"),
+                ("duplicate-block", self.provenance_notch_read(block, blocks=2), read, 0, "/entries/3",
+                 "2 rocq-release-provenance-notch blocks in the knives note, required 1"),
+                ("block-names-subject", self.provenance_notch_read(named("subject", "legion/BET-2522")), read, 0,
+                 "/entries/3", "rocq-release-provenance-notch block names knives entry field subject"),
+                ("block-names-kind", self.provenance_notch_read(named("kind", "note")), read, 0, "/entries/3",
+                 "rocq-release-provenance-notch block names knives entry field kind"),
+                ("block-names-anchor", self.provenance_notch_read(named("anchor", h)), read, 0, "/entries/3",
+                 "rocq-release-provenance-notch block names knives entry field anchor"),
+                ("block-names-evidence", self.provenance_notch_read(named("evidence", [h, F, G])), read, 0,
+                 "/entries/3", "rocq-release-provenance-notch block names knives entry field evidence"),
+                ("block-asserts-review", self.provenance_notch_read(named("review", review)), read, 0, "/entries/3",
+                 "rocq-release-provenance-notch block fields review"),
+                ("block-without-untouched", self.provenance_notch_read(
+                    {field: value for field, value in block.items() if field != "untouched"}), read, 0, "/entries/3",
+                 "rocq-release-provenance-notch block fields untouched"),
+                ("wrong-subject-read", good, read[:2] + ["legion/BET-2469"] + read[3:], 0, "/entries/3",
+                 "unsupported knives note read notch legion/BET-2469 --repo rocq --json"),
+                ("wrong-subject-entry", self.provenance_notch_read(block, subject="legion/BET-2469"), read, 0,
+                 "/entries/3", "knives note entry subject 'legion/BET-2469', required legion/BET-2522"),
+                ("event-only-read", events, read + ["--events"], 0, "/entries/3",
+                 "unsupported knives note read notch legion/BET-2522 --repo rocq --json --events"),
+                ("event-entry", good, read, 0, "/entries/0", "knives note entry kind 'event', required note"),
+                ("transformed-jq", good, read + ["--jq", ".entries[3]"], 0, "/entries/3",
+                 "unsupported knives note read"),
+                ("other-repository", good, read[:4] + ["coq"] + read[5:], 0, "/entries/3",
+                 "unsupported knives note read"),
+                ("failed-read", good, read, 1, "/entries/3", "failed native knives note read exit 1"),
+                ("truncated-read", truncated, read, 0, "/entries/3", "malformed or truncated knives note read"),
+                ("whole-read-pointer", good, read, 0, "", "knives note block pointer must select /entries/<n>"),
+                ("absent-entry", good, read, 0, "/entries/5", "missing knives note entry /entries/5")):
+            with self.subTest(row=row_id):
+                capture = self.provenance_notch_capture(check, notch, argv, code)
+                with self.assertRaisesRegex(check.RecordError, re.escape(reason)):
+                    check.capture_leaf(capture, parser, pointer)
+
+        def edited(disposition, target):
+            changed = copy.deepcopy(block)
+            changed["hunk_maps"][G]["test-suite/misc/rocqchk_crafted/edit.ml"].update(disposition=disposition,
+                                                                                       target=target)
+            return changed
+
+        stale = "7" * 40
+        older = self.provenance_notch_read(named("sole_active_member", stale), anchor=stale)
+        for row_id, notch, needles in (
+                ("stale-anchor", older, ("provenance note identity", "provenance-original-missing",
+                                         "provenance sole active member/exclusions")),
+                ("edited-map-dropped", self.provenance_notch_read(edited("dropped-by-resolution", None)),
+                 ("provenance-hunk-missing " + G + " test-suite/misc/rocqchk_crafted/edit.ml",)),
+                ("edited-map-ledger-word", self.provenance_notch_read(
+                    edited("unchanged", "test-suite/misc/rocqchk_crafted/edit.ml")),
+                 ("provenance-hunk-missing " + G + " test-suite/misc/rocqchk_crafted/edit.ml",))):
+            with self.subTest(row=row_id):
+                row = check.capture_leaf(self.provenance_notch_capture(check, notch), parser, "/entries/3")
+                self.named_findings(check.validate_provenance({"provenance": dict(row, review=review)}, expected),
+                                    *needles)
+        # A collection's provenance leaves all read one note entry: never fields of a newer notch over an older one.
+        both = copy.deepcopy(good)
+        both["entries"].append(copy.deepcopy(older["entries"][3]))
+        both["matched"] = len(both["entries"])
+        capture = self.provenance_notch_capture(check, both)
+
+        def header(pointers):
+            return {"check": "k4", "input_paths": {}, "records": {"notch": {"path": "notch"}},
+                    "evidence": {"provenance": {field: {"capture": "notch", "parser": parser, "pointer": pointer}
+                                                for field, pointer in pointers.items()}}}
+
+        with self.subTest(row="one-entry-per-collection"):
+            same = header({"anchor": "/entries/3/anchor", "hunk_maps": "/entries/3/hunk_maps"})
+            observed = check.collect_bundle(same, {"notch": capture}, {})
+            self.assertEqual(observed, {"provenance": {"anchor": h, "hunk_maps": block["hunk_maps"]}})
+        with self.subTest(row="mixed-entries"):
+            with self.assertRaisesRegex(check.RecordError,
+                                        re.escape("knives note block leaves select different note entries")):
+                check.collect_bundle(header({"anchor": "/entries/3/anchor", "hunk_maps": "/entries/5/hunk_maps"}),
+                                     {"notch": capture}, {})
+
+    def test_provenance_notch_capture(self):
+        """The real provenance notch: the native `knives notch legion/BET-2522 --repo rocq --json` read made after the
+        notch was written. It fails "no real capture" until the parent adds K8-provenance-notch.json and .exit with
+        their MANIFEST rows in the K6 pattern. The review stays a separate INERT input here."""
+        check = self.check()
+        self.require_capture("provenance-notch")
+        rel = NO_REAL_CAPTURE["provenance-notch"][0]
+        stdout = self.fixture_bytes(rel)
+        code = int(self.fixture_text(rel.removesuffix(".json") + ".exit"))
+        self.assertEqual(code, 0)
+        fence = "```rocq-release-provenance-notch\n"
+        notes = [index for index, entry in enumerate(json.loads(stdout)["entries"])
+                 if entry.get("kind") == "note" and fence in entry.get("text", "")]
+        self.assertEqual(len(notes), 1, "exactly one provenance notch in the captured read")
+        capture = self.inert_carriage_capture(check, "provenance-notch", stdout, self.PROVENANCE_NOTCH_READ, code)
+        row = check.capture_leaf(capture, self.PROVENANCE_NOTCH_PARSER, "/entries/%d" % notes[0])
+        h = row["anchor"]
+        self.assertRegex(h, "^[0-9a-f]{40}$")
+        self.assertEqual((row["subject"], row["kind"], row["sole_active_member"], sorted(row["evidence"])),
+                         ("legion/BET-2522", "note", h, sorted([h, F, G])))
+        self.assertEqual({path: row["hunk_maps"][G][path]["disposition"] for path in self.CRAFTED_ADAPTED_PATHS},
+                         dict.fromkeys(self.CRAFTED_ADAPTED_PATHS, "adapted"))
+        # The two copies of the dispositions: the real notch's block and check.PROVENANCE_DISPOSITIONS.
+        self.assertEqual({original: {path: hunk["disposition"] for path, hunk in row["hunk_maps"][original].items()}
+                          for original in (F, G)}, check.PROVENANCE_DISPOSITIONS)
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        review = dict(facts["provenance"]["review"], head=h)
+        self.assertEqual(check.validate_provenance({"provenance": dict(row, review=review)}, dict(expected, H=h)), [])
+        # At any other head the same notch is history: k2 refuses its stale anchor.
+        later = {"provenance": dict(row, review=dict(review, head=expected["H"]))}
+        self.named_findings(check.validate_provenance(later, expected),
+                            "provenance note identity", "provenance sole active member/exclusions")
 
     def test_flat_parent_inventory(self):
         """k2 item 4: exactly B's 37 ordered parents, combined H, then the required BET-2571 member; no optional
