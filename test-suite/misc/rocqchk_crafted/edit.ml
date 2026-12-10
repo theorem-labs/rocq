@@ -11,8 +11,13 @@
      ocaml edit.ml mhandle SRC DST M LABEL dp DP     the same (index N, dp DP or dpraw N) for the constant LABEL of
                                                      the top-level module M's implementation (a module sealed by a
                                                      signature keeps one)
-     ocaml edit.ml equiv SRC DST LABEL DIRPATH       the root module's delta resolver += <the library>.LABEL -> Equiv
-                                                     DIRPATH.LABEL, both names read from the library's terms
+     ocaml edit.ml equiv SRC DST LABEL DIRPATH MENTIONS
+                                                     the root module's delta resolver += <the library>.LABEL -> Equiv
+                                                     DIRPATH.LABEL, both names read from the library's terms, and
+                                                     each mention of <the library>.LABEL there names that pair;
+                                                     refused, with nothing written, unless the top-level constants
+                                                     whose type or definition it renames are exactly MENTIONS (labels,
+                                                     comma-separated)
      ocaml edit.ml cterm SRC LABEL                   print each constant LABEL's declaration names (Same or Dual)
      ocaml edit.ml handles SRC                       print every top-level opaque handle (label, library, index)
      ocaml edit.ml table SRC DST cut K               the table of opaque proofs := its first K entries
@@ -164,26 +169,80 @@ let () =
         set_root_struc disk struc; disk) ];
     List.iter (fun (l, dp, i) -> if l = label then say "verified handle: %s: %s's opaque handle: library %s index %d" dst l dp i)
       (handles dst)
-  | "equiv" when n = 6 ->
+  | "equiv" when n = 7 ->
     (* the root module's delta resolver (module_body field 3; v_resolver's kernel-name map, an Int.Map from the
        name's stored hash to a KerName.Map) += LIB.LABEL -> Equiv DIRPATH.LABEL, LIB the compiled library's own name.
        An admitted library's constant LIB.LABEL then enters the environment as the pair (LIB.LABEL, DIRPATH.LABEL)
        (kernel/modops.ml add_structure: constant_of_delta_kn), and a client compiled against it names that pair.
        Both names are read from the library's terms, hash included, as misc/rocqchk-nested-resolver/forge.ml reads
-       them: a definition of the library must name each. *)
+       them: a definition of the library must name each. Each mention of LIB.LABEL in the types and definitions of
+       the library's top-level constants is then named (user LIB.LABEL, canonical DIRPATH.LABEL), which is how a
+       term must name it once the resolver says so, as misc/rocqchk-alias-label/forge.ml renames them:
+       Typeops.check_constant refuses any other canonical name (IllFormedConstant), and rocqchk reaches it in an
+       admitted library too, for a definition that is an alias, such as c5d's s := q
+       (Mod_checking.check_bytecode_names).
+       It fails closed, as misc/rocqchk-alias-label/forge.ml:45 and misc/rocqchk-sigalias/forge.ml:35 refuse a
+       forgery that renames nothing: unless the top-level constants whose mentions it renames are exactly MENTIONS
+       (c5d: s), it fails with an `equiv: refused, nothing written:` line before DST is written. The file written is
+       read back: every mention of LIB.LABEL must name the pair, in exactly MENTIONS. *)
     let src = a.(2) and dst = a.(3) and label = a.(4) and target = a.(5) in
+    let expected = List.sort_uniq compare (String.split_on_char ',' a.(6)) in
+    let show l = "[" ^ String.concat ", " l ^ "]" in
+    let refuse fmt = Printf.ksprintf (fun s -> fail "equiv: refused, nothing written: %s" s) fmt in
+    if List.mem "" expected then refuse "MENTIONS %S holds an empty label" a.(6);
     let in_lib d mp = tag mp = 0 && String.equal (dp_to_string (field mp 0)) d in
+    let renamed = ref [] in
     rewrite_vo ~src ~dst [ ("library", fun disk ->
         let compiled = field disk 0 in
+        let lib = dp_to_string (field compiled 0) in
         let struc = root_struc disk in
-        let user = find_kn struc ~label ~in_mp:(in_lib (dp_to_string (field compiled 0))) in
-        let canonical = find_kn struc ~label ~in_mp:(in_lib target) in
+        let user = try find_kn struc ~label ~in_mp:(in_lib lib) with Failure _ ->
+          refuse "no top-level constant of %s names %s.%s: 0 mentions to rename, expected exactly %s" lib lib label
+            (show expected) in
+        let canonical = try find_kn struc ~label ~in_mp:(in_lib target) with Failure _ ->
+          refuse "no top-level constant of %s names %s.%s, the canonical name" lib target label in
+        let rename = retarget ~user ~canonical in
+        let struc = map_list (fun it ->
+            if tag (item_field it) <> 0 then it
+            else begin
+              let count = ref 0 in
+              let it' = upd 1 (upd 0 (map_cb (counted count rename))) it in
+              if !count > 0 then renamed := (item_label it, !count) :: !renamed;
+              it'
+            end) struc in
+        let got = List.sort_uniq compare (List.map fst !renamed) in
+        if got <> expected then
+          refuse "the mentions of %s it would rename are in %s, expected exactly %s" (kn_to_string user) (show got)
+            (show expected);
         Obj.set_field compiled 1 (upd 3 (fun reso -> add_equiv reso user canonical) (field compiled 1));
+        set_root_struc disk struc;
         disk) ];
-    let root = field (field (seg_value dst "library") 0) 1 in
+    let lib_v = seg_value dst "library" in
+    let lib = dp_to_string (field (field lib_v 0) 0) in
+    let root = field (field lib_v 0) 1 in
     let hints = List.concat_map (fun (_, bucket) -> bindings bucket []) (bindings (field (field root 3) 2) []) in
-    say "verified equiv: %s: the root module's delta resolver: %s; opaque handles: %s" dst
+    let back = List.concat_map (fun it ->
+        let sfb = item_field it in
+        if tag sfb <> 0 then []
+        else List.filter_map (fun c ->
+            if String.equal (kn_label (cst_user c)) label then Some (item_label it, c) else None)
+            (cb_constants (field sfb 0)))
+        (list_of (root_struc lib_v)) in
+    let own = List.filter (fun (_, c) -> String.equal (mp_to_string (kn_mp (cst_user c))) lib) back in
+    List.iter (fun (l, c) ->
+        let _, canonical = halves "a mention read back" c in
+        if not (String.equal (mp_to_string (kn_mp canonical)) target) then
+          fail "equiv: read back %s: %s names %s, not the pair" dst l (show_name c)) own;
+    let back_set = List.sort_uniq compare (List.map fst own) in
+    if back_set <> expected then
+      fail "equiv: read back %s: the mentions of %s.%s are in %s, expected exactly %s" dst lib label (show back_set)
+        (show expected);
+    say "verified equiv: %s: the root module's delta resolver: %s; renamed the mentions of %s.%s in exactly %s (%s); \
+         mentions of %s read back: %s; opaque handles: %s" dst
       (String.concat "; " (List.map (fun (kn, h) -> kn_to_string kn ^ " -> " ^ hint_to_string h) hints))
+      lib label (show expected)
+      (String.concat ", " (List.map (fun (l, k) -> Printf.sprintf "%s: %d" l k) (List.sort compare !renamed)))
+      label (String.concat "; " (List.map (fun (l, c) -> l ^ " names " ^ show_name c) back))
       (String.concat ", " (List.map (fun (l, dp, i) -> Printf.sprintf "%s -> %s[%d]" l dp i) (handles dst)))
   | "mhandle" when n = 8 ->
     (* the opaque handle of constant LABEL in the implementation (Struct) of the top-level module MODL: SFBmodule

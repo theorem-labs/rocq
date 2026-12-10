@@ -242,10 +242,42 @@ redigested o5s c5s mhandle @D@/X.vo @D@/X.vo M q dp T.Nope
 # its sealed M.q) reaches the is_dirpath guards (without them, LibraryOrdered.compare's List.rev segfaults)
 redigested o5n c5s mhandle @D@/X.vo @D@/X.vo M q dpraw 16
 # W2 through a forged delta-resolver equivalence (c5d): the admitted Holder's root resolver gives q the canonical
-# name T.Target.q and q's handle names T.Nope; Client is compiled again against that Holder.vo (a redigested client
-# would lose the pair), so that its `use` names the pair the compiler reads through the resolver (cterm prints it).
+# name T.Target.q and q's handle names T.Nope. Holder's one mention of q, s := q, then names that pair too, as
+# Typeops.check_constant requires once the resolver says so: edit.ml equiv is told the mention set (s) and refuses
+# unless it renames exactly that. Client is compiled again against that Holder.vo (a redigested client would lose
+# the pair), so that its `use` names the pair the compiler reads through the resolver (cterm prints it).
+# First, two negative controls of equiv on c5d's honest files, wired as every forger check is (a `verified` line in
+# the tree's forge command, so that a control that does not refuse leaves o5d unmade and the O5-dual rows are setup
+# failures): equiv must refuse Target.vo, whose terms name no T.Target.q to rename (zero mentions), and Holder.vo
+# when t is claimed as the mention (s is the one it would rename): exit non-zero, its `equiv: refused` line, and no
+# file written.
 # coqc runs in a subshell in the tree: edit.ml's #use is relative to test-suite/.
-forged o5d c5d sh -c "ocaml '$E' handle @D@/Holder.vo @D@/Holder.vo q dp T.Nope && ocaml '$E' equiv @D@/Holder.vo @D@/Holder.vo q T.Target && (cd @D@ && '$RQ' c -q -native-compiler no -R . T Client.v && rm -f Client.glob .Client.aux Client.vos Client.vok) && ocaml '$E' cterm @D@/Client.vo use"
+equiv_refused() { # <file> <claimed mentions> <control>
+  local f=$1 mentions=$2 control=$3 dst=$W/o5d-control-$3.vo log
+  if log=$(ocaml "$E" equiv "$f" "$dst" q T.Target "$mentions" 2>&1); then
+    printf '%s\nequiv accepted the %s control\n' "$log" "$control"
+    return 1
+  fi
+  printf '%s\n' "$log"
+  case $log in
+    *"equiv: refused, nothing written: "*) ;;
+    *) echo "equiv failed the $control control without its refusal"; return 1 ;;
+  esac
+  if [ -e "$dst" ]; then
+    echo "equiv wrote $dst in the $control control"
+    return 1
+  fi
+  echo "verified equiv refuses the $control control: ${f##*/} with the mentions $mentions claimed"
+}
+o5d_forge() { # <tree>
+  local d=$1
+  equiv_refused "$d/Target.vo" s zero-mentions && equiv_refused "$d/Holder.vo" t unexpected-mention \
+    && ocaml "$E" handle "$d/Holder.vo" "$d/Holder.vo" q dp T.Nope \
+    && ocaml "$E" equiv "$d/Holder.vo" "$d/Holder.vo" q T.Target s \
+    && (cd "$d" && "$RQ" c -q -native-compiler no -R . T Client.v && rm -f Client.glob .Client.aux Client.vos Client.vok) \
+    && ocaml "$E" cterm "$d/Client.vo" use
+}
+forged o5d c5d o5d_forge @D@
 # W5, W6: the dependency walk
 forged d1 c5 ocaml "$E" deps @D@/X.vo @D@/X.vo add T.X @D@/X.vo
 forged d3 chain ocaml "$E" deps @D@/C.vo @D@/C.vo add T.A @D@/A.vo
