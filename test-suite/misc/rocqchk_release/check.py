@@ -327,6 +327,24 @@ VM_MEMBER_PATHS = ('kernel/byterun/rocq_interp.c','dev/ci/ldshiftexp-cases.sh',
 # C may change this VM path only by the carried member delta; no reviewed adaptation covers more (plan v52: the
 # question returns to BET-790).
 VM_INTERP_PATH = 'kernel/byterun/rocq_interp.c'
+# Plan v56 "Adjacent fix: bash 5.3 TIMEFORMAT precision" (spec v17 R1, "Adjacent fix outside the port"): H's own
+# third component of the whole-C path map, of exactly these two paths. It is not a port hunk, not one of
+# HARNESS_PATHS and not a release parent: these are B's test files, in no other component. Bash 5.3 rounds the
+# TIMEFORMAT microseconds to precision 3 with no carry into the seconds (5.9996 s prints 5.:00); at precision 6 it
+# does not round. Each row binds b_blob and h_blob, the path's blob at B and at H (git hash-object), and
+# delta_sha256, the SHA-256 of the exact one-line delta: the bytes that
+# `git diff --no-ext-diff --no-renames --full-index --unified=0 B H -- <path>` prints (no color, a/ and b/ prefixes),
+# whose index line also names both blobs and the mode. A row of facts.timeformat_evidence is C's observation: its
+# h_blob is the path's blob in C's tree and its delta_sha256 the same digest of C's B..C diff of the path, so the
+# row equals these values only when C carries exactly the one-line fix and nothing else in the file.
+TIMEFORMAT_FIX_COMPONENT = 'adjacent fix: bash 5.3 TIMEFORMAT precision'
+TIMEFORMAT_FIX = MappingProxyType({
+    'test-suite/misc/rocqchk_cpu_limit.bash':MappingProxyType(dict(
+        b_blob='a1214363524dd08dff2b49253949ef745a225791',h_blob='62bbc1aecbe7ea4c85319cf04b93baa3e8195507',
+        delta_sha256='23188c3581001c58e07f7bd90e8e30dfd9dc1c06d0678bf5195a28beecb36df7')),
+    'test-suite/misc/print-assumptions-memo-limits.sh':MappingProxyType(dict(
+        b_blob='fc205c02f2a8c9acd8ab9978dbf4302d887e5101',h_blob='a2342b9ba27d07150aaf9d810befc30d5ec966f0',
+        delta_sha256='05c0ff11682eebd41fba8df60d62c6a6ef250412df77714bafe5733b4ae3df22'))})
 # Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools of preparation v2 (BET-2522 P3 vm-tools
 # README.md; dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md), by retained file name, each hash
 # computed from the file itself. raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
@@ -4162,17 +4180,27 @@ def _path_evidence_findings(path, row, target):
     return findings
 
 
+def _timeformat_fix_findings(path, row, prefix=''):
+    """One row of the TIMEFORMAT fix component against its TIMEFORMAT_FIX row: b_blob, h_blob and the exact one-line
+    delta. prefix names an expected row."""
+    return [prefix+path+' '+key+' required '+want for key,want in TIMEFORMAT_FIX[path].items() if row.get(key)!=want]
+
+
 def validate_path_map(facts, expected):
-    """The whole-C B..C path map: H's frozen component, the separate VM member component and their exact union.
+    """The whole-C B..C path map: H's frozen component, the separate VM member component, H's separate adjacent-fix
+    component and their exact union.
 
     expected.evidence is H's port/inherited/harness map (its 114 kept/EQ paths and the harness paths); it stays
     that component's complete obligation. expected.vm_evidence is the separate BET-2571 member-contribution map
     of exactly VM_MEMBER_PATHS; each of its rows also binds member_delta_sha256 (the recorded member delta of
-    the path) and c_delta_sha256 (C's actual B..C delta of it). facts.candidate_paths must be the exact union of
-    both components, the actual conflict paths and the harness paths, each of them mapped; a path that both
-    components name keeps both rows. The C-minus-B guard admits only the recorded H delta, the recorded VM
-    contribution and reviewed adaptations (an expected VM row that records an adapted c_delta_sha256);
-    kernel/byterun/rocq_interp.c admits no adaptation (vm-interp-extra-delta).
+    the path) and c_delta_sha256 (C's actual B..C delta of it). expected.timeformat_evidence is the separate
+    TIMEFORMAT_FIX_COMPONENT map of exactly the two TIMEFORMAT_FIX paths, which neither H's map nor the harness list
+    names; each of its rows, and each row of facts.timeformat_evidence (C's observation), also binds b_blob, h_blob
+    and delta_sha256 to TIMEFORMAT_FIX. facts.candidate_paths must be the exact union of the three components, the
+    actual conflict paths and the harness paths, each of them mapped; a path that both H's and the VM component name
+    keeps both rows. The C-minus-B guard admits only the recorded H delta, the recorded VM contribution, reviewed
+    adaptations (an expected VM row that records an adapted c_delta_sha256) and exactly the two one-line
+    TIMEFORMAT_FIX deltas; kernel/byterun/rocq_interp.c admits no adaptation (vm-interp-extra-delta).
     """
     findings,entries = _map_rows(expected.get('evidence'),'expected path evidence')
     targets = dict(entries)
@@ -4184,9 +4212,23 @@ def validate_path_map(facts, expected):
                                     VM_MEMBER_PATHS)
     conflicts = expected.get('conflicts',list(INHERITED_RESOLUTION))
     harness = expected.get('harness_paths',list(HARNESS_PATHS))
-    mapped = set(targets)|set(vm_targets)
-    want = list(dict.fromkeys([*targets,*vm_targets,*(path for keys in (conflicts,harness) if type(keys) is list
-                                                     for path in keys if type(path) is str)]))
+    # H's adjacent TIMEFORMAT fix: its own component of exactly the TIMEFORMAT_FIX paths, in neither H's map nor
+    # the harness list.
+    fix_label = TIMEFORMAT_FIX_COMPONENT+' evidence'
+    problems,fix_entries = _map_rows(expected.get('timeformat_evidence'),'expected '+fix_label)
+    fix_targets = {path:row for path,row in fix_entries if path in TIMEFORMAT_FIX}
+    findings += problems+_inventory('expected '+TIMEFORMAT_FIX_COMPONENT+' paths',[path for path,_ in fix_entries],
+                                    TIMEFORMAT_FIX)
+    for path,target in fix_targets.items():
+        findings += _timeformat_fix_findings(path,target,'expected ')
+    for field,keys in (('evidence',targets),('harness_paths',harness)):
+        if type(keys) in (dict,list):
+            findings += [TIMEFORMAT_FIX_COMPONENT+' path '+path+' duplicated in expected '+field
+                         for path in TIMEFORMAT_FIX if path in keys]
+    mapped = set(targets)|set(vm_targets)|set(fix_targets)
+    want = list(dict.fromkeys([*targets,*vm_targets,*fix_targets,*(path for keys in (conflicts,harness)
+                                                                  if type(keys) is list
+                                                                  for path in keys if type(path) is str)]))
     findings += ['unmapped expected '+path for path in sorted((known-set(targets))|(set(want)-mapped))]
     for field,keys in (('candidate_paths',want),('conflicts',conflicts),('harness_paths',harness)):
         values = facts.get(field)
@@ -4213,6 +4255,13 @@ def validate_path_map(facts, expected):
                 findings.append(path+' '+key+' required '+str(target.get(key)))
         if path==VM_INTERP_PATH and row.get('c_delta_sha256')!=row.get('member_delta_sha256'):
             findings.append('vm-interp-extra-delta '+path+': C changes it beyond the carried member delta')
+    problems,fix_rows = _map_rows(facts.get('timeformat_evidence'),fix_label)
+    findings += problems + _inventory(fix_label,[path for path,_ in fix_rows],TIMEFORMAT_FIX)
+    for path,row in fix_rows:
+        if path not in fix_targets:
+            findings.append('unmapped '+fix_label+' '+path)
+            continue
+        findings += _path_evidence_findings(path,row,fix_targets[path])+_timeformat_fix_findings(path,row)
     return findings
 
 

@@ -89,9 +89,12 @@ The interface of check.py that these tests fix (one owner function per rule):
       hunks and 17 EQ paths, retaining the two explicit drops. The kept evidence map has 114 paths plus all
       candidate/conflict/harness discoveries. Interfaces are build/API; prose needs per-sentence review.
       VM_MEMBER_PATHS is the separate six-path BET-2571 member-contribution map: vm_evidence rows also bind
-      member_delta_sha256 and c_delta_sha256. candidate_paths is the exact union of H's map, that map, the conflict
-      paths and the harness paths; a path both maps name keeps both rows, and a C change to
-      kernel/byterun/rocq_interp.c beyond the carried member delta is vm-interp-extra-delta. The three crafted v2
+      member_delta_sha256 and c_delta_sha256. TIMEFORMAT_FIX is H's separate two-path component "adjacent fix: bash
+      5.3 TIMEFORMAT precision": timeformat_evidence rows also bind b_blob, h_blob and delta_sha256 (the exact
+      one-line delta) to it, and neither H's map nor the harness list names its paths. candidate_paths is the exact
+      union of H's map, those two maps, the conflict paths and the harness paths; a path both H's and the VM map
+      name keeps both rows, and a C change to kernel/byterun/rocq_interp.c beyond the carried member delta is
+      vm-interp-extra-delta. The three crafted v2
       hunks (check.CRAFTED_PORT_TARGETS, this file's CRAFTED_V2_TARGETS) bind both the supplied target_hunks and the
       observed rows to the recorded adapted targets (crafted-target-pinned).
       Candidate targets, new G-only reaching rows and reviews in these tests are strict synthetic records,
@@ -609,6 +612,23 @@ VM_MEMBER = "67ed4aab8b94203c69a4644997344ee4bcd2c0f5"
 VM_PATHS = ("kernel/byterun/rocq_interp.c", "dev/ci/ldshiftexp-cases.sh",
             "test-suite/misc/bug_checkldshiftexp_gc.sh", "test-suite/primitive/float/ldshiftexp.v",
             ".github/workflows/ci-github.yml", "doc/changelog/01-kernel/XXXXX-checkldshiftexp-gc-Fixed.rst")
+# Plan v56 "Adjacent fix: bash 5.3 TIMEFORMAT precision": H's own two-path component of the whole-C map, pinned here
+# independently: each path's blob at B (git ls-tree B), its blob at H (git hash-object of the fixed file) and the
+# sha256sum of the exact one-line delta, the bytes that
+# `git diff --no-ext-diff --no-renames --full-index --unified=0 B H -- <path>` prints.
+TIMEFORMAT_FIX_COMPONENT = "adjacent fix: bash 5.3 TIMEFORMAT precision"
+TIMEFORMAT_FIX = {
+    "test-suite/misc/rocqchk_cpu_limit.bash": {
+        "b_blob": "a1214363524dd08dff2b49253949ef745a225791", "h_blob": "62bbc1aecbe7ea4c85319cf04b93baa3e8195507",
+        "delta_sha256": "23188c3581001c58e07f7bd90e8e30dfd9dc1c06d0678bf5195a28beecb36df7"},
+    "test-suite/misc/print-assumptions-memo-limits.sh": {
+        "b_blob": "fc205c02f2a8c9acd8ab9978dbf4302d887e5101", "h_blob": "a2342b9ba27d07150aaf9d810befc30d5ec966f0",
+        "delta_sha256": "05c0ff11682eebd41fba8df60d62c6a6ef250412df77714bafe5733b4ae3df22"}}
+# The plan's table: each path's one changed line, as (line, git mode, git's hunk-header context, B text, H text).
+TIMEFORMAT_LINES = {
+    "test-suite/misc/rocqchk_cpu_limit.bash": (27, "100644", "", "TIMEFORMAT='%3U %3S'", "TIMEFORMAT='%6U %6S'"),
+    "test-suite/misc/print-assumptions-memo-limits.sh": (179, "100755", " cpu() {", "  local TIMEFORMAT='%U %S' t",
+                                                         "  local TIMEFORMAT='%6U %6S' t")}
 # Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools of preparation v2 and C's whole source
 # closure (the 14 kernel/byterun files and B's generator), pinned here independently: each hash was computed with
 # sha256sum from the P3 vm-tools files and the rehearsal/packet source, never copied from a README. The three derived
@@ -7400,6 +7420,12 @@ class ReleaseCheckTests(unittest.TestCase):
                 row["sentences"] = [{"sentence": "INERT reviewed member changelog sentence", "source": path,
                                      "cases": ["INERT/vm-claim-case"], "reviewed": True}]
             vm_evidence.append(row)
+        # H's separate adjacent TIMEFORMAT fix component: strict synthetic INERT evidence text over its two paths, with
+        # the pinned b_blob, h_blob and one-line delta, which C's observation equals when C carries exactly the fix.
+        timeformat_evidence = [{"path": path, "kind": "runtime", "entry": "INERT TIMEFORMAT fix entry for " + path,
+                                "call_chain": "INERT TIMEFORMAT fix reader for " + path,
+                                "required": "INERT retained misc records for " + path, **pins}
+                               for path, pins in TIMEFORMAT_FIX.items()]
         hunks = []
         for path in census["paths"]:
             for source in path["hunks"]:
@@ -7425,12 +7451,14 @@ class ReleaseCheckTests(unittest.TestCase):
                         "review": copy.deepcopy(review)} for path, kind in kinds.items()]
         facts = {"description": "INERT correspondence/resolution facts, not actual C source or review",
                  "bindings": bindings, "paths": copy.deepcopy(census["paths"]), "hunks": hunks,
-                 "candidate_paths": [r["path"] for r in evidence] + list(VM_PATHS), "conflicts": list(kinds),
-                 "harness_paths": list(HARNESS_PATHS), "evidence": evidence, "vm_evidence": vm_evidence,
+                 "candidate_paths": [r["path"] for r in evidence] + list(TIMEFORMAT_FIX) + list(VM_PATHS),
+                 "conflicts": list(kinds), "harness_paths": list(HARNESS_PATHS), "evidence": evidence,
+                 "vm_evidence": vm_evidence, "timeformat_evidence": timeformat_evidence,
                  "resolutions": resolutions, "review": review}
         # Constructed independently of any mutated observation. The hunk census is the immutable source oracle.
         expected = {"O": O, "F": F, **bindings, "source_census": census, "inherited": kinds,
                     "B_blobs": b_blobs, "evidence": copy.deepcopy(evidence), "vm_evidence": copy.deepcopy(vm_evidence),
+                    "timeformat_evidence": copy.deepcopy(timeformat_evidence),
                     "target_hunks": copy.deepcopy(hunks), "resolution_blobs": {r["path"]: r["C_blob"] for r in resolutions},
                     "review": copy.deepcopy(review)}
         return facts, expected
@@ -7495,7 +7523,8 @@ class ReleaseCheckTests(unittest.TestCase):
         kept = {r["path"] for r in facts["paths"] if r["path"] not in DROPPED_PATHS}
         self.assertEqual(len(kept), 114)
         # Plan v52: the whole-C union adds the separate six-path VM member map; H's 114-path component stays frozen.
-        self.assertEqual(set(facts["candidate_paths"]), kept | set(HARNESS_PATHS) | set(VM_PATHS))
+        # Plan v56: it also adds H's separate two-path adjacent TIMEFORMAT fix component.
+        self.assertEqual(set(facts["candidate_paths"]), kept | set(HARNESS_PATHS) | set(VM_PATHS) | set(TIMEFORMAT_FIX))
         self.assertFalse(set(VM_PATHS) & (kept | set(HARNESS_PATHS)))
         self.assertEqual([r["path"] for r in facts["vm_evidence"]], list(VM_PATHS))
         self.assertEqual(len(facts["conflicts"]), 24)
@@ -7526,7 +7555,8 @@ class ReleaseCheckTests(unittest.TestCase):
             for state in ("missing-evidence", "empty-entry", "empty-chain", "empty-required", "wrong-kind"):
                 with self.subTest(path=path, row=state):
                     altered = copy.deepcopy(facts)
-                    doc = altered["vm_evidence" if path in VM_PATHS else "evidence"]
+                    doc = altered["vm_evidence" if path in VM_PATHS else
+                                  "timeformat_evidence" if path in TIMEFORMAT_FIX else "evidence"]
                     row = next(r for r in doc if r["path"] == path)
                     if state == "missing-evidence":
                         doc.remove(row)
@@ -7550,6 +7580,140 @@ class ReleaseCheckTests(unittest.TestCase):
         extra = copy.deepcopy(facts)
         extra["candidate_paths"].append("checker/values.ml")
         self.named_findings(check.validate_path_map(extra, expected), "unmapped", "checker/values.ml")
+
+    def test_timeformat_fix_component(self):
+        """Plan v56 step 3: H's adjacent fix "bash 5.3 TIMEFORMAT precision" is its own evidence list of the whole-C
+        map, shaped like the VM rows: each of its two rows binds b_blob, h_blob and delta_sha256, the SHA-256 of the
+        exact one-line delta. The rows that must refuse come first, in the plan's order; the row that must pass last."""
+        check = self.check()
+        facts, expected = self.source_map_inputs()
+        label = TIMEFORMAT_FIX_COMPONENT
+        paths = tuple(TIMEFORMAT_FIX)
+
+        def fix_row(doc, path):
+            return next(r for r in doc["timeformat_evidence"] if r["path"] == path)
+
+        def git_blob(data):
+            return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+        def tree_lines(path):
+            """The path's bytes in this tree (H's, with the fix in), as lines that keep their LF."""
+            return (TEST_SUITE / Path(path).relative_to("test-suite")).read_bytes().splitlines(keepends=True)
+
+        def unified0_delta(path, b_blob, h_blob, hunks):
+            """The bytes `git diff --no-ext-diff --no-renames --full-index --unified=0 B H -- <path>` prints when B
+            and H differ only in the changed lines hunks, [(line, hunk-header context, B text, H text)] in order."""
+            text = "diff --git a/{0} b/{0}\nindex {1}..{2} {3}\n--- a/{0}\n+++ b/{0}\n".format(
+                path, b_blob, h_blob, TIMEFORMAT_LINES[path][1])
+            return (text + "".join("@@ -%d +%d @@%s\n-%s\n+%s\n" % (line, line, context, old, new)
+                                   for line, context, old, new in hunks)).encode()
+        # 1. A missing row: the producer's; then also the expectation's and the candidate path; then the component.
+        for path in paths:
+            with self.subTest(row="timeformat-fix-refuses-missing-row", path=path):
+                altered = copy.deepcopy(facts)
+                altered["timeformat_evidence"].remove(fix_row(altered, path))
+                self.assertIn(label + " evidence missing " + path, check.validate_path_map(altered, expected))
+                wanted = copy.deepcopy(expected)
+                wanted["timeformat_evidence"].remove(fix_row(wanted, path))
+                altered["candidate_paths"].remove(path)
+                findings = check.validate_path_map(altered, wanted)
+                self.assertIn("expected " + label + " paths missing " + path, findings)
+                self.assertIn(label + " evidence missing " + path, findings)
+        with self.subTest(row="timeformat-fix-refuses-missing-component"):
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            for doc in (altered, wanted):
+                del doc["timeformat_evidence"]
+            altered["candidate_paths"] = [p for p in altered["candidate_paths"] if p not in TIMEFORMAT_FIX]
+            findings = check.validate_path_map(altered, wanted)
+            self.assertIn("expected " + label + " evidence malformed rows", findings)
+            self.assertIn(label + " evidence malformed rows", findings)
+        # 2. A third row, which the producer and the expectation agree on.
+        third = "test-suite/misc/rocqchk_cpu_ratio.sh"
+        with self.subTest(row="timeformat-fix-refuses-third-row"):
+            altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+            for doc in (altered, wanted):
+                doc["timeformat_evidence"].append(dict(fix_row(doc, paths[0]), path=third))
+            altered["candidate_paths"].append(third)
+            findings = check.validate_path_map(altered, wanted)
+            self.assertIn("expected " + label + " paths unexpected " + third, findings)
+            self.assertIn(label + " evidence unexpected " + third, findings)
+            self.assertIn("unmapped " + label + " evidence " + third, findings)
+            self.assertIn("unmapped " + third, findings)
+        # 3. A wrong delta: the other path's, or none; the producer's, then also the expectation's.
+        for path, other in zip(paths, paths[::-1]):
+            for state in ("other-path", "absent"):
+                with self.subTest(row="timeformat-fix-refuses-wrong-delta-" + state, path=path):
+                    altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                    for doc in (altered, wanted):
+                        row = fix_row(doc, path)
+                        if state == "absent":
+                            del row["delta_sha256"]
+                        else:
+                            row["delta_sha256"] = TIMEFORMAT_FIX[other]["delta_sha256"]
+                    refusal = path + " delta_sha256 required " + TIMEFORMAT_FIX[path]["delta_sha256"]
+                    self.assertIn(refusal, check.validate_path_map(altered, expected))
+                    findings = check.validate_path_map(altered, wanted)
+                    self.assertIn(refusal, findings)
+                    self.assertIn("expected " + refusal, findings)
+        # 4. A change elsewhere in either file: H's file with a second changed line (line 1), its real blob and its
+        # real two-line delta, which the producer and the expectation agree on.
+        for path in paths:
+            line, _, context, old, new = TIMEFORMAT_LINES[path]
+            with self.subTest(row="timeformat-fix-refuses-change-elsewhere", path=path):
+                lines = tree_lines(path)
+                first = lines[0].decode().rstrip("\n")
+                planted = (first + " (planted second change)\n").encode() + b"".join(lines[1:])
+                hunks = [(1, "", first, first + " (planted second change)"), (line, context, old, new)]
+                h_blob = git_blob(planted)
+                delta = sha256(unified0_delta(path, TIMEFORMAT_FIX[path]["b_blob"], h_blob, hunks))
+                altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                for doc in (altered, wanted):
+                    fix_row(doc, path).update(h_blob=h_blob, delta_sha256=delta)
+                findings = check.validate_path_map(altered, wanted)
+                for prefix in ("expected ", ""):
+                    for key in ("h_blob", "delta_sha256"):
+                        self.assertIn(prefix + path + " " + key + " required " + TIMEFORMAT_FIX[path][key], findings)
+        # 5. Either path added to HARNESS_PATHS, or to the harness_paths lists of the producer and the expectation.
+        for path in paths:
+            with self.subTest(row="timeformat-fix-refuses-HARNESS_PATHS", path=path):
+                with mock.patch.object(check, "HARNESS_PATHS", check.HARNESS_PATHS + (path,)):
+                    findings = check.validate_path_map(facts, expected)
+                self.assertIn(label + " path " + path + " duplicated in expected harness_paths", findings)
+                self.assertIn("unmapped expected " + path, findings)
+                altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                for doc in (altered, wanted):
+                    doc.setdefault("harness_paths", list(HARNESS_PATHS)).append(path)
+                self.assertIn(label + " path " + path + " duplicated in expected harness_paths",
+                              check.validate_path_map(altered, wanted))
+        # 6. Either path in the port map: an H evidence row for it in the producer's and the expectation's map.
+        for path in paths:
+            with self.subTest(row="timeformat-fix-refuses-port-map", path=path):
+                altered, wanted = copy.deepcopy(facts), copy.deepcopy(expected)
+                for doc in (altered, wanted):
+                    doc["evidence"].append({"path": path, "kind": "runtime", "entry": "INERT H port entry for " + path,
+                                            "call_chain": "INERT H port reader for " + path,
+                                            "required": "INERT H records for " + path})
+                self.assertIn(label + " path " + path + " duplicated in expected evidence",
+                              check.validate_path_map(altered, wanted))
+        # The row that must pass: the pins are this tree's files and their exact one-line delta.
+        with self.subTest(row="timeformat-fix-passes"):
+            self.assertEqual(check.TIMEFORMAT_FIX_COMPONENT, label)
+            self.assertEqual(tuple(check.TIMEFORMAT_FIX), paths)
+            self.assertEqual({path: dict(row) for path, row in check.TIMEFORMAT_FIX.items()}, TIMEFORMAT_FIX)
+            census = {r["path"] for r in check.source_hunk_census()["paths"]}
+            for others in (census, check.VM_MEMBER_PATHS, check.INHERITED_RESOLUTION, check.HARNESS_PATHS):
+                self.assertFalse(set(paths) & set(others), others)
+            for path, pins in TIMEFORMAT_FIX.items():
+                line, _, context, old, new = TIMEFORMAT_LINES[path]
+                lines = tree_lines(path)
+                self.assertEqual(lines[line - 1], (new + "\n").encode(), path)
+                b_lines = lines[:line - 1] + [(old + "\n").encode()] + lines[line:]
+                self.assertEqual(git_blob(b"".join(lines)), pins["h_blob"], path)
+                self.assertEqual(git_blob(b"".join(b_lines)), pins["b_blob"], path)
+                delta = unified0_delta(path, pins["b_blob"], pins["h_blob"], [(line, context, old, new)])
+                self.assertEqual(sha256(delta), pins["delta_sha256"], path)
+            self.assertEqual([r["path"] for r in facts["timeformat_evidence"]], list(paths))
+            self.assertEqual(check.validate_path_map(facts, expected), [])
 
 
     def test_source_map_record_states(self):
