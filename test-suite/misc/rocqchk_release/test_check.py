@@ -9157,9 +9157,10 @@ class ReleaseCheckTests(unittest.TestCase):
                                      {"notch": capture}, {})
 
     def test_provenance_notch_capture(self):
-        """The real provenance notch: the native `knives notch legion/BET-2522 --repo rocq --json` read made after the
-        notch was written. It fails "no real capture" until the parent adds K8-provenance-notch.json and .exit with
-        their MANIFEST rows in the K6 pattern. The review stays a separate INERT input here."""
+        """The real provenance notch: the native `knives notch legion/BET-2522 --repo rocq --json` read made right
+        after the notch was written at f4a995d3 (K8-provenance-notch.json and .exit, from
+        dispatch://BET-2522/artifact/representative-fixtures-k8-v1-tgz@v1). Its anchor is that head, so at any later
+        head the same notch is history. The review stays a separate INERT input here."""
         check = self.check()
         self.require_capture("provenance-notch")
         rel = NO_REAL_CAPTURE["provenance-notch"][0]
