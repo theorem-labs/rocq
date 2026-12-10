@@ -863,30 +863,10 @@ def _pairs(pairs):
     return result
 
 
-# JSON nesting deeper than this is malformed. The bound is the reader's own, so a deep document is refused the
-# same way on every interpreter; whether json.loads raises RecursionError depends on the Python build.
-MAX_JSON_DEPTH = 512
-_JSON_STRING = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"', re.S)
-_JSON_NOT_BRACKET = re.compile(r'[^\[\]{}]+')
-
-
-def _json_depth(text):
-    """The deepest bracket nesting of text outside its JSON strings (0 when it holds no array or object)."""
-    if text.count('[')+text.count('{')<=MAX_JSON_DEPTH:
-        return 0
-    depth = deepest = 0
-    for char in _JSON_NOT_BRACKET.sub('',_JSON_STRING.sub('',text)):
-        depth += 1 if char in '[{' else -1
-        deepest = max(deepest,depth)
-    return deepest
-
-
 def _json(data, label='JSON'):
     text = _text(data, label) if isinstance(data, bytes) else data
     if not text.strip():
         raise RecordError('empty ' + str(label))
-    if _json_depth(text)>MAX_JSON_DEPTH:
-        raise RecordError('malformed %s: nesting deeper than %d' % (label,MAX_JSON_DEPTH))
     try:
         return json.loads(text, object_pairs_hook=_pairs,
                           parse_constant=lambda v: (_ for _ in ()).throw(ValueError(v)))
