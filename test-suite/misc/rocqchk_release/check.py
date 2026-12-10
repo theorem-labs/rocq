@@ -179,6 +179,9 @@ mutate makes a private copy, plants the deciding raw value with the inverse of
 the SAME parser, and runs the SAME validator. source-validator/ retains a real
 preflight; the root argv/stdout/stderr/status/record retain the actual planted
 validator run. A preparation failure is explicitly not a validator refusal.
+The C-only VM controls (VM_K1_CONTROLS, VM_K2_CONTROLS) plant the raw roots' own bytes, exits, inputs or
+native comments in that copy (_plant_vm_control); the BET-2571 member controls (VM_MEMBER_CONTROLS,
+vm-interp-extra-delta, VM_K3_CONTROLS) are semantic plants inverted into their capture leaves.
 
 Native cyclic placements are read from the existing capture's cyclic-placements.json and
 runs/<Spec.name>/placement.json, never aggregate stdout. The 621 native Specs supply 668 CY
@@ -204,6 +207,28 @@ k1_check_sha256, H and current k1 words. Its one bundle locator must match expec
 retain that exact bundle as an authenticated input to the standing-result capture. That bundle
 selects the same receipt/inventory and C-source/test composition. No future result ID is required
 in a tester's own k1 collection, and no later formal approval is a prerequisite of either check.
+
+C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys of bet2522-release-v2):
+  k1 raw is exactly {vm_source, vm_source_controls, vm_runtime, vm_runtime_config, vm_judge}. vm_source and
+  vm_source_controls are execution captures of the sealed text-only audit_gc_roots_c.py and run_controls.py on
+  `--root <C checkout>` (candidate-build, the declared focused-developer profile; no rocq/rocqchk/coqc and no
+  build-identity.json input); vm_runtime runs the sealed r1job_c.sh (candidate, focused-developer or
+  complete-suite-developer) and retains the C Job log tree; vm_runtime_config is the build_identity_record of that
+  profile, whose runtime-command stdout is the measured ocamlopt -config; vm_judge runs the sealed r1judge_c.py
+  (candidate, the runtime's profile) with --head C over exactly the runtime's log tree. capture_purposes assigns
+  them before the profiled fallback; none may be listed in support_captures. VM_TOOL_SHA256 and
+  VM_C_SOURCE_SHA256 pin the sealed tools and C's audited sources by retained file name.
+  k2 raw adds vm_audit_review (a release-read `dispatch read` of the independent pre-runtime audit review comment)
+  and vm_applicability (a release-read Dispatch comment holding one rocq-release-vm-applicability block with
+  exactly VM_APPLICABILITY_FIELDS) beside vm_member_report, vm_member_ancestry and the unchanged standing_k1.
+  authenticate_vm_integration joins the roots into the derived facts.vm_integration (a recipe field of that
+  name is refused); validate_vm_integration judges it in k1 and in k2 item 6. Every C run whose selection reaches
+  the six VM paths (raw.vm_runtime and each full_suite_run: S_impl, S_acc, a rerun) holds among its native
+  pre-command inputs the positive vm_source and vm_source_controls output hashes and exactly one input named
+  vm-audit-review.pin of '<comment id> <raw-body sha256>' and LF, and starts after those captures finished.
+  k2 checks the pins that the standing k1 bundle header records (input_paths entry and files hash) and S_acc's
+  own pin and start against the review comment, and binds the k1 VM proof only through raw.standing_k1 and
+  raw.vm_applicability.
 
 Full-suite protocol (schema 1, no additional collection-header fields):
   authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
@@ -277,6 +302,88 @@ VM_MEMBER_PATHS = ('kernel/byterun/rocq_interp.c','dev/ci/ldshiftexp-cases.sh',
 # C may change this VM path only by the carried member delta; no reviewed adaptation covers more (plan v52: the
 # question returns to BET-790).
 VM_INTERP_PATH = 'kernel/byterun/rocq_interp.c'
+# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools, by retained file name (BET-2522 P3
+# vm-tools README.md). raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
+# raw.vm_source_controls runs the control battery over its registry; raw.vm_runtime runs the C Job body;
+# raw.vm_judge runs the C judge over the kit's 40 case identities. Only a test replaces these pins, on its own fresh
+# module instance (like CATALOG_FIXTURES); imports and the CLI keep them.
+VM_TOOL_SHA256 = MappingProxyType({
+    'audit_gc_roots_c.py':'67e56a2c533a8007cf04a5ab575aed67a1f58d0ca7efa55b8f5b2d140cfc70f0',
+    'c-inventory.json':'176b5de7275ef80ba8776eb3a96cbed3010e535bdb53b506d2884c0610328efb',
+    'r4_map.tsv':'fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8',
+    'rows_c.txt':'d8299e69c1297788732ed54cf7711abeb7d1dcd2bcd9c59a75bb930939c85fc8',
+    'run_controls.py':'98a47b2ff9f9777d55f0fbda265ab3d246d689d67ed10e12dba03234b6d1df16',
+    'controls.json':'2b6603c211dfa421bc086099f2ea250055a37e62d903e75d3b1f897aa7d2e88c',
+    'r1job_c.sh':'cc93a4e7878605a0e602c2989f720b1d6a7917c3280380ce2031cf5f879bf266',
+    'r1judge_c.py':'63f29076188bd9465701a549691379b8aa91d383d3a3c78083eb7191e4654eb5',
+    'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7'})
+# The kit's own 120-site auditor (original/audit_gc_roots.py): its base/head proof stays under the member's scope.
+VM_KIT_AUDITOR_SHA256 = '629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e'
+# C's audited kernel/byterun target and the auditor's six pinned headers and two helper sources (rules 9 and 11).
+VM_C_SOURCE_SHA256 = MappingProxyType({
+    'kernel/byterun/rocq_interp.c':'c817bd82d1ef933b9021fa89260d7056ca8fe0bf190d77d1f6f4351ea39d8444',
+    'kernel/byterun/rocq_uint63_native.h':'c415bb3d3cdfd517524a02890812091f88751d8eff7f9db5034708272a1a7065',
+    'kernel/byterun/rocq_uint63_emul.h':'05edcfe63a86fa9fce99694bf6e0acc38f7e6f69d502cfd0a7fa62e37f42523b',
+    'kernel/byterun/rocq_binnum.h':'aa5c7c9e77d19c11328e8d0ce484a2b29362fd800a726b54abb7114f4d37d1f0',
+    'kernel/byterun/rocq_fix_code.h':'1c7412ba10e90c0bdf17c64e837c9ae388cb46f727318e3fb8af32e0d22291b7',
+    'kernel/byterun/rocq_memory.h':'185492a6c4c4da278b37cc62aeb09d850254ccf614354e86c35a3243472deeb4',
+    'kernel/byterun/rocq_values.h':'7c092406048fe743d0a6fbc60770c7a77041525a1a8a6272382113528b3521ad',
+    'kernel/byterun/rocq_binnum.c':'d0fd3453d902fe7be373bddd7cdb2469b2e135b4380030af056ff54aa59b8c35',
+    'kernel/byterun/rocq_fix_code.c':'fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab'})
+# Measured counts: C's 131 audited sites (the rehearsal measurement that c-inventory.json freezes), 13 R4 paths and
+# 171 source controls; the kit's 40 case identities (case_ids.txt, Part-E manifest) of which the first 12 are the
+# arithmetic wrong-expected-value controls.
+VM_SITE_COUNT = 131
+VM_R4_PATHS = 13
+VM_SOURCE_CONTROL_COUNT = 171
+VM_CASE_IDS = ('ARITH-one','ARITH-neg-1-5','ARITH-max-norm','ARITH-min-norm','ARITH-max-subn','ARITH-min-subn',
+    'ARITH-neg-min-subn','ARITH-pzero','ARITH-nzero','ARITH-pinf','ARITH-ninf','ARITH-nan',
+    'STUCK-float','STUCK-shift','STUCK-both',
+    'GC-vmcast-even-0','GC-vmcast-even-2100','GC-vmcast-even-2102','GC-vmcast-even-max63',
+    'GC-vmcompute-even-0','GC-vmcompute-even-2100','GC-vmcompute-even-2102','GC-vmcompute-even-max63',
+    'GC-rocqchk-even-0','GC-rocqchk-even-2100','GC-rocqchk-even-2102','GC-rocqchk-even-max63',
+    'GC-ctrl-vmcast-odd-2101','GC-ctrl-vmcast-odd-1','GC-ctrl-vmcompute-odd-2101','GC-ctrl-vmcompute-odd-1',
+    'GC-ctrl-rocqchk-odd-2101','GC-ctrl-rocqchk-odd-1',
+    'GC-v01-even-2102','INV-rocq-interp-sites','INV-boundary-classes','ENV-nnp-config','KIT-parser-fixtures',
+    'SUITE-float-existing','SUITE-ldshiftexp-and-misc')
+VM_ARITH_CONTROLS = VM_CASE_IDS[:12]
+# The measured `ocamlopt -config` lines of raw.vm_runtime's profile; the last two are semantic, not identity fields.
+VM_CONFIG_LINES = (('version','4.14.2'),('word_size','64'),('flambda','true'),('naked_pointers','false'))
+# The one review-pin pre-command input of a VM-selecting C run: '<comment id> <raw-body sha256>\n'.
+VM_REVIEW_PIN = 'vm-audit-review.pin'
+VM_REVIEW_PIN_GRAMMAR = re.compile(rb'[A-Za-z0-9][A-Za-z0-9-]* [0-9a-f]{64}\n')
+# Root record types v4: the five k1 roots and their one existing purpose each; the two further k2 roots are release-read.
+VM_K1_ROOTS = {'vm_source':'candidate-build','vm_source_controls':'candidate-build','vm_runtime':'candidate',
+               'vm_runtime_config':'candidate-build','vm_judge':'candidate'}
+VM_K2_ROOTS = ('vm_audit_review','vm_applicability')
+# The C Job's log tree that the sealed judge reads (r1job_c.sh outputs, r1judge_c.py inputs).
+VM_RUNTIME_LOGS = ('done.txt','ocamlopt-config.txt','ldshiftexp-cases.sh','ldshiftexp-cases.sha256',
+    'test-suite-logs.tar.gz','cases.out','cases.rc','existing.out','existing.rc','v01.rc','v01.vo_size',
+    'v01.stderr')+tuple('ctrl_%s.%s' % (cid,ext) for cid in VM_ARITH_CONTROLS for ext in ('rc','log'))
+# The independent applicability record: one machine block of an attributed Dispatch comment, with closed fields.
+VM_APPLICABILITY_BLOCK = 'rocq-release-vm-applicability'
+VM_APPLICABILITY_FIELDS = frozenset(('schema_version','H','C','k1_result_id','k1_check_sha256','captures',
+    'inventory_sha256','auditor_sha256','runner_sha256','judge_sha256','contribution_map','verdict'))
+# The VM controls (plan v53 input/outcome census), each planted by mutate through its real boundary. Raw controls
+# change the raw roots or their captured bytes (_plant_vm_control); member controls are semantic plant_fault plants.
+VM_ROOT_CONTROLS = ('vm-root-missing','vm-root-empty','vm-root-unreadable','vm-root-wrong-hash',
+                    'vm-root-tool-failure','vm-root-undeclared-purpose')
+VM_K1_CONTROLS = VM_ROOT_CONTROLS+(
+    'vm-support-capture','vm-inventory-absent','vm-inventory-empty','vm-inventory-missing-site',
+    'vm-inventory-extra-site','vm-inventory-moved-site','vm-source-stale-header','vm-source-stale-macro',
+    'vm-source-unclassified','vm-source-violation','vm-source-controls','vm-runtime-binding','vm-profile',
+    'vm-config-missing','vm-config-duplicate','vm-config-aliased','vm-config-version','vm-config-word-size',
+    'vm-config-flambda','vm-config-nnp','vm-cases-39','vm-cases-41','vm-cases-omitted','vm-cases-duplicate',
+    'vm-cases-unexpected','vm-cases-skip','vm-cases-partial','vm-cases-silent','vm-cases-exit-only',
+    'vm-cases-failed','vm-cases-controls','vm-old-source','vm-old-inventory','vm-summary-only',
+    'vm-runtime-before-audit','full-suite-before-vm-audit')
+VM_K2_CONTROLS = ('vm-audit-review-edited','vm-audit-review-deleted','vm-audit-review-edit-fields-missing',
+                  'vm-audit-review-body','vm-audit-review-producer','vm-applicability-stale-k1',
+                  'vm-applicability-producer','full-suite-before-vm-audit')
+VM_MEMBER_CONTROLS = ('vm-parent-missing','vm-parent-extra','vm-tip','vm-order','vm-ancestry','vm-carriage-status',
+                      'vm-content-review-missing','vm-content-review-stale','vm-content-review-producer',
+                      'vm-not-carried','vm-edited-old-r3','vm-as-new-port')
+VM_K3_CONTROLS = ('vm-published-ancestry','vm-image-ancestry')
 DROPPED_SOURCE_PATHS = ('checker/loadRefusal.ml','checker/loadRefusal.mli')
 
 # Plan v40 consumer authority. These pins are independent of Rocq's B/H/C identities.
@@ -1911,12 +2018,37 @@ def _full_suite_judgment(facts, receipt, findings):
         findings.append('full-suite judgment source/config/binary/selection/omission mismatch')
 
 
+def _full_suite_vm_dependency(facts):
+    """Every complete C suite reaches the six VM paths, so S_impl, S_acc and each rerun need the pre-runtime VM
+    dependency of vm_dependency_findings, read from the selected record's own native pre-command inputs and
+    retained bytes (the frozen-before-execution rule of authenticate_full_suite) against the derived
+    facts.vm_integration dependency. A missing suite is already the composition's own finding."""
+    suite = facts.get('full_suite')
+    if type(suite) is not dict:
+        return []
+    record = suite.get('record') if type(suite.get('record')) is dict else {}
+    inputs = record.get('inputs')
+    retained = suite.get('retained') if isinstance(suite.get('retained'),dict) else {}
+    pins = {}
+    if type(inputs) is dict:
+        for path,digest in inputs.items():
+            if type(path) is str and Path(path).name==VM_REVIEW_PIN:
+                try:
+                    pins[path] = retained.get(digest) if type(digest) is str else None
+                except RecordError:
+                    pins[path] = None
+    vm = facts.get('vm_integration')
+    return vm_dependency_findings('full-suite-before-vm-audit',inputs,record.get('started'),pins,
+                                  vm.get('dependency') if type(vm) is dict else None)
+
+
 def validate_full_suite(facts, expected):
     """Compose the exact-C rules in record/build/selection/target/omission/completion/judgment order.
 
     Each rule reads only its parameters and returns what later rules need. Malformed evidence inside a
     rule ends the composition with that rule's finding. An error raised by this composer itself, such
-    as a wrong argument list or return shape, is a coding bug, not evidence, and propagates.
+    as a wrong argument list or return shape, is a coding bug, not evidence, and propagates. The suite reaches
+    the six VM paths, so the pre-runtime VM dependency rule (_full_suite_vm_dependency) applies to it too.
     """
     if type(facts) is not dict or type(expected) is not dict:
         return ['full-suite malformed facts/expectations']
@@ -1940,6 +2072,7 @@ def validate_full_suite(facts, expected):
             raise
         findings.append(exc.reason if isinstance(exc,RecordError) else 'full-suite malformed required evidence')
     findings += validate_composition_applicability(facts,expected)
+    findings += _full_suite_vm_dependency(facts)
     return findings
 
 
@@ -4821,13 +4954,14 @@ def validate_required_vm_member(facts, expected):
     native_carriage_verdict classifies the report and its native classification is kept: a positive needs no
     judgment; merged-then-edited/3 and conflicted/1 continue as non-positive/diagnostic only with a complete
     C-bound judgment, never as positive; not-carried/1 and every operational report fail. vm_ancestry_verdict
-    judges the ancestry. The member is never a new port and never a 38th paired-original report.
+    judges the ancestry. The member is never a new port and never a 38th paired-original report. Item 6 also runs
+    validate_vm_integration, the one owner of k2's C-only VM review and applicability evidence.
     """
     data = facts.get('carriage',{})
     row = data.get('required_vm') if type(data) is dict else None
     if type(row) is not dict:
         return ['vm-carriage-status missing carriage.required_vm report of '+VM_MEMBER,
-                'vm-ancestry missing native git merge-base --is-ancestor capture']
+                'vm-ancestry missing native git merge-base --is-ancestor capture']+validate_vm_integration(facts,expected)
     findings = ['vm-carriage-status unknown field '+str(field) for field in sorted(set(row)-VM_REPORT_FIELDS,key=str)]
     if row.get('member')!=VM_MEMBER:
         findings.append('vm-tip carriage.required_vm member '+str(row.get('member')))
@@ -4840,6 +4974,508 @@ def validate_required_vm_member(facts, expected):
         elif cls!='positive':
             findings += _vm_content_review_findings(row,expected)
     findings += vm_ancestry_verdict(row.get('ancestry'),expected['C'])[1]
+    findings += validate_vm_integration(facts,expected)
+    return findings
+
+
+def _vm_time(value):
+    """A native timezone-aware ISO-8601 instant; None for an absent, malformed or naive time, which orders nothing."""
+    if type(value) is not str:
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace('Z','+00:00'))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
+def vm_dependency_findings(code, inputs, started, pins, dependency):
+    """The one pre-runtime dependency rule of a C run whose selection reaches the six VM paths (plan v53).
+
+    It applies to raw.vm_runtime (the run raw.vm_judge reads; code vm-runtime-before-audit) and to the
+    full_suite_run of S_impl, S_acc and any rerun (code full-suite-before-vm-audit). inputs is the run's native
+    record.inputs {original path: SHA-256}, started its record.started, and pins maps each input named
+    vm-audit-review.pin to its retained bytes (None when unreadable). dependency is the derived
+    facts.vm_integration dependency {source_sha256, controls_sha256, source_finished, controls_finished, pin,
+    review_created_at}: k1 knows the raw.vm_source/raw.vm_source_controls output hashes and finished times, k2 the
+    standing k1 output hashes, the review pin and the comment's created_at (None where a check cannot know one).
+    The run must hold both output hashes and exactly one well-formed pin among its pre-command inputs, equal to the
+    review's pin when that is known, and start after the source captures finished and the review was created. A
+    producer ordering flag or a later-created review is no substitute.
+    """
+    if type(dependency) is not dict:
+        return [code+' no authenticated VM source/audit dependency for this C run']
+    if type(inputs) is not dict:
+        return [code+' the C run has no native pre-command inputs']
+    findings = []
+    digests = {digest for digest in inputs.values() if type(digest) is str}
+    for field,label in (('source_sha256','raw.vm_source'),('controls_sha256','raw.vm_source_controls')):
+        if not _identity_type_ok('source_sha256',dependency.get(field)) or dependency[field] not in digests:
+            findings.append(code+' the C run lacks the positive '+label+' output hash among its pre-command inputs')
+    if type(pins) is not dict or len(pins)!=1:
+        findings.append(code+' the C run has %d %s inputs, not exactly one' %
+                        (len(pins) if type(pins) is dict else 0,VM_REVIEW_PIN))
+    else:
+        raw = next(iter(pins.values()))
+        if type(raw) is not bytes or not VM_REVIEW_PIN_GRAMMAR.fullmatch(raw):
+            findings.append(code+' malformed '+VM_REVIEW_PIN+': not "<comment id> <raw-body sha256>" and LF')
+        elif type(dependency.get('pin')) is str and raw!=dependency['pin'].encode():
+            findings.append('vm-audit-review-body the C run pins another comment or body than raw.vm_audit_review')
+    start = _vm_time(started)
+    for field,label in (('source_finished','raw.vm_source finished'),
+                        ('controls_finished','raw.vm_source_controls finished'),
+                        ('review_created_at','the audit review comment was created')):
+        if dependency.get(field) is None:
+            continue
+        moment = _vm_time(dependency[field])
+        if start is None or moment is None or not start>moment:
+            findings.append('%s the C run started %s, not after %s at %s' % (code,started,label,dependency[field]))
+    return findings
+
+
+def vm_config_findings(text):
+    """The measured `ocamlopt -config` stdout of raw.vm_runtime's profile runtime-command (plan v53).
+
+    Exactly one line each of version 4.14.2, word_size 64, flambda true and naked_pointers false. A line whose key
+    names one of the four in another spelling (case, spaces or '-') or whose value is not ': <value>' is an alias;
+    a missing, duplicate, aliased or contrary line fails. Every finding is a setup failure: the unchanged runtime
+    identity alone proves no naked-pointer configuration, and no other record substitutes for this stdout.
+    """
+    if type(text) is not str or not text.strip():
+        return ['vm-config-missing empty measured ocamlopt -config output']
+    seen = {key:[] for key,_ in VM_CONFIG_LINES}
+    findings = []
+    for line in text.splitlines():
+        if ':' not in line:
+            continue
+        key,value = line.split(':',1)
+        canonical = re.sub(r'[\s-]+','_',key.strip().lower())
+        if canonical not in seen:
+            continue
+        if key!=canonical or value!=' '+value.strip():
+            findings.append('vm-config-aliased configuration line %r' % line)
+            continue
+        seen[canonical].append(value.strip())
+    codes = {'version':'vm-config-version','word_size':'vm-config-word-size','flambda':'vm-config-flambda',
+             'naked_pointers':'vm-config-nnp'}
+    for key,want in VM_CONFIG_LINES:
+        got = seen[key]
+        if not got:
+            findings.append('vm-config-missing '+key)
+        elif len(got)>1:
+            findings.append('vm-config-duplicate %s (%d lines)' % (key,len(got)))
+        elif got[0]!=want:
+            findings.append('%s %s is %r, not %r' % (codes[key],key,got[0],want))
+    return findings
+
+
+def _vm_identities(observed, wanted):
+    """(missing, unexpected, repeated, reordered) of observed identities against one exact ordered roster."""
+    counts = collections.Counter(observed)
+    known = set(wanted)
+    missing = [key for key in wanted if key not in counts]
+    unexpected = [key for key in counts if key not in known]
+    repeated = [key for key,count in counts.items() if count>1]
+    reordered = not missing and not unexpected and not repeated and list(observed)!=list(wanted)
+    return missing,unexpected,repeated,reordered
+
+
+VM_SITE_LINE = re.compile(r'(ok|FAIL) ((?:<prologue>|[A-Z0-9_]+)#\d+:\w+)(?: (.*))?')
+# The sealed auditor's classification and failure lines, by the control that owns them (first prefix wins).
+VM_AUDIT_CLASSES = (
+    (('UNCLASSIFIED ','UNKNOWN-CALL ','OPEN-METHOD ','FAIL unclassified:','FAIL unknown-call:','FAIL open-method:'),
+     'vm-source-unclassified'),
+    (('MACRO-BODY ','MACRO-GC ','FAIL macro-body:','FAIL macro-gc:'),'vm-source-stale-macro'),
+    (('HELPER ','FAIL helper-closure:','FAIL macro table stale:','FAIL helper stale:'),'vm-source-stale-header'),
+    (('FAIL inventory-missing:',),'vm-inventory-absent'),
+    (('FAIL inventory-empty:',),'vm-inventory-empty'),
+    (('FAIL inventory-target:',),'vm-old-source'),
+    (('FAIL inventory-',),'vm-old-inventory'))
+
+
+def parse_vm_audit(text):
+    """The sealed C auditor's stdout (audit_gc_roots_c.py main, outside fixture mode), bounded to its own grammar.
+
+    Returns {sites: [(ok|FAIL, site ID, detail)] in output order, classified: [(owning control, line)] for its
+    classification, header/helper, macro, inventory and other FAIL lines, required/passed/r4: the integers of its
+    `cases required:`, `cases passed:` and `R4 paths:` lines, equal: its `inventory: equal (` lines, r4_rows: the
+    number of `R4 path` rows, unknown: every other nonblank line}. Nothing is inferred from a line it lacks.
+    """
+    report = dict(sites=[],classified=[],required=[],passed=[],r4=[],equal=[],r4_rows=0,unknown=[])
+    names = {'cases required':'required','cases passed':'passed','R4 paths':'r4'}
+    for line in text.splitlines():
+        site = VM_SITE_LINE.fullmatch(line)
+        count = re.fullmatch(r'(cases required|cases passed|R4 paths): (\d+)',line)
+        if site:
+            report['sites'].append((site[1],site[2],site[3] or ''))
+        elif count:
+            report[names[count[1]]].append(int(count[2]))
+        elif line.startswith('inventory: equal ('):
+            report['equal'].append(line)
+        elif line.startswith('R4 path '):
+            report['r4_rows'] += 1
+        elif line.strip():
+            code = next((code for prefixes,code in VM_AUDIT_CLASSES if line.startswith(prefixes)),
+                        'vm-source-violation' if line.startswith('FAIL ') else None)
+            if code is None:
+                report['unknown'].append(line)
+            else:
+                report['classified'].append((code,line))
+    return report
+
+
+def _vm_source_pin_findings(sources, label, code=None):
+    """C's retained kernel/byterun target, headers and helpers against VM_C_SOURCE_SHA256."""
+    sources = sources if type(sources) is dict else {}
+    findings = []
+    for path,digest in VM_C_SOURCE_SHA256.items():
+        if sources.get(path)!=digest:
+            owner = code or ('vm-old-source' if path==VM_INTERP_PATH else 'vm-source-stale-header')
+            findings.append("%s %s read %s %s, not C's %s" % (owner,label,path,sources.get(path) or 'no retained file',
+                                                             digest))
+    return findings
+
+
+def _vm_source_findings(source):
+    """raw.vm_source: the sealed C auditor on C's exact retained source against the frozen C inventory.
+
+    The auditor, its R4 map/rows, the inventory and the nine C source files are the retained pre-command inputs;
+    the ordered audited site IDs must equal the inventory's VM_SITE_COUNT sites; every classification error, source
+    violation and count line is judged as printed, whatever open method question a line names."""
+    if type(source) is not dict or type(source.get('stdout')) is not str:
+        return ['vm-source-violation malformed raw.vm_source evidence']
+    findings = []
+    tools = source.get('tools') if type(source.get('tools')) is dict else {}
+    auditor = tools.get('audit_gc_roots_c.py')
+    if auditor!=VM_TOOL_SHA256['audit_gc_roots_c.py']:
+        findings.append('vm-old-source raw.vm_source ran '+("the kit's 120-site auditor" if auditor==VM_KIT_AUDITOR_SHA256
+                        else 'auditor '+str(auditor))+', not the sealed C auditor audit_gc_roots_c.py')
+    for name in ('r4_map.tsv','rows_c.txt'):
+        if tools.get(name)!=VM_TOOL_SHA256[name]:
+            findings.append('vm-old-source raw.vm_source read '+name+' '+str(tools.get(name))+', not the sealed one')
+    findings += _vm_source_pin_findings(source.get('sources'),'raw.vm_source')
+    sites = None
+    inventory = source.get('inventory')
+    if tools.get('c-inventory.json') is None or type(inventory) is not dict:
+        findings.append('vm-inventory-absent raw.vm_source read no retained C inventory c-inventory.json')
+    else:
+        if tools['c-inventory.json']!=VM_TOOL_SHA256['c-inventory.json']:
+            findings.append('vm-old-inventory c-inventory.json '+str(tools['c-inventory.json'])+
+                            ' is not the frozen C inventory')
+        sites = inventory.get('sites')
+        if type(sites) is not list or not sites or any(type(site) is not str for site in sites):
+            findings.append('vm-inventory-empty the C inventory lists no site IDs')
+            sites = None
+        elif inventory.get('site_count')!=len(sites) or len(sites)!=VM_SITE_COUNT:
+            findings.append('vm-old-inventory the C inventory lists %d sites (site_count %r), not the measured %d' %
+                            (len(sites),inventory.get('site_count'),VM_SITE_COUNT))
+    report = parse_vm_audit(source['stdout'])
+    observed = [site for _,site,_ in report['sites']]
+    if not observed:
+        findings.append('vm-summary-only raw.vm_source reports counts without its per-site lines'
+                        if report['required'] or report['passed'] else 'vm-source-violation raw.vm_source has no site line')
+    elif sites is not None:
+        missing,unexpected,repeated,reordered = _vm_identities(observed,sites)
+        findings += ['vm-inventory-missing-site '+site+' is in the C inventory but not audited' for site in missing]
+        findings += ['vm-inventory-extra-site '+site+' is audited but not in the C inventory' for site in unexpected]
+        findings += ['vm-inventory-extra-site %s is audited %d times' % (site,observed.count(site)) for site in repeated]
+        if reordered:
+            findings.append('vm-inventory-moved-site the audited site order differs from the C inventory')
+    findings += ['vm-source-violation FAIL %s %s' % (site,detail) for status,site,detail in report['sites']
+                 if status=='FAIL']
+    findings += [code+' '+line for code,line in report['classified']]
+    findings += ['vm-source-violation unexpected auditor line %r' % line for line in report['unknown']]
+    if report['required']!=[VM_SITE_COUNT]:
+        findings.append(('vm-old-source' if report['required']==[120] else 'vm-source-violation')+
+                        ' cases required lines %r, not one %d' % (report['required'],VM_SITE_COUNT))
+    passed = sum(status=='ok' for status,_,_ in report['sites'])
+    if report['passed']!=[VM_SITE_COUNT] or passed!=VM_SITE_COUNT:
+        findings.append('vm-source-violation cases passed lines %r with %d ok site lines, not %d' %
+                        (report['passed'],passed,VM_SITE_COUNT))
+    if len(report['equal'])!=1 or not report['equal'][0].startswith('inventory: equal (%d sites' % VM_SITE_COUNT):
+        findings.append('vm-old-inventory the auditor does not report its sites equal to the C inventory')
+    if report['r4']!=[VM_R4_PATHS] or report['r4_rows']!=VM_R4_PATHS:
+        findings.append('vm-source-violation R4 paths lines %r with %d path rows, not %d' %
+                        (report['r4'],report['r4_rows'],VM_R4_PATHS))
+    if source.get('exit')!=0:
+        findings.append('vm-source-violation the sealed auditor exits %r, not 0' % (source.get('exit'),))
+    return findings
+
+
+def _vm_controls_findings(controls):
+    """raw.vm_source_controls: the sealed text-only control battery over the sealed registry.
+
+    run_controls.py prints `ok <id>` only for a control that has its independently specified outcome in
+    controls.json, `FAIL <id> <problems>` otherwise, then `controls required/passed`. Each of the registry's
+    VM_SOURCE_CONTROL_COUNT controls needs exactly one `ok` row, in registry order."""
+    code = 'vm-source-controls'
+    if type(controls) is not dict or type(controls.get('stdout')) is not str:
+        return [code+' malformed raw.vm_source_controls evidence']
+    findings = []
+    tools = controls.get('tools') if type(controls.get('tools')) is dict else {}
+    for name in ('run_controls.py','controls.json','audit_gc_roots_c.py','c-inventory.json','r4_map.tsv','rows_c.txt'):
+        if tools.get(name)!=VM_TOOL_SHA256[name]:
+            findings.append(code+' the battery read '+name+' '+str(tools.get(name))+', not the sealed one')
+    findings += _vm_source_pin_findings(controls.get('sources'),'raw.vm_source_controls',code)
+    registry = controls.get('registry')
+    if type(registry) is not list or not registry or any(type(cid) is not str or not cid for cid in registry):
+        findings.append(code+' the sealed control registry lists no control IDs')
+        registry = None
+    elif len(registry)!=VM_SOURCE_CONTROL_COUNT or len(set(registry))!=len(registry):
+        findings.append(code+' the control registry lists %d controls (%d distinct), not %d' %
+                        (len(registry),len(set(registry)),VM_SOURCE_CONTROL_COUNT))
+    rows,required,passed,unknown = [],[],[],[]
+    for line in controls['stdout'].splitlines():
+        row = re.fullmatch(r'(ok|FAIL) (\S+)(?: (.*))?',line)
+        count = re.fullmatch(r'controls (required|passed): (\d+)',line)
+        if row:
+            rows.append((row[1],row[2],row[3] or ''))
+        elif count:
+            (required if count[1]=='required' else passed).append(int(count[2]))
+        elif line.strip():
+            unknown.append(line)
+    observed = [cid for _,cid,_ in rows]
+    if not rows:
+        findings.append('vm-summary-only raw.vm_source_controls reports counts without per-control rows'
+                        if required or passed else code+' the battery printed no control row')
+    elif registry is not None:
+        missing,unexpected,repeated,reordered = _vm_identities(observed,registry)
+        findings += [code+' registry control '+cid+' has no result' for cid in missing]
+        findings += [code+' unexpected control result '+cid for cid in unexpected]
+        findings += [code+' control %s has %d results' % (cid,observed.count(cid)) for cid in repeated]
+        if reordered:
+            findings.append(code+' the control results are not in registry order')
+    findings += [code+' '+cid+' did not have its specified outcome: '+detail for status,cid,detail in rows
+                 if status!='ok']
+    findings += [code+' unexpected battery line %r' % line for line in unknown]
+    ok = sum(status=='ok' for status,_,_ in rows)
+    if required!=[VM_SOURCE_CONTROL_COUNT] or passed!=[VM_SOURCE_CONTROL_COUNT] or ok!=VM_SOURCE_CONTROL_COUNT:
+        findings.append(code+' controls required %r passed %r with %d ok rows, not %d' %
+                        (required,passed,ok,VM_SOURCE_CONTROL_COUNT))
+    if controls.get('exit')!=0:
+        findings.append(code+' the battery exits %r, not 0' % (controls.get('exit'),))
+    return findings
+
+
+def parse_vm_judge(text):
+    """The sealed C judge's stdout (r1judge_c.py judge_results), bounded to its own grammar: `cases required: N`,
+    one `ok <id>` or `FAIL <id> <detail>` line per manifest case, `cases passed: N`, `cases skipped: N`, then one
+    `control ok <id>` or `control FAIL <id> <detail>` line per arithmetic control. Returns {required, passed,
+    skipped: the integers of those lines, cases/controls: [(ok|FAIL, id, detail)], unknown: other nonblank lines}."""
+    report = dict(required=[],passed=[],skipped=[],cases=[],controls=[],unknown=[])
+    for line in text.splitlines():
+        count = re.fullmatch(r'cases (required|passed|skipped): (\d+)',line)
+        control = re.fullmatch(r'control (ok|FAIL) (\S+)(?: (.*))?',line)
+        case = re.fullmatch(r'(ok|FAIL) (\S+)(?: (.*))?',line)
+        if count:
+            report[count[1]].append(int(count[2]))
+        elif control:
+            report['controls'].append((control[1],control[2],control[3] or ''))
+        elif case:
+            report['cases'].append((case[1],case[2],case[3] or ''))
+        elif line.strip():
+            report['unknown'].append(line)
+    return report
+
+
+def _vm_judge_findings(judge):
+    """raw.vm_judge: the sealed C judge over raw.vm_runtime's own log tree. Exactly the 40 case_ids.txt cases in
+    order, each `ok`, none skipped, and the 12 ordered `control ok` arithmetic controls, at native exit 0; R1
+    counts never mix in. An empty, silent, partial or count-only report is no case evidence."""
+    if type(judge) is not dict or type(judge.get('stdout')) is not str:
+        return ['vm-cases-exit-only malformed raw.vm_judge evidence']
+    exit = judge.get('exit')
+    if not judge['stdout'].strip():
+        return ['vm-cases-exit-only raw.vm_judge exits %r without a case report' % (exit,)]
+    report = parse_vm_judge(judge['stdout'])
+    if not report['cases'] and not report['controls']:
+        if report['required'] or report['passed'] or report['skipped']:
+            return ['vm-summary-only raw.vm_judge reports counts without its %d case and %d control lines' %
+                    (len(VM_CASE_IDS),len(VM_ARITH_CONTROLS))]
+        return ['vm-cases-silent raw.vm_judge printed no case, control or count line']
+    findings = []
+    size = len(VM_CASE_IDS)
+    ids = [cid for _,cid,_ in report['cases']]
+    missing,unexpected,repeated,reordered = _vm_identities(ids,VM_CASE_IDS)
+    if report['required']!=[size]:
+        required = report['required'][0] if len(report['required'])==1 else None
+        findings.append(('vm-cases-partial' if required is None else 'vm-cases-39' if required<size else 'vm-cases-41')+
+                        ' cases required lines %r, not one %d' % (report['required'],size))
+    if not report['passed'] or not report['skipped'] or not report['controls']:
+        findings.append('vm-cases-partial raw.vm_judge report ends after %d case and %d control lines without its '
+                        'summary' % (len(ids),len(report['controls'])))
+    else:
+        findings += ['vm-cases-omitted '+cid+' has no case line' for cid in missing]
+    findings += ['vm-cases-unexpected '+cid+' is not a case_ids.txt identity' for cid in unexpected]
+    findings += ['vm-cases-duplicate %s has %d case lines' % (cid,ids.count(cid)) for cid in repeated]
+    if reordered:
+        findings.append('vm-cases-unexpected the case lines are not in case_ids.txt order')
+    findings += ['vm-cases-failed %s %s' % (cid,detail) for status,cid,detail in report['cases'] if status=='FAIL']
+    if report['skipped'] and report['skipped']!=[0]:
+        findings.append('vm-cases-skip cases skipped lines %r, not one 0' % (report['skipped'],))
+    ok = sum(status=='ok' for status,_,_ in report['cases'])
+    if report['passed'] and (report['passed']!=[ok] or ok!=size):
+        findings.append('vm-cases-failed cases passed lines %r with %d ok case lines, not %d' %
+                        (report['passed'],ok,size))
+    controls = [cid for _,cid,_ in report['controls']]
+    passing = sum(status=='ok' for status,_,_ in report['controls'])
+    if controls!=list(VM_ARITH_CONTROLS) or passing!=len(VM_ARITH_CONTROLS):
+        findings.append('vm-cases-controls %d arithmetic control lines, %d ok, not the %d ordered control ok lines' %
+                        (len(controls),passing,len(VM_ARITH_CONTROLS)))
+    findings += ['vm-cases-unexpected judge line %r' % line for line in report['unknown']]
+    if exit!=0 and not findings:
+        findings.append('vm-cases-failed raw.vm_judge exits %r, not 0' % (exit,))
+    return findings
+
+
+def _vm_review_findings(review, expected):
+    """raw.vm_audit_review: the independently authored pre-runtime approval, read from its native comment fields.
+
+    created_at present and timezone-aware; edited_at, deleted_at and deleted_by present and null (a native comment
+    has no updated_at); an author outside the producer sessions; a comment ID and raw body to derive the pin from.
+    An edit at any time, even after the run, fails: the pin then no longer proves the approving body existed."""
+    if type(review) is not dict or type(review.get('comment')) is not dict:
+        return ['vm-audit-review-edit-fields-missing malformed raw.vm_audit_review evidence']
+    comment = review['comment']
+    findings = []
+    missing = [field for field in ('created_at','edited_at','deleted_at','deleted_by') if field not in comment]
+    if missing:
+        findings.append('vm-audit-review-edit-fields-missing the native review comment lacks '+', '.join(missing))
+    if 'created_at' in comment and _vm_time(comment['created_at']) is None:
+        findings.append('vm-audit-review-edit-fields-missing malformed or naive created_at %r' % (comment['created_at'],))
+    if comment.get('edited_at') is not None:
+        findings.append('vm-audit-review-edited native edited_at %r: the reviewed body is not the pinned one' %
+                        (comment['edited_at'],))
+    if comment.get('deleted_at') is not None or comment.get('deleted_by') is not None:
+        findings.append('vm-audit-review-deleted native deleted_at %r deleted_by %r' %
+                        (comment.get('deleted_at'),comment.get('deleted_by')))
+    identifier = comment.get('id')
+    if (type(identifier) is not str or review.get('body_sha256') is None or
+            not VM_REVIEW_PIN_GRAMMAR.fullmatch((identifier+' '+str(review['body_sha256'])+'\n').encode())):
+        findings.append('vm-audit-review-body no comment ID and raw body SHA-256 to pin')
+    producers = expected.get('producer_sessions') if type(expected) is dict else None
+    if type(producers) is not list or not producers or any(type(session) is not str or not session for session in producers):
+        findings.append('vm-audit-review-producer missing independent producer_sessions')
+        producers = []
+    author = comment.get('author')
+    if (type(author) is not dict or author.get('kind')!='session' or type(author.get('id')) is not str or
+            not author['id'] or author['id'] in producers):
+        findings.append('vm-audit-review-producer the review author %r is not outside the producer sessions' % (author,))
+    return findings
+
+
+def _vm_applicability_findings(vm, expected):
+    """raw.vm_applicability against raw.standing_k1's bundle header and the sealed expectations.
+
+    The independent record names the standing k1 result ID and check_sha256, each k1 VM capture ID with its output
+    SHA-256, the sealed inventory/auditor/runner/judge hashes, the six-path contribution map and H/C, with a
+    positive verdict; its native author is outside the producer sessions. Each VM-selecting capture of the standing
+    k1 bundle header holds exactly one vm-audit-review.pin input whose files hash is that of the review's pin. k2
+    binds the k1 proof only through raw.standing_k1 and this record; it re-carries no runtime capture."""
+    applicability,standing = vm.get('applicability'),vm.get('standing_k1')
+    code = 'vm-applicability-stale-k1'
+    if type(applicability) is not dict or type(applicability.get('record')) is not dict:
+        return [code+' malformed raw.vm_applicability evidence']
+    if type(standing) is not dict or type(standing.get('captures')) is not dict:
+        return [code+' no standing k1 bundle header with the VM roots']
+    record = applicability['record']
+    findings = []
+    unknown,absent = set(record)-VM_APPLICABILITY_FIELDS,VM_APPLICABILITY_FIELDS-set(record)
+    if unknown or absent:
+        findings.append(code+' closed record fields: unknown %s, missing %s' % (sorted(unknown,key=str),sorted(absent)))
+    if record.get('schema_version')!=1 or record.get('verdict')!='pass':
+        findings.append(code+' the record is not a positive schema-1 applicability judgment')
+    if applicability.get('deleted_at') is not None:
+        findings.append(code+' the applicability comment is deleted')
+    producers = expected.get('producer_sessions') if type(expected) is dict else None
+    producers = producers if type(producers) is list else []
+    author = applicability.get('author')
+    if (type(author) is not dict or author.get('kind')!='session' or type(author.get('id')) is not str or
+            not author['id'] or author['id'] in producers):
+        findings.append('vm-applicability-producer the record author %r is not outside the producer sessions' % (author,))
+    if record.get('k1_result_id')!=standing.get('result_id') or record.get('k1_check_sha256')!=standing.get('check_sha256'):
+        findings.append(code+' names k1 result %r/%r, not the standing %r/%r' %
+                        (record.get('k1_result_id'),record.get('k1_check_sha256'),standing.get('result_id'),
+                         standing.get('check_sha256')))
+    captures = standing['captures']
+    for key in VM_K1_ROOTS:
+        if type(captures.get(key)) is not dict or not _identity_type_ok('source_sha256',captures[key].get('output_sha256')):
+            findings.append(code+' the standing k1 bundle header has no authenticated raw.'+key)
+    if not _same(record.get('captures'),captures):
+        findings.append(code+' names other VM capture IDs or output hashes than the standing k1 bundle header')
+    for field,name in (('inventory_sha256','c-inventory.json'),('auditor_sha256','audit_gc_roots_c.py'),
+                       ('runner_sha256','r1job_c.sh'),('judge_sha256','r1judge_c.py')):
+        if record.get(field)!=VM_TOOL_SHA256[name]:
+            findings.append(code+' '+field+' is not the sealed '+name)
+    if record.get('contribution_map')!=list(VM_MEMBER_PATHS):
+        findings.append(code+' contribution_map is not the six VM member paths')
+    for field in ('H','C'):
+        if record.get(field)!=(expected.get(field) if type(expected) is dict else None):
+            findings.append(code+' names another '+field)
+    dependency = vm.get('dependency') if type(vm.get('dependency')) is dict else {}
+    pin = dependency.get('pin')
+    pins = standing.get('pins')
+    if type(pins) is not dict or not pins:
+        findings.append('vm-audit-review-body the standing k1 bundle header has no VM-selecting capture')
+        pins = {}
+    for identifier,entries in pins.items():
+        if type(entries) is not list or len(entries)!=1 or type(entries[0]) is not dict:
+            findings.append('vm-audit-review-body standing k1 capture %s has %d %s inputs, not one' %
+                            (identifier,len(entries) if type(entries) is list else 0,VM_REVIEW_PIN))
+        elif (type(pin) is not str or entries[0].get('sha256')!=sha256(pin.encode()) or
+              entries[0].get('bytes')!=len(pin.encode())):
+            findings.append('vm-audit-review-body standing k1 capture %s pins another comment or body than '
+                            'raw.vm_audit_review' % identifier)
+    return findings
+
+
+VM_K1_EVIDENCE = frozenset(('source','controls','runtime','config','judge','dependency'))
+VM_K2_EVIDENCE = frozenset(('review','applicability','standing_k1','dependency'))
+
+
+def validate_vm_integration(facts, expected, setup_errors=None):
+    """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v4).
+
+    facts.vm_integration is derived by authenticate_vm_integration from the raw.vm_* roots and is never a recipe
+    field. k1's object is {source, controls, runtime, config, judge, dependency}: the sealed source audit and its
+    control battery, the C runtime's pre-command dependency (vm_dependency_findings, vm-runtime-before-audit), the
+    measured ocamlopt -config of its profile (vm_config_findings) and the sealed judge's 40 cases and 12 controls.
+    k2's object is {review, applicability, standing_k1, dependency}: the pre-runtime audit review comment, the
+    independent applicability record and the standing k1 bundle header's VM captures and pins. A missing object,
+    unknown fields or mere root presence never pass. vm-config-* findings are setup failures: they also go to
+    setup_errors, which the k1 native-root gate raises as a READ ERROR.
+
+    Derived k1 members: source and controls {capture, profile, exit, output_sha256, finished, stdout, tools {sealed
+    file name: recorded input SHA-256 or None}, sources {C path: SHA-256 or None}} plus source.inventory {sites,
+    site_count} or None and controls.registry [control IDs] or None; runtime {capture, profile, started, inputs,
+    pins {vm-audit-review.pin path: bytes}, outputs {log name: SHA-256}}; config {capture, profile, stdout}; judge
+    {capture, profile, exit, stdout}; dependency {source_sha256, controls_sha256, source_finished, controls_finished,
+    pin None, review_created_at None}. Derived k2 members: review {capture, comment {the present native fields of id,
+    author, created_at, edited_at, deleted_at, deleted_by}, body_sha256}; applicability {capture, author, deleted_at,
+    record}; standing_k1 {result_id, check_sha256, captures {raw.vm_* key: {id, output_sha256} or None}, pins
+    {VM-selecting capture ID: [{original, bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None, None,
+    pin '<comment id> <raw-body sha256>' and LF or None, review_created_at}.
+    """
+    findings = []
+    _,setup = _setup_channel(setup_errors,findings)
+    vm = facts.get('vm_integration') if type(facts) is dict else None
+    if type(vm) is not dict:
+        return ['vm-root-missing no authenticated C-only VM evidence (facts.vm_integration)']
+    if set(vm)==VM_K1_EVIDENCE:
+        findings += _vm_source_findings(vm['source'])
+        findings += _vm_controls_findings(vm['controls'])
+        config = vm['config'] if type(vm['config']) is dict else {}
+        for problem in vm_config_findings(config.get('stdout')):
+            setup(problem)
+        findings += _vm_judge_findings(vm['judge'])
+        runtime = vm['runtime'] if type(vm['runtime']) is dict else {}
+        findings += vm_dependency_findings('vm-runtime-before-audit',runtime.get('inputs'),runtime.get('started'),
+                                           runtime.get('pins'),vm['dependency'])
+    elif set(vm)==VM_K2_EVIDENCE:
+        findings += _vm_review_findings(vm['review'],expected)
+        findings += _vm_applicability_findings(vm,expected)
+    else:
+        findings.append('vm-root-undeclared-purpose unknown VM evidence fields %s' % sorted(vm,key=str))
     return findings
 
 
@@ -7266,6 +7902,8 @@ def validate_evidence_facts(check_name, facts, expected):
             findings.append('unmapped-path')
         findings += validate_original_assertions(facts,role_expectation(expected,'candidate'))
         findings += validate_full_suite(facts,role_expectation(expected,'candidate'))
+        # The C-only BET-2571 VM proof: its one semantic owner (k2 calls it through item 6).
+        findings += validate_vm_integration(facts,expected)
         return findings
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
@@ -7405,6 +8043,10 @@ def plant_fault(check_name, case, facts, expected=None):
                 support['external']['errors'].append('INERT ERROR protocol state')
             elif case=='support-ext-setup':
                 support['external']['compile']='failed'
+        elif case=='vm-interp-extra-delta':
+            row = next(r for r in data['source_map']['vm_evidence'] if r['path']==VM_INTERP_PATH)
+            row['c_delta_sha256'] = sha256(('planted C delta of '+VM_INTERP_PATH+' beyond the carried member delta '+
+                                            str(row.get('member_delta_sha256'))).encode())
         else:
             raise ValueError('unknown k1 case '+case)
         return data
@@ -7568,6 +8210,51 @@ def plant_fault(check_name, case, facts, expected=None):
                     row['provenance_owners_sha256']='0'*64
             else:
                 raise ValueError('unknown k2 case '+case)
+        elif case in VM_MEMBER_CONTROLS:
+            parents = data['flat_parents']['candidate']
+            row = data['carriage']['required_vm']
+            if case=='vm-parent-missing':
+                parents.remove(VM_MEMBER)
+            elif case=='vm-parent-extra':
+                parents.append('0'*40)
+            elif case=='vm-tip':
+                parents[parents.index(VM_MEMBER)] = '0'*40
+            elif case=='vm-order':
+                at = parents.index(VM_MEMBER)
+                parents[at-1],parents[at] = parents[at],parents[at-1]
+            elif case=='vm-as-new-port':
+                data['flat_parents']['new_ports'].append(VM_MEMBER)
+            elif case=='vm-ancestry':
+                row['ancestry']['exit'] = 1
+            elif case=='vm-carriage-status':
+                # A positive report at a nonzero status, or a diagnostic report relabelled positive by status 0.
+                row['exit'] = 3 if row['exit']==0 else 0
+            elif case=='vm-not-carried':
+                native_report(row,native_verdict('not-carried'),exit=1)
+            else:
+                if row['exit']==0:
+                    native_report(row,native_verdict('merged-then-edited'),exit=3)
+                    row.pop('content_review',None)
+                if case=='vm-content-review-missing':
+                    row.pop('content_review',None)
+                else:
+                    review = row.get('content_review')
+                    if type(review) is not dict or not review:
+                        if expected is None:
+                            raise RecordError(case+' needs the independent C bindings of a content judgment')
+                        review = row['content_review'] = dict(member=VM_MEMBER,target=expected['C'],
+                            tree=expected['C_tree'],parents=copy.deepcopy(expected['C_parents']),
+                            report_sha256=sha256(row['text'].encode()),session='planted-independent-vm-reviewer',
+                            verdict='pass')
+                    if case=='vm-content-review-stale':
+                        review['report_sha256'] = sha256(b'planted stale BET-2571 member report')
+                    elif case=='vm-content-review-producer':
+                        producers = expected.get('producer_sessions') if expected is not None else None
+                        if type(producers) is not list or not producers:
+                            raise RecordError(case+' needs the independent producer_sessions')
+                        review['session'] = producers[0]
+                    else:
+                        review['target'] = VM_MEMBER
         elif case.startswith('consumer-'):
             if expected is None or 'consumer' not in expected:
                 raise RecordError('missing independent consumer control sources')
@@ -7650,6 +8337,11 @@ def plant_fault(check_name, case, facts, expected=None):
             del data['proposed_k11']['member_tip']
         elif case=='digest-deleted':
             del data['proposed_k11']['digest']
+        elif case=='vm-published-ancestry':
+            identity = data['published_identity']
+            identity['parents'] = [parent for parent in identity['parents'] if parent!=VM_MEMBER]
+        elif case=='vm-image-ancestry':
+            data['image']['ancestry'] = [pair for pair in data['image']['ancestry'] if pair[0]!=VM_MEMBER]
         else:
             raise ValueError('unknown k3 case '+case)
         return data
@@ -7894,7 +8586,9 @@ def bundle_identities(header):
 
 
 def capture_purposes(header, bindings=None):
-    """Derive purpose from the actual execution/stage maps, not a descriptor exemption."""
+    """Derive purpose from the actual execution/stage maps, not a descriptor exemption.
+
+    k1's raw.vm_* roots take their declared purposes before the profiled fallback (_assign_vm_purposes)."""
     identities = bundle_identities(header)
     roles = ('baseline','candidate') if header['scope']=='pair' else (header['scope'],) if header['scope']!='release' else ()
     assigned = {}
@@ -7991,6 +8685,8 @@ def capture_purposes(header, bindings=None):
         raise RecordError('mutants are not part of '+header['scope']+' collection')
     if header.get('check')=='k3' and header['scope']=='release':
         add(header.get('raw',{}).get('api_create'),'publication-create',identities['release'])
+    if header.get('check')=='k1':
+        _assign_vm_purposes(header,identities,bindings,add,run_identity)
     if profiled:
         for identifier,observed in bindings.items():
             if identifier in assigned or type(observed) is not dict or 'build_profile' not in observed:
@@ -8009,6 +8705,54 @@ def capture_purposes(header, bindings=None):
     if set(assigned)!=set(header['records']):
         raise RecordError('unassigned capture purpose '+','.join(sorted(set(header['records'])-set(assigned))))
     return assigned
+
+
+def _assign_vm_purposes(header, identities, bindings, add, run_identity):
+    """capture_purposes' k1 VM branch (root record types v4): each raw.vm_* root takes its one declared purpose.
+
+    raw.vm_source and raw.vm_source_controls are candidate-build under the declared focused-developer C profile;
+    raw.vm_runtime is candidate under focused-developer or complete-suite-developer, with the run_identity rule of
+    support captures; raw.vm_judge is candidate under raw.vm_runtime's profile. raw.vm_runtime_config names that
+    profile's build_identity_record and keeps its existing candidate-build assignment. A raw.vm_* ID that
+    support_captures also lists is refused here, so native_support_projection never receives a VM record. A root
+    that names no capture is left to authenticate_native_roots, which refuses it.
+    """
+    raw = header.get('raw')
+    if raw is None:
+        return
+    if type(raw) is not dict:
+        raise RecordError('vm-root-missing malformed k1 raw VM roots')
+    support = _capture_references(header.get('support_captures',{}),header['records'])
+    for key in VM_K1_ROOTS:
+        if raw.get(key) in support:
+            raise RecordError('vm-support-capture raw.'+key+' '+str(raw[key])+' is also listed in support_captures')
+    if not any(key in raw for key in VM_K1_ROOTS):
+        return
+    if 'candidate' not in identities:
+        raise RecordError('vm-root-undeclared-purpose the C-only VM roots need the candidate C phase')
+    profiles = {}
+    developer = ('focused-developer','complete-suite-developer')
+    for key,owner,allowed in (('vm_source',None,('focused-developer',)),('vm_source_controls','vm_source',('focused-developer',)),
+                              ('vm_runtime',None,developer),('vm_judge','vm_runtime',developer)):
+        identifier = raw.get(key)
+        if type(identifier) is not str or identifier not in header['records']:
+            continue
+        if owner in profiles:
+            allowed = (profiles[owner],)
+        observed = bindings.get(identifier)
+        profile = observed.get('build_profile') if type(observed) is dict else None
+        if profile not in allowed:
+            raise RecordError('vm-profile raw.%s build profile %s, not %s' % (key,profile,' or '.join(allowed)))
+        profiles[key] = profile
+        purpose = VM_K1_ROOTS[key]
+        try:
+            expected = run_identity('candidate',identifier,purpose,(profile,))
+        except RecordError as exc:
+            raise RecordError('vm-profile raw.'+key+' '+exc.reason) from exc
+        try:
+            add(identifier,purpose,expected)
+        except RecordError as exc:
+            raise RecordError('vm-root-undeclared-purpose raw.'+key+' '+exc.reason) from exc
 
 
 def _recorded_path(cwd, argument):
@@ -8947,6 +9691,51 @@ def _capture_value(capture, parser):
     raise RecordError('unknown capture parser '+parser)
 
 
+def _standing_k1(header, captures):
+    """k2's raw.standing_k1: the attributed standing independent tester k1 result and its authenticated bundle.
+
+    The native result must match the independent expected k1_result_id, k1_check_sha256 and H with current words,
+    and name exactly the expected k1_bundle locator, whose exact bytes are one authenticated pre-command input of
+    the result capture. Returns (result, the parsed k1 bundle header). authenticate_composition_applicability and
+    authenticate_vm_integration share this one read.
+    """
+    selector = header.get('raw',{}).get('standing_k1')
+    if selector not in captures:
+        raise RecordError('missing standing independent tester k1 selection')
+    native = _capture_value(captures[selector],'json')
+    result = native.get('result',native)
+    expected = header['expected']
+    actor = result.get('actor')
+    if (type(actor) is not dict or actor.get('kind')!='session' or actor.get('id')!=result.get('session') or
+            type(result.get('session')) is not str or not result['session'] or
+            type(result.get('id')) is not str or not result['id'] or result['id']!=expected.get('k1_result_id') or
+            not _identity_type_ok('source_sha256',result.get('check_sha256')) or
+            result['check_sha256']!=expected.get('k1_check_sha256') or
+            result.get('session') in expected.get('producer_sessions',[]) or
+            result.get('role')!='tester' or result.get('issue_key')!='BET-2522' or
+            result.get('check_issue_key')!='BET-2522' or result.get('check_block_id')!='k1' or
+            result.get('commit_sha')!=header['identities']['release']['H'] or
+            result.get('verdict')!='pass' or result.get('currency')!='current' or
+            result.get('check_words_moved') is not False or
+            type(result.get('failed')) is not int or result['failed']!=0 or
+            type(result.get('skipped')) is not int or result['skipped']!=0):
+        raise RecordError('invalid standing independent tester k1 selection')
+    descriptor = expected.get('k1_bundle')
+    if not _immutable_descriptor(descriptor):
+        raise RecordError('missing immutable standing k1 bundle binding')
+    locators = re.findall(r'^rocq release bundle (\S+) sha256:([0-9a-f]{64})$',
+                          str(result.get('run',''))+'\n'+str(result.get('observed','')),re.M)
+    if locators!=[(descriptor['ref'],descriptor['sha256'])]:
+        raise RecordError('standing k1 native bundle locator mismatch')
+    inputs = captures[selector]['inputs']
+    # Read by key, never .items(): a load_bundle CaptureBytes stores paths and authenticates bytes on read.
+    matches = [original for original in inputs
+               if captures[selector]['record']['inputs'][original]==descriptor['sha256']]
+    if len(matches)!=1:
+        raise RecordError('missing/duplicate authenticated standing k1 bundle')
+    return result,_json(inputs[matches[0]],'standing k1 bundle')
+
+
 def authenticate_composition_applicability(header, captures, facts):
     """Bind the independent record to its native Dispatch comment author and preexisting receipt bytes.
 
@@ -8995,41 +9784,7 @@ def authenticate_composition_applicability(header, captures, facts):
     facts['composition_authority'] = dict(author=copy.deepcopy(comment.get('author')),
         created_at=judged_at,receipt_finished=captures[suite['record']]['record']['finished'])
     if header['check']=='k2':
-        selector = header.get('raw',{}).get('standing_k1')
-        if selector not in captures:
-            raise RecordError('missing standing independent tester k1 selection')
-        native = _capture_value(captures[selector],'json')
-        result = native.get('result',native)
-        expected = header['expected']
-        actor = result.get('actor')
-        if (type(actor) is not dict or actor.get('kind')!='session' or actor.get('id')!=result.get('session') or
-                type(result.get('session')) is not str or not result['session'] or
-                type(result.get('id')) is not str or not result['id'] or result['id']!=expected.get('k1_result_id') or
-                not _identity_type_ok('source_sha256',result.get('check_sha256')) or
-                result['check_sha256']!=expected.get('k1_check_sha256') or
-                result.get('session') in expected.get('producer_sessions',[]) or
-                result.get('role')!='tester' or result.get('issue_key')!='BET-2522' or
-                result.get('check_issue_key')!='BET-2522' or result.get('check_block_id')!='k1' or
-                result.get('commit_sha')!=header['identities']['release']['H'] or
-                result.get('verdict')!='pass' or result.get('currency')!='current' or
-                result.get('check_words_moved') is not False or
-                type(result.get('failed')) is not int or result['failed']!=0 or
-                type(result.get('skipped')) is not int or result['skipped']!=0):
-            raise RecordError('invalid standing independent tester k1 selection')
-        descriptor = expected.get('k1_bundle')
-        if not _immutable_descriptor(descriptor):
-            raise RecordError('missing immutable standing k1 bundle binding')
-        locators = re.findall(r'^rocq release bundle (\S+) sha256:([0-9a-f]{64})$',
-                              str(result.get('run',''))+'\n'+str(result.get('observed','')),re.M)
-        if locators!=[(descriptor['ref'],descriptor['sha256'])]:
-            raise RecordError('standing k1 native bundle locator mismatch')
-        inputs = captures[selector]['inputs']
-        # Read by key, never .items(): a load_bundle CaptureBytes stores paths and authenticates bytes on read.
-        matches = [original for original in inputs
-                   if captures[selector]['record']['inputs'][original]==descriptor['sha256']]
-        if len(matches)!=1:
-            raise RecordError('missing/duplicate authenticated standing k1 bundle')
-        bundle = _json(inputs[matches[0]],'standing k1 bundle')
+        _,bundle = _standing_k1(header,captures)
         if (bundle.get('check')!='k1' or bundle.get('collection_contract')!=COLLECTION_CONTRACT or
                 bundle.get('identities',{}).get('candidate',{}).get('H')!=header['identities']['release']['H'] or
                 not _same(bundle.get('full_suite_run',{}).get('receipt'),selected)):
@@ -11639,20 +12394,356 @@ def authenticate_required_vm(raw, captures, facts, expected, records):
         raise RecordError('vm-ancestry normalized ancestry differs from its authenticated native capture')
 
 
+VM_PYTHON = r'python3(?:\.[0-9]+)?'
+
+
+def _vm_output_text(capture, key, name='stdout.txt'):
+    """One VM root's retained output text. An absent, tampered or undecodable output is a read failure."""
+    outputs = capture.get('outputs',{})
+    if name not in outputs:
+        raise RecordError('vm-root-empty raw.'+key+' has no retained '+name)
+    try:
+        raw = outputs[name]
+    except RecordError as exc:
+        raise RecordError('vm-root-wrong-hash raw.'+key+' '+exc.reason) from exc
+    try:
+        return _text(raw,'raw.'+key+' '+name)
+    except RecordError as exc:
+        raise RecordError('vm-root-unreadable raw.'+key+' '+exc.reason) from exc
+
+
+def _vm_retained(capture, key, path):
+    """The bytes of one retained pre-command input at its recorded path; None when the run read no such input."""
+    if path not in capture['record']['inputs']:
+        return None
+    try:
+        return capture['inputs'][path]
+    except (RecordError,KeyError) as exc:
+        raise RecordError('vm-root-wrong-hash raw.%s retained input %s is not its recorded bytes' % (key,path)) from exc
+
+
+def _vm_retained_json(capture, key, path):
+    raw = _vm_retained(capture,key,path)
+    if raw is None:
+        return None
+    try:
+        return _json(raw,'raw.'+key+' '+Path(path).name)
+    except RecordError as exc:
+        raise RecordError('vm-root-unreadable raw.'+key+' '+exc.reason) from exc
+
+
+def _vm_digests(capture, directory, names):
+    """{name: the recorded pre-command SHA-256 of directory/name, or None}: what the sealed tool actually read."""
+    inputs = capture['record']['inputs']
+    return {name:inputs.get(directory.rstrip('/')+'/'+name) for name in names}
+
+
+def _vm_invocation(capture, key, script, interpreter, flags):
+    """One sealed tool command: [interpreter, optional -B, <dir>/script, flag value ...] with known flags only.
+
+    Returns (the invoked script's recorded path, {flag: value}). Another command, an unknown or repeated flag, or a
+    script that is not a retained pre-command input is a tool failure: the capture is not that tool's run.
+    """
+    record = capture['record']
+    argv = record['argv']
+    at = 2 if len(argv)>2 and argv[1]=='-B' else 1
+    if not re.fullmatch(interpreter,Path(argv[0]).name) or len(argv)<=at or Path(argv[at]).name!=script:
+        raise RecordError('vm-root-tool-failure raw.%s is not an invocation of the sealed %s' % (key,script))
+    rest = argv[at+1:]
+    names = rest[0::2]
+    if len(rest)%2 or any(name not in flags for name in names) or len(set(names))!=len(names):
+        raise RecordError('vm-root-tool-failure raw.%s runs %s with unsupported arguments %r' % (key,script,rest))
+    path = _recorded_path(record['cwd'],argv[at])
+    if path not in record['inputs']:
+        raise RecordError('vm-root-tool-failure raw.%s invoked %s is not a retained pre-command input' % (key,path))
+    return path,dict(zip(names,rest[1::2]))
+
+
+def _vm_tool_run(capture, key, script):
+    """raw.vm_source or raw.vm_source_controls: one text-only sealed tool run on `--root <C checkout>`.
+
+    Returns (the tool directory, the C root, the stdout report). Exit 0 and 1 are the tool's own verdicts; any
+    other exit is a tool failure, and an empty report is an empty root."""
+    path,values = _vm_invocation(capture,key,script,VM_PYTHON,('--root',))
+    if set(values)!={'--root'}:
+        raise RecordError('vm-root-tool-failure raw.%s runs %s without --root <C checkout>' % (key,script))
+    # A source audit is text only: it names no rocq, rocqchk or coqc (the sealed python tool is its only program)
+    # and reads no future build-identity.json.
+    if (_executed_programs(capture['record']['argv'])&TEST_EXECUTABLES or
+            any(Path(original).name=='build-identity.json' for original in capture['record']['inputs'])):
+        raise RecordError('vm-root-undeclared-purpose raw.%s source audit runs a test executable or reads '
+                          'build-identity.json' % key)
+    if capture['record']['exit'] not in (0,1):
+        raise RecordError('vm-root-tool-failure raw.%s native exit %r' % (key,capture['record']['exit']))
+    text = _vm_output_text(capture,key)
+    if not text.strip():
+        raise RecordError('vm-root-empty raw.%s has an empty %s report' % (key,script))
+    return os.path.dirname(path),_recorded_path(capture['record']['cwd'],values['--root']),text
+
+
+def _authenticate_vm_k1(header, captures, raw, expected):
+    """k1's five VM roots: join raw.vm_source, raw.vm_source_controls, raw.vm_runtime, raw.vm_runtime_config and
+    raw.vm_judge, and return the derived k1 facts.vm_integration (see validate_vm_integration)."""
+    unknown = sorted(set(raw)-set(VM_K1_ROOTS),key=str)
+    if unknown:
+        raise RecordError('vm-root-missing unknown k1 raw key '+str(unknown[0]))
+    selected = {}
+    for key in VM_K1_ROOTS:
+        identifier = raw.get(key)
+        if type(identifier) is not str or identifier not in captures:
+            raise RecordError('vm-root-missing raw.'+key+' selects no authenticated capture')
+        selected[key] = identifier
+    support = _capture_references(header.get('support_captures',{}),captures)
+    for key,identifier in selected.items():
+        if identifier in support:
+            raise RecordError('vm-support-capture raw.'+key+' '+identifier+' is also listed in support_captures')
+    if len(set(selected.values()))!=len(selected):
+        raise RecordError('vm-root-undeclared-purpose two raw VM roots select one capture')
+    others = _capture_references({field:header.get(field,{}) for field in
+                                  ('executions','stages','mutant_runs','full_suite_run')},captures)
+    for key,identifier in selected.items():
+        capture = captures[identifier]
+        if capture.get('purpose')!=VM_K1_ROOTS[key]:
+            raise RecordError('vm-root-undeclared-purpose raw.%s purpose %s, not %s' %
+                              (key,capture.get('purpose'),VM_K1_ROOTS[key]))
+        if key=='vm_runtime_config':
+            continue
+        if identifier in others:
+            raise RecordError('vm-root-undeclared-purpose raw.%s %s is also an execution, stage, mutant or '
+                              'full-suite record' % (key,identifier))
+        if header['records'][identifier].get('kind')!='execution' or capture.get('output')!='stdout.txt':
+            raise RecordError('vm-root-undeclared-purpose raw.%s must select an execution-kind capture of its '
+                              'stdout.txt' % key)
+    def profile(key):
+        bindings = captures[selected[key]].get('bindings')
+        return bindings.get('build_profile') if type(bindings) is dict else None
+    source_profile,runtime_profile = profile('vm_source'),profile('vm_runtime')
+    for key,value,allowed in (('vm_source',source_profile,('focused-developer',)),
+                              ('vm_source_controls',profile('vm_source_controls'),(source_profile,)),
+                              ('vm_runtime',runtime_profile,('focused-developer','complete-suite-developer')),
+                              ('vm_judge',profile('vm_judge'),(runtime_profile,))):
+        if value not in allowed:
+            raise RecordError('vm-profile raw.%s build profile %s, not %s' % (key,value,' or '.join(map(str,allowed))))
+    profiles = header.get('identities',{}).get('candidate',{}).get('build_profiles',{})
+    entry = profiles.get(runtime_profile) if type(profiles) is dict else None
+    if type(entry) is not dict or entry.get('build_identity_record')!=selected['vm_runtime_config']:
+        raise RecordError("vm-profile raw.vm_runtime_config is not the build_identity_record of raw.vm_runtime's %s "
+                          "profile" % runtime_profile)
+    facts = {}
+    for key,script,names in (
+            ('vm_source','audit_gc_roots_c.py',('audit_gc_roots_c.py','c-inventory.json','r4_map.tsv','rows_c.txt')),
+            ('vm_source_controls','run_controls.py',('run_controls.py','controls.json','audit_gc_roots_c.py',
+                                                     'c-inventory.json','r4_map.tsv','rows_c.txt'))):
+        capture = captures[selected[key]]
+        tools,root,text = _vm_tool_run(capture,key,script)
+        record = capture['record']
+        facts[key] = dict(capture=selected[key],profile=source_profile,exit=record['exit'],
+                          output_sha256=record['files']['stdout.txt']['sha256'],finished=record['finished'],
+                          stdout=text,tools=_vm_digests(capture,tools,names),
+                          sources=_vm_digests(capture,root,VM_C_SOURCE_SHA256))
+        if key=='vm_source':
+            inventory = _vm_retained_json(capture,key,tools+'/c-inventory.json')
+            facts[key]['inventory'] = (None if inventory is None else
+                                       dict(sites=inventory.get('sites'),site_count=inventory.get('site_count'))
+                                       if type(inventory) is dict else dict(sites=None,site_count=None))
+        else:
+            registry = _vm_retained_json(capture,key,tools+'/controls.json')
+            rows = registry.get('controls') if type(registry) is dict else None
+            facts[key]['registry'] = ([row.get('id') for row in rows] if type(rows) is list and
+                                      all(type(row) is dict for row in rows) else None)
+    runtime = captures[selected['vm_runtime']]
+    record = runtime['record']
+    path,_ = _vm_invocation(runtime,'vm_runtime','r1job_c.sh','bash',())
+    if record['inputs'][path]!=VM_TOOL_SHA256['r1job_c.sh']:
+        raise RecordError('vm-runtime-binding raw.vm_runtime runs '+path+', not the sealed C Job body r1job_c.sh')
+    if record['exit']!=0:
+        raise RecordError('vm-root-tool-failure raw.vm_runtime native exit %r' % record['exit'])
+    missing = [name for name in VM_RUNTIME_LOGS if name not in record['files']]
+    if missing:
+        raise RecordError('vm-runtime-binding raw.vm_runtime log tree lacks '+missing[0])
+    pins = {original:_vm_retained(runtime,'vm_runtime',original) for original in record['inputs']
+            if Path(original).name==VM_REVIEW_PIN}
+    runtime_facts = dict(capture=selected['vm_runtime'],profile=runtime_profile,started=record['started'],
+                         inputs=dict(record['inputs']),pins=pins,
+                         outputs={name:record['files'][name]['sha256'] for name in VM_RUNTIME_LOGS})
+    config = captures[selected['vm_runtime_config']]
+    if any(name not in config['record']['files'] for name in ('runtime-command/argv.json','runtime-command/stdout.txt')):
+        raise RecordError('vm-profile raw.vm_runtime_config has no native runtime-command record')
+    if _json(_vm_output_text(config,'vm_runtime_config','runtime-command/argv.json'),'runtime-command argv')!=[
+            'ocamlfind','ocamlopt','-config']:
+        raise RecordError('vm-profile raw.vm_runtime_config runtime-command is not ocamlfind ocamlopt -config')
+    config_text = _vm_output_text(config,'vm_runtime_config','runtime-command/stdout.txt')
+    if not config_text.strip():
+        raise RecordError('vm-root-empty raw.vm_runtime_config has an empty runtime-command stdout')
+    judge = captures[selected['vm_judge']]
+    record = judge['record']
+    path,values = _vm_invocation(judge,'vm_judge','r1judge_c.py',VM_PYTHON,('--repo','--head','--results','--tools','--kit'))
+    if not {'--head','--results','--kit'}<=set(values):
+        raise RecordError('vm-root-tool-failure raw.vm_judge runs r1judge_c.py without --head, --results and --kit')
+    tools = os.path.dirname(path)
+    if '--tools' in values and _recorded_path(record['cwd'],values['--tools'])!=tools:
+        raise RecordError('vm-runtime-binding raw.vm_judge --tools is not the sealed judge directory')
+    for name,digest in _vm_digests(judge,tools,('r1judge_c.py','case_ids.txt','c-inventory.json',
+                                                'audit_gc_roots_c.py')).items():
+        if digest!=VM_TOOL_SHA256[name]:
+            raise RecordError('vm-runtime-binding raw.vm_judge read '+name+' '+str(digest)+', not the sealed one')
+    if values['--head']!=expected.get('C'):
+        raise RecordError('vm-runtime-binding raw.vm_judge judges '+values['--head']+', not candidate C')
+    results = _recorded_path(record['cwd'],values['--results'])
+    for name,digest in runtime_facts['outputs'].items():
+        if record['inputs'].get(results+'/'+name)!=digest:
+            raise RecordError('vm-runtime-binding raw.vm_judge input '+name+' is not the output of raw.vm_runtime')
+    if record['exit'] not in (0,1):
+        raise RecordError('vm-root-tool-failure raw.vm_judge native exit %r' % record['exit'])
+    source,controls = facts['vm_source'],facts['vm_source_controls']
+    return dict(source=source,controls=controls,runtime=runtime_facts,
+                config=dict(capture=selected['vm_runtime_config'],profile=runtime_profile,stdout=config_text),
+                judge=dict(capture=selected['vm_judge'],profile=runtime_profile,exit=record['exit'],
+                           stdout=_vm_output_text(judge,'vm_judge')),
+                dependency=dict(source_sha256=source['output_sha256'],controls_sha256=controls['output_sha256'],
+                                source_finished=source['finished'],controls_finished=controls['finished'],
+                                pin=None,review_created_at=None))
+
+
+def _vm_standing_header(result, bundle):
+    """The k1 VM proof as the standing k1 bundle header records it: each raw.vm_* capture ID with its selected
+    output's SHA-256 (files map), and each VM-selecting capture's (raw.vm_runtime, full_suite_run.record)
+    vm-audit-review.pin inputs as their input_paths entry and files hash. Nothing is re-carried here."""
+    def mapping(value):
+        return value if type(value) is dict else {}
+    bundle = mapping(bundle)
+    roots,records,files,paths = (mapping(bundle.get(field)) for field in ('raw','records','files','input_paths'))
+    captures = {}
+    for key in VM_K1_ROOTS:
+        identifier = roots.get(key)
+        descriptor = mapping(records.get(identifier)) if type(identifier) is str else {}
+        name = (descriptor['path'].rstrip('/')+'/'+descriptor['output']
+                if type(descriptor.get('path')) is str and type(descriptor.get('output')) is str else None)
+        spec = mapping(files.get(name)) if name is not None else {}
+        captures[key] = dict(id=identifier,output_sha256=spec.get('sha256')) if type(identifier) is str else None
+    pins = {}
+    for identifier in (roots.get('vm_runtime'),mapping(bundle.get('full_suite_run')).get('record')):
+        if type(identifier) is not str or identifier in pins:
+            continue
+        entries = []
+        for original,relative in mapping(paths.get(identifier)).items():
+            if type(original) is str and Path(original).name==VM_REVIEW_PIN:
+                spec = mapping(files.get(relative)) if type(relative) is str else {}
+                entries.append(dict(original=original,bytes=spec.get('bytes'),sha256=spec.get('sha256')))
+        pins[identifier] = entries
+    return dict(result_id=result.get('id'),check_sha256=result.get('check_sha256'),captures=captures,pins=pins)
+
+
+def _authenticate_vm_k2(header, captures, raw, expected):
+    """k2's two further VM roots: raw.vm_audit_review (a native `dispatch read` of the pre-runtime audit review)
+    and raw.vm_applicability (the independent applicability record's Dispatch comment), joined with raw.standing_k1's
+    authenticated bundle header. Returns the derived k2 facts.vm_integration (see validate_vm_integration)."""
+    selected = {}
+    for key in VM_K2_ROOTS:
+        identifier = raw.get(key)
+        if type(identifier) is not str or identifier not in captures:
+            raise RecordError('vm-root-missing raw.'+key+' selects no authenticated capture')
+        selected[key] = identifier
+    others = _capture_references({key:value for key,value in raw.items() if key not in VM_K2_ROOTS},captures)
+    if len(set(selected.values()))!=len(selected) or set(selected.values())&others:
+        raise RecordError('vm-root-undeclared-purpose a k2 VM root selects a capture that another raw key also selects')
+    comments = {}
+    for key,identifier in selected.items():
+        capture = captures[identifier]
+        if capture.get('purpose')!='release-read':
+            raise RecordError('vm-root-undeclared-purpose raw.%s purpose %s, not release-read' % (key,capture.get('purpose')))
+        if capture['record']['exit']!=0:
+            raise RecordError('vm-root-tool-failure raw.%s native exit %r' % (key,capture['record']['exit']))
+        argv = capture['record']['argv']
+        if key=='vm_audit_review' and (Path(argv[0]).name!='dispatch' or len(argv)<2 or argv[1]!='read'):
+            raise RecordError('vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch read capture')
+        if not capture['stdout'].strip():
+            raise RecordError('vm-root-empty raw.'+key+' has an empty native read')
+        try:
+            native = _capture_value(capture,'json')
+        except RecordError as exc:
+            raise RecordError('vm-root-unreadable raw.'+key+' '+exc.reason) from exc
+        comment = native.get('comment',native) if type(native) is dict else None
+        if type(comment) is not dict:
+            raise RecordError('vm-root-unreadable raw.'+key+' has no native Dispatch comment')
+        comments[key] = comment
+    review = comments['vm_audit_review']
+    body = review.get('body')
+    review_facts = dict(capture=selected['vm_audit_review'],
+                        comment={field:copy.deepcopy(review[field]) for field in
+                                 ('id','author','created_at','edited_at','deleted_at','deleted_by') if field in review},
+                        body_sha256=sha256(body.encode()) if type(body) is str else None)
+    try:
+        record = _capture_value(captures[selected['vm_applicability']],'dispatch-block:'+VM_APPLICABILITY_BLOCK)
+    except RecordError as exc:
+        raise RecordError('vm-root-unreadable raw.vm_applicability '+exc.reason) from exc
+    applicability = dict(capture=selected['vm_applicability'],
+                         author=copy.deepcopy(comments['vm_applicability'].get('author')),
+                         deleted_at=copy.deepcopy(comments['vm_applicability'].get('deleted_at')),record=record)
+    result,bundle = _standing_k1(header,captures)
+    standing = _vm_standing_header(result,bundle)
+    identifier,digest = review_facts['comment'].get('id'),review_facts['body_sha256']
+    pin = identifier+' '+digest+'\n' if type(identifier) is str and digest is not None else None
+    if pin is not None and not VM_REVIEW_PIN_GRAMMAR.fullmatch(pin.encode()):
+        pin = None
+    created = review_facts['comment'].get('created_at')
+    source = standing['captures'].get('vm_source') or {}
+    controls = standing['captures'].get('vm_source_controls') or {}
+    return dict(review=review_facts,applicability=applicability,standing_k1=standing,
+                dependency=dict(source_sha256=source.get('output_sha256'),controls_sha256=controls.get('output_sha256'),
+                                source_finished=None,controls_finished=None,pin=pin,
+                                review_created_at=created if type(created) is str else None))
+
+
+def authenticate_vm_integration(header, captures, facts, expected):
+    """The native join/parser of the C-only BET-2571 VM proof (root record types v4; plan v53).
+
+    k1's raw is exactly vm_source, vm_source_controls, vm_runtime, vm_runtime_config and vm_judge; k2's raw adds
+    vm_audit_review and vm_applicability beside its other keys. Each selects one distinct ordinary capture under
+    its declared purpose and profile, never one that support_captures lists. Each sealed tool's actual argv, exit,
+    pre-command inputs and output hashes, the runtime's log tree that the judge reads, the runtime profile's
+    runtime-command record and the review pin are joined here. A missing, empty, unreadable or wrong-hash VM root, a
+    tool failure, an undeclared purpose or profile, or a runtime/judge binding fault is a read/setup failure
+    (RecordError), never an intended defect. It then sets facts.vm_integration, which validate_vm_integration judges;
+    a supplied vm_integration is refused, and the JSON tool allowlist is unchanged.
+    """
+    if 'vm_integration' in facts:
+        raise RecordError('vm-root-undeclared-purpose facts.vm_integration is derived from the raw VM roots, not a recipe')
+    raw = header.get('raw')
+    if type(raw) is not dict:
+        raise RecordError('vm-root-missing no raw VM roots in '+str(header.get('check')))
+    if header.get('check')=='k1':
+        facts['vm_integration'] = _authenticate_vm_k1(header,captures,raw,expected)
+    elif header.get('check')=='k2':
+        facts['vm_integration'] = _authenticate_vm_k2(header,captures,raw,expected)
+    else:
+        raise RecordError('vm-root-undeclared-purpose the VM roots belong to k1 and k2 only')
+
+
 def authenticate_native_roots(header, captures, blobs, facts, expected):
     """Bind the compound semantic items back to their deciding native reads.
 
-    raw is check-specific: k2 audit, baseline_verify, candidate_verify,
+    raw is check-specific: k1 vm_source, vm_source_controls, vm_runtime, vm_runtime_config
+    and vm_judge (its first root association: the C-only BET-2571 VM proof, bound by
+    authenticate_vm_integration; the measured ocamlopt -config rule of validate_vm_integration
+    is a setup gate here); k2 audit, baseline_verify, candidate_verify,
     baseline_reports/candidate_reports maps, port_report (H's own report at C),
     vm_member_report and vm_member_ancestry (the required BET-2571 member's C-only
     --carries report and its execution-kind git merge-base --is-ancestor run, bound
-    by authenticate_required_vm), optional original_probes {F|G: capture},
+    by authenticate_required_vm), vm_audit_review and vm_applicability (the pre-runtime
+    audit review read and the independent VM applicability record, bound with standing_k1
+    by authenticate_vm_integration), optional original_probes {F|G: capture},
     parent_readers map; k3 commit, tag, tag_refs, branch, proposed_k11; k4 reader,
     pr_lists, children and protected_snapshot. Values are capture IDs except the
     two k4 file paths.
     """
     check_name = header['check']
     if check_name=='k1':
+        authenticate_vm_integration(header,captures,facts,expected)
+        setup_errors = []
+        validate_vm_integration(facts,expected,setup_errors)
+        if setup_errors:
+            raise RecordError('setup '+setup_errors[0])
         return
     raw = header.get('raw')
     if not isinstance(raw,dict):
@@ -11669,6 +12760,7 @@ def authenticate_native_roots(header, captures, blobs, facts, expected):
             facts['audit']['argv']!=audit['record']['argv']):
             raise RecordError('contradictory native audit')
         authenticate_required_vm(raw,captures,facts,expected,header['records'])
+        authenticate_vm_integration(header,captures,facts,expected)
         authenticate_native_carriage(raw,captures,facts,expected)
         readers = raw.get('parent_readers',{})
         if set(readers)!={'k%d'%n for n in range(1,6)}:
@@ -11864,19 +12956,20 @@ def _known_cases(check_name):
     if check_name in ('k1','k2','k3'):
         common.update(PROFILE_CONTROLS+COLLECTION_CONTROLS)
     if check_name=='k1':
-        return common | set(SUPPORT_CONTROLS) | set(MEASUREMENT_CONTROLS) | set(FULL_SUITE_CONTROLS) | {
+        return common | set(SUPPORT_CONTROLS) | set(MEASUREMENT_CONTROLS) | set(FULL_SUITE_CONTROLS) | set(VM_K1_CONTROLS) | {
+            'vm-interp-extra-delta',
             'source-field-relabelled-h','unmapped-path','duplicate-case','substituted-case',
             'failed-unit-with-zero-make-exit','missing-unit-summary','wrong-source','wrong-tests','wrong-runtime','setup-failure'}
     if check_name=='k4':
         return set(delivery_control_ids())
     if check_name=='k3':
-        return common | set(RECONCILIATION_CONTROLS+NOTICE_INPUT_CONTROLS) | {'commit-unverified','tag-wrong-target',
+        return common | set(RECONCILIATION_CONTROLS+NOTICE_INPUT_CONTROLS) | set(VM_K3_CONTROLS) | {'commit-unverified','tag-wrong-target',
             'published-tree-not-accepted-c','published-parents-not-accepted-c','pointer-written-by-child',
             'pointer-writer-missing','handoff-missing','handoff-mention-missing','handoff-release-misbound',
             'image-not-current','image-wrong-ancestry','assessment-missing',
             'assessment-limits-missing','affected-lane-answer-missing','member-tip-deleted','digest-deleted'}
     if check_name=='k2':
-        return common | set(NATIVE_CARRIAGE_CONTROLS+NEW_PORT_RAW_CONTROLS) | set((
+        return common | set(NATIVE_CARRIAGE_CONTROLS+NEW_PORT_RAW_CONTROLS) | set(VM_K2_CONTROLS+VM_MEMBER_CONTROLS) | set((
             'content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
             'dependency-pr27-history provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent '
             'original-fix-direct-parent-pr26 original-fix-direct-parent-pr27 old-release-direct-parent parent-missing '
@@ -12320,6 +13413,270 @@ def _remove_notice_judgment(header, child):
         del header['input_paths'][identifier]
 
 
+def _tamper_vm_root(root, header):
+    """vm-root-wrong-hash, after _refresh_copy: raw.vm_source's retained report no longer has its recorded SHA-256."""
+    descriptor = header['records'][header['raw']['vm_source']]
+    path = _relative(root,descriptor['path'])/descriptor['output']
+    path.write_bytes(_bytes(path)+b'planted bytes after the transport hash\n')
+
+
+def _plant_vm_control(root, header, case):
+    """Plant one C-only VM control in the private mutation copy through its deciding raw bytes (plan v53).
+
+    Root controls change the raw selector, the capture population or one native stream; evidence controls rewrite
+    the sealed tool's own report, native exit, retained pre-command input or native comment that
+    authenticate_vm_integration and validate_vm_integration read. A planted input is a private copy under the
+    capture's own directory, so no other capture's input changes. _refresh_copy then rebinds the transport hashes
+    (vm-root-wrong-hash changes its bytes after that, in _prepare_control_copy)."""
+    raw = header.get('raw') if type(header.get('raw')) is dict else {}
+    producers = header.get('expected',{}).get('producer_sessions')
+    def capture_of(key):
+        identifier = raw.get(key)
+        if type(identifier) is not str or identifier not in header['records']:
+            raise RecordError('VM control '+case+' requires the actual raw.'+key+' capture')
+        return _mutable_capture(root,header,identifier)
+    def drop(identifier):
+        header['records'].pop(identifier)
+        header['input_paths'].pop(identifier,None)
+    def rewrite(capture, change, exit=None):
+        path = capture['directory']/capture['output']
+        lines = change(_text(_bytes(path),'planted VM report').splitlines())
+        path.write_text(''.join(line+'\n' for line in lines))
+        if exit is not None:
+            capture['record']['exit'] = exit
+        _write_capture(capture)
+    def recount(lines, pattern, delta):
+        out = []
+        for line in lines:
+            match = re.fullmatch(pattern,line)
+            out.append(match[1]+str(int(match[2])+delta) if match else line)
+        return out
+    def inputs_named(capture, basename):
+        matches = [original for original in capture['record']['inputs'] if Path(original).name==basename]
+        if not matches:
+            raise RecordError('VM control '+case+' requires a retained '+basename+' input')
+        return matches
+    def plant_input(capture, basename, change):
+        identifier = capture['bundle_context'][2]
+        matches = inputs_named(capture,basename)
+        if len(matches)!=1:
+            raise RecordError('VM control '+case+' requires one retained '+basename+' input')
+        relative = header['records'][identifier]['path'].rstrip('/')+'/planted-'+basename
+        _relative(root,relative).write_bytes(change(_bytes(capture['input_files'][matches[0]])))
+        _capture_input_paths(header,identifier)[matches[0]] = relative
+        header['files'][relative] = {}
+    def drop_input(capture, basename):
+        paths = _capture_input_paths(header,capture['bundle_context'][2])
+        for original in inputs_named(capture,basename):
+            capture['record']['inputs'].pop(original)
+            capture['record']['inputs_after'].pop(original,None)
+            paths.pop(original)
+        _write_capture(capture)
+    def comment(key, change):
+        capture = capture_of(key)
+        native = capture_leaf(capture,'json')
+        change(native.get('comment',native))
+        plant_capture_leaf(capture,'json','',native)
+    def producer():
+        if type(producers) is not list or not producers or type(producers[0]) is not str:
+            raise RecordError('VM control '+case+' requires the independent producer_sessions')
+        return {'kind':'session','id':producers[0]}
+    if case=='vm-root-missing':
+        capture_of('vm_judge')
+        drop(raw.pop('vm_judge'))
+    elif case=='vm-root-empty':
+        rewrite(capture_of('vm_source'),lambda lines: [])
+    elif case=='vm-root-unreadable':
+        capture = capture_of('vm_source')
+        (capture['directory']/capture['output']).write_bytes(b'\xff\xfe planted undecodable report\n')
+        _write_capture(capture)
+    elif case=='vm-root-wrong-hash':
+        capture_of('vm_source')
+    elif case=='vm-root-tool-failure':
+        capture = capture_of('vm_source')
+        capture['record']['exit'] = 2
+        _write_capture(capture)
+    elif case=='vm-root-undeclared-purpose':
+        capture_of('vm_runtime')
+        judge = capture_of('vm_judge')['bundle_context'][2]
+        raw['vm_judge'] = raw['vm_runtime']
+        drop(judge)
+    elif case=='vm-support-capture':
+        capture_of('vm_runtime')
+        header.setdefault('support_captures',{}).setdefault('candidate',[]).append(raw['vm_runtime'])
+    elif case=='vm-profile':
+        capture = capture_of('vm_source')
+        identifier = capture['bundle_context'][2]
+        relative = header['records'][identifier]['path'].rstrip('/')+'/planted-identity-input.json'
+        _save_json(_relative(root,relative),dict(capture['bindings'],build_profile='complete-suite-developer'))
+        _capture_input_paths(header,identifier)[capture['binding_file']] = relative
+        header['records'][identifier]['bindings'] = relative
+        header['files'][relative] = {}
+    elif case=='vm-runtime-binding':
+        capture = capture_of('vm_runtime')
+        if 'cases.out' not in capture['record']['files']:
+            raise RecordError('VM control '+case+' requires the runtime log cases.out')
+        path = capture['directory']/'cases.out'
+        path.write_bytes(_bytes(path)+b'planted runtime output that the judge never read\n')
+        _write_capture(capture)
+    elif case.startswith('vm-config-'):
+        capture = capture_of('vm_runtime_config')
+        nested = capture['directory']/'runtime-command'
+        lines = _text(_bytes(nested/'stdout.txt'),'planted runtime configuration').splitlines()
+        name = case.removeprefix('vm-config-')
+        # The measured line each control removes, repeats, aliases or contradicts.
+        old,new = {'missing':('naked_pointers: false',None),'duplicate':('flambda: true','flambda: true'),
+                   'aliased':('naked_pointers: false','Naked-Pointers: false'),
+                   'version':('version: 4.14.2','version: 4.14.1'),'word-size':('word_size: 64','word_size: 32'),
+                   'flambda':('flambda: true','flambda: false'),
+                   'nnp':('naked_pointers: false','naked_pointers: true')}.get(name,(None,None))
+        if old is None:
+            raise RecordError('unknown VM control '+case)
+        if old not in lines:
+            raise RecordError('VM control '+case+' requires the measured configuration line '+old)
+        if name in ('duplicate','aliased'):
+            lines = lines+[new]
+        else:
+            lines = [new if line==old else line for line in lines if new is not None or line!=old]
+        (nested/'stdout.txt').write_text(''.join(line+'\n' for line in lines))
+        record = _json(_bytes(nested/'record.json'),'planted runtime-command record')
+        data = _bytes(nested/'stdout.txt')
+        record['files']['stdout.txt'] = dict(path=str(nested/'stdout.txt'),bytes=len(data),sha256=sha256(data))
+        _save_json(nested/'record.json',record)
+        _write_capture(capture)
+    elif case=='vm-inventory-absent':
+        drop_input(capture_of('vm_source'),'c-inventory.json')
+    elif case in ('vm-inventory-empty','vm-old-inventory'):
+        def change(data):
+            if case=='vm-old-inventory':
+                return data+b'\n'
+            document = _json(data,'planted C inventory')
+            document.update(sites=[],site_count=0)
+            return (json.dumps(document,indent=1)+'\n').encode()
+        plant_input(capture_of('vm_source'),'c-inventory.json',change)
+    elif case in ('vm-source-stale-header','vm-old-source'):
+        basename = 'rocq_memory.h' if case=='vm-source-stale-header' else 'rocq_interp.c'
+        plant_input(capture_of('vm_source'),basename,lambda data: data+b'/* planted non-C bytes */\n')
+    elif case in ('vm-inventory-missing-site','vm-inventory-extra-site','vm-inventory-moved-site','vm-source-violation'):
+        def change(lines):
+            at = [index for index,line in enumerate(lines) if VM_SITE_LINE.fullmatch(line)]
+            if len(at)<2:
+                raise RecordError('VM control '+case+' requires the audited site lines')
+            if case=='vm-inventory-missing-site':
+                del lines[at[0]]
+                return recount(lines,r'(cases passed: )(\d+)',-1)
+            if case=='vm-inventory-extra-site':
+                lines.insert(at[-1]+1,'ok PLANTED#1:extra')
+                return recount(lines,r'(cases passed: )(\d+)',1)
+            if case=='vm-inventory-moved-site':
+                lines[at[0]],lines[at[1]] = lines[at[1]],lines[at[0]]
+                return lines
+            site = VM_SITE_LINE.fullmatch(lines[at[0]])[2]
+            lines[at[0]] = 'FAIL '+site+' line 1 root accu holds untagged value written at line 1 (planted)'
+            return recount(lines,r'(cases passed: )(\d+)',-1)
+        rewrite(capture_of('vm_source'),change,exit=1 if case=='vm-source-violation' else None)
+    elif case in ('vm-source-stale-macro','vm-source-unclassified'):
+        added = (['MACRO-BODY line 1 Rocq_alloc_small pinned macro body changed',
+                  'FAIL macro-body: 1 unaudited or changed macro body(s)'] if case=='vm-source-stale-macro' else
+                 ['UNCLASSIFIED line 1 PLANTED accu planted untagged root write',
+                  'FAIL unclassified: 1 unaudited root write(s)'])
+        def change(lines):
+            at = next((index for index,line in enumerate(lines) if line.startswith('inventory: ')),len(lines))
+            return lines[:at]+added+lines[at:]
+        rewrite(capture_of('vm_source'),change,exit=1)
+    elif case=='vm-source-controls':
+        def change(lines):
+            at = next((index for index,line in enumerate(lines) if line.startswith('ok ')),None)
+            if at is None:
+                raise RecordError('VM control '+case+' requires a control result line')
+            lines[at] = 'FAIL '+lines[at][len('ok '):]+' verdict=ok want FAIL'
+            return recount(lines,r'(controls passed: )(\d+)',-1)
+        rewrite(capture_of('vm_source_controls'),change,exit=1)
+    elif case=='vm-summary-only' or case.startswith('vm-cases-'):
+        name = case.removeprefix('vm-cases-')
+        def change(lines):
+            at = [index for index,line in enumerate(lines) if re.fullmatch(r'(?:ok|FAIL) \S+(?: .*)?',line)]
+            if len(at)<20:
+                raise RecordError('VM control '+case+' requires the judged case lines')
+            if case=='vm-summary-only':
+                return [line for line in lines if line.startswith('cases ')]
+            if name in ('39','41'):
+                delta = -1 if name=='39' else 1
+                if delta<0:
+                    del lines[at[-1]]
+                else:
+                    lines.insert(at[-1]+1,'ok PLANTED-case')
+                lines = recount(lines,r'(cases required: )(\d+)',delta)
+                return recount(lines,r'(cases passed: )(\d+)',delta)
+            if name=='omitted':
+                del lines[at[0]]
+                return recount(lines,r'(cases passed: )(\d+)',-1)
+            if name=='duplicate':
+                lines.insert(at[0]+1,lines[at[0]])
+                return lines
+            if name=='unexpected':
+                lines[at[0]] += '-renamed'
+                return lines
+            if name in ('skip','failed'):
+                identifier = lines[at[0]].split(' ')[1]
+                lines[at[0]] = 'FAIL '+identifier+(' missing done.txt or cases.out/cases.rc' if name=='skip' else
+                                                   ' planted case failure')
+                lines = recount(lines,r'(cases passed: )(\d+)',-1)
+                return recount(lines,r'(cases skipped: )(\d+)',1) if name=='skip' else lines
+            if name=='partial':
+                return lines[:at[19]+1]
+            if name=='silent':
+                return ['planted judge output without a case report']
+            if name=='exit-only':
+                return []
+            if name=='controls':
+                controls = [index for index,line in enumerate(lines) if line.startswith('control ')]
+                if not controls:
+                    raise RecordError('VM control '+case+' requires the arithmetic control lines')
+                del lines[controls[-1]]
+                return lines
+            raise RecordError('unknown VM control '+case)
+        rewrite(capture_of('vm_judge'),change,exit=1 if name in ('skip','failed') else None)
+    elif case=='vm-runtime-before-audit':
+        source = capture_of('vm_source')
+        capture = capture_of('vm_runtime')
+        capture['record']['started'] = source['record']['started']
+        _write_capture(capture)
+    elif case=='full-suite-before-vm-audit':
+        suite = header.get('full_suite_run')
+        if type(suite) is not dict or suite.get('record') not in header['records']:
+            raise RecordError('VM control '+case+' requires the actual full_suite_run record')
+        drop_input(_mutable_capture(root,header,suite['record']),VM_REVIEW_PIN)
+    elif case.startswith('vm-audit-review-'):
+        def change(native):
+            if case=='vm-audit-review-edited':
+                native['edited_at'] = '2099-01-01T00:00:00+00:00'
+            elif case=='vm-audit-review-deleted':
+                native.update(deleted_at='2099-01-01T00:00:00+00:00',deleted_by={'kind':'session','id':'planted-deleter'})
+            elif case=='vm-audit-review-edit-fields-missing':
+                for field in ('edited_at','deleted_at','deleted_by'):
+                    native.pop(field,None)
+            elif case=='vm-audit-review-body':
+                native['body'] = str(native.get('body',''))+'\nplanted edit of the approving body'
+            elif case=='vm-audit-review-producer':
+                native['author'] = producer()
+            else:
+                raise RecordError('unknown VM control '+case)
+        comment('vm_audit_review',change)
+    elif case=='vm-applicability-stale-k1':
+        capture = capture_of('vm_applicability')
+        parser = 'dispatch-block:'+VM_APPLICABILITY_BLOCK
+        block = capture_leaf(capture,parser)
+        if type(block) is not dict:
+            raise RecordError('VM control '+case+' requires the actual applicability record')
+        block['k1_result_id'] = 'planted-superseded-standing-k1'
+        plant_capture_leaf(capture,parser,'',block)
+    elif case=='vm-applicability-producer':
+        comment('vm_applicability',lambda native: native.update(author=producer()))
+    else:
+        raise RecordError('unknown VM control '+case)
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -12352,6 +13709,12 @@ def _prepare_control_copy(check_name, case, source, destination):
     if case in MEASUREMENT_CONTROLS:
         _plant_measurement_control(copyroot,header,case)
         _refresh_copy(copyroot,header,target)
+        return target
+    if case in VM_K1_CONTROLS+VM_K2_CONTROLS:
+        _plant_vm_control(copyroot,header,case)
+        _refresh_copy(copyroot,header,target)
+        if case=='vm-root-wrong-hash':
+            _tamper_vm_root(copyroot,header)
         return target
     if case=='new-port-raw-missing':
         # The recipe still reads H's report; only its raw-root binding is withheld from the authenticator.
@@ -12387,7 +13750,8 @@ def _prepare_control_copy(check_name, case, source, destination):
                 record['status']='skipped'
                 _save_json(path,record)
     else:
-        expected = _bundle_expected(header) if check_name=='k2' and case.startswith('consumer-') else None
+        expected = (_bundle_expected(header) if check_name=='k2' and (case.startswith('consumer-') or
+                                                                       case in VM_MEMBER_CONTROLS) else None)
         _plant_captured_facts(copyroot,header,before,plant_fault(check_name,case,before,expected))
     _refresh_copy(copyroot,header,target)
     return target

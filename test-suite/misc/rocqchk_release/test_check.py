@@ -168,6 +168,20 @@ The interface of check.py that these tests fix (one owner function per rule):
       any other exit operational; empty stdout is normal. authenticate_required_vm(raw, captures, facts, expected,
       records) binds that row to raw vm_member_report (native_carriage_capture) and the execution-kind raw
       vm_member_ancestry capture. The member is never a new port and never a 38th paired-original report.
+  C-only VM proof (plan v53, root record types v4): authenticate_vm_integration(header, captures, facts, expected)
+      joins k1 raw {vm_source, vm_source_controls, vm_runtime, vm_runtime_config, vm_judge} or k2 raw
+      {vm_audit_review, vm_applicability} (with standing_k1) and sets the derived facts.vm_integration; a supplied one,
+      a missing/empty/unreadable/wrong-hash root, a tool failure, an undeclared purpose or profile, a support-listed
+      VM capture or a runtime/judge binding fault is a RecordError (vm-root-*, vm-support-capture, vm-profile,
+      vm-runtime-binding). validate_vm_integration(facts, expected, setup_errors=None) -> findings over
+      k1 {source, controls, runtime, config, judge, dependency} or k2 {review, applicability, standing_k1,
+      dependency}; vm-config-* findings also go to setup_errors. vm_dependency_findings(code, inputs, started, pins,
+      dependency) is the one pre-runtime rule of raw.vm_runtime and every full_suite_run (validate_full_suite);
+      vm_config_findings(text) the measured ocamlopt -config rule. _assign_vm_purposes is capture_purposes' k1 VM
+      branch. _plant_vm_control(root, header, case) plants each raw VM control in a private copy (_tamper_vm_root
+      after _refresh_copy for vm-root-wrong-hash); the member controls are plant_fault plants. The VM tests patch
+      VM_TOOL_SHA256/VM_C_SOURCE_SHA256 of their own fresh module to INERT tool/source bytes; every VM record, comment,
+      pin and report here is an INERT stand-in in the sealed tools' grammar, never a measured C run or sealed tool.
   k2 normalized item shapes (plan v40 k2 items 1-4, 8, 9; strict synthetic INERT records, no captured H/C exists):
       baseline_content {B, comparison_base O, direct_read, censuses [{original F|G, source_paths, dropped_paths,
       blob_census}]} against both pinned B ls-tree reads; provenance {subject, kind, anchor H, originals [F, G],
@@ -351,6 +365,9 @@ The interface of check.py that these tests fix (one owner function per rule):
       expected blocks, raw-output descriptors, prose, byte strings and capture names remain unchanged.
       test_full_suite_native_controls uses the same native mutation inverse as the k1 CLI, not a new input mode.
       S_impl stays historical; a distinct S_acc requires a newly bound independent exact-hash judgment.
+      The complete suite reaches the six VM paths: its record holds the INERT source/control report hashes and the
+      one vm-audit-review.pin among its pre-command inputs and starts after them; full_suite_inputs carries the INERT
+      derived facts.vm_integration whose dependency validate_full_suite reads (full-suite-before-vm-audit).
 """
 import ast
 import base64
@@ -567,6 +584,77 @@ VM_MEMBER = "67ed4aab8b94203c69a4644997344ee4bcd2c0f5"
 VM_PATHS = ("kernel/byterun/rocq_interp.c", "dev/ci/ldshiftexp-cases.sh",
             "test-suite/misc/bug_checkldshiftexp_gc.sh", "test-suite/primitive/float/ldshiftexp.v",
             ".github/workflows/ci-github.yml", "doc/changelog/01-kernel/XXXXX-checkldshiftexp-gc-Fixed.rst")
+# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools and C's audited kernel/byterun files,
+# pinned here independently from the P3 vm-tools README.md table; check.VM_TOOL_SHA256/VM_C_SOURCE_SHA256 equal them.
+VM_TOOL_PINS = {
+    "audit_gc_roots_c.py": "67e56a2c533a8007cf04a5ab575aed67a1f58d0ca7efa55b8f5b2d140cfc70f0",
+    "c-inventory.json": "176b5de7275ef80ba8776eb3a96cbed3010e535bdb53b506d2884c0610328efb",
+    "r4_map.tsv": "fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8",
+    "rows_c.txt": "d8299e69c1297788732ed54cf7711abeb7d1dcd2bcd9c59a75bb930939c85fc8",
+    "run_controls.py": "98a47b2ff9f9777d55f0fbda265ab3d246d689d67ed10e12dba03234b6d1df16",
+    "controls.json": "2b6603c211dfa421bc086099f2ea250055a37e62d903e75d3b1f897aa7d2e88c",
+    "r1job_c.sh": "cc93a4e7878605a0e602c2989f720b1d6a7917c3280380ce2031cf5f879bf266",
+    "r1judge_c.py": "63f29076188bd9465701a549691379b8aa91d383d3a3c78083eb7191e4654eb5",
+    "case_ids.txt": "3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7"}
+VM_KIT_AUDITOR = "629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e"
+VM_SOURCE_PINS = {
+    "kernel/byterun/rocq_interp.c": "c817bd82d1ef933b9021fa89260d7056ca8fe0bf190d77d1f6f4351ea39d8444",
+    "kernel/byterun/rocq_uint63_native.h": "c415bb3d3cdfd517524a02890812091f88751d8eff7f9db5034708272a1a7065",
+    "kernel/byterun/rocq_uint63_emul.h": "05edcfe63a86fa9fce99694bf6e0acc38f7e6f69d502cfd0a7fa62e37f42523b",
+    "kernel/byterun/rocq_binnum.h": "aa5c7c9e77d19c11328e8d0ce484a2b29362fd800a726b54abb7114f4d37d1f0",
+    "kernel/byterun/rocq_fix_code.h": "1c7412ba10e90c0bdf17c64e837c9ae388cb46f727318e3fb8af32e0d22291b7",
+    "kernel/byterun/rocq_memory.h": "185492a6c4c4da278b37cc62aeb09d850254ccf614354e86c35a3243472deeb4",
+    "kernel/byterun/rocq_values.h": "7c092406048fe743d0a6fbc60770c7a77041525a1a8a6272382113528b3521ad",
+    "kernel/byterun/rocq_binnum.c": "d0fd3453d902fe7be373bddd7cdb2469b2e135b4380030af056ff54aa59b8c35",
+    "kernel/byterun/rocq_fix_code.c": "fa6fa37fce9b7f87c41d5b8aba3981d5c45d6338590d7b82ec7f53a0ffb675ab"}
+# The measured C counts (131 sites on the rehearsal, 13 R4 paths, 171 source controls) and the kit's 40 case_ids.txt
+# identities, whose first 12 are the arithmetic wrong-expected-value controls.
+VM_SITE_COUNT, VM_R4_PATHS, VM_SOURCE_CONTROL_COUNT = 131, 13, 171
+VM_CASE_IDS = tuple(("ARITH-one ARITH-neg-1-5 ARITH-max-norm ARITH-min-norm ARITH-max-subn ARITH-min-subn "
+                     "ARITH-neg-min-subn ARITH-pzero ARITH-nzero ARITH-pinf ARITH-ninf ARITH-nan STUCK-float "
+                     "STUCK-shift STUCK-both GC-vmcast-even-0 GC-vmcast-even-2100 GC-vmcast-even-2102 "
+                     "GC-vmcast-even-max63 GC-vmcompute-even-0 GC-vmcompute-even-2100 GC-vmcompute-even-2102 "
+                     "GC-vmcompute-even-max63 GC-rocqchk-even-0 GC-rocqchk-even-2100 GC-rocqchk-even-2102 "
+                     "GC-rocqchk-even-max63 GC-ctrl-vmcast-odd-2101 GC-ctrl-vmcast-odd-1 GC-ctrl-vmcompute-odd-2101 "
+                     "GC-ctrl-vmcompute-odd-1 GC-ctrl-rocqchk-odd-2101 GC-ctrl-rocqchk-odd-1 GC-v01-even-2102 "
+                     "INV-rocq-interp-sites INV-boundary-classes ENV-nnp-config KIT-parser-fixtures "
+                     "SUITE-float-existing SUITE-ldshiftexp-and-misc").split())
+VM_ARITH_CONTROLS = VM_CASE_IDS[:12]
+VM_RUNTIME_LOGS = (("done.txt", "ocamlopt-config.txt", "ldshiftexp-cases.sh", "ldshiftexp-cases.sha256",
+                    "test-suite-logs.tar.gz", "cases.out", "cases.rc", "existing.out", "existing.rc", "v01.rc",
+                    "v01.vo_size", "v01.stderr") +
+                   tuple("ctrl_%s.%s" % (cid, ext) for cid in VM_ARITH_CONTROLS for ext in ("rc", "log")))
+# INERT stand-ins in the sealed tools' grammar: synthetic site and control identities, a synthetic review comment and
+# its pin. They are never C's measured inventory, a sealed registry or an actual review.
+VM_INERT_SITES = tuple("INERT%d#%d:alloc" % (i // 10, i % 10 + 1) for i in range(VM_SITE_COUNT))
+VM_INERT_CONTROL_IDS = tuple("inert:C%03d" % i for i in range(VM_SOURCE_CONTROL_COUNT))
+VM_INERT_REVIEW_ID = "c0ffee00-0000-4000-8000-0000000000a1"
+VM_INERT_REVIEW_BODY = b"INERT independent approval of the C inventory, its classification and the sealed controls"
+VM_INERT_PIN = (VM_INERT_REVIEW_ID + " " + hashlib.sha256(VM_INERT_REVIEW_BODY).hexdigest() + "\n").encode()
+VM_INERT_CONFIG = (b"version: 4.14.2\nstandard_library_default: /inert/lib/ocaml\nword_size: 64\n"
+                   b"flambda: true\nnaked_pointers: false\n")
+# The INERT order: the source captures finish, the review comment exists, then the C runs start (2000-01-01T00:00:00).
+VM_SOURCE_TIMES = ("1999-12-31T23:59:50+00:00", "1999-12-31T23:59:58+00:00")
+VM_REVIEW_CREATED = "1999-12-31T23:59:57+00:00"
+VM_PIN_INPUT = "/w/inputs/vm-audit-review.pin"
+# The VM controls of check.py's mutation roster (plan v53 input/outcome census).
+VM_ROOT_CONTROLS = ("vm-root-missing", "vm-root-empty", "vm-root-unreadable", "vm-root-wrong-hash",
+                    "vm-root-tool-failure", "vm-root-undeclared-purpose")
+VM_K1_EVIDENCE_CONTROLS = (
+    "vm-inventory-absent", "vm-inventory-empty", "vm-inventory-missing-site", "vm-inventory-extra-site",
+    "vm-inventory-moved-site", "vm-source-stale-header", "vm-source-stale-macro", "vm-source-unclassified",
+    "vm-source-violation", "vm-source-controls", "vm-cases-39", "vm-cases-41", "vm-cases-omitted",
+    "vm-cases-duplicate", "vm-cases-unexpected", "vm-cases-skip", "vm-cases-partial", "vm-cases-silent",
+    "vm-cases-exit-only", "vm-cases-failed", "vm-cases-controls", "vm-old-source", "vm-old-inventory",
+    "vm-summary-only", "vm-runtime-before-audit")
+VM_CONFIG_CONTROLS = ("vm-config-missing", "vm-config-duplicate", "vm-config-aliased", "vm-config-version",
+                      "vm-config-word-size", "vm-config-flambda", "vm-config-nnp")
+VM_K2_EVIDENCE_CONTROLS = ("vm-audit-review-edited", "vm-audit-review-deleted", "vm-audit-review-edit-fields-missing",
+                           "vm-audit-review-body", "vm-audit-review-producer", "vm-applicability-stale-k1",
+                           "vm-applicability-producer")
+VM_MEMBER_CONTROL_ROWS = ("vm-parent-missing", "vm-parent-extra", "vm-tip", "vm-order", "vm-ancestry",
+                          "vm-carriage-status", "vm-content-review-missing", "vm-content-review-stale",
+                          "vm-content-review-producer", "vm-not-carried", "vm-edited-old-r3", "vm-as-new-port")
 # Plan v40 lines 1451, 1462 and 1485: two child-keyed notices; each control runs the SAME k3 validator.
 RECONCILIATION_CONTROLS = (
     "reconciliation-missing-bet2469", "reconciliation-missing-bet2483", "reconciliation-port-labelled-pr26",
@@ -680,6 +768,30 @@ def release_parents(b_parents, h):
     """The test builders' one C parent constructor: B's 37 ordered parents, H (index 37), then VM_MEMBER (38).
     It uses this file's independent pin; test_required_vm_member compares it with check.release_parents."""
     return list(b_parents) + [h, VM_MEMBER]
+
+
+def vm_audit_stdout(sites=VM_INERT_SITES):
+    """An INERT report in the sealed C auditor's non-fixture grammar (audit_gc_roots_c.py main): one `ok` line per
+    site, the inventory equality line, the R4 section and the two count lines. Not a measured C audit."""
+    lines = ["ok " + site for site in sites]
+    lines.append("inventory: equal (%d sites, 73 blocks, 7 classes, target sha256 and 8 pins; c-inventory.json)"
+                 % len(sites))
+    lines += ["R4 path INERT%d -> inert-row-%d" % (i, i) for i in range(VM_R4_PATHS)] + ["R4 paths: %d" % VM_R4_PATHS]
+    lines += ["cases required: %d" % VM_SITE_COUNT, "cases passed: %d" % len(sites)]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def vm_controls_stdout(ids=VM_INERT_CONTROL_IDS):
+    """An INERT run_controls.py report: `ok <id>` per control, then the required/passed counts."""
+    lines = ["ok " + cid for cid in ids] + ["controls required: %d" % len(ids), "controls passed: %d" % len(ids)]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def vm_judge_stdout(cases=VM_CASE_IDS, controls=VM_ARITH_CONTROLS):
+    """An INERT r1judge_c.py report: the required count, `ok` per case, the passed/skipped counts and the controls."""
+    lines = (["cases required: %d" % len(cases)] + ["ok " + cid for cid in cases] +
+             ["cases passed: %d" % len(cases), "cases skipped: 0"] + ["control ok " + cid for cid in controls])
+    return ("\n".join(lines) + "\n").encode()
 
 
 def manifest_rows():
@@ -4116,6 +4228,7 @@ class ReleaseCheckTests(unittest.TestCase):
         allowed |= {prefix + ("C_parents", old["C_parents"].index(old["H"])) for prefix in prefixes}
         allowed |= {("facts", "support", "candidate", "revision"),
                     ("facts", "composition_applicability"), ("facts", "composition_authority"), ("facts", "full_suite"),
+                    ("facts", "vm_integration"),
                     ("expected", "full_suite_profile"), ("expected", "whole_suite_receipt", "ref"),
                     ("expected", "whole_suite_receipt", "sha256")}
         changed = self.full_suite_changed_paths(dict(facts=facts, expected=expected), dict(facts=bound, expected=selected))
@@ -4181,7 +4294,10 @@ class ReleaseCheckTests(unittest.TestCase):
                     ("facts", "carriage", "required_vm", "ancestry", "argv"),
                     ("facts", "parent_readers", "head"), ("facts", "parent_readers", "argv"),
                     ("expected", "audit", "protected", "commits"), ("expected", "port_pr", "head"),
-                    ("expected", "full_suite_profile")}
+                    ("expected", "full_suite_profile"),
+                    # The independent VM applicability record names H and C (full_suite_core_inputs).
+                    ("facts", "vm_integration", "applicability", "record", "H"),
+                    ("facts", "vm_integration", "applicability", "record", "C")}
         allowed |= {("facts", "carriage", "candidate", "reports", field)
                     for field in ("target", "target_tree", "ordered_parents", "text")}
         allowed |= {("expected", field) for field in ("H", "C", "C_tree", "C_parents", "source_sha256", "tests_sha256")}
@@ -4283,7 +4399,9 @@ class ReleaseCheckTests(unittest.TestCase):
         protected = expected.get("audit", {}).get("protected", {})
         members(protected, "commits", "C")
         scalar(expected.get("port_pr", {}), "head", "H")
-        facts.update(suite)
+        # k2's independent VM applicability record names H and C; a k2 input keeps its own VM evidence object.
+        identity(facts.get("vm_integration", {}).get("applicability", {}).get("record", {}))
+        facts.update({key: value for key, value in suite.items() if key != "vm_integration" or key not in facts})
         expected.update(bindings)
         return facts, expected
 
@@ -4421,17 +4539,24 @@ class ReleaseCheckTests(unittest.TestCase):
             spec=dict(template=dict(spec=dict(containers=[dict(name="suite", image=expected["image"])]))),
             status=dict(active=0, failed=0, succeeded=1, completionTime="2000-01-01T00:00:01Z",
                         conditions=[dict(type="Complete", status="True")]))).encode()
+        # The complete suite reaches the six VM paths: its frozen pre-command inputs hold the positive INERT source and
+        # control reports and the one review pin, and it starts after them (check.vm_dependency_findings).
+        vm_inputs = {"/inert/vm-source.out": vm_audit_stdout(), "/inert/vm-source-controls.out": vm_controls_stdout(),
+                     "/inert/vm-audit-review.pin": VM_INERT_PIN}
         suite = dict(receipt=descriptor("tester-receipt-v2"), inventory=descriptor("inventory"), record={
                          "argv": ["make", "-j", "2", "-C", "test-suite", "all", "TIMED=", "PRINT_LOGS=1",
-                                  "DISABLED_SUBSYSTEMS="], "exit": 0},
+                                  "DISABLED_SUBSYSTEMS="], "exit": 0, "started": "2000-01-01T00:00:00+00:00",
+                         "inputs": {name: sha256(raw) for name, raw in vm_inputs.items()}},
                      bindings=dict(self.k1_bindings(), **material["identities"], build_profile="complete-suite-developer",
                                    recipe_source=profile["recipe_source"], runtime_identity=profile["runtime_identity"],
                                    binary_sha256=profile["binary_sha256"], build_jobs=2),
                      stdout=stdout, stderr=b"", logs=logs,
                      retained={sha256(raw): raw for raw in
                          (make_data, rules, source_raw, tests_raw, job_raw, b"INERT retained bytes",
-                          material["source_archive"], material["tests_archive"], *material["contents"].values())})
+                          material["source_archive"], material["tests_archive"], *material["contents"].values(),
+                          *vm_inputs.values())})
         facts["full_suite"] = suite
+        facts["vm_integration"] = self.inert_vm_k1()
         commands = []
         for name, argv, data in (
                 ("dependencies", ["ocamlfind", "query", "ounit2", "yojson", "camlzip"], b"INERT dependency resolution\n"),
@@ -4468,10 +4593,12 @@ class ReleaseCheckTests(unittest.TestCase):
         inventory = root / "inventory.json"
         inventory.write_bytes(suite["inventory_raw"])
         inputs = {"/inert/inventory.json": inventory}
+        # The VM dependency inputs keep their own original names (vm-audit-review.pin and the two source reports).
+        named = {digest: original for original, digest in suite["record"].get("inputs", {}).items()}
         for index, raw in enumerate(suite["retained"].values()):
             path = root / ("retained-" + str(index))
             path.write_bytes(raw)
-            inputs["/inert/" + path.name] = path
+            inputs[named.get(sha256(raw), "/inert/" + path.name)] = path
         directory = self.transport(root / "suite", suite["stdout"], suite["stderr"], suite["record"]["exit"],
                                    suite["record"]["argv"], inputs={name: sha256(path.read_bytes()) for name, path in inputs.items()})
         record = json.loads((directory / "record.json").read_text())
@@ -4640,6 +4767,9 @@ class ReleaseCheckTests(unittest.TestCase):
         expected = copy.deepcopy(expected)
         if "full_suite_run" in header:
             expected["whole_suite_receipt"] = copy.deepcopy(header["full_suite_run"]["receipt"])
+        # This selector fixture holds no raw VM roots: the CLI derives facts.vm_integration with
+        # authenticate_vm_integration; here the pure owner gets the INERT k1 derivation of the same dependency.
+        facts["vm_integration"] = self.inert_vm_k1()
         return check.validate_full_suite(facts, expected)
 
     def test_full_suite_native_controls(self):
@@ -8160,6 +8290,8 @@ class ReleaseCheckTests(unittest.TestCase):
                                (("BET-2469", 26), ("BET-2483", 27), ("BET-2522", 999))]}
         if name == "k2":
             data.update(self.composition_inputs()[0])
+            # Item 6's C-only VM evidence: the derived k2 shape of authenticate_vm_integration (INERT, never a recipe).
+            data["vm_integration"] = self.inert_vm_k2()
             data["composition_applicability"]["whole_suite_receipt"] = self.full_suite_inputs()[1]["whole_suite_receipt"]
             # Item 8: the review binds the same immutable inputs as the independent applicability judgment.
             judgment = data["composition_applicability"]
@@ -9742,6 +9874,604 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(check.delivery_children_findings(three), [])
             self.named_findings(check.delivery_children_findings(three + b"BET-2571\n"), "BET-2571")
             self.core_controls("k4", ("children-extra-key",))
+
+    # ------------------------------------------------------------------ C-only BET-2571 VM proof (plan v53)
+
+    def inert_vm_k1(self):
+        """INERT normalized k1 VM evidence in the derived shape of authenticate_vm_integration, with this file's
+        sealed pins: a pure-owner input only (the CLI refuses a supplied vm_integration)."""
+        source, controls = vm_audit_stdout(), vm_controls_stdout()
+        def tools(*names):
+            return {name: VM_TOOL_PINS[name] for name in names}
+        return {
+            "source": {"capture": "inert-vm-source", "profile": "focused-developer", "exit": 0,
+                       "output_sha256": sha256(source), "finished": VM_SOURCE_TIMES[1], "stdout": source.decode(),
+                       "tools": tools("audit_gc_roots_c.py", "c-inventory.json", "r4_map.tsv", "rows_c.txt"),
+                       "sources": dict(VM_SOURCE_PINS),
+                       "inventory": {"sites": list(VM_INERT_SITES), "site_count": VM_SITE_COUNT}},
+            "controls": {"capture": "inert-vm-controls", "profile": "focused-developer", "exit": 0,
+                         "output_sha256": sha256(controls), "finished": VM_SOURCE_TIMES[1],
+                         "stdout": controls.decode(),
+                         "tools": tools("run_controls.py", "controls.json", "audit_gc_roots_c.py", "c-inventory.json",
+                                        "r4_map.tsv", "rows_c.txt"),
+                         "sources": dict(VM_SOURCE_PINS), "registry": list(VM_INERT_CONTROL_IDS)},
+            "runtime": {"capture": "inert-vm-runtime", "profile": "focused-developer",
+                        "started": "2000-01-01T00:00:00+00:00",
+                        "inputs": {"/w/tools/r1job_c.sh": VM_TOOL_PINS["r1job_c.sh"],
+                                   "/w/inputs/vm-source.out": sha256(source),
+                                   "/w/inputs/vm-source-controls.out": sha256(controls),
+                                   VM_PIN_INPUT: sha256(VM_INERT_PIN)},
+                        "pins": {VM_PIN_INPUT: VM_INERT_PIN},
+                        "outputs": {name: sha256(("INERT C Job log " + name + "\n").encode()) for name in VM_RUNTIME_LOGS}},
+            "config": {"capture": "inert-vm-config", "profile": "focused-developer", "stdout": VM_INERT_CONFIG.decode()},
+            "judge": {"capture": "inert-vm-judge", "profile": "focused-developer", "exit": 0,
+                      "stdout": vm_judge_stdout().decode()},
+            "dependency": {"source_sha256": sha256(source), "controls_sha256": sha256(controls),
+                           "source_finished": VM_SOURCE_TIMES[1], "controls_finished": VM_SOURCE_TIMES[1],
+                           "pin": None, "review_created_at": None}}
+
+    def inert_vm_k2(self):
+        """INERT normalized k2 VM evidence: the review comment's native fields, the independent applicability record
+        and the standing k1 bundle header's VM captures and pins, in authenticate_vm_integration's derived shape."""
+        source, controls = sha256(vm_audit_stdout()), sha256(vm_controls_stdout())
+        captures = {key: {"id": "inert-" + key.replace("_", "-"), "output_sha256": digest} for key, digest in (
+            ("vm_source", source), ("vm_source_controls", controls), ("vm_runtime", sha256(b"INERT C Job run log\n")),
+            ("vm_runtime_config", sha256(b"INERT focused-developer build\n")), ("vm_judge", sha256(vm_judge_stdout())))}
+        pin = [{"original": VM_PIN_INPUT, "bytes": len(VM_INERT_PIN), "sha256": sha256(VM_INERT_PIN)}]
+        record = {"schema_version": 1, "H": "1" * 40, "C": "2" * 40, "k1_result_id": "inert-standing-k1",
+                  "k1_check_sha256": sha256(b"INERT current k1 words"), "captures": copy.deepcopy(captures),
+                  "inventory_sha256": VM_TOOL_PINS["c-inventory.json"], "auditor_sha256": VM_TOOL_PINS["audit_gc_roots_c.py"],
+                  "runner_sha256": VM_TOOL_PINS["r1job_c.sh"], "judge_sha256": VM_TOOL_PINS["r1judge_c.py"],
+                  "contribution_map": list(VM_PATHS), "verdict": "pass"}
+        return {
+            "review": {"capture": "inert-vm-audit-review",
+                       "comment": {"id": VM_INERT_REVIEW_ID, "author": {"kind": "session", "id": "inert-independent-vm-auditor"},
+                                   "created_at": VM_REVIEW_CREATED, "edited_at": None, "deleted_at": None,
+                                   "deleted_by": None},
+                       "body_sha256": sha256(VM_INERT_REVIEW_BODY)},
+            "applicability": {"capture": "inert-vm-applicability",
+                              "author": {"kind": "session", "id": "inert-independent-vm-reader"}, "deleted_at": None,
+                              "record": record},
+            "standing_k1": {"result_id": "inert-standing-k1", "check_sha256": sha256(b"INERT current k1 words"),
+                            "captures": captures, "pins": {"inert-vm-runtime": pin, "inert-full-suite": copy.deepcopy(pin)}},
+            "dependency": {"source_sha256": source, "controls_sha256": controls, "source_finished": None,
+                           "controls_finished": None, "pin": VM_INERT_PIN.decode(), "review_created_at": VM_REVIEW_CREATED}}
+
+    def vm_capture(self, root, header, retained, identifier, stdout, argv, inputs, binding, exit_code=0, times=None,
+                   extra=None):
+        """One INERT transport() capture of an INERT VM bundle: its identity input, its retained pre-command inputs
+        (retained maps each original path to its local file) and extra sidecars, with the descriptor and input_paths
+        entry that _mutable_capture and _refresh_copy read."""
+        original = "/w/identity/" + identifier + ".json"
+        path = root / "retained" / "w" / "identity" / (identifier + ".json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(binding))
+        retained[original] = path
+        originals = list(inputs) + [original]
+        directory = self.transport(root / identifier, stdout, b"", exit_code, argv,
+                                   inputs={name: sha256(retained[name].read_bytes()) for name in originals})
+        record = json.loads((directory / "record.json").read_text())
+        if times:
+            record.update(started=times[0], finished=times[1])
+        for name, data in (extra or {}).items():
+            target = directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            record["files"][name] = dict(path=str(target), bytes=len(data), sha256=sha256(data))
+        (directory / "record.json").write_text(json.dumps(record))
+        header["records"][identifier] = dict(path=identifier, kind="execution",
+                                             bindings=path.relative_to(root).as_posix(), output="stdout.txt")
+        header["input_paths"][identifier] = {name: retained[name].relative_to(root).as_posix() for name in originals}
+
+    def vm_native_bundle(self, check):
+        """INERT native k1 VM roots around sealed-tool-shaped streams: raw.vm_source, raw.vm_source_controls,
+        raw.vm_runtime (with its C Job log tree), raw.vm_runtime_config (the focused-developer build record with its
+        runtime-command record) and raw.vm_judge over its own copy of that log tree. This fresh module's sealed pins
+        become the INERT tool and C-source bytes' own hashes. Returns (root, header, purposes)."""
+        root = self.tmpdir()
+        tools = {name: ("INERT sealed " + name + "\n").encode() for name in VM_TOOL_PINS}
+        tools["c-inventory.json"] = json.dumps({"sites": list(VM_INERT_SITES), "site_count": VM_SITE_COUNT}).encode()
+        tools["controls.json"] = json.dumps({"controls": [{"id": cid} for cid in VM_INERT_CONTROL_IDS]}).encode()
+        sources = {path: ("/* INERT C " + path + " */\n").encode() for path in VM_SOURCE_PINS}
+        check.VM_TOOL_SHA256 = {name: sha256(raw) for name, raw in tools.items()}
+        check.VM_C_SOURCE_SHA256 = {path: sha256(raw) for path, raw in sources.items()}
+        retained = {}
+        def retain(original, data):
+            path = root / "retained" / original.lstrip("/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            retained[original] = path
+        source_out, controls_out = vm_audit_stdout(), vm_controls_stdout()
+        logs = {name: ("INERT C Job log " + name + "\n").encode() for name in VM_RUNTIME_LOGS}
+        for original, data in ([("/w/tools/" + name, raw) for name, raw in tools.items()] +
+                               [("/w/c/" + path, raw) for path, raw in sources.items()] +
+                               [("/w/results/" + name, raw) for name, raw in logs.items()] +
+                               [("/w/inputs/vm-source.out", source_out), ("/w/inputs/vm-source-controls.out", controls_out),
+                                (VM_PIN_INPUT, VM_INERT_PIN)]):
+            retain(original, data)
+        header = {"check": "k1", "scope": "pair", "collection_contract": "bet2522-release-v2", "records": {},
+                  "input_paths": {}, "files": {},
+                  "identities": {"candidate": {"build_profiles": {"focused-developer": {"build_identity_record": "vm-config"}}}},
+                  "raw": {"vm_source": "vm-source", "vm_source_controls": "vm-controls", "vm_runtime": "vm-runtime",
+                          "vm_runtime_config": "vm-config", "vm_judge": "vm-judge"}}
+        profile = {"build_profile": "focused-developer"}
+        sealed = ["/w/tools/" + name for name in ("audit_gc_roots_c.py", "c-inventory.json", "r4_map.tsv", "rows_c.txt")]
+        c_files = ["/w/c/" + path for path in VM_SOURCE_PINS]
+        self.vm_capture(root, header, retained, "vm-source", source_out,
+                        ["python3", "-B", "/w/tools/audit_gc_roots_c.py", "--root", "/w/c"], sealed + c_files, profile,
+                        times=VM_SOURCE_TIMES)
+        self.vm_capture(root, header, retained, "vm-controls", controls_out,
+                        ["python3", "-B", "/w/tools/run_controls.py", "--root", "/w/c"],
+                        ["/w/tools/run_controls.py", "/w/tools/controls.json"] + sealed + c_files, profile,
+                        times=VM_SOURCE_TIMES)
+        self.vm_capture(root, header, retained, "vm-runtime", b"INERT C Job run log\n", ["bash", "/w/tools/r1job_c.sh"],
+                        ["/w/tools/r1job_c.sh", "/w/inputs/vm-source.out", "/w/inputs/vm-source-controls.out",
+                         VM_PIN_INPUT], profile, extra=logs)
+        self.vm_capture(root, header, retained, "vm-judge", vm_judge_stdout(),
+                        ["python3", "-B", "/w/tools/r1judge_c.py", "--head", "2" * 40, "--results", "/w/results",
+                         "--kit", "/w/kit"],
+                        ["/w/tools/" + name for name in ("r1judge_c.py", "case_ids.txt", "c-inventory.json",
+                                                         "audit_gc_roots_c.py")] +
+                        ["/w/results/" + name for name in VM_RUNTIME_LOGS], profile)
+        nested = self.transport(root / "vm-config-runtime-command", VM_INERT_CONFIG, b"", 0,
+                                ["ocamlfind", "ocamlopt", "-config"])
+        self.vm_capture(root, header, retained, "vm-config", b"INERT focused-developer build\n",
+                        ["bash", "-c", "INERT focused-developer build"], [], profile,
+                        extra={"runtime-command/" + name: (nested / name).read_bytes()
+                               for name in ("record.json", "argv.json", "stdout.txt", "stderr.txt", "status.txt")})
+        header["files"] = {path.relative_to(root).as_posix(): dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()))
+                           for path in root.rglob("*") if path.is_file()}
+        purposes = {"vm-source": "candidate-build", "vm-controls": "candidate-build", "vm-runtime": "candidate",
+                    "vm-config": "candidate-build", "vm-judge": "candidate"}
+        return root, header, purposes
+
+    def vm_native_k2(self, check):
+        """INERT native k2 VM roots: the `dispatch read` of the review comment, the applicability record's comment and
+        the standing k1 result whose retained bundle is the INERT k1 VM header of vm_native_bundle.
+        Returns (root, header, purposes, expected)."""
+        _, k1_header, _ = self.vm_native_bundle(check)
+        k1_raw = json.dumps(k1_header, sort_keys=True).encode()
+        root, retained, h, c = self.tmpdir(), {}, "1" * 40, "2" * 40
+        expected = {"H": h, "C": c, "producer_sessions": ["inert-producer"], "k1_result_id": "inert-standing-k1",
+                    "k1_check_sha256": sha256(b"INERT current k1 words"),
+                    "k1_bundle": {"ref": "dispatch://BET-2522/artifact/inert-standing-k1-bundle@v1", "sha256": sha256(k1_raw)}}
+        header = {"check": "k2", "scope": "release", "collection_contract": "bet2522-release-v2", "expected": expected,
+                  "identities": {"release": {"H": h, "C": c}}, "records": {}, "input_paths": {}, "files": {},
+                  "raw": {"standing_k1": "standing", "vm_audit_review": "vm-review", "vm_applicability": "vm-applicability"}}
+        bundle = root / "retained" / "inert" / "k1.json"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_bytes(k1_raw)
+        retained["/inert/k1.json"] = bundle
+        standing = dict(id=expected["k1_result_id"], actor={"kind": "session", "id": "inert-tester"},
+                        session="inert-tester", role="tester", issue_key="BET-2522", check_issue_key="BET-2522",
+                        check_block_id="k1", commit_sha=h, check_sha256=expected["k1_check_sha256"],
+                        check_words_moved=False, currency="current", verdict="pass", failed=0, skipped=0,
+                        run="rocq release bundle " + expected["k1_bundle"]["ref"] + " sha256:" + sha256(k1_raw))
+        self.vm_capture(root, header, retained, "standing", json.dumps(standing).encode(),
+                        ["dispatch", "api", "--path", "/inert/standing-k1"], ["/inert/k1.json"], {})
+        review = {"comment": {"id": VM_INERT_REVIEW_ID, "issue_key": "BET-2522",
+                              "author": {"kind": "session", "id": "inert-independent-vm-auditor"},
+                              "body": VM_INERT_REVIEW_BODY.decode(), "created_at": VM_REVIEW_CREATED,
+                              "edited_at": None, "deleted_at": None, "deleted_by": None}}
+        self.vm_capture(root, header, retained, "vm-review", json.dumps(review).encode(),
+                        ["dispatch", "read", "BET-2522", "--comment", VM_INERT_REVIEW_ID, "--json"], [], {})
+        captures = {key: {"id": k1_header["raw"][key],
+                          "output_sha256": k1_header["files"][k1_header["raw"][key] + "/stdout.txt"]["sha256"]}
+                    for key in ("vm_source", "vm_source_controls", "vm_runtime", "vm_runtime_config", "vm_judge")}
+        record = {"schema_version": 1, "H": h, "C": c, "k1_result_id": expected["k1_result_id"],
+                  "k1_check_sha256": expected["k1_check_sha256"], "captures": captures,
+                  "inventory_sha256": check.VM_TOOL_SHA256["c-inventory.json"],
+                  "auditor_sha256": check.VM_TOOL_SHA256["audit_gc_roots_c.py"],
+                  "runner_sha256": check.VM_TOOL_SHA256["r1job_c.sh"],
+                  "judge_sha256": check.VM_TOOL_SHA256["r1judge_c.py"], "contribution_map": list(VM_PATHS),
+                  "verdict": "pass"}
+        comment = {"id": "c0ffee00-0000-4000-8000-0000000000a2", "issue_key": "BET-2522",
+                   "author": {"kind": "session", "id": "inert-independent-vm-reader"},
+                   "body": "```rocq-release-vm-applicability\n" + json.dumps(record, sort_keys=True) + "\n```",
+                   "created_at": "2000-01-02T00:00:00+00:00", "edited_at": None, "deleted_at": None}
+        self.vm_capture(root, header, retained, "vm-applicability", json.dumps({"comment": comment}).encode(),
+                        ["dispatch", "read", "BET-2522", "--comment", comment["id"], "--json"], [], {})
+        header["files"] = {path.relative_to(root).as_posix(): dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()))
+                           for path in root.rglob("*") if path.is_file()}
+        return root, header, {name: "release-read" for name in header["records"]}, expected
+
+    def vm_captures(self, check, root, header, purposes):
+        """Re-read every capture of an INERT VM bundle through the production transport reader."""
+        captures = {}
+        for name, descriptor in header["records"].items():
+            inputs = {original: root / relative for original, relative in header["input_paths"][name].items()}
+            capture = check.capture_from_record(root / descriptor["path"], descriptor["output"], input_paths=inputs)
+            capture.update(bindings=json.loads((root / descriptor["bindings"]).read_bytes()), purpose=purposes[name])
+            captures[name] = capture
+        return captures
+
+    def vm_derive(self, check, root, header, purposes, expected=None):
+        """authenticate_vm_integration over the re-read captures; returns the derived facts."""
+        facts = {}
+        check.authenticate_vm_integration(header, self.vm_captures(check, root, header, purposes), facts,
+                                          {"C": "2" * 40} if expected is None else expected)
+        return facts
+
+    def vm_planted(self, check, case, k2=False):
+        """One raw VM control planted through _plant_vm_control in an INERT native bundle, then rebound by the SAME
+        _refresh_copy as mutate (vm-root-wrong-hash changes its bytes afterwards, as _prepare_control_copy does)."""
+        if k2:
+            root, header, purposes, expected = self.vm_native_k2(check)
+        else:
+            (root, header, purposes), expected = self.vm_native_bundle(check), {"C": "2" * 40}
+        check._plant_vm_control(root, header, case)
+        check._refresh_copy(root, header, root / ("k2.json" if k2 else "k1.json"))
+        if case == "vm-root-wrong-hash":
+            check._tamper_vm_root(root, header)
+        return root, header, purposes, expected
+
+    def test_vm_native_binding(self):
+        """Plan v53 BET-2571 C-only VM proof, its native join (authenticate_vm_integration): a missing, empty,
+        unreadable or wrong-hash VM root, a tool failure, an undeclared purpose, a VM capture in support_captures,
+        a runtime/judge binding fault or another profile is a read/setup failure (RecordError), never an intended
+        defect. Controls are planted on INERT native captures and re-read by the production transport reader."""
+        check = self.check()
+        with self.subTest(row="sealed-pins-and-counts"):
+            self.assertEqual(dict(check.VM_TOOL_SHA256), VM_TOOL_PINS)
+            self.assertEqual(dict(check.VM_C_SOURCE_SHA256), VM_SOURCE_PINS)
+            self.assertEqual(check.VM_KIT_AUDITOR_SHA256, VM_KIT_AUDITOR)
+            self.assertEqual((check.VM_CASE_IDS, check.VM_ARITH_CONTROLS, check.VM_RUNTIME_LOGS),
+                             (VM_CASE_IDS, VM_ARITH_CONTROLS, VM_RUNTIME_LOGS))
+            self.assertEqual((check.VM_SITE_COUNT, check.VM_R4_PATHS, check.VM_SOURCE_CONTROL_COUNT, len(VM_CASE_IDS),
+                              len(VM_ARITH_CONTROLS)), (VM_SITE_COUNT, VM_R4_PATHS, VM_SOURCE_CONTROL_COUNT, 40, 12))
+            self.assertEqual(check.VM_REVIEW_PIN, "vm-audit-review.pin")
+        with self.subTest(row="positive-native-k1"):
+            root, header, purposes = self.vm_native_bundle(check)
+            facts = self.vm_derive(check, root, header, purposes)
+            self.assertEqual(set(facts["vm_integration"]), {"source", "controls", "runtime", "config", "judge",
+                                                            "dependency"})
+            self.assertEqual(facts["vm_integration"]["dependency"]["source_sha256"], sha256(vm_audit_stdout()))
+            self.assertEqual(check.validate_vm_integration(facts, {}), [])
+            with self.assertRaisesRegex(check.RecordError, "^vm-root-undeclared-purpose facts.vm_integration is derived"):
+                check.authenticate_vm_integration(header, self.vm_captures(check, root, header, purposes), facts,
+                                                  {"C": "2" * 40})
+            captures = self.vm_captures(check, root, header, purposes)
+            assigned = []
+            check._assign_vm_purposes(header, header["identities"], {n: c["bindings"] for n, c in captures.items()},
+                                      lambda identifier, purpose, expected: assigned.append((identifier, purpose)),
+                                      lambda phase, identifier, purpose, allowed=None: {"build_profile": allowed[0]})
+            self.assertEqual(assigned, [("vm-source", "candidate-build"), ("vm-controls", "candidate-build"),
+                                        ("vm-runtime", "candidate"), ("vm-judge", "candidate")])
+        for case in VM_ROOT_CONTROLS:
+            with self.subTest(control=case):
+                self.assertIn(case, check._known_cases("k1"))
+                root, header, purposes, expected = self.vm_planted(check, case)
+                with self.assertRaises(check.RecordError) as raised:
+                    self.vm_derive(check, root, header, purposes)
+                self.assertTrue(raised.exception.reason.startswith(
+                    "contradictory" if case == "vm-root-wrong-hash" else case), raised.exception.reason)
+        for case, needle in (("vm-support-capture", "^vm-support-capture raw.vm_runtime"),
+                             ("vm-profile", "^vm-profile raw.vm_source build profile complete-suite-developer")):
+            with self.subTest(control=case):
+                self.assertIn(case, check._known_cases("k1"))
+                root, header, purposes, expected = self.vm_planted(check, case)
+                captures = self.vm_captures(check, root, header, purposes)
+                with self.assertRaisesRegex(check.RecordError, needle):
+                    check._assign_vm_purposes(header, header["identities"],
+                                              {n: c["bindings"] for n, c in captures.items()},
+                                              lambda identifier, purpose, expected: None,
+                                              lambda phase, identifier, purpose, allowed=None: {})
+                with self.assertRaisesRegex(check.RecordError, needle):
+                    check.authenticate_vm_integration(header, captures, {}, expected)
+        with self.subTest(control="vm-runtime-binding"):
+            self.assertIn("vm-runtime-binding", check._known_cases("k1"))
+            root, header, purposes, expected = self.vm_planted(check, "vm-runtime-binding")
+            with self.assertRaisesRegex(check.RecordError, "^vm-runtime-binding raw.vm_judge input cases.out"):
+                self.vm_derive(check, root, header, purposes)
+        root, header, purposes = self.vm_native_bundle(check)
+        for row, change, needle in (
+                ("vm-root-missing-raw", lambda h, c: h.pop("raw"), "^vm-root-missing no raw VM roots"),
+                ("vm-root-missing-unknown-key", lambda h, c: h["raw"].update(vm_extra="vm-source"),
+                 "^vm-root-missing unknown k1 raw key vm_extra"),
+                ("vm-root-missing-unknown-capture", lambda h, c: h["raw"].update(vm_judge="no-such-capture"),
+                 "^vm-root-missing raw.vm_judge"),
+                ("vm-root-undeclared-purpose-execution",
+                 lambda h, c: h.update(executions={"candidate": {"UNIT/UT1": ["vm-runtime"]}}),
+                 "^vm-root-undeclared-purpose raw.vm_runtime vm-runtime is also"),
+                ("vm-root-undeclared-purpose-assigned", lambda h, c: c["vm-source"].update(purpose="candidate"),
+                 "^vm-root-undeclared-purpose raw.vm_source purpose candidate"),
+                ("vm-root-undeclared-purpose-tool-kind", lambda h, c: h["records"]["vm-judge"].update(kind="tool"),
+                 "^vm-root-undeclared-purpose raw.vm_judge must select"),
+                ("vm-root-tool-failure-kit-auditor", lambda h, c: c["vm-source"]["record"].update(
+                    argv=["python3", "/w/tools/audit_gc_roots.py", "--root", "/w/c"]),
+                 "^vm-root-tool-failure raw.vm_source is not an invocation"),
+                ("vm-root-tool-failure-planted-text", lambda h, c: c["vm-source"]["record"].update(
+                    argv=["python3", "/w/tools/audit_gc_roots_c.py", "--root", "/w/c", "plant=partial"]),
+                 "^vm-root-tool-failure raw.vm_source runs audit_gc_roots_c.py with unsupported"),
+                ("vm-root-tool-failure-controls-subset", lambda h, c: c["vm-controls"]["record"].update(
+                    argv=["python3", "/w/tools/run_controls.py", "--root", "/w/c", "--only", "inert:C000"]),
+                 "^vm-root-tool-failure raw.vm_source_controls runs run_controls.py with unsupported"),
+                ("vm-root-undeclared-purpose-source-build-identity", lambda h, c: c["vm-source"]["record"]["inputs"].update(
+                    {"/w/out/build-identity.json": "0" * 64}),
+                 "^vm-root-undeclared-purpose raw.vm_source source audit runs a test executable or reads"),
+                ("vm-root-tool-failure-judge-exit-2", lambda h, c: c["vm-judge"]["record"].update(exit=2),
+                 "^vm-root-tool-failure raw.vm_judge native exit 2"),
+                ("vm-root-tool-failure-runtime-exit-1", lambda h, c: c["vm-runtime"]["record"].update(exit=1),
+                 "^vm-root-tool-failure raw.vm_runtime native exit 1"),
+                ("vm-support-capture-listed", lambda h, c: h.update(support_captures={"candidate": ["vm-runtime"]}),
+                 "^vm-support-capture raw.vm_runtime"),
+                ("vm-profile-controls", lambda h, c: c["vm-controls"]["bindings"].update(build_profile="release-install"),
+                 "^vm-profile raw.vm_source_controls"),
+                ("vm-profile-runtime", lambda h, c: c["vm-runtime"]["bindings"].update(build_profile="release-install"),
+                 "^vm-profile raw.vm_runtime"),
+                ("vm-profile-judge", lambda h, c: c["vm-judge"]["bindings"].update(build_profile="complete-suite-developer"),
+                 "^vm-profile raw.vm_judge"),
+                ("vm-profile-config-record", lambda h, c: h["identities"]["candidate"]["build_profiles"]
+                 ["focused-developer"].update(build_identity_record="inert-other-build"), "^vm-profile raw.vm_runtime_config"),
+                ("vm-root-empty-config-command", lambda h, c: c["vm-config"]["outputs"].pop("runtime-command/argv.json"),
+                 "^vm-root-empty raw.vm_runtime_config has no retained runtime-command/argv.json"),
+                ("vm-runtime-binding-runner", lambda h, c: c["vm-runtime"]["record"]["inputs"].update(
+                    {"/w/tools/r1job_c.sh": "0" * 64}), "^vm-runtime-binding raw.vm_runtime runs"),
+                ("vm-runtime-binding-log-tree", lambda h, c: c["vm-runtime"]["record"]["files"].pop("cases.out"),
+                 "^vm-runtime-binding raw.vm_runtime log tree lacks cases.out"),
+                ("vm-runtime-binding-judge-head", lambda h, c: c["vm-judge"]["record"]["argv"].__setitem__(4, B),
+                 "^vm-runtime-binding raw.vm_judge judges " + B),
+                ("vm-runtime-binding-judge-sealed", lambda h, c: c["vm-judge"]["record"]["inputs"].update(
+                    {"/w/tools/case_ids.txt": "0" * 64}), "^vm-runtime-binding raw.vm_judge read case_ids.txt")):
+            with self.subTest(row=row):
+                altered, captures = copy.deepcopy(header), self.vm_captures(check, root, header, purposes)
+                change(altered, captures)
+                with self.assertRaisesRegex(check.RecordError, needle):
+                    check.authenticate_vm_integration(altered, captures, {}, {"C": "2" * 40})
+        with self.subTest(row="positive-native-k2"):
+            root2, header2, purposes2, expected2 = self.vm_native_k2(check)
+            facts2 = self.vm_derive(check, root2, header2, purposes2, expected2)
+            self.assertEqual(set(facts2["vm_integration"]), {"review", "applicability", "standing_k1", "dependency"})
+            self.assertEqual(facts2["vm_integration"]["dependency"]["pin"], VM_INERT_PIN.decode())
+            self.assertEqual(check.validate_vm_integration(facts2, expected2), [])
+        root2, header2, purposes2, expected2 = self.vm_native_k2(check)
+        for row, change, needle in (
+                ("vm-root-missing-review", lambda h, c: h["raw"].pop("vm_audit_review"), "^vm-root-missing raw.vm_audit_review"),
+                ("vm-root-undeclared-purpose-shared", lambda h, c: h["raw"].update(vm_applicability="vm-review"),
+                 "^vm-root-undeclared-purpose a k2 VM root"),
+                ("vm-root-undeclared-purpose-api-read", lambda h, c: c["vm-review"]["record"].update(
+                    argv=["dispatch", "api", "--path", "/inert/review"]),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch read"),
+                ("vm-root-undeclared-purpose-not-release-read", lambda h, c: c["vm-review"].update(purpose="candidate"),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review purpose candidate"),
+                ("vm-root-tool-failure-review", lambda h, c: c["vm-review"]["record"].update(exit=1),
+                 "^vm-root-tool-failure raw.vm_audit_review native exit 1"),
+                ("vm-root-empty-review", lambda h, c: c["vm-review"].update(stdout=b"\n"), "^vm-root-empty raw.vm_audit_review"),
+                ("vm-root-unreadable-applicability", lambda h, c: c["vm-applicability"].update(
+                    stdout=json.dumps({"comment": {"body": "no machine block"}}).encode()),
+                 "^vm-root-unreadable raw.vm_applicability")):
+            with self.subTest(row=row):
+                altered, captures = copy.deepcopy(header2), self.vm_captures(check, root2, header2, purposes2)
+                change(altered, captures)
+                with self.assertRaisesRegex(check.RecordError, needle):
+                    check.authenticate_vm_integration(altered, captures, {}, expected2)
+
+    def test_vm_integration_evidence(self):
+        """Plan v53: validate_vm_integration, the one semantic owner of the C-only VM proof. Each k1 and k2 control
+        is planted through _plant_vm_control on INERT native captures and fails at the owner; counts are N-1/N/N+1
+        (131 sites, 171 source controls, 40 cases, 12 arithmetic controls). OM-1 is not special-cased: the sealed
+        auditor's printed verdict is judged as printed. vm-config-* are setup failures."""
+        check = self.check()
+        # The INERT native bundles replace the sealed pins of their own fresh module; pure inputs keep the sealed ones.
+        native = self.check()
+        base = self.inert_vm_k1()
+        with self.subTest(row="positive-pure-k1-k2"):
+            self.assertEqual(check.validate_vm_integration({"vm_integration": base}, {}), [])
+            self.assertEqual(check.validate_vm_integration({"vm_integration": self.inert_vm_k2()},
+                                                           self.expected_bindings()), [])
+            for facts, needle in (({}, "vm-root-missing"), ({"vm_integration": []}, "vm-root-missing"),
+                                  ({"vm_integration": dict(base, extra=True)}, "vm-root-undeclared-purpose"),
+                                  ({"vm_integration": {key: base[key] for key in ("source", "judge")}},
+                                   "vm-root-undeclared-purpose")):
+                self.named_findings(check.validate_vm_integration(facts, {}), needle)
+        for case in VM_K1_EVIDENCE_CONTROLS + VM_CONFIG_CONTROLS:
+            with self.subTest(control=case):
+                self.assertIn(case, native._known_cases("k1"))
+                root, header, purposes, expected = self.vm_planted(native, case)
+                setup = []
+                findings = native.validate_vm_integration(self.vm_derive(native, root, header, purposes), expected, setup)
+                self.named_findings(findings, case)
+                self.assertEqual(bool(setup), case in VM_CONFIG_CONTROLS, setup)
+        for case in VM_K2_EVIDENCE_CONTROLS:
+            with self.subTest(control=case):
+                self.assertIn(case, native._known_cases("k2"))
+                root, header, purposes, expected = self.vm_planted(native, case, k2=True)
+                self.named_findings(native.validate_vm_integration(
+                    self.vm_derive(native, root, header, purposes, expected), expected), case)
+        with self.subTest(control="full-suite-before-vm-audit"):
+            for name in ("k1", "k2"):
+                self.assertIn("full-suite-before-vm-audit", check._known_cases(name))
+            root, header, expected = self.full_suite_native_bundle(check)
+            self.assertEqual(self.full_suite_native_findings(check, root, header, expected), [])
+            check._plant_vm_control(root, header, "full-suite-before-vm-audit")
+            check._refresh_copy(root, header, root / "k1.json")
+            self.named_findings(self.full_suite_native_findings(check, root, header, expected),
+                                "full-suite-before-vm-audit the C run has 0 vm-audit-review.pin inputs")
+        # The pre-runtime dependency of every complete C suite (S_impl, S_acc, a rerun), read by validate_full_suite.
+        facts, expected = self.full_suite_inputs()
+        self.assertEqual(check.validate_full_suite(facts, expected), [])
+        inputs = facts["full_suite"]["record"]["inputs"]
+        self.assertEqual(inputs["/inert/vm-audit-review.pin"], sha256(VM_INERT_PIN))
+        for row, change, needle in (
+                ("no-pin", lambda f: f["full_suite"]["record"]["inputs"].pop("/inert/vm-audit-review.pin"), "has 0"),
+                ("two-pins", lambda f: f["full_suite"]["record"]["inputs"].update(
+                    {"/inert/second/vm-audit-review.pin": sha256(VM_INERT_PIN)}), "has 2"),
+                ("no-source-output", lambda f: f["full_suite"]["record"]["inputs"].pop("/inert/vm-source.out"),
+                 "lacks the positive raw.vm_source output"),
+                ("no-controls-output", lambda f: f["full_suite"]["record"]["inputs"].pop("/inert/vm-source-controls.out"),
+                 "lacks the positive raw.vm_source_controls output"),
+                ("started-before-source", lambda f: f["full_suite"]["record"].update(started=VM_SOURCE_TIMES[0]),
+                 "not after raw.vm_source finished"),
+                ("naive-start", lambda f: f["full_suite"]["record"].update(started="2000-01-01T00:00:00"), "not after"),
+                ("producer-ordering-flag", lambda f: f["full_suite"]["record"].update(started=None,
+                                                                                      after_vm_audit=True), "not after"),
+                ("malformed-pin", lambda f: f["full_suite"]["retained"].update({sha256(VM_INERT_PIN): b"not a pin\n"}),
+                 "malformed vm-audit-review.pin"),
+                ("no-derived-dependency", lambda f: f.pop("vm_integration"), "no authenticated VM source/audit")):
+            with self.subTest(control="full-suite-before-vm-audit", row=row):
+                altered = copy.deepcopy(facts)
+                change(altered)
+                self.named_findings(check.validate_full_suite(altered, expected), "full-suite-before-vm-audit", needle)
+        core, bindings = self.full_suite_core_inputs(self.inert_facts("k2"), self.expected_bindings())
+        self.assertEqual(check.validate_evidence_facts("k2", core, bindings), [])
+        for row, change, needle in (
+                ("review-created-after-s-acc", lambda vm: vm["dependency"].update(
+                    review_created_at="2000-01-01T00:00:05+00:00"), "full-suite-before-vm-audit"),
+                ("s-acc-pins-another-comment", lambda vm: vm["dependency"].update(
+                    pin="c0ffee00-0000-4000-8000-0000000000ff " + "0" * 64 + "\n"), "vm-audit-review-body")):
+            with self.subTest(row=row):
+                altered = copy.deepcopy(core)
+                change(altered["vm_integration"])
+                self.named_findings(check.validate_full_suite(altered, bindings), needle)
+        # N-1/N/N+1 on every count, and the exact identities, at the pure owner.
+        def judged(change):
+            vm = copy.deepcopy(base)
+            change(vm)
+            return check.validate_vm_integration({"vm_integration": vm}, {})
+        for delta in (-1, 0, 1):
+            sites = VM_INERT_SITES[:VM_SITE_COUNT + delta] if delta <= 0 else VM_INERT_SITES + ("INERTX#1:extra",)
+            with self.subTest(count="audited-sites", sites=len(sites)):
+                findings = judged(lambda vm: vm["source"].update(stdout=vm_audit_stdout(sites).decode()))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-inventory-missing-site" if delta < 0 else "vm-inventory-extra-site")
+            with self.subTest(count="inventory-sites", sites=len(sites)):
+                findings = judged(lambda vm: (vm["source"].update(stdout=vm_audit_stdout(sites).decode()),
+                                              vm["source"].update(inventory={"sites": list(sites), "site_count": len(sites)})))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-old-inventory")
+            ids = (VM_INERT_CONTROL_IDS[:VM_SOURCE_CONTROL_COUNT + delta] if delta <= 0 else
+                   VM_INERT_CONTROL_IDS + ("inert:extra",))
+            with self.subTest(count="source-control-results", controls=len(ids)):
+                findings = judged(lambda vm: vm["controls"].update(stdout=vm_controls_stdout(ids).decode()))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-source-controls")
+            with self.subTest(count="source-control-registry", controls=len(ids)):
+                findings = judged(lambda vm: vm["controls"].update(stdout=vm_controls_stdout(ids).decode(),
+                                                                   registry=list(ids)))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-source-controls the control registry lists")
+            cases = VM_CASE_IDS[:40 + delta] if delta <= 0 else VM_CASE_IDS + ("INERT-case-41",)
+            with self.subTest(count="cases", cases=len(cases)):
+                findings = judged(lambda vm: vm["judge"].update(stdout=vm_judge_stdout(cases).decode()))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-cases-39" if delta < 0 else "vm-cases-41")
+            controls = VM_ARITH_CONTROLS[:12 + delta] if delta <= 0 else VM_ARITH_CONTROLS + ("ARITH-extra",)
+            with self.subTest(count="arithmetic-controls", controls=len(controls)):
+                findings = judged(lambda vm: vm["judge"].update(stdout=vm_judge_stdout(VM_CASE_IDS, controls).decode()))
+                self.assertEqual(not findings, delta == 0, findings)
+                if delta:
+                    self.named_findings(findings, "vm-cases-controls")
+        for row, change, needles in (
+                ("om1-printed-verdict-not-special-cased", lambda vm: vm["source"].update(exit=1, stdout=vm["source"]["stdout"].replace(
+                    "inventory: equal", "OPEN-METHOD line 1028 BINNUMCALL accu accu=res->part[0].imm question=OM-1\n"
+                    "OPEN-METHOD line 1037 BINNUMCALL accu accu=part->imm question=OM-1\n"
+                    "FAIL open-method: 2 fork form(s) without a sound text check (OM-1; BET-790)\ninventory: equal")),
+                 ("vm-source-unclassified OPEN-METHOD line 1028", "vm-source-unclassified FAIL open-method",
+                  "vm-source-violation the sealed auditor exits 1")),
+                ("vm-old-source-kit-120-site-pass", lambda vm: (vm["source"]["tools"].update({"audit_gc_roots_c.py": VM_KIT_AUDITOR}),
+                    vm["source"].update(stdout=vm_audit_stdout(tuple("KIT%d#%d:alloc" % (i // 10, i % 10 + 1) for i in range(120)))
+                                        .decode().replace("cases required: %d" % VM_SITE_COUNT, "cases required: 120"))),
+                 ("vm-old-source raw.vm_source ran the kit's 120-site auditor", "vm-old-source cases required lines [120]",
+                  "vm-inventory-missing-site INERT0#1:alloc")),
+                ("vm-old-source-member-tip-text", lambda vm: vm["source"]["sources"].update(
+                    {"kernel/byterun/rocq_interp.c": "f" * 64}), ("vm-old-source raw.vm_source read kernel/byterun/rocq_interp.c",)),
+                ("vm-source-controls-header-stale", lambda vm: vm["controls"]["sources"].update(
+                    {"kernel/byterun/rocq_binnum.c": None}), ("vm-source-controls raw.vm_source_controls read kernel/byterun/rocq_binnum.c",)),
+                ("vm-source-controls-registry-absent", lambda vm: vm["controls"].update(registry=None),
+                 ("vm-source-controls the sealed control registry",)),
+                ("vm-cases-failed-exit-1", lambda vm: vm["judge"].update(exit=1), ("vm-cases-failed raw.vm_judge exits 1",)),
+                ("vm-cases-unexpected-order", lambda vm: vm["judge"].update(stdout=vm_judge_stdout(
+                    VM_CASE_IDS[1:2] + VM_CASE_IDS[:1] + VM_CASE_IDS[2:]).decode()), ("vm-cases-unexpected the case lines",)),
+                ("vm-runtime-before-audit-no-pin", lambda vm: vm["runtime"].update(pins={}),
+                 ("vm-runtime-before-audit the C run has 0",)),
+                ("vm-runtime-before-audit-no-source-hash", lambda vm: vm["runtime"]["inputs"].pop("/w/inputs/vm-source.out"),
+                 ("vm-runtime-before-audit the C run lacks the positive raw.vm_source output",))):
+            with self.subTest(row=row):
+                self.named_findings(judged(change), *needles)
+        for row, text, needle in (
+                ("vm-config-empty", "", "vm-config-missing"),
+                ("vm-config-spacing-alias", VM_INERT_CONFIG.decode().replace("flambda: true", "flambda:  true"),
+                 "vm-config-aliased"),
+                ("vm-config-key-alias-only", VM_INERT_CONFIG.decode().replace("naked_pointers", "naked pointers"),
+                 "vm-config-missing naked_pointers"),
+                ("vm-config-contrary-flambda", VM_INERT_CONFIG.decode() + "flambda: false\n", "vm-config-duplicate flambda")):
+            with self.subTest(row=row):
+                self.named_findings(check.vm_config_findings(text), needle)
+                setup = []
+                check.validate_vm_integration({"vm_integration": dict(base, config=dict(base["config"], stdout=text))}, {}, setup)
+                self.assertTrue(setup)
+        self.assertEqual(check.vm_config_findings(VM_INERT_CONFIG.decode()), [])
+        k2, expected = self.inert_vm_k2(), self.expected_bindings()
+        for row, change, needle in (
+                ("vm-applicability-stale-k1-check", lambda vm: vm["applicability"]["record"].update(k1_check_sha256="0" * 64),
+                 "vm-applicability-stale-k1 names k1 result"),
+                ("vm-applicability-stale-k1-capture", lambda vm: vm["applicability"]["record"]["captures"]["vm_judge"].update(
+                    output_sha256="0" * 64), "vm-applicability-stale-k1 names other VM capture"),
+                ("vm-applicability-stale-k1-unknown-field", lambda vm: vm["applicability"]["record"].update(positive=True),
+                 "vm-applicability-stale-k1 closed record fields"),
+                ("vm-applicability-stale-k1-title-pass", lambda vm: vm["applicability"]["record"].update(verdict="PASS"),
+                 "vm-applicability-stale-k1 the record is not a positive"),
+                ("vm-applicability-stale-k1-other-c", lambda vm: vm["applicability"]["record"].update(C="e" * 40),
+                 "vm-applicability-stale-k1 names another C"),
+                ("vm-applicability-stale-k1-contribution-map", lambda vm: vm["applicability"]["record"].update(
+                    contribution_map=list(VM_PATHS[:-1])), "vm-applicability-stale-k1 contribution_map"),
+                ("vm-applicability-stale-k1-root-missing", lambda vm: vm["standing_k1"]["captures"].update(vm_judge=None),
+                 "vm-applicability-stale-k1 the standing k1 bundle header has no authenticated raw.vm_judge"),
+                ("vm-audit-review-body-standing-pin", lambda vm: vm["standing_k1"]["pins"]["inert-vm-runtime"][0].update(
+                    sha256="0" * 64), "vm-audit-review-body standing k1 capture inert-vm-runtime"),
+                ("vm-audit-review-body-standing-no-pin", lambda vm: vm["standing_k1"]["pins"].update({"inert-full-suite": []}),
+                 "vm-audit-review-body standing k1 capture inert-full-suite has 0"),
+                ("vm-audit-review-edit-fields-naive", lambda vm: vm["review"]["comment"].update(created_at="1999-12-31T23:59:57"),
+                 "vm-audit-review-edit-fields-missing malformed or naive created_at"),
+                ("vm-audit-review-deleted-by-only", lambda vm: vm["review"]["comment"].update(
+                    deleted_by={"kind": "session", "id": "inert-deleter"}), "vm-audit-review-deleted"),
+                ("vm-audit-review-producer-unattributed", lambda vm: vm["review"]["comment"].pop("author"),
+                 "vm-audit-review-producer")):
+            with self.subTest(row=row):
+                altered = copy.deepcopy(k2)
+                change(altered)
+                self.named_findings(check.validate_vm_integration({"vm_integration": altered}, expected), needle)
+
+    def test_vm_mutation_plants(self):
+        """Every vm-* control and full-suite-before-vm-audit is a known mutate case of its check with a plant: the raw
+        VM controls through _plant_vm_control (test_vm_native_binding, test_vm_integration_evidence) and the BET-2571
+        member controls of 1151c60f as plant_fault plants that the native inverse plants into their capture leaves,
+        each red at its owner. k4's fixed 46 controls gain none."""
+        check = self.check()
+        self.assertEqual(set(check.VM_K1_CONTROLS), set(VM_ROOT_CONTROLS + VM_K1_EVIDENCE_CONTROLS + VM_CONFIG_CONTROLS + (
+            "vm-support-capture", "vm-runtime-binding", "vm-profile", "full-suite-before-vm-audit")))
+        self.assertEqual(set(check.VM_K2_CONTROLS), set(VM_K2_EVIDENCE_CONTROLS + ("full-suite-before-vm-audit",)))
+        self.assertEqual(tuple(check.VM_MEMBER_CONTROLS), VM_MEMBER_CONTROL_ROWS)
+        self.assertEqual(tuple(check.VM_K3_CONTROLS), ("vm-published-ancestry", "vm-image-ancestry"))
+        for name, cases in (("k1", check.VM_K1_CONTROLS + ("vm-interp-extra-delta",)),
+                            ("k2", check.VM_K2_CONTROLS + check.VM_MEMBER_CONTROLS), ("k3", check.VM_K3_CONTROLS)):
+            for case in cases:
+                with self.subTest(check=name, known=case):
+                    self.assertIn(case, check._known_cases(name))
+        with self.subTest(row="k4-unchanged"):
+            self.assertFalse([case for case in check._known_cases("k4") if case.startswith("vm-")])
+        with self.subTest(row="unknown-vm-control"):
+            fresh = self.check()
+            root, header, _ = self.vm_native_bundle(fresh)
+            with self.assertRaisesRegex(fresh.RecordError, "unknown VM control vm-no-such-control"):
+                fresh._plant_vm_control(root, header, "vm-no-such-control")
+        self.core_controls("k2", VM_MEMBER_CONTROL_ROWS)
+        self.core_controls("k3", tuple(check.VM_K3_CONTROLS))
+        with self.subTest(row="vm-interp-extra-delta"):
+            facts, expected = self.inert_k1(), self.k1_expected()
+            altered = check.plant_fault("k1", "vm-interp-extra-delta", facts)
+            self.assertNotEqual(altered, facts)
+            self.named_findings(check.validate_path_map(altered["source_map"], expected["source_map"]),
+                                "vm-interp-extra-delta " + VM_PATHS[0])
+            self.named_findings(check.validate_evidence_facts("k1", altered, expected), "vm-interp-extra-delta")
+        with self.subTest(row="vm-content-review-needs-independent-bindings"):
+            with self.assertRaisesRegex(check.RecordError, "vm-content-review-stale needs"):
+                check.plant_fault("k2", "vm-content-review-stale", self.inert_facts("k2"))
 
     def test_no_restored_defect(self):
         self.core_rule("k2", "validate_parent_carriage",
