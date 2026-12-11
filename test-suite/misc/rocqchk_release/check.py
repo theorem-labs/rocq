@@ -243,7 +243,7 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   vm_runtime_config is the build_identity_record of that profile, whose runtime-command stdout is the measured
   ocamlopt -config; vm_judge runs the sealed r1judge_c.py (candidate, the runtime's profile) with --head C over
   exactly the runtime's log tree. capture_purposes assigns them before the profiled fallback; none may be listed in
-  support_captures. VM_TOOL_SHA256 pins the sealed tools of preparation v2 by retained file name;
+  support_captures. VM_TOOL_SHA256 pins the Q-FS frozen tools by retained file name, pending BET-790's tool delta review;
   VM_C_SOURCE_SHA256 pins C's whole source closure (the 14 kernel/byterun files and the generator) and
   VM_DERIVED_HEADER_SHA256 the three headers that generator derives.
   k2 raw adds vm_audit_review (a release-read `dispatch read` of the independent pre-runtime audit review comment)
@@ -260,17 +260,34 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   rocq-release-vm-content-review block of a native Dispatch comment read; authenticate_vm_content_review derives
   facts.vm_content_authority from that comment's native author (a recipe field of that name is refused), and
   the block's `session` must be that author and outside producer_sessions (plan v56; BET-790's approval).
-  OM-1 gate (plan v58, VM_OM1_GATE generated from the sealed om1-gate.json): one gate-only k1 capture, an ordinary
-  candidate capture of the sealed r1job_c.sh in gate mode (no raw key, never a support capture), built exact C on
-  PRIMARY_IMAGE and ran om1-gate.json's check_pins.py before raw.vm_source started, with no VM test output.
+  OM-1 gate (plan v58). VM_OM1_GATE embeds the sealed om1-gate.json's own SHA-256 and its fields that name no
+  customer; it holds no gate_options and no direct_runs (BET-790's decision
+  dispatch://BET-2522/comment/07eb541d-f082-4c50-85d4-58661b0c36de, plan v67). k1, k2, k3, k4, mutate and r1 take
+  --om1-gate-pin <the kit's vm/om1-gate.json>: load_vm_om1_gate refuses a missing, unreadable or empty file and bytes
+  whose SHA-256 is not VM_OM1_GATE['sha256'] (READ ERROR, exit 2) before it parses them, and only then takes those
+  two fields (VM_OM1_LOADED); every rule that reads them refuses while no pin is loaded. One gate-only k1 capture,
+  an ordinary candidate capture of the sealed r1job_c.sh in gate mode (no raw key, never a support capture), built
+  exact C on PRIMARY_IMAGE and ran om1-gate.json's check_pins.py before raw.vm_source started, with no VM test output.
   raw.vm_source runs the auditor with `--om1-gate <om1-gate/ record>` and reads that record's files (and
   om1-gate.json) as pre-command inputs equal by name and hash to the gate capture's retained om1-gate/ outputs;
   collect_bundle counts the gate capture as consumed through them. raw.vm_source prints exactly the two
   OM1-LIFTED lines om1-gate.json names, and raw.vm_source_controls takes no gate record. raw.vm_runtime and each
-  full_suite_run retain their own gate record (om1-gate/ outputs) with om1-gate.json's argv shape, bundle hash,
-  counts and build pins; raw.vm_judge reads the runtime's copy and om1-gate.json. No gate capture is accepted while
-  VM_OM1_GATE names an uncertified table. Plan v61 (Q-J): the gate capture's record holds image-digest.txt, one line
-  equal to that capture's image identity (vm-om1-gate-image).
+  full_suite_run retain their own gate record (om1-gate/ outputs); raw.vm_judge reads the runtime's copy and
+  om1-gate.json. vm_gate_problems mirrors the sealed auditor's rule 15 for one record in its Job mode: the gate
+  capture uses --gate-run alone (J1); raw.vm_runtime uses its runtime mode (two --run records, --runs 2);
+  full_suite_run uses the separate full_suite mode (run-direct, run-suite, one --run, --runs 1 and only the
+  rocq-config direct label, Q-FS 70fc25b4). Every record meets the pin's bundle hash, counts and build pins. Its
+  source-archive equals the SHA-256 of the exact native clone tar at source_archive_input: record.inputs,
+  inputs_after and retained bytes agree through _native_input_bytes. source_export's no-.git archive is different
+  and keeps its own identity. Every checkout has HEAD C and tree C_tree; every mode's run record is clean before
+  build, at that HEAD, with BASH_ENV/OCAMLRUNPARAM/CAMLRUNPARAM unset and C_ROOT the checked source. Each direct
+  record equals its shell record, with CWD in C and one absolute CWDP (the Job checks physical containment).
+  image-digest.txt is the mode-selected record's copy: run-gate for gate/runtime, run-direct for full_suite.
+  The full suite's exact make argv/recipe/cwd/recorder comes from full_suite_make. Its native collector at
+  full_suite_collector_record runs bash sealed r1job_c.sh in-place after make, with unchanged sealed/native inputs,
+  exactly one job mode: full_suite line and exit 0 before acceptance. Source approval still precedes execution.
+  No gate record is accepted while VM_OM1_GATE names an uncertified table. The gate capture's image-digest.txt
+  equals its capture image identity (plan v61, Q-J; vm-om1-gate-image).
 
 Full-suite protocol (schema 1, no additional collection-header fields):
   authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
@@ -362,25 +379,28 @@ TIMEFORMAT_FIX = MappingProxyType({
     'test-suite/misc/print-assumptions-memo-limits.sh':MappingProxyType(dict(
         b_blob='fc205c02f2a8c9acd8ab9978dbf4302d887e5101',h_blob='a2342b9ba27d07150aaf9d810befc30d5ec966f0',
         delta_sha256='05c0ff11682eebd41fba8df60d62c6a6ef250412df77714bafe5733b4ae3df22'))})
-# Plan v53 "C source auditor and patched runtime": the sealed C-only VM tools of preparation v2 (BET-2522 P3 vm-tools
-# README.md; dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md), by retained file name, each hash
-# computed from the file itself. raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
+# Plan v53 "C source auditor and patched runtime": the Q-FS frozen C-only VM tools (om1-gate.json SHA-256
+# f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123, which names table v11 as BET-790 certified it at
+# dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9), prepared and pending BET-790's tool delta review.
+# Earlier pins were reviewed at dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md; that review does
+# not approve these tool deltas. Each hash below is computed from the frozen file itself, by retained file name.
+# raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
 # raw.vm_source_controls runs the control battery over its registry; raw.vm_runtime runs the C Job body;
 # raw.vm_judge runs the C judge over the kit's 40 case identities, and its KIT-parser-fixtures case runs the kit's
 # contract rows at C, the battery and the tools' unit tests. Only a test replaces these pins, on its own fresh module
 # instance (like CATALOG_FIXTURES); imports and the CLI keep them.
 VM_TOOL_SHA256 = MappingProxyType({
-    'audit_gc_roots_c.py':'4a14e3e644708984b5d3e9187b3c010bf4354929b8fd891cda1f8cdc0e279ecc',
+    'audit_gc_roots_c.py':'4a4f5e6c38d9fe04bc78693575d0d89ec5ddd7b17da7fe700f053e940c5fcb2f',
     'c-inventory.json':'85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2',
     'r4_map.tsv':'fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8',
-    'rows_c.txt':'37bd81a269c56a8b80aa3c1d086b8f0372cb823f5d77a5856c79fc24d0eab36f',
-    'run_controls.py':'bc3763decfe017df24ad49469889d1392b3f9f7eff5a5e1550e626cd750be281',
-    'controls.json':'65a075a2d75c3bd8446d43f85ea5bcdf4ed510d29c97f17183f52b263001c571',
-    'r1job_c.sh':'abfa93b4dbd6cccf50808bb7a09ce980282a8518d8631f45d6b8613a25955630',
-    'r1judge_c.py':'feecfa71a275e18100fd61e5a38b75a0303539c395126c9c75abbf71b70c1a2d',
+    'rows_c.txt':'0d06a4e80fec4fddc04abb224bf843337890f612f2c73b9482283544307164e1',
+    'run_controls.py':'dd17da8fd20ae1374f8392cbf0abf0ece279c38babeddefa403ff592286d3bc2',
+    'controls.json':'b54a9fc7805c7816103148fba61022d260ca0f5a6ed3b7370535b8346c380c36',
+    'r1job_c.sh':'842373a84c3ce337489cef08832fedc25ccd8a5fa9a43604833f59a511ba6cc4',
+    'r1judge_c.py':'2296a3fd88f83068ed471b9ab237a5b3c8c595b421a00171ac927704d47687a5',
     'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7',
-    'test_kit_c.py':'50cd9b214eab0d98cd9689f3951bad5c5c9e9b82bd5fad6c25a2b0a94bbcbd05',
-    'test_vm_tools.py':'8bf13bf0ba78efd2980c231f0fab3243e2b8c9752e52801b3d843e61ee046e5c'})
+    'test_kit_c.py':'430fe865da9c97b6fc58f10709e05f3208756914e8dd7397ccd1fbb1cd327c7a',
+    'test_vm_tools.py':'3fe28bad91bc505a98aff5dab4dbf8929de3b4ff08abcd49c4f0d68d09782b33'})
 # The kit's own 120-site auditor (original/audit_gc_roots.py): its base/head proof stays under the member's scope.
 VM_KIT_AUDITOR_SHA256 = '629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e'
 # C's whole source closure (rule 9): exactly the 14 files of kernel/byterun/ (the audited target, six headers, four
@@ -411,15 +431,15 @@ VM_DERIVED_HEADER_SHA256 = MappingProxyType({
     'rocq_arity.h':'7b2068ff304e47b0f695042efe619aa8dc2778774e9a7edb2db11a90df42d85c'})
 VM_OPCODES = (146,'CHECKPOSADD')
 # Measured counts that c-inventory.json freezes: C's 131 audited sites in 73 blocks, by class, and its 247 root
-# writes, each compared by line, block, slot and class; 13 R4 paths and 220 source controls; the kit's 40 case
-# identities (case_ids.txt, Part-E manifest) of which the first 12 are the arithmetic wrong-expected-value controls.
+# writes, each compared by line, block, slot and class. r4_map.tsv freezes 13 R4 paths; controls.json lists 287 source
+# controls. The kit's 40 case identities (case_ids.txt, Part-E manifest) start with 12 arithmetic wrong-expected-value controls.
 VM_SITE_COUNT = 131
 VM_BLOCK_COUNT = 73
 VM_SITE_CLASSES = MappingProxyType({'alloc':59,'uint63':49,'stack-check':9,'callback':6,'gc-save':3,'pending':3,
                                     'exception':2})
 VM_ROOT_WRITES = 247
 VM_R4_PATHS = 13
-VM_SOURCE_CONTROL_COUNT = 220
+VM_SOURCE_CONTROL_COUNT = 287
 # The auditor's one full-match line (rule 14), printed only when every compared fact equals the default inventory.
 VM_INVENTORY_EQUAL = ('inventory: equal (%d sites, %d blocks, %d classes, %d root writes by line, block, slot and class, '
                       '%d files of the source closure, the generator and %d derived headers; c-inventory.json)' %
@@ -466,36 +486,60 @@ VM_APPLICABILITY_FIELDS = frozenset(('schema_version','H','C','k1_result_id','k1
 # inverse of a content-review control on a positive report adds one such comment (_plant_vm_content_review).
 VM_CONTENT_REVIEW_BLOCK = 'rocq-release-vm-content-review'
 # Plan v58 "OM-1 gate record and the gate-only capture" (dispatch://BET-2522/comment/34a00a25-7fd2-44e8-a3be-a203497ab91f,
-# registered at dispatch://BET-2522/comment/cc44a2b5-874e-42ee-aa38-4ccb1ec7fe25): the VM tools' one gate pin
-# om1-gate.json, generated from that file. sha256 is the file's own SHA-256, the pin raw.vm_source's sealed auditor and
-# raw.vm_judge must read; every other value except certified is the file's (its prose notes are left out). certified
-# says whether the named table passed its independent check and BET-790's acceptance with every condition met: table
-# v4 is accepted with two conditions that only its next version meets (00c52c5b), so no gate capture is accepted
-# (vm-om1-gate-uncertified) until this constant and VM_TOOL_SHA256 are re-pinned together to a certified table. Only
-# a test replaces it, on its own fresh module instance.
+# registered at dispatch://BET-2522/comment/cc44a2b5-874e-42ee-aa38-4ccb1ec7fe25; plan v64): the VM tools' one gate pin
+# om1-gate.json. sha256 is the file's own SHA-256: the pin raw.vm_source's sealed auditor, raw.vm_judge and the
+# full-suite collector must read, and the one expected hash with which load_vm_om1_gate loads the file. Every other
+# value embedded here is the file's, without its prose (purpose, the notes and gate_options_interface) and without
+# gate_options and direct_runs: under BET-790's decision dispatch://BET-2522/comment/07eb541d-f082-4c50-85d4-58661b0c36de
+# this module holds no copy of those two fields and takes them only from the authenticated file at run time
+# (VM_OM1_LOADED). run_records names each mode's run record directories, make_runs each mode's count of
+# make-invocation records, and run_record_unset the variables each record must report once as unset. The file names
+# table v11 as certified, with its certified bundle, artifact, independent check and acceptance (BET-790's decision
+# dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9); integration packet v2's pin 599479e5 named it
+# uncertified. Certification is not approval to run. A gate record is still judged against every pinned field, and an
+# uncertified pin refuses every gate record (vm-om1-gate-uncertified, vm-runtime-gate-mismatch). This constant and
+# VM_TOOL_SHA256 are re-pinned together. Only a test replaces it, on its own fresh module instance.
 VM_OM1_GATE = MappingProxyType({
-    'sha256':'7da0c0bb6f9e2fdc2865a46af0062bbac73817f7226bc2d869bc1bc64c1fb19b',
-    'certified':False,
+    'sha256':'f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123',
     'schema':'bet2522-p3-om1-gate/1',
-    'table_version':'v4',
-    'artifact':'dispatch://BET-2522/artifact/om1-hand-audit-table-v4-tgz@v1',
-    'independent_check':'dispatch://BET-2522/comment/dace1d27-cdd3-4a5f-8f05-b1b1bec9cc3d',
-    'acceptance':'dispatch://BET-2522/comment/00c52c5b-1951-4821-85a4-31e0e25bdbc4',
-    'staged_name':'om1-table-v4.tgz',
-    'bundle':MappingProxyType({'bytes':5803449,
-                               'sha256':'2b79ccf24756ca13783137b595469249cb31bc55ebcb0a34a3a721a3e968258b'}),
+    'table_version':'v11',
+    'certified':True,
+    'artifact':'dispatch://BET-2522/artifact/om1-hand-audit-table-v11-tgz@v1',
+    'independent_check':'dispatch://BET-2522/artifact/qfs-v2-conformance-review-v1-tgz@v1 (SHA-256 '
+                        'c094e6788ceb93c999023449c636d972f3dd8b1a67f2df5c08aada5dd7cc8df9; record '
+                        'dispatch://BET-2522/comment/5087162c-6960-4cf9-beba-b531fe4f671a)',
+    'acceptance':'dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9',
+    'bundle':MappingProxyType({'bytes':22583429,
+                               'sha256':'c995abed7744b99ae539fd85e96c728bc916caf06910ae1dfe50658fe153c7ee'}),
+    'uncertified_bundle':None,
+    'staged_name':'om1-table.tgz',
     'bundle_dir':'bet2522-om1',
     'members':MappingProxyType({
-        'om1-table.md':'00883d755ea2123e37aeccd14dc49a2578f9ed1a44b941290d8135960619f2cd',
-        'pins.json':'673b6a25c82a396d35345122dfd2cd9f2d20dc0f2ab92e5789edeb1e8ce928b2',
-        'check_pins.py':'0115b0eb736d1d0116bee2e072c6217d0b2a7f92cff88eaea15de5e679128a88'}),
-    'pin_count':207,
-    'check_count':5,
-    'gate_options':('--b-src','{src}','--build','{src}/_build/default','--toolchain','{gate}/toolchain.txt',
-                    '--link-log','{gate}/rocqworker-link-stderr.txt','--native-link-log',
-                    '{gate}/rocqnative-link-stderr.txt'),
-    'gate_record_files':('toolchain.txt','rocqworker-link-stderr.txt','rocqnative-link-stderr.txt'),
-    'plugin_set_options':(),
+        'om1-table.md':'ed05367cfe1f2f915b7caf700a74f4049a7cccc9bdc0f7fc1f979a2dfb7df5c2',
+        'pins.json':'7ef1b3fbf4b917ef43f2c887a90d96f93be385d8c8b4316383760d7db03fb5c7',
+        'check_pins.py':'f1b2f1df1423b9731ec2fbe6e4a09724c4c715f9490e0883665989749a86a5be',
+        'run_controls.py':'9350e6778745b4eb5e794cb867984b21279b8f738cc325f601e66dc56d608608',
+        'plugin-set.json':'863e040c14c5123665c5dd173c5f94da0cd4cde29ce4737618be23e007174627',
+        'make_plugin_set.py':'c00c6dd77e11154c8d67e7241a29d33a440099dc60887dd7f8c72805dccee250',
+        'records/clean-checkout.sh':'f21a217782aa91fad2dc1a3dd9a9ed04dfd46686694fa59419670b4ec0a2881d',
+        'records/run-env.sh':'9d72b54753b34148f212d1e759311d9179a45ebbc7d5deeb34e42969b70734b0',
+        'records/census.sh':'3940f3982cba17c5a3fbb5ec30b23fade23108f09b937dd531e6fda3dd07a470'}),
+    'pin_count':1240,
+    'check_count':17,
+    'full_suite_collector_record':'om1-gate/collector',
+    'source_archive_input':'/w/out/vm-source-clone.tar.gz',
+    'run_records':MappingProxyType({'gate':('run-gate',),'runtime':('run-direct','run-cases','run-existing'),
+                                    'full_suite':('run-direct','run-suite')}),
+    'make_runs':MappingProxyType({'count_option':'--runs','gate':0,'runtime':2,'full_suite':1}),
+    'run_record_files':('git-status.txt','git-head.txt','run-env.txt','tracked.z','image-digest.txt'),
+    'run_record_unset':MappingProxyType({'BASH_ENV':'F-1','OCAMLRUNPARAM':'Q-OR','CAMLRUNPARAM':'Q-OR'}),
+    'full_suite_make':MappingProxyType({
+        'cwd':'{src}','goal':'om1-run-record','record':'run-suite','recorder':'records/run-env.sh',
+        'recipe':'om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1',
+        'argv':('make','--eval','om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1',
+                'om1-run-record','-j','{jobs}','-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS=')}),
+    'gate_record_files':('toolchain.txt','gcc-v.txt','compiler-bins.txt','rocqworker-link-stderr.txt',
+                         'rocqnative-link-stderr.txt','loadables.txt','outside.txt'),
     'build_pins':MappingProxyType({
         'config/dune.c_flags':'73b5f8a2bd00141385093c22670a1074ab46f7a3976aab767fb897f796a770d4',
         'kernel/byterun/rocq_arity.h':'7b2068ff304e47b0f695042efe619aa8dc2778774e9a7edb2db11a90df42d85c',
@@ -503,11 +547,23 @@ VM_OM1_GATE = MappingProxyType({
         'kernel/byterun/rocq_jumptbl.h':'aa260edc6eb324e8c7b623170ed3cb67c57b5ca01d9b785d4831886a1b902277'}),
     'lifted_forms':((1028,'BINNUMCALL','accu','accu=res->part[0].imm'),(1037,'BINNUMCALL','accu','accu=part->imm')),
     'row':'RO.30'})
-# The pin's file name in the sealed tools' directory, and the record files every check_pins.py gate run retains under
-# its om1-gate/ directory besides om1-gate.json's gate_record_files: the auditor's OM1_GATE_RECORD and, from plan v61
-# (Q-J), image-digest.txt, the digest of the image its Job ran in.
+# The pin's file name in the sealed tools' directory, and the top-level files every check_pins.py gate run retains
+# under its om1-gate/ directory besides om1-gate.json's gate_record_files and its run record directories: the
+# auditor's OM1_GATE_RECORD, with image-digest.txt (plan v61, Q-J), the digest of the image its Job ran in.
 VM_OM1_GATE_PIN = 'om1-gate.json'
 VM_OM1_RECORD = ('argv.txt','stdout.txt','stderr.txt','exit.txt','bundle.sha256','build-identity.txt','image-digest.txt')
+# The two pin fields read only from the authenticated file (BET-790's decision 07eb541d), as load_vm_om1_gate returns
+# them: gate_options holds one argv form per Job mode, where a string is an option of every mode and a {mode, options}
+# element stands for its options in that mode only (J1: the gate-only Job passes --gate-run alone; a runtime gate
+# passes --shell-run with --run and --runs, Q-GN), with the placeholders {src}, {gate}, {om1} and {make_runs};
+# direct_runs is the Job shell record of the direct `rocq c` runs (Q-GO, Q-CW), with its optional physical CWD line
+# (Q-CP). VM_OM1_LOADED is None in every import: main sets it from --om1-gate-pin before it reads any bundle, and only a
+# test sets it otherwise, on its own fresh module instance. vm_om1_loaded refuses every reader while it is None.
+VM_OM1_LOADED_FIELDS = ('gate_options','direct_runs')
+VM_OM1_LOADED = None
+# Rule 15's image-digest.txt (one line sha256:<64 hex>) and Git object names (checkout-head, checkout-tree).
+VM_IMAGE_DIGEST = re.compile(r'sha256:[0-9a-f]{64}\n')
+VM_SHA40 = re.compile(r'[0-9a-f]{40}')
 # The C Job body's outputs that only a VM test selection writes (r1job_c.sh after its gate step): a gate-only capture
 # holds none of them.
 VM_TEST_OUTPUTS = tuple(name for name in VM_RUNTIME_LOGS if name not in ('done.txt','ocamlopt-config.txt') and
@@ -1974,7 +2030,7 @@ def _full_suite_sources(export, retained, receipt):
 def _full_suite_documents(suite, expected, findings):
     """Authenticate the selected receipt/inventory documents. Returns (receipt, inventory, export)."""
     _full_suite_object(suite,('receipt','inventory','receipt_raw','inventory_raw','record','bindings',
-                             'stdout','stderr','logs','retained'), 'required receipt')
+                             'stdout','stderr','logs','retained','gate_topology'), 'required receipt')
     if _same(suite['receipt'],expected.get('implementer_receipt')):
         findings.append('full-suite-implementer-receipt-substituted')
     for field in ('receipt','inventory'):
@@ -2310,7 +2366,7 @@ def _full_suite_completion(suite, receipt, binding, outputs, stdout, retained, f
         findings.append('full-suite malformed build CPU budget')
     commands = receipt['commands']
     argv = (['ocamlfind','query','ounit2','yojson','camlzip'],['make','world','DUNEOPT=-j '+str(jobs)],
-            ['make','-j',str(jobs),'-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS='])
+            _full_suite_make_argv(suite,jobs,findings))
     if type(commands) is not list or len(commands)!=len(argv):
         raise RecordError('full-suite partial native command records')
     for index,(command,want) in enumerate(zip(commands,argv)):
@@ -2387,23 +2443,162 @@ def _full_suite_vm_dependency(facts):
                                   vm.get('dependency') if type(vm) is dict else None)
 
 
+def _full_suite_native_capture(suite, path):
+    """A capture view of the selected full-suite record for _native_input_bytes at one original path: the record
+    itself (inputs, inputs_after) and the retained bytes of the digest recorded for that exact path, if any."""
+    record = suite.get('record') if type(suite.get('record')) is dict else {}
+    inputs = record.get('inputs') if type(record.get('inputs')) is dict else {}
+    retained = suite.get('retained') if isinstance(suite.get('retained'),dict) else {}
+    try:
+        raw = retained.get(inputs.get(path)) if type(inputs.get(path)) is str else None
+    except RecordError:
+        raw = None
+    return dict(record=record,inputs={} if raw is None else {path:raw})
+
+
+def vm_full_suite_make_argv(jobs, src, gate, recorder):
+    """The one exact make command of a complete C suite (Q-FS item 5, 70fc25b4): om1-gate.json's full_suite_make.argv,
+    with its placeholders {jobs}, {src}, {gate} and {recorder} expanded as the producer and profile_jobs.finalize_suite
+    expand them. It keeps all, -j <jobs>, TIMED=, PRINT_LOGS=1 and DISABLED_SUBSYSTEMS= and adds the pinned H9
+    recording recipe of the same make invocation; the suite record's argv and the receipt's command must equal it whole."""
+    return [item.format(jobs=jobs,src=src,gate=gate,recorder=recorder)
+            for item in VM_OM1_GATE['full_suite_make']['argv']]
+
+
+def _full_suite_make_argv(suite, jobs, findings):
+    """vm_full_suite_make_argv for the selected suite. {src}, {gate} and the bundle directory come from the suite's own
+    full_suite gate argv, which _full_suite_vm_gate judges against the pin; {recorder} is that bundle's
+    records/run-env.sh, which must be an authenticated native input of the suite record (_native_input_bytes) with the
+    pinned member hash. Returns the exact argv, or None after a finding when the own gate names no roots."""
+    logs = suite.get('logs') if isinstance(suite.get('logs'),dict) else {}
+    try:
+        raw = logs.get('om1-gate/argv.txt')
+        argv = _text(raw,'full-suite own gate argv').split('\n') if type(raw) is bytes else []
+    except RecordError:
+        argv = []
+    if argv[-1:]==['']:
+        argv.pop()
+    if len(argv)<3 or '--toolchain' not in argv[:-1]:
+        findings.append('full-suite exact make command: no own gate argv names its source root, record directory and '
+                        'bundle')
+        return None
+    recorder = str(Path(argv[1]).parent)+'/'+VM_OM1_GATE['full_suite_make']['recorder']
+    try:
+        _,digest = _native_input_bytes(_full_suite_native_capture(suite,recorder),recorder,'full-suite recorder')
+    except RecordError:
+        digest = None
+    if digest!=VM_OM1_GATE['members']['records/run-env.sh']:
+        findings.append('full-suite exact make command: recorder %s is not an unchanged native input with the pinned '
+                        'records/run-env.sh hash' % recorder)
+    try:
+        src,gate = argv[2],str(Path(argv[argv.index('--toolchain')+1]).parent)
+        cwd = VM_OM1_GATE['full_suite_make']['cwd'].format(jobs=jobs,src=src,gate=gate,recorder=recorder)
+        if suite.get('record',{}).get('cwd')!=cwd:
+            findings.append('full-suite exact make command: native cwd is not '+cwd)
+        return vm_full_suite_make_argv(jobs,src,gate,recorder)
+    except (KeyError,IndexError,ValueError) as exc:
+        raise RecordError('full-suite malformed full_suite_make contract in om1-gate.json') from exc
+
+
+def _full_suite_collector_findings(suite, archive):
+    """Q-FS: authenticate only full_suite_collector_record, a nested native record retained on the inner suite.
+    Its script, pin, clone tar and recorder are unchanged native inputs; the selected mode's run records are outputs
+    of the suite and inputs of the post-suite collector. Before/after/retained bytes must agree for every collector
+    input. The exact make recipe is bound separately by _full_suite_make_argv through the same pin. The pin input is
+    authenticated against VM_OM1_GATE['sha256'] itself; the direct records come from the authenticated pin's
+    direct_runs, read before the evidence so that a missing pin is a read error, never a collector finding."""
+    prefix = VM_OM1_GATE['full_suite_collector_record']
+    direct = vm_om1_loaded()['direct_runs']
+    outer = dict(record=suite.get('record',{}),outputs=suite.get('logs',{}))
+    label = 'vm-runtime-gate-mismatch full_suite_run collector'
+    try:
+        native = _json(_native_output_bytes(outer,prefix+'/record.json',label),label)
+        if (type(native) is not dict or type(native.get('schema_version')) is not int or native['schema_version']!=1 or
+                type(native.get('argv')) is not list or type(native.get('files')) is not dict or
+                type(native.get('inputs')) is not dict or native.get('inputs')!=native.get('inputs_after') or
+                native.get('skipped') or native.get('status','ok')!='ok'):
+            raise RecordError(label+' malformed/changed native record')
+        streams = {}
+        for name in ('argv.json','stdout.txt','stderr.txt','status.txt'):
+            data = _native_output_bytes(outer,prefix+'/'+name,label)
+            spec = native['files'].get(name)
+            if type(spec) is not dict or spec.get('bytes')!=len(data) or spec.get('sha256')!=sha256(data):
+                raise RecordError(label+' native sidecar mismatch '+name)
+            streams[name] = data
+        if (_json(streams['argv.json'],label)!=native['argv'] or type(native.get('exit')) is not int or
+                streams['status.txt']!=('%d\n' % native['exit']).encode() or native['exit']!=0):
+            raise RecordError(label+' command/status mismatch or nonzero collector exit')
+        completed,started,finished = (_vm_time(value) for value in
+                                      (suite.get('record',{}).get('finished'),native.get('started'),native.get('finished')))
+        if completed is None or started is None or finished is None or not completed<=started<=finished:
+            raise RecordError(label+' does not follow the suite command completion')
+        if [line for line in _text(streams['stdout.txt'],label).splitlines() if line.startswith('job mode: ')]!=[
+                'job mode: full_suite']:
+            raise RecordError(label+' must record exactly one job mode: full_suite')
+        argv = native['argv']
+        if (len(argv)!=2 or type(argv[0]) is not str or type(argv[1]) is not str or Path(argv[0]).name!='bash' or
+                Path(argv[1]).name!='r1job_c.sh' or type(native.get('cwd')) is not str):
+            raise RecordError(label+' does not run bash sealed r1job_c.sh')
+        script = _recorded_path(native['cwd'],argv[1])
+        pin = str(Path(script).parent)+'/'+VM_OM1_GATE_PIN
+        gate_argv = _text(_native_output_bytes(outer,'om1-gate/argv.txt',label),label).splitlines()
+        if len(gate_argv)<3 or '--toolchain' not in gate_argv[:-1]:
+            raise RecordError(label+' has no own full_suite gate argv')
+        gate = str(Path(gate_argv[gate_argv.index('--toolchain')+1]).parent)
+        recorder = str(Path(gate_argv[1]).parent)+'/'+VM_OM1_GATE['full_suite_make']['recorder']
+        required = {script:VM_TOOL_SHA256['r1job_c.sh'],pin:VM_OM1_GATE['sha256'],
+                    recorder:VM_OM1_GATE['members'][VM_OM1_GATE['full_suite_make']['recorder']]}
+        clone = VM_OM1_GATE['source_archive_input']
+        required[clone] = archive
+        run_files = [directory+'/'+name for directory in VM_OM1_GATE['run_records']['full_suite']
+                     for name in VM_OM1_GATE['run_record_files']]
+        run_files += ['%s/%s/%s/run-env.txt' % (direct['record'],direct['dir'],name)
+                      for name in direct['full_suite']]
+        for name in run_files:
+            required[gate+'/'+name] = sha256(_native_output_bytes(outer,'om1-gate/'+name,label))
+        captured = {}
+        for path in native['inputs']:
+            if path.startswith(gate+'/'):
+                data = _native_output_bytes(outer,'om1-gate/'+path[len(gate)+1:],label)
+            else:
+                data,_ = _native_input_bytes(_full_suite_native_capture(suite,path),path,label)
+            captured[path] = data
+        view = dict(record=native,inputs=captured)
+        for path,want in required.items():
+            _,got = _native_input_bytes(view,path,label)
+            if want is None or got!=want:
+                raise RecordError(label+' wrong sealed/native input '+path)
+    except (RecordError,KeyError,TypeError,IndexError,UnicodeError) as exc:
+        return [exc.reason if isinstance(exc,RecordError) else label+' malformed native collector evidence']
+    return []
+
+
 def _full_suite_vm_gate(facts, expected):
-    """Plan v58: every complete C suite is a VM-selecting run, so its Job runs the OM-1 gate again on its own build
-    before any case and retains that record under om1-gate/ among its outputs (facts.full_suite.logs).
-    vm_runtime_gate_findings judges it against om1-gate.json, with C's commit as the head its build identity must name.
-    A missing suite is already the composition's own finding."""
+    """Plan v58 and Q-FS (70fc25b4): every complete C suite is a VM-selecting run, so its Job runs the OM-1 gate again
+    on its own build after the suite make and before any output is accepted, and retains that record under om1-gate/
+    on the inner suite record (facts.full_suite.logs), with its run records and direct records. vm_runtime_gate_findings
+    judges every retained om1-gate/ file in the full_suite mode, never the runtime mode, against om1-gate.json, with
+    C's commit and C_tree as the head and checkout tree its build identity must name and the suite record's own
+    clone tar (vm_source_archive at source_archive_input) as its source-archive. A file that does not decode is missing.
+    gate_topology holds the directory problems authenticate_full_suite derives from the retained tree. A missing suite
+    is already the composition's own finding."""
     suite = facts.get('full_suite')
     if type(suite) is not dict:
         return []
     logs = suite.get('logs') if isinstance(suite.get('logs'),dict) else {}
     record = {}
-    for name in vm_gate_files():
+    for path in logs:
+        if type(path) is not str or not path.startswith('om1-gate/'):
+            continue
         try:
-            raw = logs.get('om1-gate/'+name)
-            record[name] = raw.decode('utf-8') if type(raw) is bytes else None
+            raw = logs.get(path)
+            record[path[len('om1-gate/'):]] = raw.decode('utf-8') if type(raw) is bytes else None
         except (RecordError,UnicodeDecodeError):
-            record[name] = None
-    return vm_runtime_gate_findings(record,expected.get('C'),'full_suite_run')
+            record[path[len('om1-gate/'):]] = None
+    archive = vm_source_archive(_full_suite_native_capture(suite,VM_OM1_GATE['source_archive_input']))
+    findings = vm_runtime_gate_findings(record,'full_suite',expected.get('C'),expected.get('C_tree'),'full_suite_run',
+                                        suite.get('gate_topology',()),archive)
+    return findings+_full_suite_collector_findings(suite,archive)
 
 
 def validate_full_suite(facts, expected):
@@ -2443,7 +2638,8 @@ def validate_full_suite(facts, expected):
 
 
 def authenticate_full_suite(header, captures, facts):
-    """Collect receipt/inventory from the SAME authenticated capture graph; no normalized evidence input."""
+    """Collect receipt/inventory from the SAME authenticated capture graph; no normalized evidence input.
+    gate_topology is an internal list from the retained gate tree's directory checks, not a receipt or wire field."""
     if 'full_suite' in facts:
         raise RecordError('full-suite is collected from required records, not a second recipe')
     metadata = header.get('full_suite_run')
@@ -2476,7 +2672,8 @@ def authenticate_full_suite(header, captures, facts):
     facts['full_suite'] = dict(receipt=copy.deepcopy(metadata['receipt']),inventory=copy.deepcopy(metadata['inventory']),
         receipt_raw=required('receipt'),inventory_raw=inventory,record=copy.deepcopy(capture['record']),
         bindings=copy.deepcopy(capture['bindings']),stdout=capture['outputs']['stdout.txt'],
-        stderr=capture['outputs']['stderr.txt'],logs=capture['outputs'],retained=retained)
+        stderr=capture['outputs']['stderr.txt'],logs=capture['outputs'],retained=retained,
+        gate_topology=vm_gate_directory_problems(capture['directory']/'om1-gate','full_suite'))
 
 
 def _plant_full_suite_control(root, header, case):
@@ -5679,6 +5876,50 @@ def parse_vm_audit(text):
     return report
 
 
+def load_vm_om1_gate(path, expected_sha256=VM_OM1_GATE['sha256']):
+    """{gate_options, direct_runs} of the OM-1 gate pin om1-gate.json at path, read-only: the two fields this module
+    holds no copy of (BET-790's decision dispatch://BET-2522/comment/07eb541d-f082-4c50-85d4-58661b0c36de; plan v67
+    "Authenticated runtime pin for public readers"). It reads the file's bytes once and refuses a missing or unreadable
+    file, and bytes whose SHA-256 is not expected_sha256 (an empty file included), before it parses anything. Only then
+    does it parse them and take the two fields, in the representation VM_OM1_LOADED_FIELDS' comment names. Each refusal
+    is a RecordError, a READ ERROR of the CLI. expected_sha256 defaults to VM_OM1_GATE['sha256'], the production pin's
+    hash, bound when this module loads, so no later replacement of VM_OM1_GATE moves it; main passes no other value, and
+    only a test injects its own synthetic pin's hash. The argument selects what this loader accepts and nothing else:
+    the native checks that a record read the sealed pin (raw.vm_source's in _authenticate_vm_gate, raw.vm_judge's in
+    _authenticate_vm_k1 and the full-suite collector's) compare with VM_OM1_GATE['sha256'] itself."""
+    try:
+        raw = _bytes(path)
+    except RecordError as exc:
+        raise RecordError('OM-1 gate pin '+exc.reason) from exc
+    digest = sha256(raw)
+    if digest!=expected_sha256:
+        raise RecordError('OM-1 gate pin %s has SHA-256 %s, not %s' % (path,digest,expected_sha256))
+    doc = _json(raw,'OM-1 gate pin '+str(path))
+    modes = tuple(VM_OM1_GATE['run_records'])
+    def strings(value):
+        return type(value) is list and all(type(item) is str for item in value)
+    options = doc.get('gate_options') if type(doc) is dict else None
+    if type(options) is not list or not all(
+            type(item) is str or (type(item) is dict and set(item)=={'mode','options'} and item['mode'] in modes and
+                                  strings(item['options'])) for item in options):
+        raise RecordError('OM-1 gate pin %s holds no well-formed gate_options' % path)
+    direct = doc.get('direct_runs')
+    if (type(direct) is not dict or any(type(direct.get(name)) is not str for name in ('record','dir','cwd_line')) or
+            type(direct.get('cwd_physical_line')) not in (str,type(None)) or not strings(direct.get('record_lines')) or
+            not all(strings(direct.get(mode)) for mode in modes)):
+        raise RecordError('OM-1 gate pin %s holds no well-formed direct_runs' % path)
+    return MappingProxyType({name:_consumer_profile_pins(doc[name]) for name in VM_OM1_LOADED_FIELDS})
+
+
+def vm_om1_loaded():
+    """VM_OM1_LOADED, the authenticated pin's {gate_options, direct_runs}. No embedded default or other input stands in
+    for it: every reader of the two fields refuses while no pin is loaded."""
+    if VM_OM1_LOADED is None:
+        raise RecordError('OM-1 gate pin not loaded: gate_options and direct_runs come only from the om1-gate.json that '
+                          '--om1-gate-pin names, after load_vm_om1_gate checks its SHA-256')
+    return VM_OM1_LOADED
+
+
 def vm_om1_lifted_lines():
     """The exact OM1-LIFTED line the sealed auditor prints for each form om1-gate.json lifts (rule 15), in its order."""
     gate = VM_OM1_GATE
@@ -5689,29 +5930,170 @@ def vm_om1_lifted_lines():
                  for line,block,slot,form in gate['lifted_forms'])
 
 
-def vm_gate_files():
-    """The files of one retained OM-1 gate record: VM_OM1_RECORD and om1-gate.json's gate_record_files."""
-    return VM_OM1_RECORD+tuple(VM_OM1_GATE['gate_record_files'])
+def vm_om1_options(mode, src, gate, om1):
+    """The pinned check_pins.py options of one Job mode, as the sealed auditor's om1_options expands om1-gate.json's
+    gate_options, here the authenticated pin's (vm_om1_loaded): a string is an option of both modes, a {mode, options}
+    element gives its options in that mode only, and the placeholders are C's checkout {src}, the record directory
+    {gate}, the unpacked bundle directory {om1} and the mode's count of make-invocation records {make_runs}."""
+    pin = VM_OM1_GATE
+    def expand(option):
+        return option.format(src=src,gate=gate,om1=om1,make_runs=pin['make_runs'][mode])
+    options = []
+    for option in vm_om1_loaded()['gate_options']:
+        if isinstance(option,str):
+            options.append(expand(option))
+        elif option['mode']==mode:
+            options += [expand(item) for item in option['options']]
+    return options
 
 
-def vm_gate_problems(record):
-    """One retained OM-1 gate record (plan v58) against om1-gate.json (VM_OM1_GATE), as the sealed auditor's rule 15
-    reads it. record is {gate file name: text or None}. Returns (problems, head): problems is {missing: [file names],
-    exit: [check_pins.py exit not 0, a non-empty stderr or an empty check_pins.py input], counts: [the final verdict
-    line, the ok lines and no FAIL/UNFILLED/SKIP/fill line for om1-gate.json's pin and check counts], bundle: [the
-    argv shape <python3> <abs>/<bundle_dir>/check_pins.py <abs src> and exactly the pinned options, and bundle.sha256
-    equal to the pinned bundle and member hashes], build: [build-identity.txt naming the checked src and build, C's
-    kernel/byterun/ closure as its src files and the table's build pins as its build files]}; head is the commit its
-    build identity names, or None."""
+def vm_gate_image_file(mode):
+    """The retained image file selected by the mode's pinned --image-digest argument. Gate/runtime use run-gate;
+    full_suite uses run-direct and has no extra run-gate (Q-FS frozen call interface)."""
+    options = vm_om1_options(mode,'{src}','{gate}','{om1}')
+    return options[options.index('--image-digest')+1].removeprefix('{gate}/')
+
+
+def vm_gate_files(mode):
+    """The files one retained OM-1 gate record of a Job mode must hold, as paths under its om1-gate/ directory: 'gate'
+    for the gate-only capture, 'runtime' for raw.vm_runtime's own gate and 'full_suite' for a complete suite's own gate
+    (Q-FS, dispatch://BET-2522/comment/70fc25b4-8554-4981-b040-6a86c51079bf). They are the files the sealed auditor's
+    rule 15 and the judge read: VM_OM1_RECORD and om1-gate.json's gate_record_files, its run_record_files in each run
+    record directory of the mode, the gate run record's image-digest.txt (the record's image-digest.txt is its copy;
+    every VM-selecting Job makes that record too) and, for the authenticated pin's direct_runs record (vm_om1_loaded),
+    one run-env.txt per direct label of the mode (direct_runs[mode], Q-GO)."""
+    pin = VM_OM1_GATE
+    files = list(VM_OM1_RECORD)+list(pin['gate_record_files'])
+    for directory in pin['run_records'][mode]:
+        files += [directory+'/'+name for name in pin['run_record_files']]
+    own = vm_gate_image_file(mode)
+    if own not in files:
+        files.append(own)
+    direct = vm_om1_loaded()['direct_runs']
+    if direct['record'] in pin['run_records'][mode]:
+        files += ['%s/%s/%s/run-env.txt' % (direct['record'],direct['dir'],label) for label in direct[mode]]
+    return tuple(files)
+
+
+def vm_gate_directory_problems(directory, mode):
+    """Rule 15's directory checks on the retained native tree, before flattening its files into record text.
+    Each mode's run directories and the direct record directories must exist and not be symlinks. The direct/
+    directory has exactly the mode's labels of the authenticated pin (direct_runs[mode]), including no extra empty
+    directory. File hashes alone cannot tell directories from symlinks, so native readers derive these problems beside
+    the text; no recipe supplies them."""
+    gate = Path(directory)
+    problems = []
+    resolved = set()
+    for name in VM_OM1_GATE['run_records'][mode]:
+        run = gate/name
+        if run.is_symlink() or not run.is_dir():
+            problems.append('run record directory %s is missing or a symlink' % name)
+        elif run.resolve() in resolved:
+            problems.append('run record directory %s aliases another run record' % name)
+        else:
+            resolved.add(run.resolve())
+    direct = vm_om1_loaded()['direct_runs']
+    if direct['record'] not in VM_OM1_GATE['run_records'][mode]:
+        return problems
+    directory = gate/direct['record']/direct['dir']
+    if directory.is_symlink() or not directory.is_dir():
+        return problems+['run record %s: no non-symlink %s/ directory (Q-GO)' % (direct['record'],direct['dir'])]
+    for label in direct[mode]:
+        path = directory/label
+        if path.is_symlink() or not path.is_dir():
+            problems.append('run record %s: direct record %s is missing or a symlink (Q-GO)' % (direct['record'],label))
+    extra = sorted(path.name for path in directory.iterdir() if path.name not in direct[mode])
+    if extra:
+        problems.append("run record %s: direct records %s are not the Job's direct runs (Q-GO)" % (direct['record'],extra))
+    return problems
+
+
+def _vm_direct_run_problems(text, names, directory, src, mode):
+    """Rule 15's om1_direct_run_problems (Q-GO 0a389322, Q-CW 6c44a5e7) on one record's text: the authenticated pin's
+    direct_runs record (vm_om1_loaded) has a run-env.txt that holds each of its record lines once, its CWD line names
+    C's checkout src or a directory under it, each direct record of the mode's labels (direct_runs[mode]) has a
+    run-env.txt equal to it, and its direct/ directory holds no other entry (names: every path the record retains). A
+    direct record that is absent is a missing record file."""
+    direct = vm_om1_loaded()['direct_runs']
+    labels = direct[mode]
+    want = text[directory+'/run-env.txt']
+    lines = want.split('\n')
+    problems = []
+    tags = {direct['cwd_line']:'Q-CW',direct['cwd_physical_line']:'Q-CP'}
+    for name in direct['record_lines']:
+        count = len([line for line in lines if line.startswith(name+'\t')])
+        if count!=1:
+            problems.append('run record %s: run-env.txt records %s %d time(s), not once (%s)' %
+                            (directory,name,count,tags.get(name,'Q-GO')))
+    cwd = [line.split('\t',1)[1] for line in lines if direct['cwd_line'] and line.startswith(direct['cwd_line']+'\t')]
+    if src is not None and len(cwd)==1:
+        root,where = os.path.normpath(src),os.path.normpath(cwd[0])
+        if not cwd[0].startswith('/') or (where!=root and not where.startswith(root.rstrip('/')+'/')):
+            problems.append("run record %s: %s %s is not C's checkout %s or under it (Q-CW)" %
+                            (directory,direct['cwd_line'],cwd[0],src))
+    # Only the Job can compare pwd -P with the real path of its checkout. Here rule 15 requires the named physical
+    # line once (record_lines above) and absolute; check_pins.py enforces containment in the Job.
+    physical = direct['cwd_physical_line']
+    real = [line.split('\t',1)[1] for line in lines if physical and line.startswith(physical+'\t')]
+    if len(real)==1 and not real[0].startswith('/'):
+        problems.append('run record %s: %s %s is not an absolute directory (Q-CP)' % (directory,physical,real[0]))
+    prefix = '%s/%s/' % (directory,direct['dir'])
+    for label in labels:
+        got = text.get(prefix+label+'/run-env.txt')
+        if got is not None and got!=want:
+            problems.append("run record %s: direct record %s: run-env.txt differs from %s/run-env.txt, so that direct "
+                            "run's environment is not the recorded one (Q-GO)" % (directory,label,directory))
+    extra = sorted({name[len(prefix):].split('/')[0] for name in names if name.startswith(prefix)}-set(labels))
+    if extra:
+        problems.append("run record %s: direct records %s are not the Job's direct runs (Q-GO)" % (directory,extra))
+    return problems
+
+
+def vm_source_archive(capture):
+    """Q-TS (6edebcdd; Q-FS contract): the SHA-256 of the exact clean-clone tar that one gate, runtime or full-suite
+    capture consumed, read only at om1-gate.json's source_archive_input through _native_input_bytes, so record.inputs,
+    inputs_after and the authenticated retained bytes agree. None when that input is missing or changed. Another input
+    with the same digest never stands in, and source_export's tracked-blob archive (no .git) is a different file."""
+    try:
+        return _native_input_bytes(capture,VM_OM1_GATE['source_archive_input'],'Q-TS clone tar')[1]
+    except RecordError:
+        return None
+
+
+def vm_gate_problems(record, mode, commit=None, tree=None, topology=(), archive=None):
+    """One retained OM-1 gate record against om1-gate.json (VM_OM1_GATE and the authenticated pin's gate_options and
+    direct_runs, vm_om1_loaded), as the sealed auditor's rule 15 (om1_gate_problems) reads it, in the Job mode the
+    record must have: 'gate' for the gate-only capture (J1: --gate-run alone), 'runtime' for raw.vm_runtime's own gate
+    and 'full_suite' for a complete suite's own gate (each --shell-run with the mode's --run records and --runs count,
+    Q-GN, Q-FS). record is {path under om1-gate/: text or None} for every file the record retains; commit and tree are
+    C's commit and tree, each compared when given (Q-TS); archive is vm_source_archive of the same capture, None
+    (refused) when its native clone tar input is missing or changed. Returns (problems, head, checkout_tree).
+
+    problems is {uncertified: [om1-gate.json names no certified table: every record is refused], missing:
+    [vm_gate_files(mode) the record lacks], exit: [check_pins.py exit not 0, a non-empty stderr or an empty
+    check_pins.py input], counts: [the final verdict line, the ok lines and no FAIL/UNFILLED/SKIP/fill line for the pin
+    and check counts], bundle: [the argv shape <python3> <abs>/<bundle_dir>/check_pins.py <abs src> and exactly the
+    mode's pinned options, and bundle.sha256 equal to the pinned bundle and member hashes], build: [build-identity.txt
+    naming the checked src and build, C's kernel/byterun/ closure as its src files, the table's build pins as its build
+    files, a source-archive equal to archive, the SHA-256 of the Job's exact native clone tar input, and a checkout-head
+    and checkout-tree (Q-TS, 6edebcdd) whose HEAD is the build identity's head and, when given, C, and whose tree is,
+    when given, C's tree], image:
+    [image-digest.txt not one line sha256:<64 hex>, or not equal to the gate run record's], runs: [in each run record
+    directory of the mode, an empty file other than git-status.txt, a git-status.txt that is not empty (the checkout
+    was not clean before the build), a git-head.txt that is not the checkout's HEAD, any run_record_unset variable not
+    recorded once as unset or C_ROOT not once as the checked src; _vm_direct_run_problems for the direct_runs record;
+    and topology, the directory problems native readers derive with vm_gate_directory_problems]}. head is the commit
+    the build identity names and checkout_tree its valid checkout-tree, each None when absent.
+    """
     gate = VM_OM1_GATE
     record = record if type(record) is dict else {}
-    problems = dict(missing=[],exit=[],counts=[],bundle=[],build=[])
-    text = {}
-    for name in vm_gate_files():
-        if type(record.get(name)) is str:
-            text[name] = record[name]
-        else:
-            problems['missing'].append(name)
+    problems = dict(uncertified=[],missing=[],exit=[],counts=[],bundle=[],build=[],image=[],runs=list(topology))
+    if gate.get('certified') is not True or not gate['bundle'].get('sha256') or not gate.get('artifact'):
+        problems['uncertified'].append('om1-gate.json names OM-1 table %s, which is not certified (certified %s, '
+                                       'certified bundle sha256 %s)' % (gate['table_version'],gate.get('certified'),
+                                                                         gate['bundle'].get('sha256')))
+    text = {name:value for name,value in record.items() if type(name) is str and type(value) is str}
+    problems['missing'] = [name for name in vm_gate_files(mode) if name not in text]
     for name in gate['gate_record_files']:
         if text.get(name)=='':
             problems['exit'].append('check_pins.py input om1-gate/%s is empty' % name)
@@ -5738,9 +6120,9 @@ def vm_gate_problems(record):
             if not src.startswith('/'):
                 problems['bundle'].append('argv[2] %r is not an absolute source root' % src)
             directory = str(Path(argv[argv.index('--toolchain')+1]).parent) if '--toolchain' in argv[:-1] else '<none>'
-            want = [option.format(src=src,gate=directory) for option in gate['gate_options']+gate['plugin_set_options']]
+            want = vm_om1_options(mode,src,directory,str(script.parent))
             if argv[3:]!=want:
-                problems['bundle'].append('check_pins.py options %r are not the pinned %r' % (argv[3:],want))
+                problems['bundle'].append('check_pins.py options %r are not the pinned %s-mode %r' % (argv[3:],mode,want))
     if 'stdout.txt' in text:
         pins,checks = gate['pin_count'],gate['check_count']
         lines = text['stdout.txt'].splitlines()
@@ -5768,7 +6150,7 @@ def vm_gate_problems(record):
             problems['bundle'].append('bundle hashes differ from the pinned table %s at %s' %
                                       (gate['table_version'],sorted(name for name in set(got)|set(want)
                                                                     if got.get(name)!=want.get(name))))
-    head = None
+    head = checkout = checkout_tree = None
     if 'build-identity.txt' in text:
         single,src_files,build_files = {},{},{}
         for line in text['build-identity.txt'].splitlines():
@@ -5777,7 +6159,7 @@ def vm_gate_problems(record):
             if match and match[3] not in files:
                 files[match[3]] = match[2]
                 continue
-            match = re.fullmatch(r'(head|source-archive|src|build) (\S+)',line)
+            match = re.fullmatch(r'(head|source-archive|src|build|checkout-head|checkout-tree) (\S+)',line)
             if match and match[1] not in single:
                 single[match[1]] = match[2]
             else:
@@ -5795,24 +6177,78 @@ def vm_gate_problems(record):
             problems['build'].append("the gate's build files differ from the table's build pins at %s" %
                                      sorted(path for path in set(build_files)|set(gate['build_pins'])
                                             if build_files.get(path)!=gate['build_pins'].get(path)))
-    return problems,head
+        # Q-TS (6edebcdd): the Job's C input is a tar of a clean single-commit clone. Its build identity records the
+        # SHA-256 of the exact native tar input at source_archive_input; a well-formed but different hash, or a missing
+        # or changed tar input, binds nothing.
+        if not re.fullmatch(r'[0-9a-f]{64}',single.get('source-archive') or ''):
+            problems['build'].append("build-identity.txt records no source-archive SHA-256 of the Job's C input: %s" %
+                                     single.get('source-archive'))
+        if archive is None:
+            problems['build'].append('the native clone tar input %s is missing or changed (Q-TS)' %
+                                     gate['source_archive_input'])
+        elif single.get('source-archive')!=archive:
+            problems['build'].append('build-identity.txt source-archive %s is not the SHA-256 %s of the native clone tar '
+                                     'input %s (Q-TS)' % (single.get('source-archive'),archive,gate['source_archive_input']))
+        checkout,checkout_tree = single.get('checkout-head'),single.get('checkout-tree')
+        if not (checkout and VM_SHA40.fullmatch(checkout) and checkout_tree and VM_SHA40.fullmatch(checkout_tree)):
+            problems['build'].append("build-identity.txt has no checkout-head and checkout-tree of the Job's checkout "
+                                     '(git rev-parse HEAD and HEAD^{tree}): %s, %s' % (checkout,checkout_tree))
+            checkout = checkout_tree = None
+        elif checkout!=head:
+            problems['build'].append("the checkout's HEAD %s is not the build identity's head %s" % (checkout,head))
+        if commit is not None and head!=commit:
+            problems['build'].append('gate record names head %s, not %s' % (head,commit))
+        if tree is not None and checkout_tree is not None and checkout_tree!=tree:
+            problems['build'].append("the checkout's HEAD tree %s is not C's tree %s" % (checkout_tree,tree))
+    own = vm_gate_image_file(mode)
+    if 'image-digest.txt' in text:
+        if not VM_IMAGE_DIGEST.fullmatch(text['image-digest.txt']):
+            problems['image'].append('image-digest.txt is not one line sha256:<64 hex>')
+        elif own in text and text[own]!=text['image-digest.txt']:
+            problems['image'].append('image-digest.txt differs from %s' % own)
+    for directory in gate['run_records'][mode]:
+        for name in gate['run_record_files']:
+            if name!='git-status.txt' and text.get(directory+'/'+name)=='':
+                problems['runs'].append('run record %s/%s is empty' % (directory,name))
+        if text.get(directory+'/git-status.txt'):
+            problems['runs'].append('run record %s: git-status.txt is not empty: the checkout was not clean before '
+                                    'the build (Q-RA, Q-TS)' % directory)
+        heads = text.get(directory+'/git-head.txt')
+        if checkout is not None and heads and heads.splitlines()!=[checkout]:
+            problems['runs'].append("run record %s: git-head.txt %s is not the checkout's HEAD %s (H3)" %
+                                    (directory,heads.splitlines(),checkout))
+        env = text.get(directory+'/run-env.txt')
+        if env is None:
+            continue
+        fields = [line.split('\t') for line in env.splitlines()]
+        for name,tag in gate['run_record_unset'].items():
+            values = [field[2:] for field in fields if field[:2]==['VAR',name]]
+            if values!=[['unset']]:
+                problems['runs'].append('run record %s: %s is recorded as %s, not once as unset (%s)' %
+                                        (directory,name,values,tag))
+        roots = [field[2] for field in fields if field[:2]==['ROOT','C_ROOT'] and len(field)==3]
+        if src is not None and (len(roots)!=1 or os.path.normpath(roots[0])!=os.path.normpath(src)):
+            problems['runs'].append('run record %s: C_ROOT %s is not --b-src %s (H1)' % (directory,roots,src))
+        if directory==vm_om1_loaded()['direct_runs']['record']:
+            problems['runs'] += _vm_direct_run_problems(text,[name for name in record if type(name) is str],
+                                                        directory,src,mode)
+    return problems,head,checkout_tree
 
 
-def vm_runtime_gate_findings(record, head, label):
-    """A VM-selecting C run's own OM-1 gate record (plan v58): raw.vm_runtime, the run raw.vm_judge reads, and each
-    full_suite_run (S_impl, S_acc, a rerun) runs the gate again in its own Job on its own build before any case. It must
-    be present, exit 0 and have the same argv shape, bundle hash, pin count, check count and build pins as the gate
-    capture, which meets exactly om1-gate.json's values, so both are judged against VM_OM1_GATE; head is the commit
-    its build identity must name (the gate capture's for raw.vm_runtime, C for a full suite; None skips that check).
-    The two builds' binary hashes are never compared."""
-    problems,got = vm_gate_problems(record)
+def vm_runtime_gate_findings(record, mode, head, tree, label, topology=(), archive=None):
+    """A VM-selecting C run's own OM-1 gate record (plan v58; Q-GO 0a389322; Q-FS 70fc25b4): raw.vm_runtime, the run
+    raw.vm_judge reads, in the runtime mode, and each full_suite_run (S_impl, S_acc, a rerun) in the full_suite mode run
+    the gate again in their own Job on their own build after the VM-selecting command, and no output is accepted until
+    it passes; the source-audit and review dependency still precedes execution. vm_gate_problems judges the record in
+    its mode against om1-gate.json; head and tree are the commit and checkout tree its build identity must name (the
+    gate capture's for raw.vm_runtime, C and C_tree for a full suite; None skips that comparison), and archive the
+    run's own authenticated clone tar digest. A record that lacks a file is vm-runtime-gate-missing; any other refusal,
+    an uncertified table included, is vm-runtime-gate-mismatch. The two builds' binary hashes are never compared."""
+    problems,_,_ = vm_gate_problems(record,mode,head,tree,topology,archive)
     if problems['missing']:
         return ['vm-runtime-gate-missing %s has no own om1-gate/ record file %s' % (label,', '.join(problems['missing']))]
-    findings = ['vm-runtime-gate-mismatch %s %s' % (label,problem)
-                for kind in ('exit','counts','bundle','build') for problem in problems[kind]]
-    if head is not None and got!=head:
-        findings.append('vm-runtime-gate-mismatch %s gate record names head %s, not %s' % (label,got,head))
-    return findings
+    return ['vm-runtime-gate-mismatch %s %s' % (label,problem)
+            for kind in ('uncertified','exit','counts','bundle','build','image','runs') for problem in problems[kind]]
 
 
 def _vm_source_pin_findings(sources, label, code=None):
@@ -5963,7 +6399,7 @@ def _vm_controls_findings(controls):
     run_controls.py prints `ok <id>` only for a control that has its independently specified outcome in
     controls.json (for a real-text control, also the one canonical count declaration of the kit's rule),
     `FAIL <id> <problems>` otherwise, then `controls required/passed`. Each of the registry's VM_SOURCE_CONTROL_COUNT
-    (220) controls needs exactly one `ok` row, in registry order, and the battery reads C's 15-file source closure. It
+    controls needs exactly one `ok` row, in registry order, and the battery reads C's 15-file source closure. It
     takes no OM-1 gate record (plan v58): gate_inputs, its pre-command inputs under an om1-gate/ directory, is empty."""
     code = 'vm-source-controls'
     if type(controls) is not dict or type(controls.get('stdout')) is not str:
@@ -6192,23 +6628,30 @@ def _vm_applicability_findings(vm, expected):
 
 def _vm_gate_findings(gate, source):
     """The gate-only capture (plan v58 "OM-1 gate record and the gate-only capture"): one builds-bet Job that built
-    exact C and ran om1-gate.json's check_pins.py before raw.vm_source, and ran no test. Returns (findings, setups,
-    head). Setup failures: its native exit, and its record's check_pins.py exit, stderr and empty inputs
-    (vm-om1-gate-exit) and pin-count and check-count lines (vm-om1-gate-counts). Findings: a missing record file
-    (vm-om1-gate-missing); its argv, bundle and build identity, which authenticate_vm_integration already bound
-    (vm-om1-gate-bundle, vm-om1-gate-binding); a finished not earlier than raw.vm_source's started (vm-om1-gate-late);
-    a selection that is not the sealed Job body's gate mode or that wrote a VM test output (vm-om1-gate-selects-test;
-    a test output also makes it a VM-selecting run before the audit, vm-runtime-before-audit). head is the commit its
-    build identity names."""
+    exact C and ran om1-gate.json's check_pins.py in the gate mode (J1) before raw.vm_source, and ran no test. Its
+    record is judged by vm_gate_problems in the gate mode. Returns (findings, setups, (head, checkout_tree)). Setup
+    failures: its native exit, and its record's check_pins.py exit, stderr and empty inputs (vm-om1-gate-exit) and
+    pin-count and check-count lines (vm-om1-gate-counts). Findings: a table that is not certified
+    (vm-om1-gate-uncertified); a missing record file (vm-om1-gate-missing); its argv, bundle and build identity, which
+    authenticate_vm_integration already bound (vm-om1-gate-bundle, vm-om1-gate-binding), and its gate run record
+    (vm-om1-gate-binding: the run is not bound to C's clean checkout and its recorded environment); an image-digest.txt
+    that is not one digest line or not the gate run record's (vm-om1-gate-image); a finished not earlier than
+    raw.vm_source's started (vm-om1-gate-late); a selection that is not the sealed Job body's gate mode or that wrote a
+    VM test output (vm-om1-gate-selects-test; a test output also makes it a VM-selecting run before the audit,
+    vm-runtime-before-audit). head and checkout_tree are the commit its build identity names and its checkout's
+    tree; authenticate_vm_integration bound them to C and C_tree, and each VM-selecting run's own gate must name them."""
     if type(gate) is not dict or type(gate.get('record')) is not dict:
-        return ['vm-om1-gate-missing malformed gate capture evidence'],[],None
-    problems,head = vm_gate_problems(gate['record'])
-    findings = ['vm-om1-gate-missing the gate capture has no om1-gate/'+name for name in problems['missing']]
+        return ['vm-om1-gate-missing malformed gate capture evidence'],[],(None,None)
+    problems,head,tree = vm_gate_problems(gate['record'],'gate',topology=gate.get('topology',()),
+                                         archive=gate.get('source_archive'))
+    findings = ['vm-om1-gate-uncertified '+problem for problem in problems['uncertified']]
+    findings += ['vm-om1-gate-missing the gate capture has no om1-gate/'+name for name in problems['missing']]
     setups = [] if gate.get('exit')==0 else ['vm-om1-gate-exit the gate capture exits %r, not 0' % (gate.get('exit'),)]
     setups += ['vm-om1-gate-exit the gate capture '+problem for problem in problems['exit']]
     setups += ['vm-om1-gate-counts the gate capture '+problem for problem in problems['counts']]
     findings += ['vm-om1-gate-bundle the gate capture '+problem for problem in problems['bundle']]
-    findings += ['vm-om1-gate-binding the gate capture '+problem for problem in problems['build']]
+    findings += ['vm-om1-gate-binding the gate capture '+problem for problem in problems['build']+problems['runs']]
+    findings += ['vm-om1-gate-image the gate capture '+problem for problem in problems['image']]
     started = source.get('started') if type(source) is dict else None
     finished,start = _vm_time(gate.get('finished')),_vm_time(started)
     if finished is None or start is None or not finished<start:
@@ -6221,7 +6664,7 @@ def _vm_gate_findings(gate, source):
         if type(tests) is not list or tests:
             findings.append('vm-runtime-before-audit the gate capture %s runs VM tests before raw.vm_source' %
                             (gate.get('capture'),))
-    return findings,setups,head
+    return findings,setups,(head,tree)
 
 
 VM_K1_EVIDENCE = frozenset(('source','controls','runtime','config','judge','dependency','gate'))
@@ -6235,7 +6678,8 @@ def validate_vm_integration(facts, expected, setup_errors=None):
     field. k1's object is {source, controls, runtime, config, judge, dependency, gate}: the sealed source audit of C's
     whole source closure, its two OM1-LIFTED lines bound to a valid gate-only capture (_vm_gate_findings;
     vm-om1-lift-unbound otherwise) and its control battery, the C runtime's pre-command dependency
-    (vm_dependency_findings, vm-runtime-before-audit), its own OM-1 gate record (vm_runtime_gate_findings) and its
+    (vm_dependency_findings, vm-runtime-before-audit), its own OM-1 gate record in the runtime mode, naming the gate
+    capture's head and checkout tree (vm_runtime_gate_findings), and its
     three built headers against the derived VM_DERIVED_HEADER_SHA256, the measured ocamlopt -config of its profile
     (vm_config_findings) and the sealed judge's 40 cases and 12 controls, whose INV-rocq-interp-sites case makes the
     same header comparison. k2's object is {review, applicability, standing_k1, dependency}: the pre-runtime audit
@@ -6249,12 +6693,16 @@ def validate_vm_integration(facts, expected, setup_errors=None):
     generator): SHA-256}} plus source.started, source.stderr (text), source.inventory {sites, site_count, per_block,
     per_class, files {path: SHA-256}, generator {path, sha256, opcode_count, last_opcode}, generated_headers {name:
     SHA-256}, root_writes {count, rows [{line, block, slot, class}]}} or None, controls.registry [control IDs] or None
-    and controls.gate_inputs [its pre-command input paths under an om1-gate/ directory]; runtime {capture, profile,
-    started, inputs, pins {vm-audit-review.pin path: bytes}, outputs {log name: SHA-256}, gate {gate file name: its
-    retained om1-gate/ text or None}}; config {capture, profile, stdout}; judge {capture, profile, exit, stdout};
-    dependency {source_sha256, controls_sha256, source_finished, controls_finished, pin None, review_created_at None};
-    gate {capture, profile, exit, finished, record {gate file name: text}, mode [the values of its stdout's `job mode:`
-    lines], tests [the VM_TEST_OUTPUTS it retains]}. Derived k2 members: review {capture, comment {the present native
+    and controls.gate_inputs [its pre-command input paths in an om1-gate/ directory or below it]; runtime {capture,
+    profile, started, inputs, pins {vm-audit-review.pin path: bytes}, outputs {log name: SHA-256}, gate {path under
+    om1-gate/: its retained text} for every om1-gate/ file it retains, gate_topology [derived directory problems],
+    source_archive [vm_source_archive's authenticated native clone tar SHA-256 or None]};
+    config {capture, profile, stdout}; judge {capture,
+    profile, exit, stdout}; dependency {source_sha256, controls_sha256, source_finished, controls_finished, pin None,
+    review_created_at None}; gate {capture, profile, exit, finished, record {path under om1-gate/: text} for each of
+    vm_gate_files('gate'), topology [derived directory problems], source_archive [the authenticated native clone tar
+    SHA-256 or None], mode [the values of its stdout's `job mode:` lines], tests [the VM_TEST_OUTPUTS it retains]}.
+    Derived k2 members: review {capture, comment {the present native
     fields of id, author, created_at, edited_at, deleted_at, deleted_by}, body_sha256}; applicability {capture, author,
     deleted_at, record}; standing_k1 {result_id, check_sha256, captures {raw.vm_* key: {id, output_sha256} or None},
     pins {VM-selecting capture ID: [{original, bytes, sha256}]}}; dependency {source_sha256, controls_sha256, None,
@@ -6267,7 +6715,7 @@ def validate_vm_integration(facts, expected, setup_errors=None):
         return ['vm-root-missing no authenticated C-only VM evidence (facts.vm_integration)']
     if set(vm)==VM_K1_EVIDENCE:
         findings += _vm_source_findings(vm['source'])
-        gate_findings,gate_setups,head = _vm_gate_findings(vm['gate'],vm['source'])
+        gate_findings,gate_setups,(head,tree) = _vm_gate_findings(vm['gate'],vm['source'])
         findings += gate_findings
         for problem in gate_setups:
             setup(problem)
@@ -6289,7 +6737,8 @@ def validate_vm_integration(facts, expected, setup_errors=None):
                                 'derives' % (name,outputs.get('built-'+name) or 'is absent',digest,VM_GENERATOR))
         findings += vm_dependency_findings('vm-runtime-before-audit',runtime.get('inputs'),runtime.get('started'),
                                            runtime.get('pins'),vm['dependency'])
-        for problem in vm_runtime_gate_findings(runtime.get('gate'),head,'raw.vm_runtime'):
+        for problem in vm_runtime_gate_findings(runtime.get('gate'),'runtime',head,tree,'raw.vm_runtime',
+                                                runtime.get('gate_topology',()),runtime.get('source_archive')):
             setup(problem)
     elif set(vm)==VM_K2_EVIDENCE:
         findings += _vm_review_findings(vm['review'],expected)
@@ -13640,13 +14089,15 @@ def _vm_gate_references(header, captures):
 def _authenticate_vm_gate(header, captures, selected, tools, directory, others, expected):
     """Plan v58 "How raw.vm_source reaches it": the one gate-only capture of this k1 collection, reached only through
     raw.vm_source's own pre-command inputs, as vm-audit-review.pin is carried: the om1-gate/ record files under its
-    --om1-gate directory and the sealed om1-gate.json beside the auditor (VM_OM1_GATE's sha256). It is an ordinary
-    candidate capture of the sealed C Job body in gate mode, never a support capture or a raw.vm_* root, with this C's
-    commit and tree, raw.vm_source's profile and PRIMARY_IMAGE, retained outputs equal by name and hash to what
-    raw.vm_source read, om1-gate.json's argv shape and bundle hashes, C's kernel/byterun/ closure and the build pins,
-    an image-digest.txt (plan v61, Q-J) whose one line is the capture's own image identity, and a certified table. Each
-    fault is a read/setup failure naming its control (vm-om1-gate-missing, -duplicate, -image, -input-hash, -support,
-    -binding, -bundle, -uncertified). Returns the derived gate facts (validate_vm_integration judges its exit, counts,
+    --om1-gate directory (vm_gate_files('gate'), its gate run record included) and the sealed om1-gate.json beside the
+    auditor (VM_OM1_GATE's sha256). It is an ordinary candidate capture of the sealed C Job body in gate mode, never a
+    support capture or a raw.vm_* root, with this C's commit and tree, raw.vm_source's profile and PRIMARY_IMAGE,
+    retained outputs equal by name and hash to what raw.vm_source read, an image-digest.txt (plan v61, Q-J) whose one
+    line is the capture's own image identity, a certified table, and a record that vm_gate_problems accepts in the
+    gate mode for argv shape and bundle hashes, build identity (C's kernel/byterun/ closure, the build pins, and a
+    checkout whose HEAD is C and whose tree is C_tree, Q-TS), gate run record and image digest. Each fault is a
+    read/setup failure naming its control (vm-om1-gate-missing, -duplicate, -image, -input-hash, -support, -binding,
+    -bundle, -uncertified). Returns the derived gate facts (validate_vm_integration judges its exit, counts,
     chronology and selection)."""
     source = captures[selected['vm_source']]
     inputs = source['record']['inputs']
@@ -13683,10 +14134,11 @@ def _authenticate_vm_gate(header, captures, selected, tools, directory, others, 
     # Plan v61 (Q-J): the gate record carries image-digest.txt; a record without it is refused as vm-om1-gate-image.
     if output(identifier,'image-digest.txt') is None:
         raise RecordError('vm-om1-gate-image the gate capture %s retains no om1-gate/image-digest.txt' % identifier)
-    if set(reads)!=set(vm_gate_files()):
+    files = vm_gate_files('gate')
+    if set(reads)!=set(files):
         raise RecordError('vm-om1-gate-input-hash raw.vm_source reads om1-gate/ files %s, not the gate record files '
-                          '%s' % (sorted(reads),list(vm_gate_files())))
-    for name in vm_gate_files():
+                          '%s' % (sorted(reads),list(files)))
+    for name in files:
         if output(identifier,name)!=reads[name]:
             raise RecordError("vm-om1-gate-input-hash raw.vm_source input om1-gate/%s is not the gate capture %s's "
                               "retained output" % (name,identifier))
@@ -13711,7 +14163,7 @@ def _authenticate_vm_gate(header, captures, selected, tools, directory, others, 
         raise RecordError('vm-om1-gate-binding the gate capture %s builds %s on %s, not candidate C %s on '
                           'PRIMARY_IMAGE' % (identifier,bindings['C'],bindings['image'],expected.get('C')))
     texts = {}
-    for name in vm_gate_files():
+    for name in files:
         try:
             texts[name] = _text(capture['outputs']['om1-gate/'+name],'gate capture om1-gate/'+name)
         except RecordError as exc:
@@ -13719,17 +14171,23 @@ def _authenticate_vm_gate(header, captures, selected, tools, directory, others, 
     if texts['image-digest.txt'].splitlines()!=[bindings['image']]:
         raise RecordError('vm-om1-gate-image the gate capture %s records image digest %r, not its image identity %s' %
                           (identifier,texts['image-digest.txt'],bindings['image']))
-    problems,head = vm_gate_problems(texts)
-    if problems['bundle']:
-        raise RecordError('vm-om1-gate-bundle the gate capture %s %s' % (identifier,problems['bundle'][0]))
-    if problems['build'] or head!=expected.get('C'):
-        raise RecordError('vm-om1-gate-binding the gate capture %s %s' %
-                          (identifier,(problems['build'] or ['build identity names head %s, not candidate C %s' %
-                                                             (head,expected.get('C'))])[0]))
-    if VM_OM1_GATE.get('certified') is not True:
+    topology = vm_gate_directory_problems(capture['directory']/'om1-gate','gate')
+    archive = vm_source_archive(capture)
+    problems,head,_ = vm_gate_problems(texts,'gate',None,bindings['C_tree'],topology,archive)
+    # Rule 15 refuses every record while om1-gate.json names no certified table.
+    if problems['uncertified']:
         raise RecordError("vm-om1-gate-uncertified om1-gate.json names OM-1 table %s, which has not passed its "
                           "independent check and BET-790's acceptance with every condition met" %
                           VM_OM1_GATE['table_version'])
+    if problems['bundle']:
+        raise RecordError('vm-om1-gate-bundle the gate capture %s %s' % (identifier,problems['bundle'][0]))
+    if head!=expected.get('C'):
+        raise RecordError('vm-om1-gate-binding the gate capture %s build identity names head %s, not candidate C %s' %
+                          (identifier,head,expected.get('C')))
+    if problems['build'] or problems['runs']:
+        raise RecordError('vm-om1-gate-binding the gate capture %s %s' % (identifier,(problems['build']+problems['runs'])[0]))
+    if problems['image']:
+        raise RecordError('vm-om1-gate-image the gate capture %s %s' % (identifier,problems['image'][0]))
     try:
         stdout = _text(capture['outputs']['stdout.txt'],'gate capture stdout')
     except RecordError as exc:
@@ -13737,7 +14195,7 @@ def _authenticate_vm_gate(header, captures, selected, tools, directory, others, 
     return dict(capture=identifier,profile=bindings['build_profile'],exit=record['exit'],finished=record['finished'],
                 record=texts,mode=[line[len('job mode: '):] for line in stdout.splitlines()
                                    if line.startswith('job mode: ')],
-                tests=[name for name in VM_TEST_OUTPUTS if name in record['files']])
+                topology=topology,source_archive=archive,tests=[name for name in VM_TEST_OUTPUTS if name in record['files']])
 
 
 def _authenticate_vm_k1(header, captures, raw, expected):
@@ -13810,7 +14268,7 @@ def _authenticate_vm_k1(header, captures, raw, expected):
             facts[key]['registry'] = ([row.get('id') for row in rows] if type(rows) is list and
                                       all(type(row) is dict for row in rows) else None)
             facts[key]['gate_inputs'] = sorted(original for original in record['inputs']
-                                               if Path(original).parent.name=='om1-gate')
+                                               if 'om1-gate' in Path(original).parent.parts)
     gate = _authenticate_vm_gate(header,captures,selected,source_tools,gates['vm_source'],others,expected)
     runtime = captures[selected['vm_runtime']]
     record = runtime['record']
@@ -13827,8 +14285,10 @@ def _authenticate_vm_k1(header, captures, raw, expected):
     runtime_facts = dict(capture=selected['vm_runtime'],profile=runtime_profile,started=record['started'],
                          inputs=dict(record['inputs']),pins=pins,
                          outputs={name:record['files'][name]['sha256'] for name in VM_RUNTIME_LOGS},
-                         gate={name:(_vm_output_text(runtime,'vm_runtime','om1-gate/'+name)
-                                     if 'om1-gate/'+name in record['files'] else None) for name in vm_gate_files()})
+                         gate_topology=vm_gate_directory_problems(runtime['directory']/'om1-gate','runtime'),
+                         source_archive=vm_source_archive(runtime),
+                         gate={name[len('om1-gate/'):]:_vm_output_text(runtime,'vm_runtime',name)
+                               for name in record['files'] if name.startswith('om1-gate/')})
     config = captures[selected['vm_runtime_config']]
     if any(name not in config['record']['files'] for name in ('runtime-command/argv.json','runtime-command/stdout.txt')):
         raise RecordError('vm-profile raw.vm_runtime_config has no native runtime-command record')
@@ -13860,9 +14320,9 @@ def _authenticate_vm_k1(header, captures, raw, expected):
     for name,digest in runtime_facts['outputs'].items():
         if record['inputs'].get(results+'/'+name)!=digest:
             raise RecordError('vm-runtime-binding raw.vm_judge input '+name+' is not the output of raw.vm_runtime')
-    # The judge re-checks raw.vm_runtime's own OM-1 gate record (RESULTS/om1-gate); its absence is the runtime's own
-    # setup failure (vm-runtime-gate-missing), judged by validate_vm_integration.
-    for name in vm_gate_files():
+    # The judge re-checks raw.vm_runtime's own OM-1 gate record (RESULTS/om1-gate) in the runtime mode; its absence is
+    # the runtime's own setup failure (vm-runtime-gate-missing), judged by validate_vm_integration.
+    for name in vm_gate_files('runtime'):
         spec = runtime['record']['files'].get('om1-gate/'+name)
         if spec is not None and record['inputs'].get(results+'/om1-gate/'+name)!=spec['sha256']:
             raise RecordError('vm-runtime-binding raw.vm_judge input om1-gate/'+name+' is not the output of raw.vm_runtime')
@@ -15030,7 +15490,7 @@ def _plant_vm_control(root, header, case):
         original = gate_input(source,'bundle.sha256')
         replant(source,original,_bytes(source['input_files'][original])+b'planted line the gate never wrote\n')
     elif case=='vm-om1-gate-exit':
-        # A run of table v4's check_pins.py: exit 2, so the sealed Job body ends with its setup exit 3.
+        # A refused check_pins.py run: exit 2, so the sealed Job body ends with its setup exit 3.
         gate = gate_file('exit.txt',lambda data: b'2\n')
         gate['record']['exit'] = 3
         _write_capture(gate)
@@ -15045,7 +15505,10 @@ def _plant_vm_control(root, header, case):
         header['records'][identifier]['bindings'] = relative
         header['files'][relative] = {}
     elif case=='vm-om1-gate-bundle':
-        gate_file('bundle.sha256',lambda data: data.replace(VM_OM1_GATE['bundle']['sha256'].encode(),b'0'*64))
+        # The staged bundle's line names another hash than om1-gate.json's certified bundle.sha256.
+        staged = ('  '+VM_OM1_GATE['staged_name']).encode()
+        gate_file('bundle.sha256',lambda data: b''.join(b'0'*64+line[64:] if line.rstrip(b'\n').endswith(staged) else line
+                                                       for line in data.splitlines(True)))
     elif case=='vm-om1-gate-image':
         # Plan v61 (Q-J): the gate run recorded another image digest than its capture's image identity.
         gate_file('image-digest.txt',lambda data: b'sha256:'+b'0'*64+b'\n')
@@ -15251,7 +15714,9 @@ def _prepare_control_copy(check_name, case, source, destination):
     return target
 
 
-def mutate_bundle(check_name, case, bundle_path, out):
+def mutate_bundle(check_name, case, bundle_path, out, om1_gate_pin=None):
+    """check.py mutate: preflight, plant and run the SAME validator. om1_gate_pin, the --om1-gate-pin file, goes to
+    both validator runs unchanged, and run_validator records its hash with each run's inputs."""
     if case not in _known_cases(check_name):
         print('READ ERROR unknown case '+case)
         return 2
@@ -15260,10 +15725,15 @@ def mutate_bundle(check_name, case, bundle_path, out):
     source=Path(bundle_path).resolve()
     destination=Path(out).resolve()
     destination.mkdir(parents=True,exist_ok=False)
-    executable=[sys.executable,str(Path(__file__).resolve()),check_name,'--bundle']
+    executable=[sys.executable,str(Path(__file__).resolve()),check_name]
+    pinned=[]
+    if om1_gate_pin is not None:
+        pinned=[Path(om1_gate_pin).resolve()]
+        executable+=['--om1-gate-pin',str(pinned[0])]
+    executable.append('--bundle')
     try:
         # A pre-existing failure must not be credited to an unapplied fault.
-        source_status=run_validator(executable+[str(source)],destination/'source-validator',inputs=[source])
+        source_status=run_validator(executable+[str(source)],destination/'source-validator',inputs=[source]+pinned)
         read_record(destination/'source-validator','execution')
         if source_status!=0:
             raise RecordError('source bundle is not PASS; see source-validator/stdout.txt')
@@ -15273,28 +15743,34 @@ def mutate_bundle(check_name, case, bundle_path, out):
         _save_json(destination/'preparation.json',dict(case=case,planted_validator_invoked=False,state='setup',reason=reason))
         print('MUTATION PREPARATION ERROR '+reason)
         return 2
-    status=run_validator(executable+[str(target)],destination,inputs=[target])
+    status=run_validator(executable+[str(target)],destination,inputs=[target]+pinned)
     print(case+': '+_text(_bytes(destination/'stdout.txt'),'stdout'),end='')
     return status
 
 
 def main(argv=None):
+    global VM_OM1_LOADED
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command',required=True)
+    pin_help = ("the private OM-1 gate pin (the kit's vm/om1-gate.json); gate_options and direct_runs are loaded from it "
+                "only after its SHA-256 equals VM_OM1_GATE['sha256']")
     for name in ('k1','k2','k3','k4'):
         command = sub.add_parser(name)
         command.add_argument('--bundle',required=True)
+        command.add_argument('--om1-gate-pin',help=pin_help)
     mutate = sub.add_parser('mutate')
     mutate.add_argument('--check',choices=('k1','k2','k3','k4'),required=True)
     mutate.add_argument('--case',required=True)
     mutate.add_argument('--bundle',required=True)
     mutate.add_argument('--out',required=True)
+    mutate.add_argument('--om1-gate-pin',help=pin_help)
     r1 = sub.add_parser('r1')
     r1.add_argument('--records',required=True)
     r1.add_argument('--role',choices=('baseline','candidate'),required=True)
     r1.add_argument('--head',required=True)
     r1.add_argument('--plant',choices=('missing-file','empty','silence','partial','skipped'))
     r1.add_argument('--without')
+    r1.add_argument('--om1-gate-pin',help=pin_help)
     consumer = sub.add_parser('consumer-packet',help='Validate authenticated BEFORE/AFTER raw JUnit observations',
                               description='seal8 is historical diagnostic input; seal9 is the architect-designated '
                               'successor; seal10 is the seal-10 input; seal11, with --seal, is the seal-11 input; '
@@ -15321,10 +15797,13 @@ def main(argv=None):
     consumer.add_argument('--out')
     args = parser.parse_args(argv)
     try:
+        if getattr(args,'om1_gate_pin',None) is not None:
+            # BET-790's decision 07eb541d: refused before any bundle or record is read.
+            VM_OM1_LOADED = load_vm_om1_gate(args.om1_gate_pin)
         if args.command in ('k1','k2','k3','k4'):
             return _emit_validation(args.bundle,args.command)
         if args.command=='mutate':
-            return mutate_bundle(args.check,args.case,args.bundle,args.out)
+            return mutate_bundle(args.check,args.case,args.bundle,args.out,args.om1_gate_pin)
         if args.command=='consumer-packet':
             report = validate_consumer_packet(args.packet,args.rosters,args.supplement,args.bundle,
                                              before_base=args.before_base,after_head=args.after_head,
