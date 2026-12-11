@@ -18458,10 +18458,11 @@ class ReleaseCheckTests(unittest.TestCase):
             overlay = self.consumer_test_archive(members)
             seal = json.loads(archive["seal.json"])
             seal["overlay"]["tar"]["sha256"] = sha256(overlay)
-            with self.subTest(fault=fault),self.assertRaises(check.RecordError) as error:
-                check._consumer_location_coverage(evidence,dict(archive,**{"overlay.tar.gz":overlay}),job_folders,
-                                                  check.CONSUMER_PROFILES["seal13"]["paired_run"],seal)
-            self.assertEqual(str(error.exception),finding)
+            with self.subTest(fault=fault):
+                with self.assertRaises(check.RecordError) as error:
+                    check._consumer_location_coverage(evidence,dict(archive,**{"overlay.tar.gz":overlay}),job_folders,
+                                                      check.CONSUMER_PROFILES["seal13"]["paired_run"],seal)
+                self.assertEqual(str(error.exception),finding)
         report = run_sealed(sealed=dict(archive,**{"overlay.tar.gz":self.consumer_test_archive({tsv:rows,path:source})+b"\0"}))
         self.assertEqual((report["exit_code"],report["findings"]),
                          (2,["READ ERROR consumer seal13 before location-coverage overlay sha256 binding"]))
