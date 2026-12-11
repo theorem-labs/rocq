@@ -17342,6 +17342,40 @@ class ReleaseCheckTests(unittest.TestCase):
         report = run_sealed(sealed=dict(archive,**{"before-params.json":json.dumps(params).encode()}))
         self.assertEqual(report["findings"],["READ ERROR consumer seal11 before run label prefix binding"])
 
+    def consumer_sealed_runner(self, check, root, archive, evidence, named, default_profile):
+        """Return a packet runner bound to this fixture's transport and default profile."""
+        def run_sealed(sealed=None,evidence_members=None,profile=default_profile,summary=True,cli=False,**kwargs):
+            seal_raw = self.consumer_test_archive(archive if sealed is None else sealed)
+            members = dict(evidence if evidence_members is None else evidence_members)
+            if summary is not None:
+                stated = dict(copy.deepcopy(named),seal_archive_sha256=sha256(seal_raw))
+                if callable(summary):
+                    replaced = summary(stated)
+                    stated = stated if replaced is None else replaced
+                members["paired-packet/paired-runtime-summary.json"] = json.dumps(stated).encode()
+            packet_raw = self.consumer_test_archive(members)
+            packet,seal_path = root/"packet.tgz",root/"seal.tgz"
+            packet.write_bytes(packet_raw)
+            seal_path.write_bytes(seal_raw)
+            arguments = dict(packet_sha256=sha256(packet_raw),packet_bytes=len(packet_raw),seal_path=seal_path,
+                             seal_sha256=sha256(seal_raw),seal_bytes=len(seal_raw))
+            if profile is not None:
+                arguments["profile"] = profile
+            arguments.update(kwargs)
+            if not cli:
+                return check.validate_consumer_packet(packet,root/"rosters.tgz",root/"supplement.tgz",root/"bundle.tgz",
+                                                      **arguments)
+            argv = ["consumer-packet","--packet",str(packet),"--rosters","inert","--supplement","inert","--bundle","inert"]
+            for key,value in arguments.items():
+                if value is not None and value is not check._CONSUMER_MISSING:
+                    argv += ["--"+{"seal_path":"seal","out_dir":"out","carry_path":"carry"}.get(key,key).replace("_","-"),
+                             str(value)]
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                code = check.main(argv)
+            return code,json.loads(output.getvalue())
+
+        return run_sealed
+
     def consumer_seal12_packet(self):
         """INERT seal-12 transport in seal 12's own layout, never runtime evidence.
 
@@ -17353,8 +17387,8 @@ class ReleaseCheckTests(unittest.TestCase):
         listing (one gs:// URL per line), location-coverage JUnit, the real-beta wrapper's positive JUnit and
         the runtime summary. INERT build records, overlay and carry record cannot carry the real SHA-256
         values, so this module instance pins theirs in its seal12 profile; every other pin is the module's own.
-        run_sealed is the seal-11 helper's runner with profile seal12; carry_path names the INERT carry
-        record that the helper also returns.
+        run_sealed uses the shared runner with profile seal12; carry_path names the INERT carry record
+        that the helper also returns.
         """
         check,original,_ = self.consumer_seal9_packet()
         root = self.tmpdir()
@@ -17524,35 +17558,7 @@ class ReleaseCheckTests(unittest.TestCase):
                  "before":{"commit":commits["before"][0],"tree":commits["before"][1],"prefix":prefixes["before"]},
                  "after":{"commit":commits["after"][0],"tree":commits["after"][1],"prefix":prefixes["after"]}}
 
-        def run_sealed(sealed=None,evidence_members=None,profile="seal12",summary=True,cli=False,**kwargs):
-            seal_raw = self.consumer_test_archive(archive if sealed is None else sealed)
-            members = dict(evidence if evidence_members is None else evidence_members)
-            if summary is not None:
-                stated = dict(copy.deepcopy(named),seal_archive_sha256=sha256(seal_raw))
-                if callable(summary):
-                    replaced = summary(stated)
-                    stated = stated if replaced is None else replaced
-                members["paired-packet/paired-runtime-summary.json"] = json.dumps(stated).encode()
-            packet_raw = self.consumer_test_archive(members)
-            packet,seal_path = root/"packet.tgz",root/"seal.tgz"
-            packet.write_bytes(packet_raw)
-            seal_path.write_bytes(seal_raw)
-            arguments = dict(packet_sha256=sha256(packet_raw),packet_bytes=len(packet_raw),seal_path=seal_path,
-                             seal_sha256=sha256(seal_raw),seal_bytes=len(seal_raw))
-            if profile is not None:
-                arguments["profile"] = profile
-            arguments.update(kwargs)
-            if not cli:
-                return check.validate_consumer_packet(packet,root/"rosters.tgz",root/"supplement.tgz",root/"bundle.tgz",
-                                                      **arguments)
-            argv = ["consumer-packet","--packet",str(packet),"--rosters","inert","--supplement","inert","--bundle","inert"]
-            for key,value in arguments.items():
-                if value is not None and value is not check._CONSUMER_MISSING:
-                    argv += ["--"+{"seal_path":"seal","out_dir":"out","carry_path":"carry"}.get(key,key).replace("_","-"),
-                             str(value)]
-            with contextlib.redirect_stdout(io.StringIO()) as output:
-                code = check.main(argv)
-            return code,json.loads(output.getvalue())
+        run_sealed = self.consumer_sealed_runner(check,root,archive,evidence,named,default_profile="seal12")
 
         return check,archive,evidence,run_sealed,carry
 
@@ -18150,7 +18156,7 @@ class ReleaseCheckTests(unittest.TestCase):
         downloaded-object index (one url per entry), location-coverage JUnit, the real-beta wrapper's positive
         JUnit and the runtime summary. seal.json is the module's CONSUMER_SEAL13 with the INERT overlay's and build
         records' SHA-256, which this module instance pins in its seal13 profile beside the INERT location source's
-        git blob and SHA-256; every other pin is the module's own. run_sealed is the seal-12 helper's runner with
+        git blob and SHA-256; every other pin is the module's own. run_sealed uses the shared runner with
         profile seal13.
         """
         check,original,_ = self.consumer_seal9_packet()
@@ -18256,35 +18262,7 @@ class ReleaseCheckTests(unittest.TestCase):
                  **{stage:{"commit":sources["commit"],"tree":sources["tree"],"prefix":prefixes[stage]}
                     for stage,sources in seal["sources"].items()}}
 
-        def run_sealed(sealed=None,evidence_members=None,profile="seal13",summary=True,cli=False,**kwargs):
-            seal_raw = self.consumer_test_archive(archive if sealed is None else sealed)
-            members = dict(evidence if evidence_members is None else evidence_members)
-            if summary is not None:
-                stated = dict(copy.deepcopy(named),seal_archive_sha256=sha256(seal_raw))
-                if callable(summary):
-                    replaced = summary(stated)
-                    stated = stated if replaced is None else replaced
-                members["paired-packet/paired-runtime-summary.json"] = json.dumps(stated).encode()
-            packet_raw = self.consumer_test_archive(members)
-            packet,seal_path = root/"packet.tgz",root/"seal.tgz"
-            packet.write_bytes(packet_raw)
-            seal_path.write_bytes(seal_raw)
-            arguments = dict(packet_sha256=sha256(packet_raw),packet_bytes=len(packet_raw),seal_path=seal_path,
-                             seal_sha256=sha256(seal_raw),seal_bytes=len(seal_raw))
-            if profile is not None:
-                arguments["profile"] = profile
-            arguments.update(kwargs)
-            if not cli:
-                return check.validate_consumer_packet(packet,root/"rosters.tgz",root/"supplement.tgz",root/"bundle.tgz",
-                                                      **arguments)
-            argv = ["consumer-packet","--packet",str(packet),"--rosters","inert","--supplement","inert","--bundle","inert"]
-            for key,value in arguments.items():
-                if value is not None and value is not check._CONSUMER_MISSING:
-                    argv += ["--"+{"seal_path":"seal","out_dir":"out","carry_path":"carry"}.get(key,key).replace("_","-"),
-                             str(value)]
-            with contextlib.redirect_stdout(io.StringIO()) as output:
-                code = check.main(argv)
-            return code,json.loads(output.getvalue())
+        run_sealed = self.consumer_sealed_runner(check,root,archive,evidence,named,default_profile="seal13")
 
         return check,archive,evidence,run_sealed
 
