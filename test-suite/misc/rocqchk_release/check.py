@@ -9,7 +9,7 @@ No fixture mode or facts-only input can produce a release pass.
 
 Consumer observations have a separate authenticated input command in this validator:
   consumer-packet --packet P.tgz --rosters R.tgz --supplement S.tgz --bundle V.tgz
-    [--profile {seal8,seal9,seal10,seal11,seal12}] [--before-base SHA] [--after-head SHA] [--producer-sha SHA]
+    [--profile {seal8,seal9,seal10,seal11,seal12,seal13}] [--before-base SHA] [--after-head SHA] [--producer-sha SHA]
     [--packet-sha256 SHA256] [--packet-bytes N] [--seal S.tgz] [--seal-sha256 SHA256] [--seal-bytes N]
     [--carry C.json] [--carry-sha256 SHA256] [--carry-bytes N] [--out DIR]
 The default seal8 profile retains the historical seal-8 packet and 274af5bd input
@@ -22,12 +22,12 @@ dispatch://BET-2522/comment/fec0a020-2048-4635-a47b-9dfa2e361056; seal8 and seal
 Explicit seal11 selects the seal-11 input, now history, under
 dispatch://BET-2522/comment/b4df93b7-7d86-4c59-b37e-0e427348c9e3: its evidence packet holds no
 seal or stage parameters, so --seal names the separately pinned seal archive that holds them.
-Only seal11 and seal12 accept --seal, and each requires it. The packet's runtime summary must name that
+Only seal11, seal12 and seal13 accept --seal, and each requires it. The packet's runtime summary must name that
 archive's SHA-256, the same seal, harness, BEFORE/AFTER commits and trees, and each stage's
 run_label prefix. Under dispatch://BET-2522/comment/fe393b6d-5011-4aa8-81af-dce658a03bee,
 seal11 also binds its location-coverage step, its 17 jobs.tsv Jobs to the seal's rendered
 manifests, and each stage's downloaded objects and run records to that stage's own run.
-Explicit seal12 selects the current input under
+Explicit seal12 selects the seal-12 input, now history, under
 dispatch://BET-2522/comment/177c95cd-94b2-4aac-a546-3f67e301bdba, with the same packet rules in
 seal 12's own layout: the seal archive holds each stage's parameters at
 execution-profile/<stage>/params.json and each binary's build record under build-records/;
@@ -37,10 +37,17 @@ records record. da38e5d9 is never an execution head: it is refused as the AFTER 
 reviewed carry of dispatch://BET-2522/comment/bc998e37-f779-4dab-923f-b26d76086ec2 only, an
 accepted seal12 report names da38e5d9 as the final consumer head, beside the carry record's pin,
 when --carry gives that record and it matches the pin's bytes and SHA-256 before any parse.
+Explicit seal13 selects the current input under
+dispatch://BET-2522/comment/0a87480b-ad51-4654-a387-893310629bd0, with the same packet rules on seal 13's own
+records: its static validation, at the seal archive root, names each of the 17 rendered manifests by its
+stage/file path and SHA-256, and that manifest's one sealed index entry must state the same SHA-256 and the slug
+of its job_slug literal; each stage's downloaded-object index, like its listing, holds only that stage's prefix.
+Its BEFORE location-coverage failure must be at line 287, read from the sealed location test's git blob 50477c34;
+any other blob of that file needs a new line read. Its AFTER ran at 746a69ae itself, so seal13 reads no carry.
 Profile selection is not acceptance of runtime claims; no successor pin is inferred.
 The report separates baseline acceptance from repair, and leaves candidate-C
 comparison open. Exit 1 means semantic/status findings; exit 2 means a read,
-authentication or setup error. Packet summaries are never comparison inputs; seal11 and seal12
+authentication or setup error. Packet summaries are never comparison inputs; seal11, seal12 and seal13
 read their runtime summaries only for those identity bindings.
 
 Catalog authority and public CI. The expanded B/C rosters and the original-assertion
@@ -980,6 +987,157 @@ CONSUMER_SEAL12_CARRY = _consumer_profile_pins({
  'sha256':'2b6d7bfa3111221345b9f3dc2fadeaabf609908edc299632dfe1591436bbcc06',
  'from_head':CONSUMER_SEAL12['consumer_head'], 'final_head':'da38e5d90d392d1520b2c04f826c2a74b301fc83'})
 
+# seal.json of the seal-13 archive designated at dispatch://BET-2522/comment/0a87480b-ad51-4654-a387-893310629bd0.
+# Like seal 12's it states no plan version, rendered-Job count or separate digest map; each stage's sources also
+# state that stage's commit and tree. AFTER ran at the final consumer head itself, so no carry record goes with it.
+CONSUMER_SEAL13 = _consumer_profile_pins({
+ 'name':'seal 13',
+ 'consumer_head':'746a69ae3445c3dbeba29c678f3427e0ae087271',
+ 'consumer_tree':'b56d64832ceb945cb0953ef9a36a74f541062b88',
+ 'before_base':'dbd35adb0d9d9e6b7c07a0d8d27ca2c28b45831d',
+ 'before_tree':'3e3ba5612f5e66d4377be11f4f3e5ceab26790dd',
+ 'parents_of_head':['02b01555e0a666d66ae64ebf66c8dde982459b0c'],
+ 'authorization':'envoy://797822d2ea958672b7bb6e227f3d1a3d',
+ 'previous_seal':{
+  'name':'seal 12',
+  'archive':'dispatch://BET-2533/artifact/final-harness-seal12-v1-tgz@v1',
+  'archive_sha256':'993385469fe4784ffb3fe6cf28f2e4adc1e3cdc49a54e0b4f0ecba547bbdfb5f',
+  'seal_json_sha256':'1c0bae6d0bd5c11ed419f979e0670f648eb1c2d1946ebbac4f4a4da04acf4346',
+  'harness_sha256':'eb455c17c363d7899b55ede1e6055ade7a8bd873000517908688dd81b4dba703',
+  'harness_file_map_sha256':'b4cca41e1fbd2a1b79e2f83aa99fd1ad7cef01b6485013d345b3b2b9d5d3d401'},
+ 'harness_sha256':'5dff20e292948de7eb20ef9bb1907971484a292ef8af8e6a68b409c15cf76fb2',
+ 'harness_file_map_sha256':'44d96ca93c254de7ab217ae65d2aa5b4b4b1c919b1fb1a46ae8aa864681b0b1d',
+ 'harness_file_count':90,
+ 'changed_harness_files_from_seal12':{
+  'bet-grader/lean/scripts/coqchk_output_differential.py':{
+   'seal12_sha256':'8542588ccd0a88e5e3aea14a4986e8cec2ecde3a95aaaff49a6299e1a7f62980',
+   'seal13_sha256':'2298457063971606ef79168d0e76d2d17dfdc924be1ddcf6ec98eee409aeb276',
+   'equals_blob_at':'746a69ae3445c3dbeba29c678f3427e0ae087271'},
+  'bet-grader/tests/test_lean_coqchk_output_differential.py':{
+   'seal12_sha256':'68cf9c16d3c9b58a8ec2870a4aeb6c8bfa1c9cd53769b420f2717270a33b83b4',
+   'seal13_sha256':'cd3b38664cc35a46149e673f3eb5271b952965de6d522f2a34434fa9fe94550b',
+   'equals_blob_at':'746a69ae3445c3dbeba29c678f3427e0ae087271'},
+  'bet-grader/tests/test_lean_vendor_comparator_differential.py':{
+   'seal12_sha256':'e7e733e1e7f2ce3f8a0612ed1cde5fd58506b1d29f17da0668d050ab7ea8328f',
+   'seal13_sha256':'dcdc0a3343575e6c4be19b59cb7fad0d41365a702f11a8fffad5253926e354e4',
+   'equals_blob_at':'746a69ae3445c3dbeba29c678f3427e0ae087271'},
+  'grading-tools/tests/test_compare.py':{
+   'seal12_sha256':'b93fe7bdbf3a5cd8fc3ed8db9c55ac5dc34b133740362a6b26660aa83a5d496a',
+   'seal13_sha256':'d5f67f223d172f46e25ac550cb0f13f7398d1983e982948e6ae3d853aabcfb35',
+   'equals_blob_at':'746a69ae3445c3dbeba29c678f3427e0ae087271'}},
+ 'overlay':{
+  'tar':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal13-44d96ca9-78e729c8/overlay.tar.gz',
+   'generation':'1796946124797557',
+   'sha256':'2f56178f1d9a9528aec04b94f27cdbac7bf792d6bcd8caa9c3a0cf86fdd8560e'},
+  'manifest':{
+   'url':'gs://theorem-build-io/in/BET-2533/overlay-final-seal13-44d96ca9-78e729c8/overlay-manifest.json',
+   'generation':'1796946124903269',
+   'sha256':'78e729c8482ba3c0590c3f8349ced1cff5aa1c6f884a7664b58c627c72457bb6'}},
+ 'sources':{
+  'before':{
+   'commit':'dbd35adb0d9d9e6b7c07a0d8d27ca2c28b45831d',
+   'tree':'3e3ba5612f5e66d4377be11f4f3e5ceab26790dd',
+   'source_tar':{
+    'url':'gs://theorem-build-io/in/BET-2533/current-dbd35adb-411951df/source.tar.gz',
+    'generation':'1796939711502425',
+    'sha256':'c560775710fcfdefe3cdc8dc7f6af6889e6e17a7675aef96ab588909ee0d7d50'},
+   'source_git_tar':{
+    'url':'gs://theorem-build-io/in/BET-2533/current-dbd35adb-411951df/source-git.tar.gz',
+    'generation':'1796939711402793',
+    'sha256':'ecba95b74aecdfd94e6a96b2cb2fd6a1e43108636b460fb1e4d507b33fe33120'}},
+  'after':{
+   'commit':'746a69ae3445c3dbeba29c678f3427e0ae087271',
+   'tree':'b56d64832ceb945cb0953ef9a36a74f541062b88',
+   'source_tar':{
+    'url':'gs://theorem-build-io/in/BET-2533/current-746a69ae-seal13/source.tar.gz',
+    'generation':'1796943389589571',
+    'sha256':'a63480779bf31cd57dc53d5c82515b25a21da005fc922acd69428af4e75a2ebe'},
+   'source_git_tar':{
+    'url':'gs://theorem-build-io/in/BET-2533/current-746a69ae-seal13/source-git.tar.gz',
+    'generation':'1796943389473180',
+    'sha256':'0d15472394690eb113fdcb6e8d80a74259f0c52fcdc7b0f9cf739f1afefabd90'}}},
+ 'run_labels':{'before':'final-before-seal13-dbd35adb','after':'final-after-seal13-746a69ae'},
+ 'binary_provenance':{
+  'before':{
+   'bet_grade':{
+    'commit':'dbd35adb0d9d9e6b7c07a0d8d27ca2c28b45831d',
+    'tree':'3e3ba5612f5e66d4377be11f4f3e5ceab26790dd',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-lean-m21/bet2533-cand-lean-khfnv-29wmk/'
+           'build-identity.json',
+     'generation':'1796940924027273',
+     'sha256':'5d7e43f69b62771de3103f987db3ff4793bba695735590629940d1e6bbf2d484'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-lean-m21/bet2533-cand-lean-khfnv-29wmk/bet-grade',
+     'generation':'1796940920237807',
+     'sha256':'122eacfb941e887e7421a078b2fa53bf8bcf099ee0b7f4cb08cae5ccb1311da4'}},
+   'rocq_check':{
+    'commit':'dbd35adb0d9d9e6b7c07a0d8d27ca2c28b45831d',
+    'tree':'3e3ba5612f5e66d4377be11f4f3e5ceab26790dd',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-lean-m21/bet2533-cand-lean-khfnv-29wmk/'
+           'build-identity.json',
+     'generation':'1796940924027273',
+     'sha256':'5d7e43f69b62771de3103f987db3ff4793bba695735590629940d1e6bbf2d484'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-lean-m21/bet2533-cand-lean-khfnv-29wmk/rocq-check',
+     'generation':'1796940928186706',
+     'sha256':'d6b175021dcc9a417cc86c7145e508f218098fa46cb63e311fccb81f181624ef'}},
+   'oracle_main':{
+    'commit':'dbd35adb0d9d9e6b7c07a0d8d27ca2c28b45831d',
+    'tree':'3e3ba5612f5e66d4377be11f4f3e5ceab26790dd',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-oracle-m21/bet2533-cand-oracle-llvxl-hpnn8/'
+           'build-identity.json',
+     'generation':'1796941043043872',
+     'sha256':'8f72d9d7ded124a6b7b29e8a30614499e5a5fdb0d4e6510fb6ca13f74d138bb6'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-dbd35adb-oracle-m21/bet2533-cand-oracle-llvxl-hpnn8/main.exe',
+     'generation':'1796941044498680',
+     'sha256':'ecfe2869fff29b658f3c9213d32a36f023ebb5635ba85bd6c24a34f362a156e9'}}},
+  'after':{
+   'bet_grade':{
+    'commit':'746a69ae3445c3dbeba29c678f3427e0ae087271',
+    'tree':'b56d64832ceb945cb0953ef9a36a74f541062b88',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-lean-s13/bet2533-cand-lean-kch72-g4rnt/'
+           'build-identity.json',
+     'generation':'1796945299482977',
+     'sha256':'09cc1d4cabb623963336695c996bd73b7c7f65084b8ab0ae1260c8faf853c6fa'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-lean-s13/bet2533-cand-lean-kch72-g4rnt/bet-grade',
+     'generation':'1796945295232215',
+     'sha256':'0e9262b512394e1693edbfc4a79adc754c5146e90eb9bc6e936ff885243eab81'}},
+   'rocq_check':{
+    'commit':'746a69ae3445c3dbeba29c678f3427e0ae087271',
+    'tree':'b56d64832ceb945cb0953ef9a36a74f541062b88',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-lean-s13/bet2533-cand-lean-kch72-g4rnt/'
+           'build-identity.json',
+     'generation':'1796945299482977',
+     'sha256':'09cc1d4cabb623963336695c996bd73b7c7f65084b8ab0ae1260c8faf853c6fa'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-lean-s13/bet2533-cand-lean-kch72-g4rnt/rocq-check',
+     'generation':'1796945304146618',
+     'sha256':'d7733c061b9af192324f399d3b15fca800e0a5e64257c66ff47554722d14b571'}},
+   'oracle_main':{
+    'commit':'746a69ae3445c3dbeba29c678f3427e0ae087271',
+    'tree':'b56d64832ceb945cb0953ef9a36a74f541062b88',
+    'build_record':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-oracle-s13/bet2533-cand-oracle-qfjxp-whmlp/'
+           'build-identity.json',
+     'generation':'1796945956643224',
+     'sha256':'0734d4fe9e456ad50bcb8b1e5b7cb66e7a49805e63db5d8dd950be6047a80a84'},
+    'binary':{
+     'url':'gs://theorem-build-io/out/BET-2533/current-746a69ae-oracle-s13/bet2533-cand-oracle-qfjxp-whmlp/main.exe',
+     'generation':'1796945959173081',
+     'sha256':'51ab850df73b0863013b151f7bef03825b6b870ae241dcd8ec4a1ae2d9f3623f'}}}},
+ 'equivalence_basis':'Each stage uses binaries built from its own execution commit and tree.',
+ 'runtime_evidence':False,
+ 'runtime_pass_claimed':False,
+ 'static_validation':'Not run by assembly; run tools/static_seal13.py separately.'})
+
 # Three AFTER assertion functions moved at seal 10: each line is the identical statement in the
 # seal-10 overlay. The seal-11 overlay keeps those three test files unchanged (source metadata only).
 CONSUMER_SEAL10_ASSERTION_SITES = _consumer_profile_pins({
@@ -997,6 +1155,17 @@ CONSUMER_SEAL12_ASSERTION_SITES = _consumer_profile_pins({
  'formal/tests/test_scanner_refusal_readers.py':{
   'test_scanner_table_rejects_what_it_cannot_prove':(762,763),
   'test_scanner_table_uses_all_three_readers':(493,512)}})
+
+# Seal 13 replaces test_lean_vendor_comparator_differential.py and test_compare.py with their 746a69ae blobs, which
+# move these functions' identical statements 30 and 143 lines. Every other assertion site is seal 12's.
+CONSUMER_SEAL13_ASSERTION_SITES = _consumer_profile_pins({**CONSUMER_SEAL12_ASSERTION_SITES,
+ 'bet-grader/tests/test_lean_vendor_comparator_differential.py':{
+  'test_a_scanner_scaffold_flag_result_keeps_the_comparator_refusal':
+   (2291,2292,2293,2294,2295,2309,2310,2325,2327,2328,2329,2331,2332,2348,2349,2350,2353,2354,2356,2357,2358),
+  'test_a_scanner_scaffold_flag_result_keeps_the_original_checker_refusal':
+   (2174,2177,2178,2179,2181,2182,2183,2184,2185,2186,2187,2188,2189)},
+ 'grading-tools/tests/test_compare.py':{
+  'test_bet2522_scanner_refusal_preserves_comparator_ending':(1653,1654,1656,1657,1662,1669,1672,1673,1675,1676,1678,1679)}})
 
 
 def _consumer_profiles(profiles):
@@ -1122,6 +1291,52 @@ CONSUMER_PROFILES = _consumer_profiles({
     'junit':'location-coverage.xml', 'job_slug':'existing-controls',
     'before_frame':('bet-grader/tests/test_lean_coqchk_output_differential.py','286','AssertionError'),
     'before_message':'answers lack a location key',
+    'overlay':'overlay.tar.gz', 'tsv':'bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv',
+    'tsv_line':7, 'wrapper_slug':'paths-real-beta', 'wrapper_junit':'positive.xml'}}},
+ # seal13 (dispatch://BET-2522/comment/0a87480b-ad51-4654-a387-893310629bd0) replaces seal12 as the current input. AFTER
+ # ran at 746a69ae itself, so it carries nothing. It keeps seal 12's layout, except that its static validation sits at the
+ # seal archive root and names each manifest by its stage/file path beside its SHA-256, three sealed indexes state each
+ # manifest's SHA-256 and slug, and each stage also indexes its downloaded objects. Its harness moves three AFTER
+ # assertion functions (see above) and the location test's first assertion to line 287 of one blob.
+ 'seal13':{
+  'stage_dirs':{'baseline':'evidence-before-seal13/collected/','repair':'evidence-after-seal13/collected/'},
+  'before_base':CONSUMER_SEAL13['before_base'], 'after_head':CONSUMER_SEAL13['consumer_head'],
+  'packet_bytes':5254880, 'packet_sha256':'d2fb05022576ed844355da7d5881cb597b469f60e67844011f5e4b5f8e742875',
+  'seal_checker':'seal13', 'binary_provenance':'execution-source', 'seal':CONSUMER_SEAL13,
+  'after_build_records':{name:pin['build_record'] for name,pin in CONSUMER_SEAL13['binary_provenance']['after'].items()},
+  'assertion_sites':CONSUMER_SEAL13_ASSERTION_SITES, 'aggregation_site':512, 'helper_sites':(308,310),
+  'seal_archive':{
+   'ref':'dispatch://BET-2533/artifact/final-harness-seal13-v1-tgz@v1', 'bytes':1955586,
+   'sha256':'0342bd463e930b6424bf7bae3717f90a7258b6ef18560dbd7c72cf654ca8bcd2',
+   'packet_summary':'paired-packet/paired-runtime-summary.json',
+   'descriptors':('seal.json','execution-profile/before/params.json','execution-profile/after/params.json'),
+   'build_records':{stage:{'oracle_main':('build-records/'+stage+'/oracle/build-identity.json','main.exe'),
+                           'bet_grade':('build-records/'+stage+'/lean/build-identity.json','bet-grade'),
+                           'rocq_check':('build-records/'+stage+'/lean/build-identity.json','rocq-check')}
+                    for stage in ('before','after')}},
+  # The paired-run rules of dispatch://BET-2533/comment/d96aafc2-fcab-4306-8cb2-3e737cb13ccb items 1-3 on seal 13's own
+  # records. Rule 2 also binds each manifest's SHA-256 and slug to its sealed index entry, and rule 1 binds the BEFORE
+  # line to the location test blob it was read from (dispatch://BET-2522/comment/0a87480b-ad51-4654-a387-893310629bd0).
+  'paired_run':{
+   'checker':'seal13', 'stage_jobs':{'before':'before-run/jobs.tsv','after':'after-run/jobs.tsv'},
+   'manifests':'static-validation-seal13.json', 'manifest_dir':'execution-profile',
+   'manifest_indexes':('execution-profile/before/rendered-manifest-index.json',
+                       'execution-profile/after/rendered-manifest-index.json','execution-profile/path-wrapper-index.json'),
+   'object_listings':{'before':'evidence-before-seal13/object-listing.txt',
+                      'after':'evidence-after-seal13/object-listing.txt'},
+   'object_url_indexes':{'before':'evidence-before-seal13/downloaded-object-index.json',
+                         'after':'evidence-after-seal13/downloaded-object-index.json'},
+   'stage_prefixes':{'before':'gs://theorem-build-io/out/BET-2533/final-before-seal13-dbd35adb/',
+                     'after':'gs://theorem-build-io/out/BET-2533/final-after-seal13-746a69ae/'},
+   'rendered_jobs':17, 'run_record':'run-record.json',
+   'location':{
+    'node':'bet-grader/tests/test_lean_coqchk_output_differential.py::test_parse_coqchk_answers_carry_both_fatal_locations',
+    'junit':'location-coverage.xml', 'job_slug':'existing-controls',
+    'before_frame':('bet-grader/tests/test_lean_coqchk_output_differential.py','287','AssertionError'),
+    'before_message':'answers lack a location key',
+    # Line 287 was read from this blob of the frame's file in the sealed overlay; any other blob needs a new line read.
+    'before_source':{'blob':'50477c34bc1e4d10254819bef8ad005de511f707',
+                     'sha256':'cd3b38664cc35a46149e673f3eb5271b952965de6d522f2a34434fa9fe94550b'},
     'overlay':'overlay.tar.gz', 'tsv':'bet-grader/scripts/required_tests/bet2533_scanner_paths_real_beta.tsv',
     'tsv_line':7, 'wrapper_slug':'paths-real-beta', 'wrapper_junit':'positive.xml'}}}})
 
@@ -7433,7 +7648,7 @@ def _consumer_profile_binding(value, pin, path, checker):
 
 
 def _consumer_seal9(seal, before, after, profile):
-    """Bind a seal9-pattern seal (seal9, seal10, seal11, seal12) to its profile pins and both stage descriptors."""
+    """Bind a seal9-pattern seal (seal9 to seal13) to its profile pins and both stage descriptors."""
     checker = profile['seal_checker']
     _consumer_profile_binding(seal,profile['seal'],'seal',checker)
     for key,params,field in (('consumer_head',after,'commit'),('consumer_tree',after,'tree'),
@@ -7460,10 +7675,11 @@ def _consumer_seal11(seal, before, after, profile):
 
 def _consumer_seal12(seal, before, after, profile):
     """The seal9 bindings plus each stage's sealed provenance, binary objects, sources and run label, equal to
-    its descriptor's. A seal-12 provenance also states its binary's object, which is the descriptor's binary."""
+    its descriptor's. A seal-12 or seal-13 provenance also states its binary's object, which is the descriptor's
+    binary; seal 13's sources also state each stage's commit and tree."""
     _consumer_seal9(seal,before,after,profile)
     for stage,params in (('before',before),('after',after)):
-        label = 'consumer seal12 '+stage+' '
+        label = 'consumer '+profile['seal_checker']+' '+stage+' '
         sealed = seal['binary_provenance'][stage]
         if not _same({name:{key:value for key,value in pin.items() if key!='binary'} for name,pin in sealed.items()},
                      params.get('binary_provenance')):
@@ -7522,16 +7738,18 @@ def _consumer_member(members, name, source, prefix=''):
 
 
 def _consumer_paired_evidence(paired):
-    """The packet's paired-run listings in reading order: the Job listings, then each stage's object index.
-    seal11 lists all Jobs in one jobs.tsv and indexes objects in JSON; seal12 lists each stage's Jobs in that
-    stage's own run directory and its objects as one gs:// URL per line."""
+    """The packet's paired-run listings in reading order: the Job listings, then each stage's object records.
+    seal11 lists all Jobs in one jobs.tsv and indexes objects in JSON; seal12 and seal13 list each stage's Jobs in
+    that stage's own run directory and its objects as one gs:// URL per line, and seal13 also indexes each stage's
+    downloaded objects in JSON, each by its gs:// URL."""
     jobs = (paired['jobs'],) if 'jobs' in paired else tuple(paired['stage_jobs'].values())
     objects = paired['object_indexes'] if 'object_indexes' in paired else paired['object_listings']
-    return (*jobs,*objects.values())
+    urls = paired['object_url_indexes'].values() if 'object_url_indexes' in paired else ()
+    return (*jobs,*objects.values(),*urls)
 
 
 def _consumer_paired_run(members, sealed, summary, before, after, stage_dirs, paired, seal):
-    """Apply the seal11/seal12 paired-run rules in order: stage runs, rendered Jobs, location coverage."""
+    """Apply the seal11/seal12/seal13 paired-run rules in order: stage runs, rendered Jobs, location coverage."""
     for name in _consumer_paired_evidence(paired):
         _consumer_member(members,name,'packet')
     validation = _consumer_member(sealed,paired['manifests'],'seal archive')
@@ -7542,10 +7760,15 @@ def _consumer_paired_run(members, sealed, summary, before, after, stage_dirs, pa
     listed = 'object_listings' in paired
     for stage,params in (('before',before),('after',after)):
         index = (paired['object_listings'] if listed else paired['object_indexes'])[stage]
-        objects = _text(members[index],index).splitlines() if listed else _json(members[index],index)
+        objects = [_text(members[index],index).splitlines() if listed else _json(members[index],index)]
+        if 'object_url_indexes' in paired:
+            index = paired['object_url_indexes'][stage]
+            entries = _json(members[index],index)
+            objects.append([entry.get('url') if type(entry) is dict else None for entry in entries]
+                           if type(entries) is list else entries)
         _consumer_paired_stage_run(stage,params,summary,objects,records[stage],paired)
     listings = paired['stage_jobs'].items() if 'stage_jobs' in paired else ((None,paired['jobs']),)
-    # A seal-12 seal states no rendered-Job count: its profile pins the packet rules' 17 Jobs.
+    # A seal-12 or seal-13 seal states no rendered-Job count: its profile pins the packet rules' 17 Jobs.
     rendered_jobs = paired['rendered_jobs'] if 'rendered_jobs' in paired else seal['rendered_jobs']
     folders = _consumer_paired_jobs([(stage,name,members[name]) for stage,name in listings],
                                     _json(validation,paired['manifests']),sealed,records,paired,rendered_jobs)
@@ -7554,8 +7777,9 @@ def _consumer_paired_run(members, sealed, summary, before, after, stage_dirs, pa
 
 def _consumer_paired_stage_run(stage, params, summary, objects, records, paired):
     """A stage's evidence is its own run's: its prefix is its params run_label's, and its downloaded
-    objects and run records belong to that prefix, run_label and stage. A seal11 index names each object
-    relative to the bucket; a seal12 listing names each by its gs:// URL."""
+    objects and run records belong to that prefix, run_label and stage. objects holds each of the stage's
+    object records, none empty: a seal11 index names each object relative to the bucket; a seal12 or seal13
+    listing, and a seal13 downloaded-object index, name each by its gs:// URL."""
     checker = 'consumer '+paired['checker']
     label = checker+' '+stage+' run'
     prefix = paired['stage_prefixes'][stage]
@@ -7566,12 +7790,13 @@ def _consumer_paired_stage_run(stage, params, summary, objects, records, paired)
         raise RecordError(checker+' runtime summary '+stage+' prefix binding')
     listed = 'object_listings' in paired
     stored = prefix if listed else prefix.split('/',3)[3]
-    if type(objects) is not list or not objects:
-        raise RecordError(label+' object index')
-    for entry in objects:
-        name = entry if listed else (entry.get('name') if type(entry) is dict else None)
-        if type(name) is not str or not name.startswith(stored) or '..' in name.split('/'):
-            raise RecordError(label+' object outside prefix '+str(name))
+    for entries in objects:
+        if type(entries) is not list or not entries:
+            raise RecordError(label+' object index')
+        for entry in entries:
+            name = entry if listed else (entry.get('name') if type(entry) is dict else None)
+            if type(name) is not str or not name.startswith(stored) or '..' in name.split('/'):
+                raise RecordError(label+' object outside prefix '+str(name))
     for name,record in records.items():
         for key,value in (('run_label',run_label),('stage',stage)):
             if type(record) is not dict or not _same(record.get(key),value):
@@ -7583,19 +7808,26 @@ def _consumer_paired_jobs(listings, validation, sealed, records, paired, rendere
     folders. Each Job's run record has its manifest's stage and job_slug. Return those folders.
 
     A seal11 manifest is keyed by the stage directory and file name of its listed path, a seal12 manifest
-    by its listed stage and file name; its job_slug is the one its rendered run-record literal states.
-    listings holds (stage, name, bytes) per Job listing: seal11's one jobs.tsv has stage None, and each
-    seal12 stage's jobs.tsv names only that stage's manifests. A Job's run record is the one run by a
-    pod of that Job.
+    by its listed stage and file name, a seal13 manifest by its listed stage/file path; its job_slug is the
+    one its rendered run-record literal states. Each seal13 manifest is also bound to the seal's own SHA-256
+    and slug statements of it (_consumer_manifest_indexes). listings holds (stage, name, bytes) per Job
+    listing: seal11's one jobs.tsv has stage None, and each seal12 or seal13 stage's jobs.tsv names only that
+    stage's manifests. A Job's run record is the one run by a pod of that Job.
     """
     label = 'consumer '+paired['checker']+' jobs'
     staged = 'stage_jobs' in paired
+    indexed = 'manifest_indexes' in paired
     entries = validation.get('jobs' if staged else 'manifests') if type(validation) is dict else None
     if type(entries) is not list:
         raise RecordError(label+' manifests')
     slugs = {}
     for entry in entries:
-        if staged:
+        if indexed:
+            path = entry.get('file') if type(entry) is dict else None
+            key = tuple(path.split('/')) if type(path) is str else ()
+            if len(key)!=2 or not all(key):
+                raise RecordError(label+' manifest entry')
+        elif staged:
             key = (entry.get('stage'),entry.get('file')) if type(entry) is dict else (None,None)
             if type(key[0]) is not str or type(key[1]) is not str or '/' in key[1]:
                 raise RecordError(label+' manifest entry')
@@ -7612,6 +7844,8 @@ def _consumer_paired_jobs(listings, validation, sealed, records, paired, rendere
         if len(found)!=1:
             raise RecordError(label+' manifest job_slug '+member)
         slugs[key] = found[0]
+    if indexed:
+        _consumer_manifest_indexes(validation,sealed,slugs,paired,label)
     named = {}
     for stage,name,listing in listings:
         where = label+('' if stage is None else ' '+stage)+' line '
@@ -7650,6 +7884,44 @@ def _consumer_paired_jobs(listings, validation, sealed, records, paired, rendere
     return folders
 
 
+def _consumer_manifest_indexes(validation, sealed, slugs, paired, label):
+    """Bind each rendered manifest to the seal's own statements of it: the static validation states its
+    SHA-256, and its one sealed-index entry states its SHA-256 and the slug of its job_slug literal. Each
+    index entry names one of these manifests by its path. A rendered-manifest index holds its entries under
+    'manifests', each with its 'sha256'; the path-wrapper index is a list of entries, each stating its Job's
+    files' SHA-256 by file name under 'files'."""
+    stated = validation.get('profile_sha256')
+    if type(stated) is not dict:
+        raise RecordError(label+' manifest sha256')
+    indexed = {}
+    for name in paired['manifest_indexes']:
+        index = _json(_consumer_member(sealed,name,'seal archive'),name)
+        entries = index.get('manifests') if type(index) is dict else index
+        if type(entries) is not list:
+            raise RecordError(label+' index '+name)
+        for entry in entries:
+            path = entry.get('file') if type(entry) is dict else None
+            if type(path) is not str:
+                raise RecordError(label+' index '+name+' entry')
+            key = (Path(path).parent.name,Path(path).name)
+            if key not in slugs or key in indexed:
+                raise RecordError(label+' index '+name+' manifest '+'/'.join(key))
+            files = entry.get('files')
+            indexed[key] = (entry.get('slug'),entry.get('sha256') if 'sha256' in entry else
+                            (files.get(key[1]) if type(files) is dict else None))
+    for key,slug in slugs.items():
+        member = paired['manifest_dir']+'/'+'/'.join(key)
+        digest = sha256(sealed[member])
+        if not _same(stated.get('/'.join(key)),digest):
+            raise RecordError(label+' manifest sha256 '+member)
+        if key not in indexed:
+            raise RecordError(label+' index missing manifest '+'/'.join(key))
+        if not _same(indexed[key][0],slug):
+            raise RecordError(label+' index slug '+member)
+        if not _same(indexed[key][1],digest):
+            raise RecordError(label+' index sha256 '+member)
+
+
 def _consumer_failure_frame(native):
     """Return the last JUnit failure frame only when its declared exception type agrees."""
     frames = re.findall(r'^([^\n :]+\.py):(\d+): ([^\n]+)$',native['failure_traceback'],re.M)
@@ -7662,13 +7934,36 @@ def _consumer_failure_frame(native):
     return frame
 
 
+def _consumer_location_overlay(sealed, location, seal, label):
+    """The sealed overlay's real-beta TSV, and the BEFORE frame's test source where the profile states that
+    source (seal13), once the overlay is the one whose SHA-256 the seal states."""
+    overlay = location['overlay']
+    raw = _consumer_member(sealed,overlay,'seal archive')
+    if sha256(raw)!=seal['overlay']['tar']['sha256']:
+        raise RecordError(label+' overlay sha256 binding')
+    names = (location['tsv'],location['before_frame'][0]) if 'before_source' in location else (location['tsv'],)
+    return _consumer_archive(raw,'consumer seal archive '+overlay,select=lambda n:n in names)
+
+
 def _consumer_location_coverage(members, sealed, folders, paired, seal):
     """location-coverage fails at BEFORE as stated and passes at AFTER, where the real-beta path
-    wrapper's positive command also passes the node that its TSV's stated line names."""
+    wrapper's positive command also passes the node that its TSV's stated line names. A profile that
+    states its BEFORE frame's before_source (seal13) read that line from one blob of the frame's file:
+    first the sealed overlay must hold that blob, else a new line read is needed."""
     location = paired['location']
     identity = _consumer_junit_id(location['node'])
+    checker = 'consumer '+paired['checker']
+    sources = None
+    if 'before_source' in location:
+        label = checker+' before location-coverage'
+        sources = _consumer_location_overlay(sealed,location,seal,label)
+        path,pin = location['before_frame'][0],location['before_source']
+        raw = _consumer_member(sources,path,'seal archive',location['overlay']+'/')
+        blob = hashlib.sha1(b'blob '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest()
+        if blob!=pin['blob'] or sha256(raw)!=pin['sha256']:
+            raise RecordError(label+' harness blob '+blob+' of '+path+' is not '+pin['blob']+': a new line read is needed')
     for stage in ('before','after'):
-        label = 'consumer '+paired['checker']+' '+stage+' location-coverage'
+        label = checker+' '+stage+' location-coverage'
         if (stage,location['job_slug']) not in folders:
             raise RecordError(label+' job')
         name = folders[(stage,location['job_slug'])]+location['junit']
@@ -7693,13 +7988,11 @@ def _consumer_location_coverage(members, sealed, folders, paired, seal):
                 raise RecordError(label+' failure')
         elif row['status']!='passed':
             raise RecordError(label+' status')
-    overlay,tsv,number = location['overlay'],location['tsv'],location['tsv_line']
-    label = 'consumer '+paired['checker']+' after location-coverage'
-    raw = _consumer_member(sealed,overlay,'seal archive')
-    if sha256(raw)!=seal['overlay']['tar']['sha256']:
-        raise RecordError(label+' overlay sha256 binding')
-    sources = _consumer_archive(raw,'consumer seal archive '+overlay,select=lambda n:n==tsv)
-    lines = _text(_consumer_member(sources,tsv,'seal archive',overlay+'/'),tsv).splitlines()
+    tsv,number = location['tsv'],location['tsv_line']
+    label = checker+' after location-coverage'
+    if sources is None:
+        sources = _consumer_location_overlay(sealed,location,seal,label)
+    lines = _text(_consumer_member(sources,tsv,'seal archive',location['overlay']+'/'),tsv).splitlines()
     if len(lines)<number or lines[number-1].split('\t')[1:]!=[location['node']]:
         raise RecordError(label+' tsv line '+str(number))
     if ('after',location['wrapper_slug']) not in folders:
@@ -7716,7 +8009,7 @@ def _consumer_seal(seal, before, after, profile=CONSUMER_PROFILES['seal8']):
         return _consumer_seal9(seal,before,after,profile)
     if profile['seal_checker']=='seal11':
         return _consumer_seal11(seal,before,after,profile)
-    if profile['seal_checker']=='seal12':
+    if profile['seal_checker'] in ('seal12','seal13'):
         return _consumer_seal12(seal,before,after,profile)
     if (not isinstance(before['overlay'],dict) or not before['overlay'] or
         not _same(before['overlay'],after['overlay']) or not _same(seal['overlay'],before['overlay'])):
@@ -8273,8 +8566,8 @@ def _consumer_packet_stage(authorities, population, stage, commit, binaries, har
 
 
 def _consumer_descriptors(pins):
-    """Member names of the seal and the BEFORE/AFTER descriptors: seal12 keeps its stage parameters at
-    execution-profile/<stage>/params.json of its seal archive; every other profile uses the legacy names."""
+    """Member names of the seal and the BEFORE/AFTER descriptors: seal12 and seal13 keep their stage parameters at
+    execution-profile/<stage>/params.json of their seal archive; every other profile uses the legacy names."""
     archive = pins['seal_archive']
     return archive['descriptors'] if archive is not None and 'descriptors' in archive else CONSUMER_PACKET_DESCRIPTORS
 
@@ -8283,9 +8576,10 @@ def _consumer_packet_members(raw, pins, sealed_raw=None):
     """Return (members, sealed, summary, paired), deciding the paired-run rules once for this packet.
 
     Legacy profiles keep their descriptors inside the packet: sealed is members; summary and paired are None.
-    seal11 and seal12 read their descriptors, and seal12 its build records, only from the seal archive. Their
-    summary is returned as bytes so parsing still follows identity/seal validation, preserving error
-    precedence. Both raw archives have already been authenticated by the caller.
+    seal11, seal12 and seal13 read their descriptors, seal12 and seal13 their build records and seal13 its sealed
+    manifest indexes, only from the seal archive. Their summary is returned as bytes so parsing still follows
+    identity/seal validation, preserving error precedence. Both raw archives have already been authenticated by
+    the caller.
     """
     archive = pins['seal_archive']
     paired = None if archive is None else pins['paired_run']
@@ -8304,8 +8598,9 @@ def _consumer_packet_members(raw, pins, sealed_raw=None):
     descriptors = _consumer_descriptors(pins)
     records = ({member for stage in archive['build_records'].values() for member,_ in stage.values()}
                if 'build_records' in archive else set())
+    indexes = paired['manifest_indexes'] if 'manifest_indexes' in paired else ()
     sealed = _consumer_archive(sealed_raw,'consumer seal archive',select=lambda n:(
-        n in descriptors or n in records or n in (paired['manifests'],paired['location']['overlay']) or
+        n in descriptors or n in records or n in indexes or n in (paired['manifests'],paired['location']['overlay']) or
         (Path(n).parent.parent.as_posix()==paired['manifest_dir'] and n.endswith('.yaml'))))
     for name in descriptors:
         _consumer_member(sealed,name,'seal archive')
@@ -8322,7 +8617,7 @@ def validate_consumer_packet(packet_path, rosters_path, supplement_path, bundle_
 
     Return one report with an exit_code: 0 accepted pair, 1 semantic findings,
     2 read/authentication/setup error. Packet summaries never supply a deciding value.
-    seal11 and seal12 read their seal and stage parameters from the pinned seal archive at seal_path;
+    seal11, seal12 and seal13 read their seal and stage parameters from the pinned seal archive at seal_path;
     every other profile reads them from the packet and refuses a seal archive. A profile with a carry
     pin (seal12) refuses the carried final head as after_head, and only that profile reads carry_path:
     the carry record, authenticated by its pinned bytes and SHA-256 and never parsed. Only an
@@ -15774,8 +16069,8 @@ def main(argv=None):
     consumer = sub.add_parser('consumer-packet',help='Validate authenticated BEFORE/AFTER raw JUnit observations',
                               description='seal8 is historical diagnostic input; seal9 is the architect-designated '
                               'successor; seal10 is the seal-10 input; seal11, with --seal, is the seal-11 input; '
-                              'explicitly select seal12, with --seal, for the current seal-12 input (--carry names its '
-                              'reviewed final consumer head). '
+                              'seal12, with --seal, is the seal-12 input (--carry names its reviewed final consumer head); '
+                              'explicitly select seal13, with --seal, for the current seal-13 input. '
                               'Selecting a profile accepts no runtime claim.')
     consumer.add_argument('--profile',choices=tuple(CONSUMER_PROFILES),default='seal8',
                           help='Descriptor, seal, binary-provenance and assertion-site rules (default: seal8; never inferred)')
@@ -15786,8 +16081,8 @@ def main(argv=None):
     consumer.add_argument('--producer-sha',default=F)
     consumer.add_argument('--packet-sha256',default=_CONSUMER_MISSING,help='Override only the selected packet SHA-256')
     consumer.add_argument('--packet-bytes',type=int,default=_CONSUMER_MISSING,help='Override only the selected packet size')
-    consumer.add_argument('--seal',help='The seal11 or seal12 seal archive holding seal.json and both stage parameters '
-                          '(required by seal11 and seal12, refused by every other profile)')
+    consumer.add_argument('--seal',help='The seal11, seal12 or seal13 seal archive holding seal.json and both stage '
+                          'parameters (required by seal11, seal12 and seal13, refused by every other profile)')
     consumer.add_argument('--seal-sha256',default=_CONSUMER_MISSING,help='Override only the selected seal archive SHA-256')
     consumer.add_argument('--seal-bytes',type=int,default=_CONSUMER_MISSING,help='Override only the selected seal archive size')
     consumer.add_argument('--carry',help='The seal12 reviewed carry record that lets an accepted report name the final '
