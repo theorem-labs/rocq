@@ -296,6 +296,20 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   No gate record is accepted while VM_OM1_GATE names an uncertified table. The gate capture's image-digest.txt
   equals its capture image identity (plan v61, Q-J; vm-om1-gate-image).
 
+H carriage (k2 item 6; validate_h_carriage is the one owner, beside validate_parent_carriage):
+  carriage.new_ports stays exactly [{member: H, text, exit}] from raw.port_report; authenticate_port_carriage
+  refuses only operational or misbound reports and raw/normalized differences, never a native non-positive class.
+  carriage.h_verify is H's complete member of raw.candidate_verify, an execution-kind record of the canonical
+  measured --verify read whose exit 1 is audit data. carriage.h_review selects one rocq-release-h-carriage-review
+  block of a current native Dispatch comment read. Its pre-command inputs include h-source-proof.json, which kit
+  source.h_carriage_inputs writes from read-only Git objects. authenticate_h_carriage_review derives
+  facts.h_carriage_authority from those inputs and the comment author; a recipe field of that name is refused.
+  The proofs recompute the BASE..H path set, the inherited U..BASE edit of each native lost/held_by_words
+  occurrence, its frozen B parent and its B/C witness hunks. The basis is the native fork_point; a basis other
+  than U needs a source-supported basis_disposition. A positive native H still needs the independent BASE..H
+  preservation review. A reviewed non-positive H stays non-positive. The 13 H controls and
+  complete-reviewed-inherited-disposition plant through mutate.
+
 Full-suite protocol (schema 1, no additional collection-header fields):
   authenticate_full_suite resolves full_suite_run through the ordinary read_record/load_bundle graph.
   The inventory's exact bytes must be an input of the selected make capture, frozen before execution.
@@ -303,7 +317,7 @@ Full-suite protocol (schema 1, no additional collection-header fields):
   JSON kinds are rocq-full-suite-receipt and rocq-full-suite-inventory; their closed fields live in
   _full_suite_documents. source_export retains generation-pinned C archive bytes/hash and the kit source.py
   source/extraction and tests manifests. Their raw commits, Git trees, selections and retained archive members
-  are recomputed. Every selected T member and the complete C/H test tree must agree.
+  are recomputed independently. T must export H's complete test tree; candidate execution reads only C.
   During that same authenticated C-archive read, every member outside test-suite/ is scanned for the
   whole identifier regular_file_end_with. The seek-seam rule runs on the derived paths and cross-checks
   any recipe-supplied seek_seam.paths; omitting a production caller from that row cannot hide it.
@@ -326,6 +340,7 @@ import ast
 import base64
 import collections
 import copy
+import difflib
 import contextlib
 import csv
 import gzip
@@ -2088,6 +2103,22 @@ def _full_suite_tree(files, full):
     return tree(nested)
 
 
+def _raw_commit_object(encoded, error_reason):
+    """Decode a base64 raw Git commit object and return (commit_oid, tree_oid, ordered_parents)."""
+    try:
+        raw = base64.b64decode(encoded,validate=True)
+        headers,separator,_ = raw.partition(b'\n\n')
+        lines = headers.split(b'\n')
+        trees = [line[5:].decode('ascii') for line in lines if line.startswith(b'tree ')]
+        parents = [line[7:].decode('ascii') for line in lines if line.startswith(b'parent ')]
+        if (not separator or not lines[0].startswith(b'tree ') or len(trees)!=1 or
+                any(not _identity_type_ok('C',oid) for oid in trees+parents)):
+            raise ValueError('commit headers')
+        return hashlib.sha1(b'commit '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest(),trees[0],parents
+    except (ValueError,TypeError,UnicodeError) as exc:
+        raise RecordError(error_reason) from exc
+
+
 def _full_suite_manifest(doc, kind):
     fields = ('schema_version','kind','commit','raw_commit','tree','parents','files','file_count','archive')
     _full_suite_object(doc,fields+(('selections','origin') if kind=='tests' else ()),kind+' manifest')
@@ -2096,19 +2127,8 @@ def _full_suite_manifest(doc, kind):
             type(doc['parents']) is not list or any(not _identity_type_ok('C',parent) for parent in doc['parents']) or
             type(doc['raw_commit']) is not str):
         raise RecordError('full-suite-source-archive malformed '+kind+' manifest')
-    try:
-        raw = base64.b64decode(doc['raw_commit'],validate=True)
-        headers,separator,_ = raw.partition(b'\n\n')
-        lines = headers.split(b'\n')
-        trees = [line[5:].decode('ascii') for line in lines if line.startswith(b'tree ')]
-        parents = [line[7:].decode('ascii') for line in lines if line.startswith(b'parent ')]
-        if (not separator or not lines[0].startswith(b'tree ') or len(trees)!=1 or
-                any(not _identity_type_ok('C',oid) for oid in trees+parents)):
-            raise ValueError('commit headers')
-    except (ValueError,UnicodeError) as exc:
-        raise RecordError('full-suite-source-archive invalid raw_commit') from exc
-    commit = hashlib.sha1(b'commit '+str(len(raw)).encode('ascii')+b'\0'+raw).hexdigest()
-    if commit!=doc['commit'] or trees[0]!=doc['tree'] or not _same(parents,doc['parents']):
+    commit,tree,parents = _raw_commit_object(doc['raw_commit'],'full-suite-source-archive invalid raw_commit')
+    if commit!=doc['commit'] or tree!=doc['tree'] or not _same(parents,doc['parents']):
         raise RecordError('full-suite-source-archive raw_commit identity/tree/parents mismatch')
     file_tree = _full_suite_tree(doc['files'],True)
     if type(doc['file_count']) is not int or doc['file_count']!=len(doc['files']):
@@ -2214,7 +2234,7 @@ def _full_suite_archive(doc, retained, units=False):
 
 
 def _full_suite_sources(export, retained, receipt):
-    """Authenticate native source.py commit/tree proofs, archive members, and the complete C/H test trees."""
+    """Authenticate independent C source and complete H/T proofs; return C's execution inputs."""
     manifests = []
     for name,kind in (('extraction_manifest','source'),('tests_manifest','tests')):
         descriptor = export[name]
@@ -2232,11 +2252,8 @@ def _full_suite_sources(export, retained, receipt):
     def test_tree(files):
         return {path:{field:entry[field] for field in ('mode','blob')} for path,entry in files.items()
                 if path.startswith('test-suite/')}
-    if not _same(test_tree(source['files']),test_tree(tests['origin'])):
-        raise RecordError('full-suite-source-archive complete C/H test-tree mismatch')
-    for path,entry in tests['files'].items():
-        if not path.startswith('test-suite/') or not _same(source['files'].get(path),entry):
-            raise RecordError('full-suite-source-archive selected T member mismatch '+path)
+    if not test_tree(tests['origin']) or not _same(test_tree(tests['files']),test_tree(tests['origin'])):
+        raise RecordError('full-suite-source-archive incomplete H test export')
     unit_sources,seek_paths = _full_suite_archive(source,retained,units=True)
     _full_suite_archive(tests,retained)
     return source['files'],unit_sources,seek_paths
@@ -5219,6 +5236,204 @@ NATIVE_CARRIAGE_CONTROLS = ('native-bare-alias','native-positive-nonzero','nativ
                             'native-carriage-checks','native-carriage-problems','native-unknown-verdict',
                             'native-nonexistent-missing','native-diagnostic-status')
 NEW_PORT_RAW_CONTROLS = ('new-port-raw-missing','new-port-raw-binding')
+H_BASE = '42d03aac675c2a8e62344a25c150b41da99eb48e'
+H_UPSTREAM = 'ca856abb5b14492ac55deefdb2c39c0f519eb9dd'
+H_REVIEW_BLOCK = 'rocq-release-h-carriage-review'
+H_CARRIAGE_CONTROLS = tuple(('port-not-carried h-native-missing h-basis-unbound h-disposition-unreviewed '
+    'h-disposition-producer h-disposition-other-c h-disposition-changed-path h-provenance-missing '
+    'h-witness-changed h-genuine-contribution-lost h-allowance-as-positive h-nonpositive-labelled-positive '
+    'h-roster-as-complete-set').split())
+H_CARRIAGE_POSITIVE_CONTROL = 'complete-reviewed-inherited-disposition'
+
+
+def _h_digest(value):
+    return sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode())
+
+
+def _h_occurrences(member):
+    """Keep duplicates and the entire native entry, not a text/coordinate set."""
+    result = []
+    for kind in ('lost','held_by_words'):
+        rows = member.get(kind)
+        if type(rows) is not list or any(type(row) is not dict for row in rows):
+            raise RecordError('h-native-missing malformed H '+kind)
+        result.extend((dict(kind=kind,index=index,sha256=_h_digest(row)),row) for index,row in enumerate(rows))
+    return result
+
+
+def _h_evidence_bound(descriptors, authority, digests=None):
+    retained = authority.get('retained',{})
+    if type(descriptors) is not list or not descriptors or type(retained) is not dict:
+        return False
+    for item in descriptors:
+        if (type(item) is not dict or set(item)!={'ref','sha256'} or
+                type(item['ref']) is not str or not item['ref'] or
+                not _identity_type_ok('source_sha256',item['sha256'])):
+            return False
+        raw = retained.get(item['sha256'])
+        if type(raw) is not bytes:
+            return False
+        if digests is None:
+            actual = sha256(raw)
+        else:
+            key = (id(raw),len(raw))
+            actual = digests.get(key)
+            if actual is None:
+                actual = digests[key] = sha256(raw)
+        if actual!=item['sha256']:
+            return False
+    return True
+
+
+def validate_h_carriage(facts, expected):
+    """k2 item 6's sole H owner. A reviewed diagnostic stays a diagnostic, never positive credit.
+
+    h_carriage_authority is collector output, not recipe data. Pure unit callers supply pre-derived INERT
+    contexts; authenticate_h_carriage_review derives production contexts from native authors and Git proofs.
+    """
+    data = facts.get('carriage',{})
+    data = data if type(data) is dict else {}
+    ports = data.get('new_ports',[])
+    if type(ports) is not list:
+        return ['h-native-missing malformed new ports']
+    findings = _inventory('new ports',[row.get('member') if type(row) is dict else None for row in ports],
+                          [expected['H']])
+    if len(ports)!=1 or type(ports[0]) is not dict:
+        return findings+['h-native-missing H report inventory']
+    port = ports[0]
+    cls,problems = native_carriage_verdict(port.get('text'),port.get('exit'),expected['H'],expected['C'],
+                                          expected.get('release_branch'))
+    findings += ['h-native-missing '+problem for problem in problems]
+    if port.get('member')!=expected['H']:
+        return findings+['h-native-missing H report inventory']
+    if set(port)-{'member','text','exit'}:
+        findings.append('h-nonpositive-labelled-positive H report adds a label beyond member/text/exit')
+    member = data.get('h_verify')
+    if type(member) is not dict or member.get('commit')!=expected['H']:
+        return findings+['h-native-missing complete native H audit member']
+    try:
+        occurrences = _h_occurrences(member)
+    except RecordError as exc:
+        return findings+[exc.reason]
+    if cls in ('non-positive','diagnostic') and not occurrences:
+        findings.append('port-not-carried non-positive H report has no native non-carried population to dispose')
+    authority = facts.get('h_carriage_authority')
+    authority = authority if type(authority) is dict else {}
+    review = data.get('h_review')
+    if type(review) is not dict or not review:
+        return findings+['h-disposition-unreviewed missing independent H preservation review']
+    if type(review.get('schema_version')) is not int or review['schema_version']!=1 or review.get('verdict')!='pass':
+        findings.append('h-disposition-unreviewed malformed/negative H review')
+    text = port.get('text')
+    report_hash = sha256(text.encode()) if type(text) is str else None
+    verify_hash = _h_digest(member)
+    for field,value in (('member',expected['H']),('target',expected['C']),('tree',expected['C_tree']),
+                        ('parents',expected['C_parents']),('report_sha256',report_hash),('verify_sha256',verify_hash)):
+        if value is None or not _same(review.get(field),value):
+            findings.append('h-disposition-other-c '+field)
+    producers,session = expected.get('producer_sessions'),review.get('session')
+    author = authority.get('author')
+    if (type(producers) is not list or not producers or
+            any(type(producer) is not str or not producer for producer in producers) or
+            type(session) is not str or not session or session in producers or
+            type(author) is not dict or author.get('kind')!='session' or author.get('id')!=session):
+        findings.append('h-disposition-producer native author/session and independent producer exclusion')
+    source,basis = authority.get('source'),authority.get('basis')
+    if type(source) is not dict:
+        source = {}
+    if type(basis) is not dict:
+        basis = {}
+    for field,value in (('base',H_BASE),('head',expected['H']),('target',expected['C']),
+                        ('tree',expected['C_tree']),('parents',expected['C_parents'])):
+        if not _same(source.get(field),value):
+            findings.append('h-basis-unbound source '+field)
+    paths = source.get('changed_paths')
+    if (type(paths) is not list or any(type(path) is not str for path in paths) or
+            paths!=sorted(set(paths)) or source.get('changed_paths_sha256')!=_h_digest(paths)):
+        findings.append('h-basis-unbound complete BASE..H path set')
+        paths = []
+    evidence_digests = {}
+    point = member.get('fork_point')
+    disposition = review.get('basis_disposition')
+    supported_basis = (type(disposition) is dict and disposition.get('verdict')=='pass' and
+                       _same(disposition.get('fork_point'),point) and
+                       _identity_type_ok('C',disposition.get('resolved')) and
+                       (not _identity_type_ok('C',point) or disposition['resolved']==point) and
+                       _h_evidence_bound(disposition.get('source_evidence'),authority,evidence_digests) and
+                       _same(disposition,basis.get('disposition')))
+    # The basis is the native fork_point. Dispositions name U..BASE provenance, so another or unresolved basis needs review.
+    if point!=H_UPSTREAM and not supported_basis:
+        findings.append('h-basis-unbound different/unresolved native measurement basis')
+    for field,value in (('member',expected['H']),('target',expected['C']),('fork_point',point),
+                        ('report_sha256',report_hash),('verify_sha256',verify_hash),('resolved',True)):
+        if not _same(basis.get(field),value):
+            findings.append('h-basis-unbound '+field)
+    if not _same(review.get('fork_point'),point):
+        findings.append('h-basis-unbound review fork_point')
+    preservation = review.get('preservation')
+    required = dict(base=H_BASE,head=expected['H'],changed_paths_sha256=source.get('changed_paths_sha256'),verdict='pass')
+    if not _same(preservation,required):
+        findings.append('h-disposition-unreviewed incomplete genuine BASE..H preservation judgment')
+    if (not _h_evidence_bound(authority.get('source_evidence'),authority,evidence_digests) or
+            not _h_evidence_bound(review.get('source_evidence'),authority,evidence_digests) or
+            not _same(review.get('source_evidence'),authority.get('source_evidence'))):
+        findings.append('h-provenance-missing retained source evidence')
+    for allowance in (data.get('loss_allowance'),review.get('loss_allowance')):
+        if type(allowance) is dict and (allowance.get('classification')=='positive' or allowance.get('positive') is True):
+            findings.append('h-allowance-as-positive a retained allowance grants no positive carriage')
+    if any(key in review for key in ('classification','positive','waived','carried_forward')):
+        findings.append('h-nonpositive-labelled-positive a review cannot classify native carriage')
+    dispositions,provenance = review.get('dispositions'),authority.get('provenance')
+    if type(dispositions) is not list:
+        dispositions = []
+        findings.append('h-disposition-unreviewed malformed dispositions')
+    if type(provenance) is not list:
+        provenance = []
+    keys = [_h_digest(occurrence) for occurrence,_ in occurrences]
+    actual = [_h_digest(row.get('occurrence')) if type(row) is dict else None for row in dispositions]
+    findings += ['h-roster-as-complete-set '+problem for problem in _inventory('H dispositions',actual,keys)]
+    parents = set(_frozen('baseline-carriage/parents.txt').splitlines())
+    baseline_members = {row['commit']:row for row in
+        data.get('baseline',{}).get('audit',{}).get('audit',{}).get('members',[]) if type(row) is dict and 'commit' in row}
+    for occurrence,entry in occurrences:
+        label = str(occurrence)
+        matches = [row for row in dispositions if type(row) is dict and _same(row.get('occurrence'),occurrence)]
+        if entry.get('path') in paths:
+            findings.append('h-genuine-contribution-lost h-disposition-changed-path '+str(entry.get('path'))+' '+label)
+        if len(matches)!=1:
+            findings.append('port-not-carried uncovered H occurrence '+label)
+            continue
+        judged = matches[0]
+        if judged.get('kind')!='inherited-prerequisite' or judged.get('verdict')!='pass':
+            findings.append('h-disposition-unreviewed non-inherited/unaccepted occurrence '+label)
+        proofs = [row for row in provenance if type(row) is dict and _same(row.get('occurrence'),occurrence)]
+        if len(proofs)!=1:
+            findings.append('h-provenance-missing exact occurrence '+label)
+            continue
+        proof = proofs[0]
+        parent = proof.get('parent')
+        parent_member = proof.get('parent_member')
+        for field,value in (('upstream',H_UPSTREAM),('base',H_BASE),('baseline',B),('target',expected['C']),
+                            ('path',entry.get('path')),('line',entry.get('line')),('h_entry',entry)):
+            if not _same(proof.get(field),value):
+                findings.append('h-provenance-missing '+field+' '+label)
+        if (parent not in parents or judged.get('parent')!=parent or type(parent_member) is not dict or
+                parent_member.get('commit')!=parent or not _same(parent_member,baseline_members.get(parent)) or
+                not any(_same(proof.get('parent_entry',entry),item) for kind in ('lost','held_by_words')
+                        for item in parent_member.get(kind,[])) or
+                not _h_evidence_bound(proof.get('source_evidence'),authority,evidence_digests)):
+            findings.append('h-provenance-missing frozen B parent/source correspondence '+label)
+        for side in ('baseline_witness','candidate_witness'):
+            if type(proof.get(side)) is not dict or not _same(judged.get(side),proof.get(side)):
+                findings.append('h-witness-changed '+side+' '+label)
+        # The collector proves the same relevant B/C hunk or absence; whole-blob equality is not demanded.
+        correspondence = proof.get('correspondence')
+        if (not _same(proof.get('candidate_witness'),entry) or
+                not _same(proof.get('baseline_witness'),proof.get('parent_entry',entry)) or
+                (correspondence is not None and (type(correspondence) is not dict or
+                 not _same(correspondence.get('baseline'),correspondence.get('candidate'))))):
+            findings.append('h-witness-changed native/source witness '+label)
+    return findings
 
 
 def native_carriage_verdict(text, exit, member, target, target_name):
@@ -5302,6 +5517,42 @@ def native_carriage_capture(capture, member, target, target_name):
     if capture.get('output')!='stdout.txt' or capture.get('outputs',{}).get('stdout.txt')!=capture['stdout']:
         findings.append('native-carriage-stdout report must be the invocation stdout.txt')
     return ('operational' if findings else cls),findings,text,exit
+
+
+def native_verify_capture(capture, role, target, target_name):
+    """Authenticate one native --verify read. Its audit exit 1 is retained diagnostic data, not a setup failure."""
+    native = _capture_value(capture,'json')
+    if type(native) is not dict or native.get('commit')!=target:
+        raise RecordError('binding native '+role+' verify target')
+    record,argv = capture['record'],capture['record'].get('argv')
+    if (type(argv) is not list or not argv or any(type(arg) is not str for arg in argv) or
+            not Path(argv[0]).is_absolute() or Path(argv[0]).name!='knives' or
+            os.path.normpath(argv[0])!=argv[0] or
+            argv[1:]!=['release','--repo','rocq','--series','9.2','members',target_name,'--verify','--json']):
+        raise RecordError('h-native-missing native-carriage-command expected canonical measured --verify query')
+    if (record.get('inputs',{}).get(argv[0])!=KNIVES_SHA256 or
+            record.get('inputs_after',{}).get(argv[0])!=KNIVES_SHA256):
+        raise RecordError('h-native-missing native-carriage-tool missing/changed verify executable')
+    if capture.get('output')!='stdout.txt' or capture.get('outputs',{}).get('stdout.txt')!=capture.get('stdout'):
+        raise RecordError('h-native-missing native-carriage-stdout verify is not invocation stdout.txt')
+    if type(native.get('problems')) is not list or native['problems']:
+        raise RecordError('h-native-missing incomplete/problematic native verify audit')
+    if type(native.get('false_parent_lines')) is not list:
+        raise RecordError('h-native-missing unreadable native verify false_parent_lines')
+    audit = native.get('audit')
+    if (type(audit) is not dict or type(audit.get('members')) is not list or
+            any(type(member) is not dict for member in audit['members']) or
+            any(type(audit.get(key)) is not list for key in ('missing','unexplained','inconclusive','unresolved')) or
+            ('unread' in audit and type(audit['unread']) is not list)):
+        raise RecordError('h-native-missing unreadable native verify audit')
+    # Frozen sjawhar/knives@653c7f23 src/release_carries.rs::members_exit and
+    # src/commands/release.rs::CutAudit::passed: with empty problems, exit 1 iff false_parent_lines or any of
+    # missing/unexplained/unread/unresolved is nonempty; audit.inconclusive does not trigger exit 1.
+    status = int(bool(native['false_parent_lines']) or
+                 any(audit.get(key) for key in ('missing','unexplained','unread','unresolved')))
+    if type(record.get('exit')) is not int or record['exit']!=status:
+        raise RecordError('h-native-missing native verify status disagrees with its diagnostic audit')
+    return native
 
 
 def parse_own_lines(text):
@@ -7093,14 +7344,8 @@ def validate_parent_carriage(facts, expected):
                                  'accepted-resolution-changed-unreviewed')+' '+str(parent)+' '+field)
         if disposition.get('witnesses')!=member:
             findings.append('disposition-review-other-diagnostic adapted-disposition-wrong-hunks '+str(parent))
-    # H's own report at C: the inherited-disposition rule never applies to a new port.
+    # validate_h_carriage alone judges H's own report; here it only stays separate from the diagnostic probes.
     new = data.get('new_ports',[])
-    findings += _inventory('new ports',[r.get('member') for r in new],[expected['H']])
-    for row in new:
-        cls,problems = native_carriage_verdict(row.get('text'),row.get('exit'),expected['H'],expected['C'],
-                                               expected.get('release_branch'))
-        if cls!='positive':
-            findings.append('port-not-carried '+str(row.get('member'))+' '+cls+''.join(' '+p for p in problems))
     # Optional diagnostic --carries F/G probes stay separate: never paired reports, never H's positive.
     probes = data.get('original_probes',[])
     probe_members = ([row.get('member') if type(row) is dict else None for row in probes]
@@ -7116,7 +7361,8 @@ def validate_parent_carriage(facts, expected):
             findings += ['original-probe-unreadable '+row['member']+' '+problem for problem in problems]
     # The required BET-2571 member is carriage.required_vm only: never a new port or an optional-port field.
     findings += ['vm-as-new-port carriage.'+str(key)
-                 for key in sorted(set(data)-{'tool','baseline','candidate','original_probes','required_vm'},key=str)
+                 for key in sorted(set(data)-{'tool','baseline','candidate','original_probes','required_vm',
+                                             'h_review'},key=str)
                  if _names_vm_member(data[key])]
     findings += validate_required_vm_member(facts,expected)
     guard = facts.get('no_restored_defect',{})
@@ -9588,7 +9834,7 @@ def validate_evidence_facts(check_name, facts, expected):
         return findings
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
-                  validate_switch_exclusion,validate_seek_seam_exclusion,validate_parent_carriage,
+                  validate_switch_exclusion,validate_seek_seam_exclusion,validate_parent_carriage,validate_h_carriage,
                   validate_audit_and_resolution,validate_cross_family_review,validate_ledger_comparison,
                   validate_parent_reader_runs)
     elif check_name=='k3':
@@ -9622,9 +9868,82 @@ def validate_evidence_facts(check_name, facts, expected):
     return findings
 
 
+def _plant_h_carriage_fault(data, case, expected):
+    """Private INERT mutations of the fixed H rows on an existing native bundle; never a runtime allowance.
+
+    The positive control plants nothing: it admits only an already complete reviewed non-positive H.
+    """
+    if expected is None:
+        raise ValueError('H controls require independent expectations')
+    carriage = data['carriage']
+    review = carriage.get('h_review')
+    if type(review) is not dict:
+        raise ValueError('H control requires the captured independent H review')
+    port,member = carriage['new_ports'][0],carriage['h_verify']
+    occurrences = _h_occurrences(member)
+    if case==H_CARRIAGE_POSITIVE_CONTROL:
+        cls,problems = native_carriage_verdict(port['text'],port['exit'],expected['H'],expected['C'],
+                                              expected['release_branch'])
+        if cls!='non-positive' or problems or not occurrences or validate_h_carriage(data,expected):
+            raise ValueError('positive control requires complete source-authenticated reviewed non-positive H evidence')
+    elif case=='port-not-carried':
+        if occurrences:
+            review['dispositions'] = []
+        else:
+            record = _json(port['text'],'planted H report')
+            record['checks'][0]['verdict'] = 'conflicted'
+            port.update(text=json.dumps(record,indent=2)+'\n',exit=1)
+    elif case=='h-native-missing':
+        carriage.pop('h_verify')
+    elif case=='h-basis-unbound':
+        member['fork_point'] = None
+    elif case=='h-disposition-unreviewed':
+        carriage.pop('h_review')
+        data.pop('h_carriage_authority',None)
+    elif case=='h-disposition-producer':
+        producers = expected.get('producer_sessions')
+        if type(producers) is not list or not producers:
+            raise ValueError('h-disposition-producer requires independent producer_sessions')
+        data['h_carriage_authority']['author'] = dict(kind='session',id=producers[0])
+    elif case=='h-disposition-other-c':
+        review['target'] = B
+    elif case=='h-provenance-missing':
+        review['source_evidence'] = []
+    elif case=='h-allowance-as-positive':
+        review['loss_allowance'] = dict(member=port['member'],classification='positive',verdict='pass')
+    elif case=='h-nonpositive-labelled-positive':
+        review['classification'] = 'positive'
+    elif case=='h-roster-as-complete-set':
+        # The historical 17-coordinate include roster is ONLY this negative, never an H authority/population.
+        coordinates = [(path,line) for path,lines in (
+            ('test-suite/misc/print-assumptions-memo-stale/Close.out',(12,14)),
+            ('test-suite/misc/print-assumptions-memo-stale/Close.v',(1,2,3,4,5,29,30,31,32)),
+            ('test-suite/misc/print-assumptions-memo-stale.sh',(12,13,14,15)),
+            ('vernac/assumptions.ml',(254,255))) for line in lines]
+        review['dispositions'] = [dict(occurrence=dict(kind='include',index=index,
+            sha256=_h_digest(dict(path=path,line=line))),kind='inherited-prerequisite',verdict='pass')
+            for index,(path,line) in enumerate(coordinates)]
+    elif case in ('h-disposition-changed-path','h-genuine-contribution-lost','h-witness-changed'):
+        if not occurrences or not review.get('dispositions'):
+            raise ValueError(case+' requires a reviewed native non-carried H occurrence')
+        if case=='h-witness-changed':
+            review['dispositions'][0]['candidate_witness']['text'] = 'INERT changed native witness'
+        else:
+            paths = data['h_carriage_authority']['source']['changed_paths']
+            if not paths:
+                raise ValueError(case+' requires an authenticated BASE..H changed path')
+            occurrences[0][1]['path'] = paths[0]
+            review['verify_sha256'] = _h_digest(member)
+    else:
+        raise ValueError('unknown H carriage case '+case)
+    return data
+
+
 def plant_fault(check_name, case, facts, expected=None):
     """Plant one semantic fault; consumer selection requires the independent assertion sources."""
     data = copy.deepcopy(facts)
+    if check_name=='k2' and case in H_CARRIAGE_CONTROLS+(H_CARRIAGE_POSITIVE_CONTROL,):
+        return _plant_h_carriage_fault(data,case,expected)
     def first_nonpositive():
         return next(r for r in data['carriage']['candidate']['reports'] if r['exit']==3)
     def first_positive():
@@ -9776,8 +10095,6 @@ def plant_fault(check_name, case, facts, expected=None):
             data['seek_seam']['paths'].append('checker/checker.ml')
         elif case=='seek-seam-declaration-missing':
             data['seek_seam']['paths'].remove('checker/analyze.mli')
-        elif case=='port-not-carried':
-            native_report(data['carriage']['new_ports'][0],native_verdict('conflicted'),exit=1)
         elif case=='new-port-raw-binding':
             native_report(data['carriage']['new_ports'][0],lambda record: record.update(revision=F+' @ '+F[:12]))
         elif case in NATIVE_CARRIAGE_CONTROLS:
@@ -10664,7 +10981,7 @@ def _profile_inputs(capture, purpose, expected):
                 if not _same(request.get(field),expected[field]):
                     raise RecordError('build profile request '+field)
             commit = expected['B'] if purpose.startswith('baseline') else expected['C']
-            if request.get('commit')!=commit:
+            if request.get('source')!=commit:
                 raise RecordError('build profile request source commit')
         elif name in ('source.json','tests.json','tests-pin.json'):
             document = _json(raw,name)
@@ -11597,6 +11914,370 @@ def authenticate_composition_applicability(header, captures, facts):
             raise RecordError('standing k1 whole-suite inventory mismatch')
 
 
+def _h_opcode(old, new, index, side, opcodes=None):
+    """The difflib opcode holding old[index] (side 'old') or new[index] (side 'new')."""
+    if opcodes is None:
+        opcodes = difflib.SequenceMatcher(None,old,new,autojunk=False).get_opcodes()
+    for tag,i,j,start,end in opcodes:
+        if (i<=index<j) if side=='old' else (start<=index<end):
+            return tag,i,j,start,end
+    raise RecordError('h-provenance-missing no source hunk holds native line %d' % (index+1))
+
+
+def _h_native_display(line):
+    """Knives own_lines.rs::shown: strip only LF, decode lossily and cap at 300 Unicode scalars."""
+    text = (line[:-1] if line.endswith(b'\n') else line).decode('utf-8',errors='replace')
+    return text[:300]+'\u2026' if len(text)>300 else text
+
+
+def _h_source_witness(origin, index, target, entry, opcodes=None):
+    """The relevant target content or absence of one native line, proven against complete blob bytes."""
+    released = entry.get('release_lines',[])
+    if type(released) is not list:
+        raise RecordError('h-witness-changed malformed native release lines')
+    if released:
+        numbers = []
+        for line in released:
+            at = line.get('line') if type(line) is dict else None
+            if type(at) is not int or not 1<=at<=len(target) or _h_native_display(target[at-1])!=line.get('text'):
+                raise RecordError('h-witness-changed native release line/blob correspondence')
+            numbers.append(at-1)
+        start,end = min(numbers),max(numbers)+1
+        return dict(kind='release_lines',target=base64.b64encode(b''.join(target[start:end])).decode('ascii'))
+    tag,i,j,start,end = _h_opcode(origin,target,index,'old',opcodes)
+    if tag=='equal':
+        at = start+index-i
+        i,j,start,end = index,index+1,at,at+1
+    return dict(kind=tag,origin=base64.b64encode(b''.join(origin[i:j])).decode('ascii'),
+                target=base64.b64encode(b''.join(target[start:end])).decode('ascii'))
+
+
+def _h_source_context(capture, facts, expected, native_members):
+    """Derive source authority, never read an asserted changed-path list or positive/authenticated flag."""
+    review = facts['carriage']['h_review']
+    paths = [path for path in capture.get('inputs',{}) if Path(path).name=='h-source-proof.json']
+    if len(paths)!=1:
+        raise RecordError('h-provenance-missing one pre-command h-source-proof.json is required')
+    raw,digest = _native_input_bytes(capture,paths[0],'h-provenance-missing')
+    proof = _json(raw,'H source proof')
+    _full_suite_object(proof,('source','tests','baseline','commits','ancestry','blobs'),'H source proof')
+    retained = {}
+    descriptors = review.get('source_evidence')
+    if type(descriptors) is not list or not descriptors:
+        raise RecordError('h-provenance-missing source review inputs')
+    for item in descriptors:
+        if type(item) is not dict or set(item)!={'ref','sha256'}:
+            raise RecordError('h-provenance-missing source evidence descriptor')
+        inputs = [path for path,value in capture['record']['inputs'].items() if value==item['sha256']]
+        if not inputs:
+            raise RecordError('h-provenance-missing reviewed source is not a native pre-command input')
+        payload,actual = _native_input_bytes(capture,inputs[0],'h-provenance-missing')
+        retained[actual] = payload
+    if digest not in retained:
+        raise RecordError('h-provenance-missing review does not name the actual Git source proofs')
+    source,tests,baseline = proof['source'],proof['tests'],proof['baseline']
+    for doc,kind in ((source,'source'),(tests,'tests'),(baseline,'source')):
+        _full_suite_manifest(doc,kind)
+    parents = _frozen('baseline-carriage/parents.txt').splitlines()
+    if (source['commit']!=expected['C'] or source['tree']!=expected['C_tree'] or
+            not _same(source['parents'],expected['C_parents']) or
+            source['archive']['sha256']!=expected['source_sha256'] or tests['commit']!=expected['H'] or
+            tests['archive']['sha256']!=expected['tests_sha256'] or
+            baseline['commit']!=B or baseline['tree']!=BT or not _same(baseline['parents'],parents)):
+        raise RecordError('h-provenance-missing independent B/H/T/C/tree/ordered-parent binding')
+    origin = {path:entry for path,entry in tests['origin'].items() if path.startswith('test-suite/')}
+    selected = {path:{key:entry[key] for key in ('mode','blob')} for path,entry in tests['files'].items()}
+    if not origin or not _same(origin,selected):
+        raise RecordError('h-provenance-missing incomplete H test export')
+    commits,ancestry,blobs = proof['commits'],proof['ancestry'],proof['blobs']
+    if any(type(value) is not dict for value in (commits,ancestry,blobs)):
+        raise RecordError('h-provenance-missing malformed Git object maps')
+    graph = {}
+    for oid,doc in commits.items():
+        _full_suite_object(doc,('commit','raw_commit','tree','parents','files'),'H Git source proof')
+        actual,tree,ordered = _raw_commit_object(doc['raw_commit'],'h-provenance-missing unreadable raw Git commit')
+        if (oid!=actual or doc['commit']!=actual or doc['tree']!=tree or
+                not _same(doc['parents'],ordered) or _full_suite_tree(doc['files'],False)!=tree):
+            raise RecordError('h-provenance-missing Git commit/tree/manifest mismatch '+str(oid))
+        graph[oid] = ordered
+    for oid,encoded in ancestry.items():
+        actual,_,ordered = _raw_commit_object(encoded,'h-provenance-missing unreadable raw Git commit')
+        if oid!=actual or (oid in graph and not _same(graph[oid],ordered)):
+            raise RecordError('h-provenance-missing ancestry raw commit mismatch')
+        graph[oid] = ordered
+    for doc,files in ((source,source['files']),(tests,tests['origin']),(baseline,baseline['files'])):
+        got = commits.get(doc['commit'],{})
+        wanted = {path:{key:entry[key] for key in ('mode','blob')} for path,entry in files.items()}
+        if (got.get('raw_commit')!=doc['raw_commit'] or not _same(got.get('files'),wanted)):
+            raise RecordError('h-provenance-missing source proof differs from authenticated source/T receipt')
+    def ancestor(older, newer):
+        seen,pending = set(),[newer]
+        while pending:
+            oid = pending.pop()
+            if oid==older:
+                return
+            if oid not in seen:
+                seen.add(oid)
+                pending.extend(graph.get(oid,[]))
+        raise RecordError('h-basis-unbound missing authenticated ancestry '+str(older)+'..'+str(newer))
+    for oid in (H_BASE,H_UPSTREAM,B,expected['H'],expected['C']):
+        if oid not in commits:
+            raise RecordError('h-provenance-missing pinned source object '+oid)
+    ancestor(H_UPSTREAM,H_BASE)
+    ancestor(H_BASE,expected['H'])
+    decoded = {}
+    for oid,encoded in blobs.items():
+        try:
+            payload = base64.b64decode(encoded,validate=True)
+        except (ValueError,TypeError) as exc:
+            raise RecordError('h-provenance-missing unreadable Git blob') from exc
+        if hashlib.sha1(b'blob '+str(len(payload)).encode()+b'\0'+payload).hexdigest()!=oid:
+            raise RecordError('h-provenance-missing Git blob identity mismatch')
+        decoded[oid] = payload
+    def file_entry(commit, path):
+        if commit not in commits:
+            raise RecordError('h-provenance-missing parent/basis source object '+str(commit))
+        return commits[commit]['files'].get(path)
+    lines_by_blob,opcodes_by_pair,parent_copies = {},{},{}
+    def source_keyed(commit, path):
+        entry = file_entry(commit,path)
+        if entry is None:
+            return None,[]
+        if entry['mode']=='120000' or entry['blob'] not in decoded:
+            raise RecordError('h-provenance-missing native source blob payload '+str(commit)+' '+path)
+        blob = entry['blob']
+        lines = lines_by_blob.get(blob)
+        if lines is None:
+            # TextPath::new splits inclusively at LF only, preserving every other byte and an unterminated tail.
+            lines = decoded[blob].split(b'\n')
+            for at in range(len(lines)-1):
+                lines[at] += b'\n'
+            if not lines[-1]:
+                lines.pop()
+            lines_by_blob[blob] = lines
+        return blob,lines
+    def pair_opcodes(old_key, old_lines, new_key, new_lines):
+        pair = (old_key,new_key)
+        cached = opcodes_by_pair.get(pair)
+        if cached is None:
+            cached = opcodes_by_pair[pair] = tuple(
+                difflib.SequenceMatcher(None,old_lines,new_lines,autojunk=False).get_opcodes())
+        return cached
+    # Complete BASE..H mode/blob/path changes, including additions and deletions, from the two tree proofs.
+    base_files,head_files = commits[H_BASE]['files'],commits[expected['H']]['files']
+    changed = sorted(path for path in set(base_files)|set(head_files) if base_files.get(path)!=head_files.get(path))
+    changes = [dict(path=path,base=base_files.get(path),head=head_files.get(path),
+                    candidate=file_entry(expected['C'],path)) for path in changed]
+    context = dict(base=H_BASE,head=expected['H'],target=expected['C'],tree=expected['C_tree'],
+                   parents=copy.deepcopy(expected['C_parents']),changed_paths=changed,
+                   changed_paths_sha256=_h_digest(changed),changes=changes)
+    member = facts['carriage']['h_verify']
+    point = member.get('fork_point')
+    basis_review = review.get('basis_disposition')
+    resolved = point
+    if point!=H_UPSTREAM:
+        if (type(basis_review) is not dict or basis_review.get('verdict')!='pass' or
+                not _same(basis_review.get('fork_point'),point) or
+                not _identity_type_ok('C',basis_review.get('resolved')) or
+                not _h_evidence_bound(basis_review.get('source_evidence'),dict(retained=retained))):
+            raise RecordError('h-basis-unbound different/unresolved native basis needs source-supported disposition')
+        resolved = basis_review['resolved']
+    if _identity_type_ok('C',point) and resolved!=point:
+        raise RecordError('h-basis-unbound review cannot replace a resolved native fork point')
+    if not _identity_type_ok('C',resolved) or resolved not in commits:
+        raise RecordError('h-basis-unbound missing source-supported measurement basis')
+    ancestor(resolved,expected['H'])
+    port = facts['carriage']['new_ports'][0]
+    basis = dict(member=expected['H'],target=expected['C'],fork_point=point,report_sha256=sha256(port['text'].encode()),
+                 verify_sha256=_h_digest(member),resolved=True,source_commit=resolved)
+    if basis_review is not None:
+        basis['disposition'] = copy.deepcopy(basis_review)
+    provenance = []
+    for occurrence,entry in _h_occurrences(member):
+        path = _full_suite_path(entry.get('path'))
+        if path in changed:
+            continue  # A genuine BASE..H path: validate_h_carriage fails it whatever its label; nothing to derive.
+        loss_kind = entry.get('kind')
+        if loss_kind=='conflict':
+            raise RecordError('h-provenance-missing unresolved conflict occurrence cannot take an inherited line disposition')
+        whole_path = loss_kind in ('file','mode','added-file-changed')
+        line_based = ((occurrence['kind']=='held_by_words' and loss_kind is None) or
+                      (occurrence['kind']=='lost' and loss_kind in ('added','removed','word-limit')))
+        if whole_path:
+            if occurrence['kind']!='lost' or entry.get('line') is not None:
+                raise RecordError('h-provenance-missing malformed whole-path native loss occurrence')
+            own_entry,measured_entry,upstream_entry = (file_entry(commit,path)
+                                                       for commit in (expected['H'],resolved,H_UPSTREAM))
+            if loss_kind=='mode':
+                if (own_entry is None or
+                        (measured_entry is not None and measured_entry['mode']==own_entry['mode']) or
+                        (upstream_entry is not None and upstream_entry['mode']==own_entry['mode'])):
+                    raise RecordError('h-provenance-missing mode loss has no inherited U..BASE mode change')
+            else:
+                if measured_entry==own_entry or upstream_entry==own_entry:
+                    raise RecordError('h-provenance-missing whole-path loss has no inherited U..BASE change')
+        elif line_based:
+            own_key,own = source_keyed(expected['H'],path)
+            measured_key,measured = source_keyed(resolved,path)
+            upstream_key,upstream = source_keyed(H_UPSTREAM,path)
+            removed,line,text = loss_kind=='removed',entry.get('line'),entry.get('text')
+            origin = measured if removed else own
+            if type(line) is not int or not 1<=line<=len(origin) or _h_native_display(origin[line-1])!=text:
+                raise RecordError('h-provenance-missing exact native line/blob correspondence')
+            if _h_opcode(measured,own,line-1,'old' if removed else 'new',
+                         pair_opcodes(measured_key,measured,own_key,own))[0]=='equal':
+                raise RecordError('h-basis-unbound source line is not in the measured basis..H contribution')
+            index = line-1
+            if removed and resolved!=H_UPSTREAM:
+                tag,i,_,start,_ = _h_opcode(measured,upstream,line-1,'old',
+                                            pair_opcodes(measured_key,measured,upstream_key,upstream))
+                if tag!='equal':
+                    raise RecordError('h-provenance-missing removed line has no U source line')
+                index = start+line-1-i
+            # BASE and H have the same blob here, so this is the inherited U..BASE edit of the same line.
+            if _h_opcode(upstream,own,index,'old' if removed else 'new',
+                         pair_opcodes(upstream_key,upstream,own_key,own))[0]=='equal':
+                raise RecordError('h-provenance-missing native line is not an inherited U..BASE edit')
+        else:
+            raise RecordError('h-provenance-missing unknown native loss kind')
+        judgments = [row for row in (review.get('dispositions') if type(review.get('dispositions')) is list else [])
+                     if type(row) is dict and _same(row.get('occurrence'),occurrence)]
+        if len(judgments)!=1:
+            continue  # The semantic owner reports the uncovered occurrence; no provenance is invented.
+        judged = judgments[0]
+        parent = judged.get('parent')
+        if parent not in parents or parent not in native_members:
+            raise RecordError('h-provenance-missing exact frozen B parent')
+        parent_member = native_members[parent]
+        parent_entry = entry
+        selector = judged.get('parent_occurrence')
+        if selector is not None:
+            matches = [row for key,row in _h_occurrences(parent_member) if _same(key,selector)]
+            if len(matches)!=1:
+                raise RecordError('h-provenance-missing exact native B-parent occurrence')
+            parent_entry = matches[0]
+        if (not any(_same(parent_entry,row) for _,row in _h_occurrences(parent_member)) or
+                parent_entry.get('path')!=path or parent_entry.get('text')!=entry.get('text') or
+                parent_entry.get('kind')!=loss_kind or parent_member.get('fork_point')!=H_UPSTREAM):
+            raise RecordError('h-provenance-missing full B-parent native entry')
+        ancestor(H_UPSTREAM,parent)
+        if whole_path:
+            if parent_entry.get('line') is not None:
+                raise RecordError('h-provenance-missing malformed whole-path B-parent occurrence')
+            parent_file = file_entry(parent,path)
+            if loss_kind=='mode':
+                if (parent_file is None or parent_file['mode']!=own_entry['mode'] or
+                        (upstream_entry is not None and upstream_entry['mode']==parent_file['mode'])):
+                    raise RecordError('h-provenance-missing B-parent/BASE mode correspondence')
+                b_entry,c_entry = file_entry(B,path),file_entry(expected['C'],path)
+                left = dict(kind='mode',mode=b_entry['mode'] if b_entry else None)
+                right = dict(kind='mode',mode=c_entry['mode'] if c_entry else None)
+            else:
+                if parent_file!=own_entry or upstream_entry==parent_file:
+                    raise RecordError('h-provenance-missing B-parent/BASE whole-path correspondence')
+                left = dict(kind=loss_kind,entry=file_entry(B,path))
+                right = dict(kind=loss_kind,entry=file_entry(expected['C'],path))
+            line = None
+        else:
+            parent_key,parent_lines = source_keyed(parent,path)
+            at = parent_entry.get('line')
+            parent_origin_key,parent_origin = (upstream_key,upstream) if removed else (parent_key,parent_lines)
+            if type(at) is not int or not 1<=at<=len(parent_origin) or _h_native_display(parent_origin[at-1])!=text:
+                raise RecordError('h-provenance-missing B-parent source line/blob correspondence')
+            if _h_opcode(upstream,parent_lines,at-1,'old' if removed else 'new',
+                         pair_opcodes(upstream_key,upstream,parent_key,parent_lines))[0]=='equal':
+                raise RecordError('h-provenance-missing B-parent line is not its own U..parent edit')
+            if removed:
+                same = at-1==index
+            else:
+                tag,i,_,start,_ = _h_opcode(parent_lines,own,at-1,'old',
+                                            pair_opcodes(parent_key,parent_lines,own_key,own))
+                same = tag=='equal' and start+at-1-i==line-1
+            if not same:
+                raise RecordError('h-provenance-missing B-parent/BASE source hunk correspondence')
+            b_key,b_lines = source_keyed(B,path)
+            c_key,c_lines = source_keyed(expected['C'],path)
+            right_origin_key,right_origin = (upstream_key,upstream) if removed else (own_key,own)
+            left = _h_source_witness(parent_origin,at-1,b_lines,parent_entry,
+                                     None if parent_entry.get('release_lines') else
+                                     pair_opcodes(parent_origin_key,parent_origin,b_key,b_lines))
+            right = _h_source_witness(right_origin,index if removed else line-1,c_lines,entry,
+                                      None if entry.get('release_lines') else
+                                      pair_opcodes(right_origin_key,right_origin,c_key,c_lines))
+        if parent not in parent_copies:
+            parent_copies[parent] = copy.deepcopy(parent_member)
+        provenance.append(dict(occurrence=occurrence,upstream=H_UPSTREAM,base=H_BASE,baseline=B,target=expected['C'],
+            parent=parent,path=path,line=line,parent_member=parent_copies[parent],
+            parent_entry=copy.deepcopy(parent_entry),h_entry=copy.deepcopy(entry),
+            baseline_witness=copy.deepcopy(parent_entry),candidate_witness=copy.deepcopy(entry),
+            correspondence=dict(baseline=left,candidate=right),source_evidence=copy.deepcopy(descriptors)))
+    return dict(source=context,basis=basis,provenance=provenance,source_evidence=copy.deepcopy(descriptors),retained=retained)
+
+
+def authenticate_h_carriage_review(header, captures, facts):
+    """Derive facts.h_carriage_authority from carriage.h_review's native comment read; refuse a recipe copy."""
+    if 'h_carriage_authority' in facts:
+        raise RecordError('h_carriage_authority is derived from native author/source evidence, not a recipe')
+    if header['check']!='k2':
+        return
+    recipe = header['evidence'].get('carriage',{})
+    node = recipe.get('h_review') if type(recipe) is dict else None
+    if node is None:
+        return  # validate_h_carriage owns the missing-review finding, including positive-native H.
+    if (type(node) is not dict or set(node)!={'capture','parser','pointer'} or node.get('capture') not in captures or
+            node.get('parser')!='dispatch-block:'+H_REVIEW_BLOCK or node.get('pointer')!=''):
+        raise RecordError('h-disposition-unreviewed H review must select one native Dispatch block')
+    expected = dict(copy.deepcopy(header['expected']),**copy.deepcopy(header['identities']['release']))
+    facts['h_carriage_authority'] = h_carriage_authority(header.get('raw',{}),captures,captures[node['capture']],
+                                                         facts,expected)
+
+
+def h_carriage_authority(raw, captures, capture, facts, expected):
+    """Authenticate the current H review comment, raw H report/audits and Git proofs; return derived context."""
+    if type(capture['record'].get('exit')) is not int or capture['record']['exit']!=0:
+        raise RecordError('h-disposition-unreviewed failed H review comment read')
+    native = _capture_value(capture,'json')
+    comment = native.get('comment',native) if type(native) is dict else None
+    if (type(comment) is not dict or comment.get('issue_key')!='BET-2522' or
+            type(comment.get('id')) is not str or not comment['id'] or
+            any(field not in comment for field in ('created_at','edited_at','deleted_at')) or
+            comment['deleted_at'] is not None):
+        raise RecordError('h-disposition-unreviewed missing/deleted/malformed current H review comment')
+    try:
+        created = datetime.fromisoformat(comment['created_at'].replace('Z','+00:00'))
+        current = created if comment['edited_at'] is None else datetime.fromisoformat(comment['edited_at'].replace('Z','+00:00'))
+        if created.tzinfo is None or current.tzinfo is None or current<created:
+            raise ValueError('comment chronology')
+    except (ValueError,TypeError,AttributeError) as exc:
+        raise RecordError('h-disposition-unreviewed invalid current H review timestamps') from exc
+    review = _capture_value(capture,'dispatch-block:'+H_REVIEW_BLOCK)
+    if type(review) is not dict or not _same(review,facts.get('carriage',{}).get('h_review')):
+        raise RecordError('h-disposition-unreviewed malformed/contradictory current H review body')
+    authenticate_port_carriage(raw,captures,facts,expected)
+    verify = native_verify_capture(_native_root(raw,captures,'candidate_verify'),'candidate',expected['C'],
+                                   expected['release_branch'])
+    members = [member for member in verify['audit']['members'] if member.get('commit')==expected['H']]
+    if len(members)!=1 or not _same(members[0],facts['carriage'].get('h_verify')):
+        raise RecordError('h-native-missing complete native H audit join')
+    frozen = _source_json('baseline-carriage/baseline-carriage-roster.json')
+    baseline = native_verify_capture(_native_root(raw,captures,'baseline_verify'),'baseline',B,frozen['target']['name'])
+    original = baseline['audit']['members']
+    if _inventory('H provenance B parents',[member.get('commit') for member in original],
+                  [row['parent'] for row in frozen['parents']]):
+        raise RecordError('h-provenance-missing complete frozen B witness population')
+    by_parent = {member['commit']:member for member in original}
+    for row in frozen['parents']:
+        member = by_parent[row['parent']]
+        if (_h_digest({key:member.get(key) for key in ('lost','held_by_words')})!=row['verify']['witnesses_sha256'] or
+                any(not _same(member.get(key),row['verify'].get(key))
+                    for key in ('reading','fork_point','word_step_skipped'))):
+            raise RecordError('h-provenance-missing frozen B-parent native witnesses '+row['parent'])
+    authority = _h_source_context(capture,facts,expected,by_parent)
+    # validate_h_carriage judges this native author against the review session and producer_sessions.
+    authority.update(author=copy.deepcopy(comment.get('author')),created_at=current.isoformat())
+    return authority
+
+
 def authenticate_vm_content_review(header, captures, facts):
     """Derive facts.vm_content_authority {author}: the native author of the Dispatch comment read that holds the
     rocq-release-vm-content-review block of carriage.required_vm.content_review (plan v56 writer/reader inventory;
@@ -11764,6 +12445,7 @@ def collect_bundle(header, captures, blobs):
     authenticate_notice_captures(header,captures,facts)
     authenticate_composition_applicability(header,captures,facts)
     authenticate_vm_content_review(header,captures,facts)
+    authenticate_h_carriage_review(header,captures,facts)
     authenticate_full_suite(header,captures,facts)
     return facts
 
@@ -14118,29 +14800,31 @@ def _native_root(raw, captures, key):
 
 
 def authenticate_port_carriage(raw, captures, facts, expected):
-    """H's OWN raw --carries report at C; a normalized new-port positive must equal it exactly."""
+    """Authenticate H's own raw report at C without deciding its preservation obligation."""
     identifier = raw.get('port_report')
     if type(identifier) is not str or identifier not in captures:
         raise RecordError('new-port-raw-missing no authenticated raw H --carries report at C')
     cls,problems,text,exit = native_carriage_capture(captures[identifier],expected['H'],expected['C'],
                                                      expected['release_branch'])
-    if cls!='positive':
+    if cls=='operational':
         binding = any(problem.startswith('native-carriage-binding') for problem in problems)
         raise RecordError(('new-port-raw-binding' if binding else 'port-not-carried')+' raw H report '+cls+
                           ''.join(' '+problem for problem in problems))
-    if facts.get('carriage',{}).get('new_ports')!=[{'member':expected['H'],'text':text,'exit':exit}]:
+    if not _same(facts.get('carriage',{}).get('new_ports'),[{'member':expected['H'],'text':text,'exit':exit}]):
         raise RecordError('new-port-raw-binding normalized H report differs from its authenticated raw report')
 
 
 def authenticate_native_carriage(raw, captures, facts, expected):
     """Bind each normalized carriage report to its raw capture through native_carriage_verdict: the 37 original
-    parents at B and at C, H's own report at C, and the separate optional diagnostic F/G probes."""
+    parents at B and at C, H's own report at C and its complete --verify member, and the optional F/G probes."""
     carriage = facts['carriage']
     name = _source_json('baseline-carriage/baseline-carriage-roster.json')['target']['name']
     for role,target,target_name in (('baseline',B,name),('candidate',expected['C'],expected['release_branch'])):
-        verify = _capture_value(_native_root(raw,captures,role+'_verify'),'json')
-        if verify.get('commit')!=target:
-            raise RecordError('binding native '+role+' verify target')
+        verify = native_verify_capture(_native_root(raw,captures,role+'_verify'),role,target,target_name)
+        if role=='candidate':
+            selected = [member for member in verify['audit']['members'] if member.get('commit')==expected['H']]
+            if len(selected)!=1 or not _same(selected[0],carriage.get('h_verify')):
+                raise RecordError('h-native-missing complete H audit member differs from authenticated candidate verify')
         report_map = raw.get(role+'_reports',{})
         problems = _inventory(role+' raw carriage',list(report_map),expected['B_parents'])
         if problems:
@@ -14997,7 +15681,8 @@ def _known_cases(check_name):
             'image-not-current','image-wrong-ancestry','assessment-missing',
             'assessment-limits-missing','affected-lane-answer-missing','member-tip-deleted','digest-deleted'}
     if check_name=='k2':
-        return common | set(NATIVE_CARRIAGE_CONTROLS+NEW_PORT_RAW_CONTROLS) | set(VM_K2_CONTROLS+VM_MEMBER_CONTROLS) | set((
+        return common | set(NATIVE_CARRIAGE_CONTROLS+NEW_PORT_RAW_CONTROLS+H_CARRIAGE_CONTROLS+
+                            (H_CARRIAGE_POSITIVE_CONTROL,)) | set(VM_K2_CONTROLS+VM_MEMBER_CONTROLS) | set((
             'content-path-missing content-hunk-missing dependency-missing dependency-old-release dependency-pr26-history '
             'dependency-pr27-history provenance-hunk-missing provenance-wrong-subject original-fix-direct-parent '
             'original-fix-direct-parent-pr26 original-fix-direct-parent-pr27 old-release-direct-parent parent-missing '
@@ -15211,6 +15896,16 @@ def _invert_recipe(root, header, node, before, after):
 def _plant_captured_facts(root, header, before, after):
     """Invert the exact pure plant, including composed lists and derived stage views."""
     for path,replacement in _differences(before,after):
+        if path[0]=='h_carriage_authority':
+            # Source context is re-derived from Git inputs; only native author metadata is planted here.
+            if len(path)<2 or path[1]!='author':
+                raise RecordError('H source authority is derived; plant its native source inputs/review instead')
+            node = header['evidence']['carriage']['h_review']
+            capture = _mutable_capture(root,header,node['capture'])
+            native = capture_leaf(capture,'json')
+            native.get('comment',native)['author'] = copy.deepcopy(after['h_carriage_authority'].get('author'))
+            plant_capture_leaf(capture,'json','',native)
+            continue
         if path[0]=='bindings':
             identifier=next(iter(header['executions']['candidate'].values()))[0]
             capture=_mutable_capture(root,header,identifier)
@@ -15925,6 +16620,21 @@ def _drop_vm_content_review(header, before, after):
         before.pop('vm_content_authority',None)
 
 
+def _drop_h_review(header, before, after):
+    """Remove only a withheld H review's recipe/derived context and any now-unreferenced comment capture."""
+    old,new = before.get('carriage',{}),after.get('carriage',{})
+    recipe = header['evidence'].get('carriage',{})
+    if 'h_review' not in old or 'h_review' in new or 'h_review' not in recipe:
+        return
+    removed = recipe.pop('h_review')
+    remaining = {key:value for key,value in header.items() if key not in ('records','input_paths','files')}
+    for identifier in _capture_references(removed,header['records'])-_capture_references(remaining,header['records']):
+        del header['records'][identifier]
+        del header['input_paths'][identifier]
+    old.pop('h_review')
+    before.pop('h_carriage_authority',None)
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -15999,11 +16709,13 @@ def _prepare_control_copy(check_name, case, source, destination):
                 _save_json(path,record)
     else:
         expected = (_bundle_expected(header) if check_name=='k2' and (case.startswith('consumer-') or
-                                                                       case in VM_MEMBER_CONTROLS) else None)
+                    case in VM_MEMBER_CONTROLS+H_CARRIAGE_CONTROLS+(H_CARRIAGE_POSITIVE_CONTROL,)) else None)
         after = plant_fault(check_name,case,before,expected)
         if check_name=='k2' and case in VM_MEMBER_CONTROLS:
             _plant_vm_content_review(copyroot,header,before,after)
             _drop_vm_content_review(header,before,after)
+        if check_name=='k2' and case in H_CARRIAGE_CONTROLS+(H_CARRIAGE_POSITIVE_CONTROL,):
+            _drop_h_review(header,before,after)
         _plant_captured_facts(copyroot,header,before,after)
     _refresh_copy(copyroot,header,target)
     return target
