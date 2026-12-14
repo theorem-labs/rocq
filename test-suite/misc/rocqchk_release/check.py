@@ -7384,25 +7384,14 @@ def validate_audit_and_resolution(facts, expected):
     return findings
 
 
-def validate_cross_family_review(facts, expected):
-    """k2 item 8: the actual served-model cross-family review of H (both ports, plan28 items 1-6) at the exact
-    C composition, with the source/test/build/binary identities, the selected whole-suite receipt and both
-    complete mappings the independent applicability judgment covers."""
+def validate_resolution_review(facts, expected):
+    """k2 item 8: the resolution review of H (both ports, plan28 items 1-6) at the exact C composition, with the
+    source/test/build/binary identities, the selected whole-suite receipt and both complete mappings the independent
+    applicability judgment covers, and zero open blocking findings."""
     row = facts.get('cross_family_review')
     if not isinstance(row,dict) or not row:
-        return ['review-missing no cross-family resolution review of H at C']
+        return ['review-missing no resolution review of H at C']
     findings = []
-    family = expected['implementer_family']
-    if row.get('author_family')==family or not row.get('author_family'):
-        findings.append('review-same-family')
-    # The completion envelope reports the actual serving; a requested model or session label is no evidence.
-    envelope = row.get('completion_envelope')
-    served = envelope.get('served') if type(envelope) is dict else None
-    if (type(served) is not str or not served or row.get('served_model')!=served or
-            type(envelope.get('requested')) is not str or type(envelope.get('fallback')) is not bool):
-        findings.append('review-model-missing actual served model')
-    elif served.split('/',1)[0]==family:
-        findings.append('review-same-family served '+served)
     for field,want,code in (('head',expected['H'],'review-wrong-head'),
                             ('candidate',expected['C'],'review-wrong-candidate-tree'),
                             ('tree',expected['C_tree'],'review-wrong-candidate-tree'),
@@ -9823,7 +9812,7 @@ def validate_evidence_facts(check_name, facts, expected):
     if check_name=='k2':
         owners = (validate_baseline_content,validate_dependencies,validate_provenance,validate_flat_parents,
                   validate_switch_exclusion,validate_seek_seam_exclusion,validate_parent_carriage,validate_h_carriage,
-                  validate_audit_and_resolution,validate_cross_family_review,validate_ledger_comparison,
+                  validate_audit_and_resolution,validate_resolution_review,validate_ledger_comparison,
                   validate_parent_reader_runs)
     elif check_name=='k3':
         owners = (validate_published_identity,validate_pointer_boundary,validate_adoption_handoff,
@@ -10158,12 +10147,11 @@ def plant_fault(check_name, case, facts, expected=None):
         elif case=='false-parent-lines':
             data['audit']['false_parent_lines'].append('false parent')
         elif case=='review-missing':
-            # The recipe leaf goes with the review (_drop_cross_family_review), so the key is removed, not nulled.
+            # The recipe leaf goes with the review (_drop_resolution_review), so the key is removed, not nulled.
             del data['cross_family_review']
         elif case.startswith('review-'):
             review = data['cross_family_review']
-            changes = {'review-same-family':('author_family',review['implementer_family']),
-                'review-model-missing':('served_model',None),'review-wrong-head':('head',F),
+            changes = {'review-wrong-head':('head',F),
                 'review-wrong-candidate-tree':('tree',BT),'review-wrong-parents':('parents',[]),
                 'review-blocking':('open_blockers',1)}
             if case not in changes:
@@ -15674,7 +15662,7 @@ def _known_cases(check_name):
             'rehearsal-target-substituted positive-without-baseline-positive-candidate disposition-review-other-head '
             'disposition-review-other-diagnostic hidden-new-lost-hunk-same-exit3 accepted-resolution-changed-unreviewed d2-comment-restored '
             'audit-unreadable audit-no-github audit-new-problem audit-bet2522-finding resolution-unconflicted-edit false-parent-lines '
-            'review-missing review-same-family review-model-missing review-wrong-head review-wrong-candidate-tree review-wrong-parents review-blocking '
+            'review-missing review-wrong-head review-wrong-candidate-tree review-wrong-parents review-blocking '
             'comparison-missing comparison-blocking comparison-wrong-owner comparison-wrong-head comparison-wrong-consumer-binary '
             'parent-reader-missing parent-reader-wrong-head parent-reader-wrong-owner-session consumer-baseline-all-pass-no-change '
             'consumer-repair-behavior-failure consumer-required-skip consumer-observation-missing consumer-wrong-source consumer-wrong-binary '
@@ -16596,7 +16584,7 @@ def _drop_h_review(header, before, after):
     before.pop('h_carriage_authority',None)
 
 
-def _drop_cross_family_review(header, before, after):
+def _drop_resolution_review(header, before, after):
     """review-missing: remove the k2 item-8 review's recipe leaf, every capture no longer referenced anywhere in the
     graph and the review in before, as _drop_h_review does. The generic inverse cannot remove a top-level evidence key,
     and a cleared leaf would leave its capture unconsumed; so the planted bundle reaches item 8 with no review."""
@@ -16693,7 +16681,7 @@ def _prepare_control_copy(check_name, case, source, destination):
         if check_name=='k2' and case in H_CARRIAGE_CONTROLS+(H_CARRIAGE_POSITIVE_CONTROL,):
             _drop_h_review(header,before,after)
         if check_name=='k2' and case=='review-missing':
-            _drop_cross_family_review(header,before,after)
+            _drop_resolution_review(header,before,after)
         _plant_captured_facts(copyroot,header,before,after)
     _refresh_copy(copyroot,header,target)
     return target

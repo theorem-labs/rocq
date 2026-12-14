@@ -137,7 +137,7 @@ The interface of check.py that these tests fix (one owner function per rule):
   The semantic owners below take (facts, expected) ordinary normalized dictionaries and return findings
       ([] = accepted): validate_baseline_content, validate_dependencies, validate_provenance,
       validate_flat_parents, validate_switch_exclusion, validate_seek_seam_exclusion, validate_parent_carriage,
-      validate_audit_and_resolution, validate_cross_family_review, validate_ledger_comparison,
+      validate_audit_and_resolution, validate_resolution_review, validate_ledger_comparison,
       validate_published_identity, validate_pointer_boundary, validate_adoption_handoff,
       validate_original_issue_reconciliation, validate_current_image, validate_regrade,
       validate_proposed_k11, validate_parent_reader_runs, validate_delivery_rows.
@@ -221,9 +221,9 @@ The interface of check.py that these tests fix (one owner function per rule):
       of BET-2483 plan v28, legacy_exclusions {F|G: {base O, paths including indmerge.ml(i)}}, sole_active_member H,
       exclusions [F, G], untouched [bet-2469/base, F, bet-2483/base, G], review}; flat_parents {baseline, candidate
       release_parents(H), new_ports [H], required_vm VM_MEMBER};
-      cross_family_review adds completion_envelope {requested, served, fallback}, ports [F, G], release_resolution,
-      the applicability identities/receipt and both mappings; an absent, non-object or empty cross_family_review is
-      review-missing (k2 item 8); comparison decisions are unique nonempty strings.
+      cross_family_review (the resolution review) adds ports [F, G], release_resolution, the applicability
+      identities/receipt and both mappings; an absent, non-object or empty cross_family_review is review-missing
+      (k2 item 8); comparison decisions are unique nonempty strings.
   parse_own_lines(text) -> native --verify object, retaining every audit member/witness and target identity.
   validate_baseline_carriage(roster, reports, audit) -> findings; reports {parent: {"text": str, "exit": int}}.
       It checks the published-B binding, pinned tool, full witness lists/hashes and frozen verdicts/exits.
@@ -612,7 +612,7 @@ NATIVE_CARRIAGE_FAILURE_ROWS = ("native-bare-alias", "native-positive-nonzero", 
                                 "native-carriage-binding", "native-carriage-checks", "native-carriage-problems",
                                 "native-unknown-verdict", "native-nonexistent-missing", "native-diagnostic-status")
 K2_FAILURE_ROWS = COMMON_FAILURE_ROWS + (
-    "comparison-missing", "comparison-blocking", "review-missing", "review-same-family", "review-model-missing",
+    "comparison-missing", "comparison-blocking", "review-missing",
     "review-wrong-head", "port-not-carried", "adapted-disposition-missing", "indmerge-present",
     "original-fix-direct-parent", "original-fix-direct-parent-pr26", "original-fix-direct-parent-pr27",
     "parent-missing", "parent-reordered", "unknown-carriage-shape",
@@ -4211,13 +4211,12 @@ class ReleaseCheckTests(unittest.TestCase):
             "full-suite-rerun-review-stale": lambda f: f["composition_applicability"]["whole_suite_receipt"].update(
                 ref="dispatch://BET-2522/artifact/inert-tester-suite@v1", sha256="1" * 64)}
         review = copy.deepcopy(self.inert_facts("k2")["cross_family_review"])
-        item8_expected = dict(expected, implementer_family="anthropic")
         for control, change in mutations.items():
             altered = copy.deepcopy(facts)
             change(altered)
             with self.subTest(control=control):
                 self.assertTrue(check.validate_composition_applicability(altered, expected))
-                self.assertTrue(check.validate_cross_family_review(dict(altered, cross_family_review=review), item8_expected))
+                self.assertTrue(check.validate_resolution_review(dict(altered, cross_family_review=review), expected))
         for field in ("H", "C", "C_tree", "C_parents", "source_sha256", "tests_sha256", "tests_generation", "binary_sha256"):
             for state in ("absent", "empty", "wrong-type"):
                 altered = copy.deepcopy(facts)
@@ -9006,8 +9005,7 @@ class ReleaseCheckTests(unittest.TestCase):
                 "B_parents": parents, "C_parents": release_parents(parents, "1" * 40),
                 "source_paths": self.source_paths(),
                 "ledger_owner_session": "inert-ledger-owner", "tree_session": "inert-tree-session",
-                "k3_tester_session": "inert-k3-tester",
-                "implementer_family": "anthropic", "consumer_head": "8" * 40,
+                "k3_tester_session": "inert-k3-tester", "consumer_head": "8" * 40,
                 "consumer_binary_sha256": "9" * 64, "reader_sha256": K11_V66_SHA256,
                 "delivery_reader_sha256": K7_SHA256, "delivery_input_sha256": DELIVERY_SHA256,
                 "protected_snapshot_sha256": REGISTER_SHA256,
@@ -9030,13 +9028,10 @@ class ReleaseCheckTests(unittest.TestCase):
                 "B": B, "H": h, "C": c, "C_tree": tree, "C_parents": vector,
                 "F": F, "M": m, "A": a, "I": image,
                 "items": [{"id": "%s/%d" % (name, i)} for i in range(1, {"k2": 10, "k3": 8, "k4": 3}[name])]}
-        # INERT served-model envelope shape (requested/served/fallback); no actual review is claimed.
+        # INERT resolution review shape; no actual review is claimed.
         review = {"head": h, "candidate": c, "tree": tree, "parents": vector, "verdict": "pass",
-                  "author_family": "openai", "served_model": "openai/gpt-6.1-sol-flex",
-                  "completion_envelope": {"requested": "openai/gpt-6.1-sol-flex", "served": "openai/gpt-6.1-sol-flex",
-                                          "fallback": False},
                   "ports": [F, G], "release_resolution": list(range(1, 7)),
-                  "implementer_family": "anthropic", "open_blockers": 0, "session": "inert-reviewer"}
+                  "open_blockers": 0, "session": "inert-reviewer"}
         baseline = self.baseline_roster()
         audit = self.own_lines()
         paired, reports = [], self.baseline_reports()
@@ -10341,16 +10336,32 @@ class ReleaseCheckTests(unittest.TestCase):
                                  {independent["consumer_head"]})
 
 
-    def test_cross_family_review_identity(self):
-        """k2 item 8: the actual served-model cross-family review binds both ports, plan28 items 1-6, the exact C
-        composition, identities, selected receipt and both mappings that the applicability judgment covers."""
-        self.core_rule("k2", "validate_cross_family_review",
-                         ("review-missing", "review-same-family", "review-model-missing", "review-wrong-head",
-                          "review-wrong-candidate-tree", "review-wrong-parents", "review-blocking"))
+    def test_resolution_review_identity(self):
+        """k2 item 8: the resolution review binds both ports, plan28 items 1-6, the exact C composition, identities,
+        selected receipt and both mappings that the applicability judgment covers. It reads no reviewer model family
+        and no served model (dispatch://BET-790/ask/cf6c0fd9-dd06-424b-be24-1273d28ab28a)."""
+        self.core_rule("k2", "validate_resolution_review",
+                         ("review-missing", "review-wrong-head", "review-wrong-candidate-tree", "review-wrong-parents",
+                          "review-blocking"))
         check = self.check()
         facts, expected = self.inert_facts("k2"), self.expected_bindings()
         self.assertIn("review-missing", check._known_cases("k2"))
         self.assertNotIn("cross_family_review", check.plant_fault("k2", "review-missing", facts, expected))
+        for case in ("review-same-family", "review-model-missing"):
+            with self.subTest(removed_control=case):
+                self.assertNotIn(case, check._known_cases("k2"))
+                with self.assertRaisesRegex(ValueError, "^unknown k2 case " + case + "$"):
+                    check.plant_fault("k2", case, facts, expected)
+        for row, change in (
+                ("author-anthropic", lambda r: r.update(author_family="anthropic")),
+                ("served-anthropic", lambda r: r.update(served_model="anthropic/inert-model", completion_envelope={
+                    "requested": "anthropic/inert-model", "served": "anthropic/inert-model", "fallback": False})),
+                ("no-served-model", lambda r: r.update(author_family="anthropic", served_model=None)),
+                ("requested-label-only", lambda r: r.update(completion_envelope="openai/inert-model"))):
+            with self.subTest(model_not_read=row):
+                altered = copy.deepcopy(facts)
+                change(altered["cross_family_review"])
+                self.assertEqual(check.validate_resolution_review(altered, expected), [])
         # Verification k2 negative control (b): no resolution review, in any shape, fails item 8 with that one finding.
         for row, change in (("absent", lambda f: f.pop("cross_family_review")),
                             ("null", lambda f: f.update(cross_family_review=None)),
@@ -10360,25 +10371,9 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(review_missing=row):
                 altered = copy.deepcopy(facts)
                 change(altered)
-                self.assertEqual(check.validate_cross_family_review(altered, expected),
-                                 ["review-missing no cross-family resolution review of H at C"])
-        rows = [("label-without-envelope", lambda r: r.pop("completion_envelope"), "review-model-missing"),
-                ("requested-label-substituted", lambda r: r.update(
-                    served_model="anthropic/inert-implementer-model", completion_envelope={
-                        "requested": "anthropic/inert-implementer-model", "served": "openai/gpt-6.1-sol-flex",
-                        "fallback": True}),
-                 "review-model-missing"),
-                ("envelope-served-empty", lambda r: r["completion_envelope"].update(served=""), "review-model-missing"),
-                ("envelope-fallback-wrong-type", lambda r: r["completion_envelope"].update(fallback="no"),
-                 "review-model-missing"),
-                ("envelope-wrong-type", lambda r: r.update(completion_envelope="openai/gpt-6.1-sol-flex"),
-                 "review-model-missing"),
-                ("served-implementer-family", lambda r: r.update(served_model="anthropic/inert-implementer-model",
-                    completion_envelope={"requested": "anthropic/inert-implementer-model",
-                                         "served": "anthropic/inert-implementer-model", "fallback": False}),
-                 "review-same-family"),
-                ("author-family-unknown", lambda r: r.pop("author_family"), "review-same-family"),
-                ("one-port", lambda r: r.update(ports=[F]), "review-wrong-ports"),
+                self.assertEqual(check.validate_resolution_review(altered, expected),
+                                 ["review-missing no resolution review of H at C"])
+        rows = [("one-port", lambda r: r.update(ports=[F]), "review-wrong-ports"),
                 ("ports-reordered", lambda r: r.update(ports=[G, F]), "review-wrong-ports"),
                 ("ports-absent", lambda r: r.pop("ports"), "review-wrong-ports"),
                 ("resolution-N-1", lambda r: r.update(release_resolution=list(range(1, 6))), "review-release-resolution"),
@@ -10398,26 +10393,27 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(row=row):
                 altered = copy.deepcopy(facts)
                 change(altered["cross_family_review"])
-                self.named_findings(check.validate_cross_family_review(altered, expected), needle)
+                self.named_findings(check.validate_resolution_review(altered, expected), needle)
 
     def test_review_missing_mutate_path(self):
         """Verification k2 negative control (b) through the real `check.py mutate` entry, on a strict synthetic k2
-        slice: cross_family_review reads each field of one native review capture, and comparison reads another.
-        review-missing removes the review's recipe leaf and the capture nothing else references
-        (_drop_cross_family_review), so the planted bundle reaches item 8 and fails review-missing, never a mutation
+        slice: cross_family_review reads each field of one native resolution review capture, and comparison reads
+        another. review-missing removes the review's recipe leaf and the capture nothing else references
+        (_drop_resolution_review), so the planted bundle reaches item 8 and fails review-missing, never a mutation
         preparation error or an unconsumed-capture read error. The validator stand-in runs the real loader and
         collector, then item 8 on the inert in-memory facts with the collected evidence in place of theirs; only the
-        unrelated applicability collector is replaced, as test_parent_reader_native_controls does."""
+        unrelated applicability collector is replaced, as test_parent_reader_native_controls does. The removed family
+        controls are unknown cases: the entry refuses them before any validator run."""
         check = self.check()
         facts, expected = self.inert_facts("k2"), self.expected_bindings()
         evidence = {name: facts.pop(name) for name in ("cross_family_review", "comparison")}
+        capture_ids = {"cross_family_review": "resolution-review", "comparison": "comparison"}
         root, header = self.native_slice_header(check, "k2")
         for name, value in evidence.items():
-            capture = name.replace("_", "-")
-            self.native_slice_capture(check, root, header, capture, json.dumps({name: value}).encode(),
-                                      ["dispatch", "api", "--path", "/inert/" + capture])
+            self.native_slice_capture(check, root, header, capture_ids[name], json.dumps({name: value}).encode(),
+                                      ["dispatch", "api", "--path", "/inert/" + capture_ids[name]])
         header["evidence"]["cross_family_review"] = {
-            field: {"capture": "cross-family-review", "parser": "json", "pointer": "/cross_family_review/" + field}
+            field: {"capture": "resolution-review", "parser": "json", "pointer": "/cross_family_review/" + field}
             for field in evidence["cross_family_review"]}
         header["evidence"]["comparison"] = {"capture": "comparison", "parser": "json", "pointer": "/comparison"}
         source = self.finish_native_slice(check, root, header)
@@ -10426,7 +10422,7 @@ class ReleaseCheckTests(unittest.TestCase):
         def item8_validator(argv, destination, inputs=()):
             try:
                 loaded, captures, blobs = check.load_bundle(argv[-1], "k2")
-                findings = check.validate_cross_family_review(
+                findings = check.validate_resolution_review(
                     dict(facts, **check.collect_bundle(loaded, captures, blobs)), expected)
                 text, code = ("".join("FAIL " + f + "\n" for f in findings), 1) if findings else ("PASS\n", 0)
             except check.RecordError as exc:
@@ -10434,6 +10430,16 @@ class ReleaseCheckTests(unittest.TestCase):
             self.transport(destination, text.encode(), exit_code=code, argv=argv)
             invocations.append((code, text))
             return code
+        for case in ("review-same-family", "review-model-missing"):
+            with self.subTest(removed_control=case):
+                removed, printed = self.tmpdir() / case, io.StringIO()
+                with mock.patch.object(check, "run_validator", side_effect=item8_validator), \
+                        contextlib.redirect_stdout(printed):
+                    status = check.main(["mutate", "--check", "k2", "--case", case, "--bundle", str(source),
+                                         "--out", str(removed)])
+                self.assertEqual((status, printed.getvalue(), invocations),
+                                 (2, "READ ERROR unknown case %s\n" % case, []))
+                self.assertFalse(removed.exists())
         out = self.tmpdir() / "review-missing"
         output = io.StringIO()
         with mock.patch.object(check, "run_validator", side_effect=item8_validator), \
@@ -10442,7 +10448,7 @@ class ReleaseCheckTests(unittest.TestCase):
             status = check.main(["mutate", "--check", "k2", "--case", "review-missing", "--bundle", str(source),
                                  "--out", str(out)])
         self.assertEqual(invocations, [(0, "PASS\n"),
-                                       (1, "FAIL review-missing no cross-family resolution review of H at C\n")],
+                                       (1, "FAIL review-missing no resolution review of H at C\n")],
                          output.getvalue())
         self.assertEqual(status, 1, output.getvalue())
         self.assertFalse((out / "preparation.json").exists(), output.getvalue())
@@ -14159,22 +14165,27 @@ class ReleaseCheckTests(unittest.TestCase):
                              ["parent-record-labels unexpected R3 review"])
         self.assertEqual(list(check.parent_record_labels(template + "```\nR1 check: raw stdout\n```\n")), labels)
         roster = self.fixture_json("preedit/x4/roster.json")
-        observed = self.fixture_json("preedit/x4/observed.json") + self.fixture_json("preedit/x4-resume/observed.json")
-        observed = [r for r in observed if r["fixture_count"] == 1]
-        # v73 k3 reads no review and ignores an R3 review line (v73 lines 34-38, 3591-3595): the captured v60 rows of
-        # an absent or empty R3 review and of the review form test nothing an active reader reads, so they are set aside
-        # here while MANIFEST.tsv keeps their captured bytes.
+        v60 = self.fixture_json("preedit/x4/observed.json")
+        v73 = self.fixture_json("preedit/x4-v73/observed.json")
+        # v73 k3 reads no review and ignores an R3 review line (v73 lines 34-38, 3591-3595), so X4 keeps no row of an
+        # absent or empty R3 review or of the review form. The root-k3 rows that stay are v73's own captures (plan v179),
+        # each of the cause its v60 row tested.
         review_rows = {"r3-review-absent", "r3-review-empty", "review-no-model", "review-anthropic", "review-other-head"}
-        self.assertEqual({r["id"] for r in observed if r["expected_cause"] in
+        self.assertEqual({r["id"] for r in v60 if r["expected_cause"] in
                           ("R3 review", "served model", "Anthropic family", "review head")}, review_rows)
-        observed = [r for r in observed if r["id"] not in review_rows]
-        ids = [r["id"] for r in observed]
+        k3_rows = {"section-absent-k3", "section-non-ascii-k3", "r3-grading-decision-absent", "r3-grading-decision-empty",
+                   "r3-open-blocking-findings-absent", "r3-open-blocking-findings-empty", "blocking-positive"}
+        self.assertEqual({r["id"]: r["expected_cause"] for r in v73},
+                         {r["id"]: r["expected_cause"] for r in v60 if r["id"] in k3_rows})
+        resumed = self.fixture_json("preedit/x4-resume/observed.json")
+        rows = ([("x4", r) for r in v60 if r["fixture_count"] == 1 and r["id"] not in review_rows | k3_rows] +
+                [("x4-resume", r) for r in resumed if r["fixture_count"] == 1] + [("x4-v73", r) for r in v73])
+        ids = [r["id"] for _, r in rows]
         self.assertEqual((len(ids), len(set(ids))), (144, 144))
         self.assertEqual(set(ids), set(roster["expected_ids"]) - review_rows)
         k3_causes = set()
-        for row in observed:
+        for source, row in rows:
             with self.subTest(row=row["id"]):
-                source = "x4-resume" if "/x4-resume/" in row["record"] else "x4"
                 prefix = "preedit/%s/%s/" % (source, row["id"])
                 record = self.fixture_json(prefix + "record.json")
                 output = self.fixture_text(prefix + "stdout.txt")
@@ -14185,19 +14196,36 @@ class ReleaseCheckTests(unittest.TestCase):
                 argv = self.fixture_json(prefix + "argv.json")
                 self.assertIn("--body-file", argv)
                 self.assertIn("--head", argv)
-                self.assertEqual([h for p, h in record["inputs"].items() if p.endswith("/bet790_reads.py")],
-                                 [V60_SHA256])
-                reader_index = next(i for i, arg in enumerate(argv) if Path(arg).name == "bet790_reads.py")
-                name = argv[reader_index + 1]
                 run = self.capture_run(prefix, self.tmpdir() / row["id"])
-                status, findings = check.parent_reader_verdict(name, self.reader_facts(check, run), F)
-                self.assertEqual(status, "fail")
-                self.named_findings(findings, row["expected_cause"])
-                if name == "k3":
-                    k3_causes.add(row["expected_cause"])
-                    # X4's k3 rows are historical v60 forms: the v73 pin refuses their reader digest and file name.
-                    self.assertEqual(findings, ["parent-reader-k3-v60 reader digest k3 requires v73",
-                                                "reader file k3 requires bet790_reads_r3_v73.py", row["last_line"]])
+                if source != "x4-v73":
+                    self.assertEqual([h for p, h in record["inputs"].items() if p.endswith("/bet790_reads.py")],
+                                     [V60_SHA256])
+                    reader_index = next(i for i, arg in enumerate(argv) if Path(arg).name == "bet790_reads.py")
+                    name = argv[reader_index + 1]
+                    self.assertNotEqual(name, "k3")
+                    status, findings = check.parent_reader_verdict(name, self.reader_facts(check, run), F)
+                    self.assertEqual(status, "fail")
+                    self.named_findings(findings, row["expected_cause"])
+                    continue
+                # Plan v179 line 448's offline k3 form: no --review-file and no --provenance-owner-sessions.
+                body, owners = argv[argv.index("--body-file") + 1], argv[argv.index("--owner-sessions") + 1]
+                self.assertEqual(argv, ["prlimit", "--as=2147483648", "python3", argv[3], "k3", "--body-file", body,
+                                        "--head", F, "--owner-sessions", owners])
+                inputs = {Path(p).name: p for p in record["inputs"]}
+                self.assertEqual(sorted(inputs), sorted(["bet790_reads_r3_v73.py", row["id"] + ".md", "owner-sessions.txt",
+                                                         "session-sources.json"]))
+                self.assertEqual([inputs[name] for name in ("bet790_reads_r3_v73.py", row["id"] + ".md",
+                                                            "owner-sessions.txt")], [argv[3], body, owners])
+                self.assertEqual(record["inputs_after"], record["inputs"])
+                retained = {body: "preedit/x4-v73/inert-inputs/%s.md" % row["id"], owners: "preedit/owner-sessions.txt",
+                            inputs["session-sources.json"]: "preedit/session-sources.json"}
+                local = self.place(self.tmpdir(), {rel: Path(rel).name for rel in retained.values()})
+                facts = check.capture_leaf(check.capture_from_record(
+                    run, input_paths={path: local / Path(rel).name for path, rel in retained.items()}), "reader")
+                self.assertEqual(facts["reader_sha256"], V73_SHA256)
+                self.assertEqual(check.parent_reader_identity_findings("k3", facts), [])
+                self.assertEqual(check.parent_reader_verdict("k3", facts, F), ("fail", [row["last_line"]]))
+                k3_causes.add(row["expected_cause"])
         self.assertEqual(k3_causes, {"no `## BET-790 records` section", "ASCII", "R3 grading decision",
                                      "R3 open blocking findings", "must be 0"})
 
