@@ -222,7 +222,8 @@ The interface of check.py that these tests fix (one owner function per rule):
       exclusions [F, G], untouched [bet-2469/base, F, bet-2483/base, G], review}; flat_parents {baseline, candidate
       release_parents(H), new_ports [H], required_vm VM_MEMBER};
       cross_family_review adds completion_envelope {requested, served, fallback}, ports [F, G], release_resolution,
-      the applicability identities/receipt and both mappings; comparison decisions are unique nonempty strings.
+      the applicability identities/receipt and both mappings; an absent, non-object or empty cross_family_review is
+      review-missing (k2 item 8); comparison decisions are unique nonempty strings.
   parse_own_lines(text) -> native --verify object, retaining every audit member/witness and target identity.
   validate_baseline_carriage(roster, reports, audit) -> findings; reports {parent: {"text": str, "exit": int}}.
       It checks the published-B binding, pinned tool, full witness lists/hashes and frozen verdicts/exits.
@@ -238,16 +239,15 @@ The interface of check.py that these tests fix (one owner function per rule):
   fold_requirements(notch, subject) -> current ordered requirement set, folding the complete subject history.
   audit_verdict(text, exit, argv) -> (accepted, findings); skipped reconciliation is never a pass.
   review_result_findings(result, head, session) -> findings (structured Dispatch result, not prose headers).
-  reader_labels() -> labels semantically read by the active pinned readers: v60 k1/k2/k4/k5 and v61 root k3.
+  reader_labels() -> labels semantically read by the active pinned readers: v60 k1/k2/k4/k5 and v73 root k3.
   parent_record_labels(text) -> labels outside fenced output in BET-790 records, preserving repeats.
   read_record(path, "reader") -> authenticated reader transport metadata; unlike kind "tool", exits
       0 through 3 are retained for the semantic reader predicate. Empty/missing/malformed/partial records
       and stream/hash contradictions still fail before this function returns.
   parent_reader_verdict(name, facts, expected_head, carry=None) -> (status, findings), status
-      "pass", "carried" or "fail". facts includes observed head/argv/exit/stdout/reader_sha256 and
-      provenance_owners_sha256 (the authenticated --provenance-owner-sessions input digest), not a path.
+      "pass", "carried" or "fail". facts includes observed head/argv/exit/stdout/reader_sha256, not a path.
       parent_reader_identity_findings(name, facts) is its one pin rule: v60 bet790_reads.py for k1/k2/k4/k5,
-      v61 bet790_reads_r3_v61.py for k3 with the pinned owner input distinct from ledger --owner-sessions.
+      v73 bet790_reads_r3_v73.py for k3; k2 and k3 take exactly one ledger --owner-sessions.
       reader_invocation_index(argv) accepts only SCRIPT, python3 SCRIPT and prlimit --as=2147483648
       python3 SCRIPT; the "reader" parser digests exactly that invoked path under record cwd.
   validate_parent_reader_runs(facts, expected) -> findings; exact k1-k5 roster, per-reader pins and bindings.
@@ -558,9 +558,8 @@ NON_CYCLIC_RED = ("UT8", "UT10", "EXT/compile", "VOTOUR/cyclic-summary")
 
 # Plan 685-710, 772-871, 988-1022. These are identities, not captured result records.
 V60_SHA256 = "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f"
-# Plan v40 lines 1506-1507: the separately staged root-R3 reader and its explicit provenance-owner input.
-V61_SHA256 = "ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e"
-R3_OWNERS_SHA256 = "1be49b91fdc1776c124f3a311dbb33a8268ef6efa277fc9157a15073aed7529d"
+# Plan v176 line 448: the separately staged root-R3 reader bet790_reads_r3_v73.py (426,203 bytes).
+V73_SHA256 = "f755e03fc64007a53a9279265a0639ccb00a6243fd4fc5c1d42edbdcbde0bfc3"
 K7_SHA256 = "7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9"
 # Plan v52 lines 725-729: the separately staged current k11 reader bet790_reads_k11_v66.py (441213 bytes).
 K11_V66_SHA256 = "837a689d9807529c8d7b4cd9a5938bf323326d168358af1b0a210b90700cb709"
@@ -594,10 +593,10 @@ DELIVERY_ROWS = (
 PARENT_LABELS = (
     "R1 setup", "R1 check", "R1 before", "R1 after", "R1 grade",
     "R2 statements", "R2 specification", "R2 implementation", "R2 approval",
-    "R3 review", "R3 grading decision", "R3 open blocking findings", "R4 map", "R4 without",
+    "R3 grading decision", "R3 open blocking findings", "R4 map", "R4 without",
     "R5 cases", "R5 missing file", "R5 empty", "R5 silence", "R5 partial", "R5 skipped",
     "R5 negative control", "R7 row", "R7 new defects", "R11")
-V60_LABELS = PARENT_LABELS[:20] + ("R1 carried",)
+READER_LABELS = PARENT_LABELS[:PARENT_LABELS.index("R5 negative control")] + ("R1 carried",)
 COMMON_FAILURE_ROWS = ("missing-file", "empty-output", "silent-zero", "skipped-one", "skipped-all", "short-count")
 PROFILE_FAILURE_ROWS = ("profile-missing", "profile-wrong-recipe", "profile-wrong-binary", "profile-label-spoofed",
                         "profile-release-fallback", "profile-source-mismatch")
@@ -613,7 +612,7 @@ NATIVE_CARRIAGE_FAILURE_ROWS = ("native-bare-alias", "native-positive-nonzero", 
                                 "native-carriage-binding", "native-carriage-checks", "native-carriage-problems",
                                 "native-unknown-verdict", "native-nonexistent-missing", "native-diagnostic-status")
 K2_FAILURE_ROWS = COMMON_FAILURE_ROWS + (
-    "comparison-missing", "comparison-blocking", "review-same-family", "review-model-missing",
+    "comparison-missing", "comparison-blocking", "review-missing", "review-same-family", "review-model-missing",
     "review-wrong-head", "port-not-carried", "adapted-disposition-missing", "indmerge-present",
     "original-fix-direct-parent", "original-fix-direct-parent-pr26", "original-fix-direct-parent-pr27",
     "parent-missing", "parent-reordered", "unknown-carriage-shape",
@@ -941,9 +940,8 @@ CONTROL_FINDINGS = {
     "reconciliation-wrong-notice": "reconciliation-wrong-notice BET-2483",
     "reconciliation-second-semantic-missing": "reconciliation-semantic-missing BET-2483",
     **{case: case + " BET-2469" for case in NOTICE_INPUT_CONTROLS}}
-# Root R3 reader-identity controls of validate_parent_reader_runs (v61 for k3 only, v60 for the other four).
-PARENT_READER_V61_CONTROLS = ("parent-reader-k3-v60", "parent-reader-v61-outside-k3",
-                              "parent-reader-provenance-owners-missing", "parent-reader-provenance-owners-wrong")
+# Root R3 reader-identity controls of validate_parent_reader_runs (v73 for k3 only, v60 for the other four).
+PARENT_READER_CONTROLS = ("parent-reader-k3-v60", "parent-reader-v73-outside-k3")
 K4_GLOBAL_CONTROLS = (
     "incomplete-roster", "normal-child-delivery-only", "reader-digest", "input-digest", "document-identity",
     "duplicate-row", "unexpected-row", "children-omits-delivery-child", "children-extra-key",
@@ -9096,13 +9094,11 @@ class ReleaseCheckTests(unittest.TestCase):
             cross_family_review=review,
             comparison=dict(review, owner_session="inert-ledger-owner", consumer_head="8" * 40,
                             consumer_binary_sha256="9" * 64, decisions=["scanner object reread changed"]),
-            # Root R3 is the separately staged v61 run with its explicit provenance-owner input; v60 serves the rest.
-            parent_readers=[{"name": "k%d" % n, "head": h, "reader_sha256": V61_SHA256 if n == 3 else V60_SHA256,
+            # Root R3 is the separately staged v73 run with the ledger owner input alone; v60 serves the rest.
+            parent_readers=[{"name": "k%d" % n, "head": h, "reader_sha256": V73_SHA256 if n == 3 else V60_SHA256,
                              "exit": 0, "verdict": "PASS", "owner_session": "inert-ledger-owner",
-                             "argv": ["python3", "bet790_reads_r3_v61.py" if n == 3 else "bet790_reads.py", "k%d" % n,
-                                      "--head", h] + (["--owner-sessions", "owner-sessions.txt"] if n in (2, 3) else [])
-                                     + (["--provenance-owner-sessions", "r3-provenance-owner-sessions.txt"] if n == 3 else []),
-                             **({"provenance_owners_sha256": R3_OWNERS_SHA256} if n == 3 else {})}
+                             "argv": ["python3", "bet790_reads_r3_v73.py" if n == 3 else "bet790_reads.py", "k%d" % n,
+                                      "--head", h] + (["--owner-sessions", "owner-sessions.txt"] if n in (2, 3) else [])}
                             for n in range(1, 6)])
         forge = self.fixture_text("baseline-content/B/test-suite/misc/rocqchk-private-include/forge.ml")
         data["no_restored_defect"] = {"forge_baseline": forge, "forge_candidate": forge,
@@ -10349,10 +10345,23 @@ class ReleaseCheckTests(unittest.TestCase):
         """k2 item 8: the actual served-model cross-family review binds both ports, plan28 items 1-6, the exact C
         composition, identities, selected receipt and both mappings that the applicability judgment covers."""
         self.core_rule("k2", "validate_cross_family_review",
-                         ("review-same-family", "review-model-missing", "review-wrong-head",
+                         ("review-missing", "review-same-family", "review-model-missing", "review-wrong-head",
                           "review-wrong-candidate-tree", "review-wrong-parents", "review-blocking"))
         check = self.check()
         facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        self.assertIn("review-missing", check._known_cases("k2"))
+        self.assertNotIn("cross_family_review", check.plant_fault("k2", "review-missing", facts, expected))
+        # Verification k2 negative control (b): no resolution review, in any shape, fails item 8 with that one finding.
+        for row, change in (("absent", lambda f: f.pop("cross_family_review")),
+                            ("null", lambda f: f.update(cross_family_review=None)),
+                            ("empty", lambda f: f.update(cross_family_review={})),
+                            ("list", lambda f: f.update(cross_family_review=[f["cross_family_review"]])),
+                            ("text", lambda f: f.update(cross_family_review="reviewed"))):
+            with self.subTest(review_missing=row):
+                altered = copy.deepcopy(facts)
+                change(altered)
+                self.assertEqual(check.validate_cross_family_review(altered, expected),
+                                 ["review-missing no cross-family resolution review of H at C"])
         rows = [("label-without-envelope", lambda r: r.pop("completion_envelope"), "review-model-missing"),
                 ("requested-label-substituted", lambda r: r.update(
                     served_model="anthropic/inert-implementer-model", completion_envelope={
@@ -10390,6 +10399,58 @@ class ReleaseCheckTests(unittest.TestCase):
                 altered = copy.deepcopy(facts)
                 change(altered["cross_family_review"])
                 self.named_findings(check.validate_cross_family_review(altered, expected), needle)
+
+    def test_review_missing_mutate_path(self):
+        """Verification k2 negative control (b) through the real `check.py mutate` entry, on a strict synthetic k2
+        slice: cross_family_review reads each field of one native review capture, and comparison reads another.
+        review-missing removes the review's recipe leaf and the capture nothing else references
+        (_drop_cross_family_review), so the planted bundle reaches item 8 and fails review-missing, never a mutation
+        preparation error or an unconsumed-capture read error. The validator stand-in runs the real loader and
+        collector, then item 8 on the inert in-memory facts with the collected evidence in place of theirs; only the
+        unrelated applicability collector is replaced, as test_parent_reader_native_controls does."""
+        check = self.check()
+        facts, expected = self.inert_facts("k2"), self.expected_bindings()
+        evidence = {name: facts.pop(name) for name in ("cross_family_review", "comparison")}
+        root, header = self.native_slice_header(check, "k2")
+        for name, value in evidence.items():
+            capture = name.replace("_", "-")
+            self.native_slice_capture(check, root, header, capture, json.dumps({name: value}).encode(),
+                                      ["dispatch", "api", "--path", "/inert/" + capture])
+        header["evidence"]["cross_family_review"] = {
+            field: {"capture": "cross-family-review", "parser": "json", "pointer": "/cross_family_review/" + field}
+            for field in evidence["cross_family_review"]}
+        header["evidence"]["comparison"] = {"capture": "comparison", "parser": "json", "pointer": "/comparison"}
+        source = self.finish_native_slice(check, root, header)
+        original = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        invocations = []
+        def item8_validator(argv, destination, inputs=()):
+            try:
+                loaded, captures, blobs = check.load_bundle(argv[-1], "k2")
+                findings = check.validate_cross_family_review(
+                    dict(facts, **check.collect_bundle(loaded, captures, blobs)), expected)
+                text, code = ("".join("FAIL " + f + "\n" for f in findings), 1) if findings else ("PASS\n", 0)
+            except check.RecordError as exc:
+                text, code = "READ ERROR " + exc.reason + "\n", 2
+            self.transport(destination, text.encode(), exit_code=code, argv=argv)
+            invocations.append((code, text))
+            return code
+        out = self.tmpdir() / "review-missing"
+        output = io.StringIO()
+        with mock.patch.object(check, "run_validator", side_effect=item8_validator), \
+                mock.patch.object(check, "authenticate_composition_applicability"), \
+                contextlib.redirect_stdout(output):
+            status = check.main(["mutate", "--check", "k2", "--case", "review-missing", "--bundle", str(source),
+                                 "--out", str(out)])
+        self.assertEqual(invocations, [(0, "PASS\n"),
+                                       (1, "FAIL review-missing no cross-family resolution review of H at C\n")],
+                         output.getvalue())
+        self.assertEqual(status, 1, output.getvalue())
+        self.assertFalse((out / "preparation.json").exists(), output.getvalue())
+        bundle = json.loads((out / "bundle" / source.name).read_text())
+        self.assertEqual(bundle["evidence"], {"comparison": header["evidence"]["comparison"]})
+        self.assertEqual((set(bundle["records"]), set(bundle["input_paths"])), ({"comparison"}, {"comparison"}))
+        self.assertEqual({p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()},
+                         original)
 
     def test_ledger_comparison_identity(self):
         """k2 item 9: BET-59's comparison binds the repaired consumer head/binary, exact H/C and decisions."""
@@ -13984,9 +14045,8 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_parent_reader_native_controls(self):
         check = self.check()
-        sources = {60: b"INERT v60 reader\n", 61: b"INERT v61 reader\n"}
-        owners = b"inert-provenance-owner\n"
-        pins = {name: ("bet790_reads_r3_v61.py", sha256(sources[61])) if name == "k3" else
+        sources = {60: b"INERT v60 reader\n", 73: b"INERT v73 reader\n"}
+        pins = {name: ("bet790_reads_r3_v73.py", sha256(sources[73])) if name == "k3" else
                       ("bet790_reads.py", sha256(sources[60])) for name in ("k1", "k2", "k3", "k4", "k5")}
         root, header = self.native_slice_header(check, "k2")
         context = {"comment": {"body": '```rocq-release-slice-context\n{"owner_session":"inert-ledger-owner"}\n```'}}
@@ -13996,16 +14056,13 @@ class ReleaseCheckTests(unittest.TestCase):
         for name, (filename, _) in pins.items():
             argv = ["prlimit", "--as=2147483648", "python3", "/kit/" + filename, name,
                     "--head", header["expected"]["H"]]
-            inputs = {"/kit/" + filename: sources[61 if name == "k3" else 60]}
+            inputs = {"/kit/" + filename: sources[73 if name == "k3" else 60]}
             if name in ("k2", "k3"):
                 argv += ["--owner-sessions", "/w/owner-sessions.txt"]
                 inputs["/w/owner-sessions.txt"] = b"inert-ledger-owner\n"
-            if name == "k3":
-                argv += ["--provenance-owner-sessions", "/w/provenance-owners.txt"]
-                inputs["/w/provenance-owners.txt"] = owners
             self.native_slice_capture(check, root, header, name, b"PASS\n", argv, inputs)
             row = {key: dict(capture=name, parser="reader", pointer="/" + key)
-                   for key in ("head", "argv", "exit", "reader_sha256", "provenance_owners_sha256")}
+                   for key in ("head", "argv", "exit", "reader_sha256")}
             row.update(name=dict(capture=name, parser="reader-name", pointer=""),
                        verdict=dict(capture=name, parser="reader-verdict", pointer="/verdict"),
                        owner_session=dict(capture="context", parser="dispatch-block:rocq-release-slice-context",
@@ -14018,22 +14075,24 @@ class ReleaseCheckTests(unittest.TestCase):
         # This is a parent-reader-only native collection, not a full k2 carriage/consumer acceptance fixture.
         # Only the unrelated applicability collector is omitted. Loading, input authentication, mutation
         # preparation, recollection and the shared parent-reader rule are the real implementations.
-        with mock.patch.multiple(check, V60_SHA256=sha256(sources[60]), V61_SHA256=sha256(sources[61]),
-                                 R3_OWNERS_SHA256=sha256(owners), PARENT_READERS=pins), \
+        # Each control swaps the invoked retained reader, so its row fails exactly the digest and file-name rules.
+        wanted = {"parent-reader-k3-v60": ["parent-reader-k3-v60 reader digest k3 requires v73",
+                                           "reader file k3 requires bet790_reads_r3_v73.py"],
+                  "parent-reader-v73-outside-k3": ["parent-reader-v73-outside-k3 reader digest k1 requires v60",
+                                                   "reader file k1 requires bet790_reads.py"]}
+        self.assertEqual(set(wanted), set(PARENT_READER_CONTROLS))
+        with mock.patch.multiple(check, V60_SHA256=sha256(sources[60]), V73_SHA256=sha256(sources[73]),
+                                 PARENT_READERS=pins), \
                 mock.patch.object(check, "authenticate_composition_applicability"):
             loaded, captures, blobs = check.load_bundle(source, "k2")
             self.assertEqual(check.validate_parent_reader_runs(check.collect_bundle(loaded, captures, blobs),
                                                                header["expected"]), [])
-            for case in PARENT_READER_V61_CONTROLS:
+            for case in PARENT_READER_CONTROLS:
                 with self.subTest(control=case):
                     target = check._prepare_control_copy("k2", case, source, self.tmpdir())
                     loaded, captures, blobs = check.load_bundle(target, "k2")
                     facts = check.collect_bundle(loaded, captures, blobs)
-                    self.named_findings(check.validate_parent_reader_runs(facts, header["expected"]), case)
-                    row = next(r for r in facts["parent_readers"] if r["name"] ==
-                               ("k1" if case == "parent-reader-v61-outside-k3" else "k3"))
-                    for problem in check.parent_reader_identity_findings(row["name"], row):
-                        self.assertIn(problem, check.validate_parent_reader_runs(facts, header["expected"]))
+                    self.assertEqual(check.validate_parent_reader_runs(facts, header["expected"]), wanted[case])
                     self.assertFalse((target.parent.parent / "preparation.json").exists())
         self.assertEqual({p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()},
                          original)
@@ -14049,11 +14108,9 @@ class ReleaseCheckTests(unittest.TestCase):
             head = self.fixture_json("representative/G/G4-pr26.json")["headRefOid"]
         readers = [value for path, value in record["inputs"].items() if Path(path).name == "bet790_reads.py"]
         self.assertEqual(readers, [V60_SHA256])
-        # These retained X4/X5 forms are historical v60 runs: none passes the root-R3 provenance-owner input.
-        self.assertNotIn("--provenance-owner-sessions", argv)
         return {"head": head, "argv": argv, "exit": record["exit"],
                 "stdout": (run / "stdout.txt").read_text(), "stderr": (run / "stderr.txt").read_text(),
-                "reader_sha256": readers[0], "provenance_owners_sha256": None}
+                "reader_sha256": readers[0]}
 
     def current_k11_facts(self, check, run, input_paths=None):
         """The current-v66 k11 row's own narrow extraction, apart from the historical v60 reader_facts helper.
@@ -14069,9 +14126,9 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_parent_records_inventory(self):
         check = self.check()
-        # v60 k1/k2/k4/k5 and v61 root k3 own the label grammar; v61 k3 reads the same three R3 labels.
-        self.assertEqual(set(check.reader_labels()), set(V60_LABELS))
-        self.assertEqual(len(list(check.reader_labels())), len(V60_LABELS))
+        # v60 k1/k2/k4/k5 and v73 root k3 own the label grammar; v73 k3 reads R3 grading decision and R3 open blocking
+        # findings and ignores an R3 review line (v73 lines 34-38, 3586-3597).
+        self.assertEqual(list(check.reader_labels()), list(READER_LABELS))
         with self.subTest(row="R4-map-and-R5-case-populations"):
             # R4 map: 114 distinct kept source-and-conflict paths (97 kept + 17 EQ inherited) plus harness paths.
             kept = [r["path"] for r in check.source_hunk_census()["paths"] if r["disposition"] in ("kept", "byte-equal")]
@@ -14084,18 +14141,37 @@ class ReleaseCheckTests(unittest.TestCase):
         labels = list(check.parent_record_labels(template))
         self.assertEqual(labels, list(PARENT_LABELS))
         self.assertEqual(check.validate_inventory("parent-record-labels", labels), [])
+        # No parent semantic reader reads these template labels: R5 negative control, R7 row and R11 are documentary,
+        # and R7 new defects is read by the k7 candidate only. R1 carried is written only after a later head change.
+        self.assertEqual(set(labels) - set(check.reader_labels()),
+                         {"R5 negative control", "R7 row", "R7 new defects", "R11"})
+        self.assertEqual(set(check.reader_labels()) - set(labels), {"R1 carried"})
         for row, observed, needle in (("missing", labels[:-1], "R11"),
                                       ("extra", labels + ["R6 invented"], "R6 invented"),
                                       ("repeated", labels + ["R1 check"], "R1 check")):
             with self.subTest(row=row):
                 self.named_findings(check.validate_inventory("parent-record-labels", observed), needle)
+        with self.subTest(row="R3-review-kept"):
+            kept = list(check.parent_record_labels(template.replace(
+                "R3 grading decision:", "R3 review: https://github.com/sjawhar/rocq/pull/999#issuecomment-1\n"
+                                        "R3 grading decision:")))
+            self.assertEqual(check.validate_inventory("parent-record-labels", kept),
+                             ["parent-record-labels unexpected R3 review"])
         self.assertEqual(list(check.parent_record_labels(template + "```\nR1 check: raw stdout\n```\n")), labels)
         roster = self.fixture_json("preedit/x4/roster.json")
         observed = self.fixture_json("preedit/x4/observed.json") + self.fixture_json("preedit/x4-resume/observed.json")
         observed = [r for r in observed if r["fixture_count"] == 1]
+        # v73 k3 reads no review and ignores an R3 review line (v73 lines 34-38, 3591-3595): the captured v60 rows of
+        # an absent or empty R3 review and of the review form test nothing an active reader reads, so they are set aside
+        # here while MANIFEST.tsv keeps their captured bytes.
+        review_rows = {"r3-review-absent", "r3-review-empty", "review-no-model", "review-anthropic", "review-other-head"}
+        self.assertEqual({r["id"] for r in observed if r["expected_cause"] in
+                          ("R3 review", "served model", "Anthropic family", "review head")}, review_rows)
+        observed = [r for r in observed if r["id"] not in review_rows]
         ids = [r["id"] for r in observed]
-        self.assertEqual((len(ids), len(set(ids))), (149, 149))
-        self.assertEqual(set(ids), set(roster["expected_ids"]))
+        self.assertEqual((len(ids), len(set(ids))), (144, 144))
+        self.assertEqual(set(ids), set(roster["expected_ids"]) - review_rows)
+        k3_causes = set()
         for row in observed:
             with self.subTest(row=row["id"]):
                 source = "x4-resume" if "/x4-resume/" in row["record"] else "x4"
@@ -14118,8 +14194,12 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(status, "fail")
                 self.named_findings(findings, row["expected_cause"])
                 if name == "k3":
-                    # X4's k3 rows are historical v60 forms; they cannot establish v61 root-R3 behavior.
-                    self.named_findings(findings, "reader digest k3", "provenance-owner-sessions missing")
+                    k3_causes.add(row["expected_cause"])
+                    # X4's k3 rows are historical v60 forms: the v73 pin refuses their reader digest and file name.
+                    self.assertEqual(findings, ["parent-reader-k3-v60 reader digest k3 requires v73",
+                                                "reader file k3 requires bet790_reads_r3_v73.py", row["last_line"]])
+        self.assertEqual(k3_causes, {"no `## BET-790 records` section", "ASCII", "R3 grading decision",
+                                     "R3 open blocking findings", "must be 0"})
 
     def test_parent_reader_records(self):
         check, root = self.check(), self.tmpdir()
@@ -14139,9 +14219,8 @@ class ReleaseCheckTests(unittest.TestCase):
                 if name == "k3":
                     # Historical v60 root-k3 output form: PASS/0, but v60 has no current R3 authority.
                     self.assertEqual(facts["stdout"].splitlines()[-1], "PASS")
-                    self.assertEqual(status, "fail")
-                    self.assertEqual(findings, check.parent_reader_identity_findings("k3", facts))
-                    self.named_findings(findings, "reader digest k3", "provenance-owner-sessions missing")
+                    self.assertEqual((status, findings), ("fail", ["parent-reader-k3-v60 reader digest k3 requires v73",
+                                                                   "reader file k3 requires bet790_reads_r3_v73.py"]))
                 else:
                     self.assertEqual((status, findings), ("pass", []))
                 original = copy.deepcopy(facts)
@@ -14173,48 +14252,48 @@ class ReleaseCheckTests(unittest.TestCase):
             status, findings = check.parent_reader_verdict("k1", observed["k1"], F, carry=altered)
             self.assertEqual(status, "fail")
             self.named_findings(findings, "carry")
-        # INERT normalized v61 root-k3 run of plan v40 line 1669; no actual v61 capture exists yet.
-        v61 = {"head": "1" * 40, "exit": 0, "stdout": "PASS\n", "stderr": "", "reader_sha256": V61_SHA256,
-               "provenance_owners_sha256": R3_OWNERS_SHA256,
-               "argv": ["bet790_reads_r3_v61.py", "k3", "--pr", "999", "--pr-repo", "sjawhar/rocq", "--issue", "BET-2522",
-                        "--owner-sessions", "owner-sessions.txt",
-                        "--provenance-owner-sessions", "r3-provenance-owner-sessions.txt"]}
+        # INERT normalized v73 root-k3 run of plan v176 line 2961; no actual v73 capture exists yet.
+        v73 = {"head": "1" * 40, "exit": 0, "stdout": "PASS\n", "stderr": "", "reader_sha256": V73_SHA256,
+               "argv": ["bet790_reads_r3_v73.py", "k3", "--pr", "999", "--pr-repo", "sjawhar/rocq", "--issue", "BET-2522",
+                        "--owner-sessions", "owner-sessions.txt"]}
         h = self.expected_bindings()["H"]
-        with self.subTest(row="v61-root-k3-PASS/0-at-H"):
-            self.assertEqual(check.parent_reader_verdict("k3", v61, h), ("pass", []))
-            self.assertEqual(check.parent_reader_identity_findings("k3", v61), [])
-        flags = v61["argv"][-4:]
+        with self.subTest(row="v73-root-k3-PASS/0-at-H"):
+            self.assertEqual(check.parent_reader_verdict("k3", v73, h), ("pass", []))
+            self.assertEqual(check.parent_reader_identity_findings("k3", v73), [])
         for row, edit, name, needle in (
-                ("k3-on-v60-digest", lambda f: f.update(reader_sha256=V60_SHA256), "k3", "reader digest k3"),
-                ("k3-on-k7-candidate", lambda f: f.update(reader_sha256=K7_SHA256), "k3", "reader digest k3"),
-                ("k3-v60-file-name", lambda f: f["argv"].__setitem__(0, "bet790_reads.py"), "k3", "reader file k3"),
-                ("v61-for-k1", lambda f: f["argv"].__setitem__(1, "k1"), "k1", "reader digest k1"),
-                ("v61-for-k4", lambda f: f["argv"].__setitem__(1, "k4"), "k4", "reader digest k4"),
+                ("k3-on-v60-digest", lambda f: f.update(reader_sha256=V60_SHA256), "k3",
+                 "parent-reader-k3-v60 reader digest k3 requires v73"),
+                ("k3-on-k7-candidate", lambda f: f.update(reader_sha256=K7_SHA256), "k3",
+                 "parent-reader reader digest k3 requires v73"),
+                # The retired v61 root-R3 reader (plan v40 lines 1506-1509) no longer serves k3, by digest or file name.
+                ("k3-on-v61-digest",
+                 lambda f: f.update(reader_sha256="ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e"),
+                 "k3", "parent-reader reader digest k3 requires v73"),
+                ("k3-v61-file-name", lambda f: f["argv"].__setitem__(0, "bet790_reads_r3_v61.py"), "k3",
+                 "unsupported reader invocation: expected a staged reader SCRIPT COMMAND"),
+                ("k3-v60-file-name", lambda f: f["argv"].__setitem__(0, "bet790_reads.py"), "k3",
+                 "reader file k3 requires bet790_reads_r3_v73.py"),
+                ("v73-for-k1", lambda f: f["argv"].__setitem__(1, "k1"), "k1",
+                 "parent-reader-v73-outside-k3 reader digest k1 requires v60"),
+                ("v73-for-k4", lambda f: f["argv"].__setitem__(1, "k4"), "k4",
+                 "parent-reader-v73-outside-k3 reader digest k4 requires v60"),
                 ("k3-command-mismatch", lambda f: f["argv"].__setitem__(1, "k2"), "k3", "reader command k3"),
-                ("owners-flag-missing", lambda f: f.update(argv=f["argv"][:-2], provenance_owners_sha256=None), "k3",
-                 "provenance-owner-sessions missing"),
-                ("owners-flag-repeated", lambda f: f["argv"].extend(flags[2:]), "k3", "provenance-owner-sessions missing"),
-                ("owners-digest-unauthenticated", lambda f: f.update(provenance_owners_sha256=None), "k3",
-                 "provenance-owner-sessions digest"),
-                ("owners-digest-wrong", lambda f: f.update(provenance_owners_sha256="0" * 64), "k3",
-                 "provenance-owner-sessions digest"),
-                ("owners-is-the-ledger-file", lambda f: f["argv"].__setitem__(-1, "owner-sessions.txt"), "k3",
-                 "provenance-owner-sessions conflated"),
-                ("ledger-owner-sessions-missing", lambda f: f.update(argv=f["argv"][:-4] + flags[2:]), "k3",
-                 "owner-sessions missing"),
-                ("v61-provenance-read-error", lambda f: f.update(exit=2, stdout="READ ERROR R3 provenance [K3_OWNER_INPUT]: "
-                 "explicit --provenance-owner-sessions FILE is required\n"), "k3", "READ ERROR R3 provenance"),
-                ("v61-blocking-fail", lambda f: f.update(exit=1, stdout="FAIL R3 open blocking findings\n"), "k3", "FAIL"),
-                ("v61-another-head", lambda f: f.update(head=F), "k3", "reader head")):
-            with self.subTest(v61=row):
-                altered = copy.deepcopy(v61)
+                ("ledger-owner-sessions-missing", lambda f: f.update(argv=f["argv"][:-2]), "k3",
+                 "ledger owner-sessions missing or repeated k3"),
+                ("ledger-owner-sessions-repeated", lambda f: f["argv"].extend(f["argv"][-2:]), "k3",
+                 "ledger owner-sessions missing or repeated k3"),
+                ("v73-blocking-fail", lambda f: f.update(exit=1, stdout="FAIL R3 open blocking findings: 1 (must be 0)\n"),
+                 "k3", "FAIL R3 open blocking findings: 1 (must be 0)"),
+                ("v73-another-head", lambda f: f.update(head=F), "k3", "reader head")):
+            with self.subTest(v73=row):
+                altered = copy.deepcopy(v73)
                 edit(altered)
                 status, findings = check.parent_reader_verdict(name, altered, h)
                 self.assertEqual(status, "fail")
                 self.named_findings(findings, needle)
         self.core_rule("k2", "validate_parent_reader_runs",
                        ("parent-reader-missing", "parent-reader-wrong-head", "parent-reader-wrong-owner-session")
-                       + PARENT_READER_V61_CONTROLS)
+                       + PARENT_READER_CONTROLS)
 
     # ================================================================== consumer observations (606-667)
 
@@ -20478,7 +20557,7 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(check.delivery_identity_findings(K7_SHA256, DELIVERY_SHA256, dict(document, version=1269)), [])
         for row, reader, delivery, doc in (
                 ("reader-digest", V60_SHA256, DELIVERY_SHA256, document),
-                ("reader-digest-v61", V61_SHA256, DELIVERY_SHA256, document),
+                ("reader-digest-v73", V73_SHA256, DELIVERY_SHA256, document),
                 ("input-digest", K7_SHA256, V60_SHA256, document),
                 ("document-identity", K7_SHA256, DELIVERY_SHA256, dict(document, issue="BET-790")),
                 ("document-artifact", K7_SHA256, DELIVERY_SHA256, dict(document, artifact="plan")),
@@ -20493,7 +20572,7 @@ class ReleaseCheckTests(unittest.TestCase):
             with self.subTest(row=row):
                 self.named_findings(check.delivery_identity_findings(reader, delivery, doc),
                                     row if row in ("reader-digest", "input-digest") else
-                                    "reader-digest" if row == "reader-digest-v61" else "document-identity")
+                                    "reader-digest" if row == "reader-digest-v73" else "document-identity")
         self.core_controls("k4", ("reader-digest", "input-digest", "document-identity"))
 
     def test_delivery_reader_verdict(self):

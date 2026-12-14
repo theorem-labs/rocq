@@ -170,8 +170,7 @@ reads the captured --input file or native field flags, NEVER its response.
 dispatch api --path is a native JSON reader; arbitrary facts scripts and output
 transformations are refused. k2's historical allowance is always derived from
 the immutable AUDIT_SHA256 source; caller-provided expected.audit is refused.
-k2's parent_readers record v60 k1/k2/k4/k5 and the separately staged v61 root k3, whose
---provenance-owner-sessions input must be the pinned R3_OWNERS_SHA256 bytes (reader parser). The
+k2's parent_readers record v60 k1/k2/k4/k5 and the separately staged v73 root k3. The
 reader parser digests the exact invoked script path (reader_invocation_index under record cwd).
 k3's reconciliation is two child-keyed receipts, reconciliation.BET-2469 and .BET-2483, each collected
 through ordinary leaves: the native Dispatch comment response (json), its body/comment transport digests,
@@ -1455,20 +1454,19 @@ CONSUMER_RECORD_CHANGE_TESTS = frozenset((
  'test_bet2522_scanner_reread_capacity_zero_stays_in_its_variant',
  'test_bet2522_scanner_object_rereads_keep_the_rlt_gate_decision'))
 V60_SHA256 = '98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f'
-# Plan v40 lines 1506-1509: v61 is staged separately for root R3 only, with its explicit provenance-owner input.
-V61_SHA256 = 'ba3941738bb91bd70a5e02576a5b99473c729ab8aaf3cd66604401556765dd7e'
-R3_OWNERS_SHA256 = '1be49b91fdc1776c124f3a311dbb33a8268ef6efa277fc9157a15073aed7529d'
+# Plan v176 line 448: v73 (bet790_reads_r3_v73.py, 426,203 bytes) is staged separately for root R3 only. It reads no
+# review and no provenance, so k3 takes the ledger --owner-sessions alone.
+V73_SHA256 = 'f755e03fc64007a53a9279265a0639ccb00a6243fd4fc5c1d42edbdcbde0bfc3'
 K7_SHA256 = '7b1ceca0fd68502f0dcd6c0f6d9993b3fcfc10509f174cdd08a19a76427704a9'
 # Plan v52 lines 725-729: every current k11 run (proposed preflight and post-close live) is the separately staged
-# v66 reader. It authorizes no parent read (k1-k5) and no k7 delivery read; v60, v61 and k7 keep their pins.
+# v66 reader. It authorizes no parent read (k1-k5) and no k7 delivery read; v60, v73 and k7 keep their pins.
 K11_V66_SHA256 = '837a689d9807529c8d7b4cd9a5938bf323326d168358af1b0a210b90700cb709'
 # The staged file names of the pinned readers; a reader record has exactly one of them as an input.
-READER_FILES = ('bet790_reads.py','bet790_reads_r3_v61.py','bet790_reads_k11_v66.py','bet790_reads_delivery_candidate.py')
-# Parent reader -> (staged file, pinned SHA-256). v60 keeps k1, k2, k4 and k5; v61 serves root k3 only.
-PARENT_READERS = {name:('bet790_reads_r3_v61.py',V61_SHA256) if name=='k3' else ('bet790_reads.py',V60_SHA256)
+READER_FILES = ('bet790_reads.py','bet790_reads_r3_v73.py','bet790_reads_k11_v66.py','bet790_reads_delivery_candidate.py')
+# Parent reader -> (staged file, pinned SHA-256). v60 keeps k1, k2, k4 and k5; v73 serves root k3 only.
+PARENT_READERS = {name:('bet790_reads_r3_v73.py',V73_SHA256) if name=='k3' else ('bet790_reads.py',V60_SHA256)
                   for name in ('k1','k2','k3','k4','k5')}
-PARENT_READER_CONTROLS = ('parent-reader-k3-v60','parent-reader-v61-outside-k3',
-                          'parent-reader-provenance-owners-missing','parent-reader-provenance-owners-wrong')
+PARENT_READER_CONTROLS = ('parent-reader-k3-v60','parent-reader-v73-outside-k3')
 DELIVERY_SHA256 = '1328f78dd0b63df3a4aaf59ff8d668ba730abe551d4203a04332f6d3140c6bf3'
 # Plan v40 lines 1513 and 1517: the pinned protected-field snapshot dispatch://BET-783/spec@v1268 (1,026,401
 # bytes). The earlier v1240 two-row snapshot (c757b6d9...) is historical provenance only.
@@ -1498,7 +1496,7 @@ CONSUMER_MISC_LOGS = tuple('misc/' + p + '.log' for p in ('votour','rocqchk_para
  'statement_report_incomplete','norec-validation-order'))
 VO_FILES = ('Init/Prelude.vo','Init/Datatypes.vo','Init/Logic.vo','Init/Nat.vo')
 PARENT_LABELS = ('R1 setup','R1 check','R1 before','R1 after','R1 grade','R2 statements',
- 'R2 specification','R2 implementation','R2 approval','R3 review','R3 grading decision',
+ 'R2 specification','R2 implementation','R2 approval','R3 grading decision',
  'R3 open blocking findings','R4 map','R4 without','R5 cases','R5 missing file','R5 empty',
  'R5 silence','R5 partial','R5 skipped','R5 negative control','R7 row','R7 new defects','R11')
 COMMON_FAILURES = ('missing-file','empty-output','silent-zero','skipped-one','skipped-all','short-count')
@@ -7391,8 +7389,8 @@ def validate_cross_family_review(facts, expected):
     C composition, with the source/test/build/binary identities, the selected whole-suite receipt and both
     complete mappings the independent applicability judgment covers."""
     row = facts.get('cross_family_review')
-    if not isinstance(row,dict):
-        return ['review missing']
+    if not isinstance(row,dict) or not row:
+        return ['review-missing no cross-family resolution review of H at C']
     findings = []
     family = expected['implementer_family']
     if row.get('author_family')==family or not row.get('author_family'):
@@ -7457,8 +7455,9 @@ def validate_ledger_comparison(facts, expected):
 
 
 def reader_labels():
-    """Section labels the active pinned readers read: v60 k1/k2/k4/k5 and v61 root k3 (the same R3 labels)."""
-    return list(PARENT_LABELS[:20])+['R1 carried']
+    """Section labels the active pinned readers read: v60 k1/k2/k4/k5 and v73 root k3 (R3 grading decision and R3 open
+    blocking findings; v73 ignores an R3 review line). No parent reader reads R5 negative control or a later label."""
+    return list(PARENT_LABELS[:PARENT_LABELS.index('R5 negative control')])+['R1 carried']
 
 
 def parent_record_labels(text):
@@ -7512,11 +7511,10 @@ def reader_invocation_index(argv):
 
 
 def parent_reader_identity_findings(name, facts):
-    """The one active-pin rule of a parent reader run: its staged file, digest, command and owner inputs.
+    """The one active-pin rule of a parent reader run: its staged file, digest, command and owner input.
 
-    v60 keeps k1, k2, k4 and k5. Separately staged v61 serves root k3 only, with the pinned
-    r3-provenance-owner-sessions input, distinct from the ledger --owner-sessions file that k2 and k3 read.
-    A historical v60 k3 output keeps its form but has no current R3 authority.
+    v60 keeps k1, k2, k4 and k5. Separately staged v73 serves root k3 only; k2 and k3 read the ledger
+    --owner-sessions file. A historical v60 k3 output keeps its form but has no current R3 authority.
     """
     if name not in PARENT_READERS:
         return ['unknown parent reader '+str(name)]
@@ -7524,9 +7522,9 @@ def parent_reader_identity_findings(name, facts):
     findings = []
     if facts.get('reader_sha256')!=digest:
         code = ('parent-reader-k3-v60' if name=='k3' and facts.get('reader_sha256')==V60_SHA256 else
-                'parent-reader-v61-outside-k3' if name!='k3' and facts.get('reader_sha256')==V61_SHA256 else
+                'parent-reader-v73-outside-k3' if name!='k3' and facts.get('reader_sha256')==V73_SHA256 else
                 'parent-reader')
-        findings.append('%s reader digest %s requires %s' % (code,name,'v61' if name=='k3' else 'v60'))
+        findings.append('%s reader digest %s requires %s' % (code,name,'v73' if name=='k3' else 'v60'))
     argv = facts.get('argv')
     try:
         index = reader_invocation_index(argv)
@@ -7540,16 +7538,6 @@ def parent_reader_identity_findings(name, facts):
             findings.append('reader command %s' % name)
     if name in ('k2','k3') and _argv_value(argv,'--owner-sessions') is None:
         findings.append('ledger owner-sessions missing or repeated %s' % name)
-    if name=='k3':
-        owners = _argv_value(argv,'--provenance-owner-sessions')
-        if owners is None:
-            findings.append('parent-reader-provenance-owners-missing provenance-owner-sessions missing or repeated k3')
-        elif owners==_argv_value(argv,'--owner-sessions'):
-            findings.append('provenance-owner-sessions conflated with owner-sessions k3')
-        if facts.get('provenance_owners_sha256')!=R3_OWNERS_SHA256:
-            code = ('parent-reader-provenance-owners-missing' if facts.get('provenance_owners_sha256') is None else
-                    'parent-reader-provenance-owners-wrong')
-            findings.append(code+' provenance-owner-sessions digest k3 is not the pinned input')
     return findings
 
 
@@ -10169,6 +10157,9 @@ def plant_fault(check_name, case, facts, expected=None):
             data['audit']['resolution_guard']['unconflicted_edits'].append('checker/unexplained.ml')
         elif case=='false-parent-lines':
             data['audit']['false_parent_lines'].append('false parent')
+        elif case=='review-missing':
+            # The recipe leaf goes with the review (_drop_cross_family_review), so the key is removed, not nulled.
+            del data['cross_family_review']
         elif case.startswith('review-'):
             review = data['cross_family_review']
             changes = {'review-same-family':('author_family',review['implementer_family']),
@@ -10196,16 +10187,10 @@ def plant_fault(check_name, case, facts, expected=None):
                 data['parent_readers'][0]['head']=F
             elif case=='parent-reader-wrong-owner-session':
                 data['parent_readers'][0]['owner_session']='other-owner'
-            elif case in PARENT_READER_CONTROLS:
-                row = next(r for r in data['parent_readers'] if r['name']==('k1' if case.endswith('outside-k3') else 'k3'))
-                if case=='parent-reader-k3-v60':
-                    row['reader_sha256']=V60_SHA256
-                elif case=='parent-reader-v61-outside-k3':
-                    row['reader_sha256']=V61_SHA256
-                elif case=='parent-reader-provenance-owners-missing':
-                    del row['provenance_owners_sha256']
-                else:
-                    row['provenance_owners_sha256']='0'*64
+            elif case=='parent-reader-k3-v60':
+                next(r for r in data['parent_readers'] if r['name']=='k3')['reader_sha256']=V60_SHA256
+            elif case=='parent-reader-v73-outside-k3':
+                next(r for r in data['parent_readers'] if r['name']=='k1')['reader_sha256']=V73_SHA256
             else:
                 raise ValueError('unknown k2 case '+case)
         elif case in VM_MEMBER_CONTROLS:
@@ -11447,9 +11432,8 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
                 if '--head' not in record['argv']:
                     raise RecordError('head inverse requires the captured --head command')
                 record['argv'][record['argv'].index('--head')+1]=wanted['head']
-            if (wanted.get('reader_sha256')!=value.get('reader_sha256') or
-                    wanted.get('provenance_owners_sha256')!=value.get('provenance_owners_sha256')):
-                raise RecordError('reader and provenance-owner digests are captured inputs; mutate that file leaf')
+            if wanted.get('reader_sha256')!=value.get('reader_sha256'):
+                raise RecordError('the reader digest is a captured input; mutate that file leaf')
         else:
             record['exit']=wanted['exit']
             lines = original.splitlines()
@@ -11755,12 +11739,8 @@ def _capture_value(capture, parser):
         invoked = _recorded_path(record['cwd'],argv[index])
         if invoked not in record['inputs']:
             raise RecordError('missing invoked reader input '+invoked)
-        head = _argv_value(argv,'--head')
-        # Root R3's pinned provenance-owner input is read from the authenticated pre-command input index.
-        owners = _argv_value(argv,'--provenance-owner-sessions')
-        owners = record['inputs'].get(_recorded_path(record['cwd'],owners)) if owners is not None else None
-        return dict(head=head,argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,
-                    reader_sha256=record['inputs'][invoked],provenance_owners_sha256=owners)
+        return dict(head=_argv_value(argv,'--head'),argv=argv,exit=record['exit'],stdout=stdout,stderr=stderr,
+                    reader_sha256=record['inputs'][invoked])
     if parser=='cyclic':
         return [dict(id=k,status=s,paths=p,reason=r) for k,s,p,r in parse_cyclic_log(stdout)]
     if parser=='unit' or parser.startswith('unit:'):
@@ -15694,7 +15674,7 @@ def _known_cases(check_name):
             'rehearsal-target-substituted positive-without-baseline-positive-candidate disposition-review-other-head '
             'disposition-review-other-diagnostic hidden-new-lost-hunk-same-exit3 accepted-resolution-changed-unreviewed d2-comment-restored '
             'audit-unreadable audit-no-github audit-new-problem audit-bet2522-finding resolution-unconflicted-edit false-parent-lines '
-            'review-same-family review-model-missing review-wrong-head review-wrong-candidate-tree review-wrong-parents review-blocking '
+            'review-missing review-same-family review-model-missing review-wrong-head review-wrong-candidate-tree review-wrong-parents review-blocking '
             'comparison-missing comparison-blocking comparison-wrong-owner comparison-wrong-head comparison-wrong-consumer-binary '
             'parent-reader-missing parent-reader-wrong-head parent-reader-wrong-owner-session consumer-baseline-all-pass-no-change '
             'consumer-repair-behavior-failure consumer-required-skip consumer-observation-missing consumer-wrong-source consumer-wrong-binary '
@@ -16085,55 +16065,36 @@ def _plant_measurement_control(root, header, case):
 
 
 def _plant_parent_reader_control(root, header, case):
-    """Change the invoked retained reader/input selection, never a normalized digest or pinned source file."""
+    """Swap the invoked retained reader for the other pinned one (k3 onto v60's, or k1 onto v73's), never a normalized
+    digest or pinned source file."""
     readers = header.get('raw',{}).get('parent_readers',{})
-    name = 'k1' if case=='parent-reader-v61-outside-k3' else 'k3'
+    name = 'k1' if case=='parent-reader-v73-outside-k3' else 'k3'
     identifier = readers.get(name)
     if identifier not in header['records']:
         raise RecordError('missing native parent-reader selector '+name)
     capture = _mutable_capture(root,header,identifier)
     record = capture['record']
     paths = _capture_input_paths(header,identifier)
-    if case in ('parent-reader-k3-v60','parent-reader-v61-outside-k3'):
-        desired = PARENT_READERS['k1' if name=='k3' else 'k3']
-        selected = None
-        for other in readers.values():
-            candidate = _mutable_capture(root,header,other)
-            argv = candidate['record']['argv']
-            at = reader_invocation_index(argv)
-            invoked = _recorded_path(candidate['record']['cwd'],argv[at])
-            if Path(argv[at]).name==desired[0] and candidate['record']['inputs'].get(invoked)==desired[1]:
-                selected = invoked,_capture_input_paths(header,other)[invoked],desired[1]
-                break
-        if selected is None:
-            raise RecordError('missing retained pinned reader for '+case)
-        at = reader_invocation_index(record['argv'])
-        previous = _recorded_path(record['cwd'],record['argv'][at])
-        invoked,relative,digest = selected
-        record['argv'][at] = invoked
-        record['inputs'].pop(previous)
-        paths.pop(previous)
-        record['inputs'][invoked] = digest
-        paths[invoked] = relative
-    else:
-        owners = _argv_value(record['argv'],'--provenance-owner-sessions')
-        if owners is None:
-            raise RecordError('missing native provenance-owner flag for '+case)
-        original = _recorded_path(record['cwd'],owners)
-        if case=='parent-reader-provenance-owners-missing':
-            at = record['argv'].index('--provenance-owner-sessions')
-            del record['argv'][at:at+2]
-            record['inputs'].pop(original)
-            paths.pop(original)
-        elif case=='parent-reader-provenance-owners-wrong':
-            relative = header['records'][identifier]['path']+'/planted-provenance-owners.txt'
-            path = _relative(root,relative)
-            path.write_bytes(b'inert-other-provenance-owner\n')
-            paths[original] = relative
-            record['inputs'][original] = _file_identity(path)['sha256']
-            header['files'][relative] = _file_identity(path)
-        else:
-            raise RecordError('unknown native parent-reader control '+case)
+    desired = PARENT_READERS['k1' if name=='k3' else 'k3']
+    selected = None
+    for other in readers.values():
+        candidate = _mutable_capture(root,header,other)
+        argv = candidate['record']['argv']
+        at = reader_invocation_index(argv)
+        invoked = _recorded_path(candidate['record']['cwd'],argv[at])
+        if Path(argv[at]).name==desired[0] and candidate['record']['inputs'].get(invoked)==desired[1]:
+            selected = invoked,_capture_input_paths(header,other)[invoked],desired[1]
+            break
+    if selected is None:
+        raise RecordError('missing retained pinned reader for '+case)
+    at = reader_invocation_index(record['argv'])
+    previous = _recorded_path(record['cwd'],record['argv'][at])
+    invoked,relative,digest = selected
+    record['argv'][at] = invoked
+    record['inputs'].pop(previous)
+    paths.pop(previous)
+    record['inputs'][invoked] = digest
+    paths[invoked] = relative
     record['inputs_after'] = dict(record['inputs'])
     _write_capture(capture)
 
@@ -16635,6 +16596,21 @@ def _drop_h_review(header, before, after):
     before.pop('h_carriage_authority',None)
 
 
+def _drop_cross_family_review(header, before, after):
+    """review-missing: remove the k2 item-8 review's recipe leaf, every capture no longer referenced anywhere in the
+    graph and the review in before, as _drop_h_review does. The generic inverse cannot remove a top-level evidence key,
+    and a cleared leaf would leave its capture unconsumed; so the planted bundle reaches item 8 with no review."""
+    recipe = header['evidence']
+    if 'cross_family_review' not in before or 'cross_family_review' in after or 'cross_family_review' not in recipe:
+        return
+    removed = recipe.pop('cross_family_review')
+    remaining = {key:value for key,value in header.items() if key not in ('records','input_paths','files')}
+    for identifier in _capture_references(removed,header['records'])-_capture_references(remaining,header['records']):
+        del header['records'][identifier]
+        del header['input_paths'][identifier]
+    before.pop('cross_family_review')
+
+
 def _prepare_control_copy(check_name, case, source, destination):
     header,captures,blobs=load_bundle(source,check_name)
     copyroot = destination/'bundle'
@@ -16716,6 +16692,8 @@ def _prepare_control_copy(check_name, case, source, destination):
             _drop_vm_content_review(header,before,after)
         if check_name=='k2' and case in H_CARRIAGE_CONTROLS+(H_CARRIAGE_POSITIVE_CONTROL,):
             _drop_h_review(header,before,after)
+        if check_name=='k2' and case=='review-missing':
+            _drop_cross_family_review(header,before,after)
         _plant_captured_facts(copyroot,header,before,after)
     _refresh_copy(copyroot,header,target)
     return target
