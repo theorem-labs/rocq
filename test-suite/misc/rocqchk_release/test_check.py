@@ -175,7 +175,7 @@ The interface of check.py that these tests fix (one owner function per rule):
       any other exit operational; empty stdout is normal. authenticate_required_vm(raw, captures, facts, expected,
       records) binds that row to raw vm_member_report (native_carriage_capture) and the execution-kind raw
       vm_member_ancestry capture. The member is never a new port and never a 38th paired-original report.
-  C-only VM proof (plan v53, root record types v4): authenticate_vm_integration(header, captures, facts, expected)
+  C-only VM proof (plan v53, root record types v5): authenticate_vm_integration(header, captures, facts, expected)
       joins k1 raw {vm_source, vm_source_controls, vm_runtime, vm_runtime_config, vm_judge} or k2 raw
       {vm_audit_review, vm_applicability} (with standing_k1) and sets the derived facts.vm_integration; a supplied one,
       a missing/empty/unreadable/wrong-hash root, a tool failure, an undeclared purpose or profile, a support-listed
@@ -11574,9 +11574,9 @@ class ReleaseCheckTests(unittest.TestCase):
         return root, header, purposes
 
     def vm_native_k2(self, check):
-        """INERT native k2 VM roots: the `dispatch read` of the review comment, the applicability record's comment and
-        the standing k1 result whose retained bundle is the INERT k1 VM header of vm_native_bundle.
-        Returns (root, header, purposes, expected)."""
+        """INERT native k2 VM roots: the native `dispatch api --path /api/v1/comments/<id>` reads of the review comment
+        and of the applicability record's comment (each answer the API's {comment, replies}), and the standing k1 result
+        whose retained bundle is the INERT k1 VM header of vm_native_bundle. Returns (root, header, purposes, expected)."""
         _, k1_header, _ = self.vm_native_bundle(check)
         k1_raw = json.dumps(k1_header, sort_keys=True).encode()
         root, retained, h, c = self.tmpdir(), {}, "1" * 40, "2" * 40
@@ -11600,9 +11600,9 @@ class ReleaseCheckTests(unittest.TestCase):
         review = {"comment": {"id": VM_INERT_REVIEW_ID, "issue_key": "BET-2522",
                               "author": {"kind": "session", "id": "inert-independent-vm-auditor"},
                               "body": VM_INERT_REVIEW_BODY.decode(), "created_at": VM_REVIEW_CREATED,
-                              "edited_at": None, "deleted_at": None, "deleted_by": None}}
+                              "edited_at": None, "deleted_at": None, "deleted_by": None}, "replies": []}
         self.vm_capture(root, header, retained, "vm-review", json.dumps(review).encode(),
-                        ["dispatch", "read", "BET-2522", "--comment", VM_INERT_REVIEW_ID, "--json"], [], {})
+                        ["dispatch", "api", "--path", "/api/v1/comments/" + VM_INERT_REVIEW_ID], [], {})
         captures = {key: {"id": k1_header["raw"][key],
                           "output_sha256": k1_header["files"][k1_header["raw"][key] + "/stdout.txt"]["sha256"]}
                     for key in ("vm_source", "vm_source_controls", "vm_runtime", "vm_runtime_config", "vm_judge")}
@@ -11617,8 +11617,8 @@ class ReleaseCheckTests(unittest.TestCase):
                    "author": {"kind": "session", "id": "inert-independent-vm-reader"},
                    "body": "```rocq-release-vm-applicability\n" + json.dumps(record, sort_keys=True) + "\n```",
                    "created_at": "2000-01-02T00:00:00+00:00", "edited_at": None, "deleted_at": None}
-        self.vm_capture(root, header, retained, "vm-applicability", json.dumps({"comment": comment}).encode(),
-                        ["dispatch", "read", "BET-2522", "--comment", comment["id"], "--json"], [], {})
+        self.vm_capture(root, header, retained, "vm-applicability", json.dumps({"comment": comment, "replies": []}).encode(),
+                        ["dispatch", "api", "--path", "/api/v1/comments/" + comment["id"]], [], {})
         header["files"] = {path.relative_to(root).as_posix(): dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()))
                            for path in root.rglob("*") if path.is_file()}
         return root, header, {name: "release-read" for name in header["records"]}, expected
@@ -11931,14 +11931,48 @@ class ReleaseCheckTests(unittest.TestCase):
             self.assertEqual(set(facts2["vm_integration"]), {"review", "applicability", "standing_k1", "dependency"})
             self.assertEqual(facts2["vm_integration"]["dependency"]["pin"], VM_INERT_PIN.decode())
             self.assertEqual(check.validate_vm_integration(facts2, expected2), [])
+        with self.subTest(row="applicability-native-api"):
+            root2, header2, purposes2, expected2 = self.vm_native_k2(check)
+            record = check._capture_value(self.vm_captures(check, root2, header2, purposes2)["vm-applicability"],
+                                          "dispatch-block:" + check.VM_APPLICABILITY_BLOCK)
+            self.assertEqual((record["H"], record["C"], record["k1_result_id"], record["verdict"]),
+                             (expected2["H"], expected2["C"], expected2["k1_result_id"], "pass"))
+        not_api = "^vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch api read of one comment"
         root2, header2, purposes2, expected2 = self.vm_native_k2(check)
         for row, change, needle in (
                 ("vm-root-missing-review", lambda h, c: h["raw"].pop("vm_audit_review"), "^vm-root-missing raw.vm_audit_review"),
                 ("vm-root-undeclared-purpose-shared", lambda h, c: h["raw"].update(vm_applicability="vm-review"),
                  "^vm-root-undeclared-purpose a k2 VM root"),
-                ("vm-root-undeclared-purpose-api-read", lambda h, c: c["vm-review"]["record"].update(
+                ("vm-root-undeclared-purpose-review-read-form", lambda h, c: c["vm-review"]["record"].update(
+                    argv=["dispatch", "read", "BET-2522", "--comment", VM_INERT_REVIEW_ID, "--json"]), not_api),
+                ("vm-root-undeclared-purpose-review-other-executable", lambda h, c: c["vm-review"]["record"]["argv"]
+                 .__setitem__(0, "/inert/not-dispatch"), not_api),
+                ("vm-root-undeclared-purpose-review-extra-argument", lambda h, c: c["vm-review"]["record"]["argv"]
+                 .append("--verbose"), not_api),
+                ("vm-root-undeclared-purpose-review-path-equals-spelling", lambda h, c: c["vm-review"]["record"].update(
+                    argv=["dispatch", "api", "--path=/api/v1/comments/c0ffee00-0000-4000-8000-0000000000a2",
+                          "/api/v1/comments/" + VM_INERT_REVIEW_ID]), not_api),
+                ("vm-root-undeclared-purpose-review-other-route", lambda h, c: c["vm-review"]["record"].update(
                     argv=["dispatch", "api", "--path", "/inert/review"]),
-                 "^vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch read"),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /inert/review, not its own comment"),
+                ("vm-root-undeclared-purpose-review-other-comment", lambda h, c: c["vm-review"]["record"]["argv"]
+                 .__setitem__(3, "/api/v1/comments/c0ffee00-0000-4000-8000-0000000000a2"),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/c0ffee00-0000-4000-8000-"
+                 "0000000000a2, not its own comment"),
+                ("vm-root-undeclared-purpose-review-route-suffix", lambda h, c: c["vm-review"]["record"]["argv"]
+                 .__setitem__(3, "/api/v1/comments/" + VM_INERT_REVIEW_ID + "?history=1"),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
+                 r"\?history=1, not its own comment"),
+                ("vm-root-undeclared-purpose-review-comment-without-id", lambda h, c: c["vm-review"].update(
+                    stdout=json.dumps({"comment": {"issue_key": "BET-2522", "body": VM_INERT_REVIEW_BODY.decode()},
+                                       "replies": []}).encode()),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
+                 ", not its own comment None"),
+                ("vm-root-undeclared-purpose-review-comment-id-not-a-string", lambda h, c: c["vm-review"].update(
+                    stdout=json.dumps({"comment": {"id": 1, "issue_key": "BET-2522",
+                                                   "body": VM_INERT_REVIEW_BODY.decode()}, "replies": []}).encode()),
+                 "^vm-root-undeclared-purpose raw.vm_audit_review reads /api/v1/comments/" + VM_INERT_REVIEW_ID +
+                 ", not its own comment 1$"),
                 ("vm-root-undeclared-purpose-not-release-read", lambda h, c: c["vm-review"].update(purpose="candidate"),
                  "^vm-root-undeclared-purpose raw.vm_audit_review purpose candidate"),
                 ("vm-root-tool-failure-review", lambda h, c: c["vm-review"]["record"].update(exit=1),

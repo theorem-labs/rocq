@@ -240,7 +240,7 @@ retain that exact bundle as an authenticated input to the standing-result captur
 selects the same receipt/inventory and C-source/test composition. No future result ID is required
 in a tester's own k1 collection, and no later formal approval is a prerequisite of either check.
 
-C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys of bet2522-release-v2):
+C-only BET-2571 VM proof (root record types v5, plan v53; the nine raw.vm_* keys of bet2522-release-v2):
   k1 raw is exactly {vm_source, vm_source_controls, vm_runtime, vm_runtime_config, vm_judge}. vm_source and
   vm_source_controls are execution captures of the sealed text-only audit_gc_roots_c.py and run_controls.py on
   `--root <C checkout>` (candidate-build, the declared focused-developer profile; no rocq/rocqchk/coqc and no
@@ -252,9 +252,10 @@ C-only BET-2571 VM proof (root record types v4, plan v53; the nine raw.vm_* keys
   support_captures. VM_TOOL_SHA256 pins the Q-FS frozen tools by retained file name, pending BET-790's tool delta review;
   VM_C_SOURCE_SHA256 pins C's whole source closure (the 14 kernel/byterun files and the generator) and
   VM_DERIVED_HEADER_SHA256 the three headers that generator derives.
-  k2 raw adds vm_audit_review (a release-read `dispatch read` of the independent pre-runtime audit review comment)
-  and vm_applicability (a release-read Dispatch comment holding one rocq-release-vm-applicability block with
-  exactly VM_APPLICABILITY_FIELDS) beside vm_member_report, vm_member_ancestry and the unchanged standing_k1.
+  k2 raw adds vm_audit_review (a release-read native `dispatch api --path /api/v1/comments/<id>` of the independent
+  pre-runtime audit review comment, where <id> is that comment's own id) and vm_applicability (a release-read
+  Dispatch comment holding one rocq-release-vm-applicability block with exactly VM_APPLICABILITY_FIELDS) beside
+  vm_member_report, vm_member_ancestry and the unchanged standing_k1.
   authenticate_vm_integration joins the roots into the derived facts.vm_integration (a recipe field of that
   name is refused); validate_vm_integration judges it in k1 and in k2 item 6. Every C run whose selection reaches
   the six VM paths (raw.vm_runtime and each full_suite_run: S_impl, S_acc, a rerun) holds among its native
@@ -484,7 +485,9 @@ VM_CONFIG_LINES = (('version','4.14.2'),('word_size','64'),('flambda','true'),('
 # The one review-pin pre-command input of a VM-selecting C run: '<comment id> <raw-body sha256>\n'.
 VM_REVIEW_PIN = 'vm-audit-review.pin'
 VM_REVIEW_PIN_GRAMMAR = re.compile(rb'[A-Za-z0-9][A-Za-z0-9-]* [0-9a-f]{64}\n')
-# Root record types v4: the five k1 roots and their one existing purpose each; the two further k2 roots are release-read.
+# raw.vm_audit_review's one native read is `dispatch api --path <VM_REVIEW_ROUTE><the read comment's own id>`.
+VM_REVIEW_ROUTE = '/api/v1/comments/'
+# Root record types v5: the five k1 roots and their one existing purpose each; the two further k2 roots are release-read.
 VM_K1_ROOTS = {'vm_source':'candidate-build','vm_source_controls':'candidate-build','vm_runtime':'candidate',
                'vm_runtime_config':'candidate-build','vm_judge':'candidate'}
 VM_K2_ROOTS = ('vm_audit_review','vm_applicability')
@@ -7136,7 +7139,7 @@ VM_K2_EVIDENCE = frozenset(('review','applicability','standing_k1','dependency')
 
 
 def validate_vm_integration(facts, expected, setup_errors=None):
-    """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v4, plan v58).
+    """The one internal semantic owner of the C-only BET-2571 VM proof (plan v53, root record types v5, plan v58).
 
     facts.vm_integration is derived by authenticate_vm_integration from the raw.vm_* roots and is never a recipe
     field. k1's object is {source, controls, runtime, config, judge, dependency, gate}: the sealed source audit of C's
@@ -10687,7 +10690,7 @@ def capture_purposes(header, bindings=None):
 
 
 def _assign_vm_purposes(header, identities, bindings, add, run_identity):
-    """capture_purposes' k1 VM branch (root record types v4): each raw.vm_* root takes its one declared purpose.
+    """capture_purposes' k1 VM branch (root record types v5): each raw.vm_* root takes its one declared purpose.
 
     raw.vm_source and raw.vm_source_controls are candidate-build under the declared focused-developer C profile;
     raw.vm_runtime is candidate under focused-developer or complete-suite-developer, with the run_identity rule of
@@ -14833,7 +14836,7 @@ def authenticate_native_carriage(raw, captures, facts, expected):
 
 
 def authenticate_required_vm(raw, captures, facts, expected, records):
-    """Bind carriage.required_vm to its two distinct k2 release-read roots (root record types v4).
+    """Bind carriage.required_vm to its two distinct k2 release-read roots (root record types v5).
 
     raw.vm_member_report is the C-only native --carries report of VM_MEMBER at C. The generic
     native_carriage_capture reads it (authenticate_port_carriage stays H-only); its native classification is
@@ -15315,7 +15318,8 @@ def _vm_standing_header(result, bundle):
 
 
 def _authenticate_vm_k2(header, captures, raw, expected):
-    """k2's two further VM roots: raw.vm_audit_review (a native `dispatch read` of the pre-runtime audit review)
+    """k2's two further VM roots: raw.vm_audit_review (a native `dispatch api --path /api/v1/comments/<id>` of the
+    pre-runtime audit review, where <id> is the read comment's own id; the `dispatch read` form is refused)
     and raw.vm_applicability (the independent applicability record's Dispatch comment), joined with raw.standing_k1's
     authenticated bundle header. Returns the derived k2 facts.vm_integration (see validate_vm_integration)."""
     selected = {}
@@ -15335,8 +15339,9 @@ def _authenticate_vm_k2(header, captures, raw, expected):
         if capture['record']['exit']!=0:
             raise RecordError('vm-root-tool-failure raw.%s native exit %r' % (key,capture['record']['exit']))
         argv = capture['record']['argv']
-        if key=='vm_audit_review' and (Path(argv[0]).name!='dispatch' or len(argv)<2 or argv[1]!='read'):
-            raise RecordError('vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch read capture')
+        if key=='vm_audit_review' and (Path(argv[0]).name!='dispatch' or argv[1:3]!=['api','--path'] or len(argv)!=4):
+            raise RecordError('vm-root-undeclared-purpose raw.vm_audit_review is not a native dispatch api read of one '
+                              'comment')
         if not capture['stdout'].strip():
             raise RecordError('vm-root-empty raw.'+key+' has an empty native read')
         try:
@@ -15348,6 +15353,10 @@ def _authenticate_vm_k2(header, captures, raw, expected):
             raise RecordError('vm-root-unreadable raw.'+key+' has no native Dispatch comment')
         comments[key] = comment
     review = comments['vm_audit_review']
+    route = captures[selected['vm_audit_review']]['record']['argv'][3]
+    if type(review.get('id')) is not str or route!=VM_REVIEW_ROUTE+review['id']:
+        raise RecordError('vm-root-undeclared-purpose raw.vm_audit_review reads %s, not its own comment %r' %
+                          (route,review.get('id')))
     body = review.get('body')
     review_facts = dict(capture=selected['vm_audit_review'],
                         comment={field:copy.deepcopy(review[field]) for field in
@@ -15376,7 +15385,7 @@ def _authenticate_vm_k2(header, captures, raw, expected):
 
 
 def authenticate_vm_integration(header, captures, facts, expected):
-    """The native join/parser of the C-only BET-2571 VM proof (root record types v4; plan v53).
+    """The native join/parser of the C-only BET-2571 VM proof (root record types v5; plan v53).
 
     k1's raw is exactly vm_source, vm_source_controls, vm_runtime, vm_runtime_config and vm_judge; k2's raw adds
     vm_audit_review and vm_applicability beside its other keys. Each selects one distinct ordinary capture under
