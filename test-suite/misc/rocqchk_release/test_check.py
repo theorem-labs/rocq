@@ -652,7 +652,7 @@ TIMEFORMAT_LINES = {
     "test-suite/misc/print-assumptions-memo-limits.sh": (179, "100755", " cpu() {", "  local TIMEFORMAT='%U %S' t",
                                                          "  local TIMEFORMAT='%6U %6S' t")}
 # Q-FS frozen C-only VM tools, prepared and pending BET-790's tool delta review (om1-gate.json SHA-256
-# f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123), and C's whole source closure (the 14
+# 2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0), and C's whole source closure (the 14
 # kernel/byterun files and B's generator), pinned here independently. Each tool hash was computed with sha256sum
 # from the frozen P3 vm-tools file itself, never copied from a README. Source pins come from the rehearsal/packet.
 # The three derived headers' hashes are of their texts written out from the generator's opcode list and printing code.
@@ -664,13 +664,13 @@ VM_TOOL_PINS = {
     "c-inventory.json": "85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2",
     "r4_map.tsv": "fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8",
     "rows_c.txt": "0d06a4e80fec4fddc04abb224bf843337890f612f2c73b9482283544307164e1",
-    "run_controls.py": "dd17da8fd20ae1374f8392cbf0abf0ece279c38babeddefa403ff592286d3bc2",
-    "controls.json": "b54a9fc7805c7816103148fba61022d260ca0f5a6ed3b7370535b8346c380c36",
-    "r1job_c.sh": "842373a84c3ce337489cef08832fedc25ccd8a5fa9a43604833f59a511ba6cc4",
+    "run_controls.py": "687e54336b14e6a65d3bf74df260c37ba2e266542a18b3532bfe2784eadffecd",
+    "controls.json": "ab324dc0c55fb4cbc29fcab4743e2e2f666f9bec0abbd4503b2f6aca15077359",
+    "r1job_c.sh": "1f26f4a1c69ad320e477a050eac537db672fcb6f1b827b59a6d995ab6bc95a8c",
     "r1judge_c.py": "2296a3fd88f83068ed471b9ab237a5b3c8c595b421a00171ac927704d47687a5",
     "case_ids.txt": "3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7",
     "test_kit_c.py": "430fe865da9c97b6fc58f10709e05f3208756914e8dd7397ccd1fbb1cd327c7a",
-    "test_vm_tools.py": "3fe28bad91bc505a98aff5dab4dbf8929de3b4ff08abcd49c4f0d68d09782b33"}
+    "test_vm_tools.py": "34583400243ccea9427a8d59e4bc0abdeac17c7d91a1c40c6b855313ae35783d"}
 VM_KIT_AUDITOR = "629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e"
 VM_GENERATOR = "kernel/genOpcodeFiles.ml"
 VM_SOURCE_PINS = {
@@ -730,41 +730,44 @@ VM_OM1_LINES = (
 # and no direct_runs. load_vm_om1_gate takes them from the private om1-gate.json at run time, only after the file's
 # SHA-256 equals VM_OM1_GATE['sha256'], the production authority VM_OM1_PRODUCTION_SHA256. Public CI holds no private
 # pin. VM_OM1_GATE_JSON is an INERT synthetic pin with independent public values: the fields check.py embeds equal
-# check.VM_OM1_GATE's (certified table v11, BET-790's decision
-# dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9), and its gate_options and direct_runs are synthetic
+# check.VM_OM1_GATE's (certified table v12, BET-790's decision
+# dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c), and its gate_options and direct_runs are synthetic
 # test values in the pin's representation. Tests load it only through load_vm_om1_gate's expected-hash argument with its
 # own SHA-256, VM_OM1_GATE_SHA256, which is never the production hash. kit/test_kit.py checks the private pin itself.
-VM_OM1_PRODUCTION_SHA256 = "f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123"
+VM_OM1_PRODUCTION_SHA256 = "2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0"
 VM_OM1_GATE_JSON = rb"""{
  "schema": "bet2522-p3-om1-gate/1",
  "purpose": "INERT synthetic stand-in for the private om1-gate.json, for public CI only. It is not the private pin, and its SHA-256 is its own. The fields check.py embeds equal check.VM_OM1_GATE; gate_options and direct_runs are synthetic test values.",
- "table_version": "v11",
+ "table_version": "v12",
  "certified": true,
- "artifact": "dispatch://BET-2522/artifact/om1-hand-audit-table-v11-tgz@v1",
- "independent_check": "dispatch://BET-2522/artifact/qfs-v2-conformance-review-v1-tgz@v1 (SHA-256 c094e6788ceb93c999023449c636d972f3dd8b1a67f2df5c08aada5dd7cc8df9; record dispatch://BET-2522/comment/5087162c-6960-4cf9-beba-b531fe4f671a)",
- "acceptance": "dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9",
- "bundle": {"bytes": 22583429, "sha256": "c995abed7744b99ae539fd85e96c728bc916caf06910ae1dfe50658fe153c7ee"},
+ "artifact": "dispatch://BET-2522/artifact/om1-hand-audit-table-v12-tgz@v1",
+ "independent_check": "dispatch://BET-2522/artifact/om1-table-v12-conformance-review-v1-tgz@v1 (SHA-256 efe74a7e8a7fc7ce2083099220ea235e788a22d541020b2d6458e4cc88b99cfd: the conformance review and its first fix check); dispatch://BET-2522/artifact/bet2522-new-h-packet-v1-tgz@v1 (SHA-256 4bfd3e32ac67a1026ee15b8c9af95da063843474e581a667686a7de55f5034f8: reviews/table-fix-check-2.md, the second fix check)",
+ "acceptance": "dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c (BET-790's decision); dispatch://BET-2522/comment/f04e62d4-60c5-4219-ae2c-484fc41f42ac (its check of the certification record)",
+ "bundle": {"bytes": 24091616, "sha256": "b27af15b472849373c34538d1bbae9370c98b5e795595627602cbb8b35edcd13"},
  "uncertified_bundle": null,
  "staged_name": "om1-table.tgz",
  "bundle_dir": "bet2522-om1",
  "members": {
-  "om1-table.md": "ed05367cfe1f2f915b7caf700a74f4049a7cccc9bdc0f7fc1f979a2dfb7df5c2",
-  "pins.json": "7ef1b3fbf4b917ef43f2c887a90d96f93be385d8c8b4316383760d7db03fb5c7",
-  "check_pins.py": "f1b2f1df1423b9731ec2fbe6e4a09724c4c715f9490e0883665989749a86a5be",
-  "run_controls.py": "9350e6778745b4eb5e794cb867984b21279b8f738cc325f601e66dc56d608608",
-  "plugin-set.json": "863e040c14c5123665c5dd173c5f94da0cd4cde29ce4737618be23e007174627",
-  "make_plugin_set.py": "c00c6dd77e11154c8d67e7241a29d33a440099dc60887dd7f8c72805dccee250",
+  "om1-table.md": "845a55e9d3d1a0d8ee8ae1fea9a8f1ed40ccec566bc4ade95ae670455fe7a8b2",
+  "pins.json": "ace00b2cc6cfebc97d369fdcf02f7383db47cb902378fcbe8b4e06861b6d712b",
+  "check_pins.py": "dd4ebb5e994c1442c213a7c4acc12a8c3906d15c2d71f40d4c29b0af788ad100",
+  "run_controls.py": "b3fea59dde20f91f9ed38f2f38084cb49750161cca009d2136e71682cc6acf42",
+  "plugin-set.json": "b1242641ce47b2c6ad8508a972c22bddbf935cc31d29e757da3e6e266c69cffc",
+  "make_plugin_set.py": "f588890fb333e8be7a91b695194855b57474becc435f9af779a3eadfba513ff6",
   "records/clean-checkout.sh": "f21a217782aa91fad2dc1a3dd9a9ed04dfd46686694fa59419670b4ec0a2881d",
-  "records/run-env.sh": "9d72b54753b34148f212d1e759311d9179a45ebbc7d5deeb34e42969b70734b0",
+  "records/run-env.sh": "b9c9d177c5419352a9df923cf668edcef3d4bef9023bf3a09024d9718a9b9af1",
   "records/census.sh": "3940f3982cba17c5a3fbb5ec30b23fade23108f09b937dd531e6fda3dd07a470"
  },
- "pin_count": 1240,
+ "pin_count": 1354,
  "check_count": 17,
  "full_suite_collector_record": "om1-gate/collector",
  "source_archive_input": "/w/out/vm-source-clone.tar.gz",
  "gate_options": [
   "--b-src", "{src}",
   "--build", "{src}/_build/default",
+  {"mode": "gate", "options": ["--build-form", "gate-runtime"]},
+  {"mode": "runtime", "options": ["--build-form", "gate-runtime"]},
+  {"mode": "full_suite", "options": ["--build-form", "full-suite"]},
   {"mode": "gate", "options": ["--image-digest", "{gate}/run-gate/image-digest.txt"]},
   {"mode": "runtime", "options": ["--image-digest", "{gate}/run-gate/image-digest.txt"]},
   {"mode": "full_suite", "options": ["--image-digest", "{gate}/run-direct/image-digest.txt"]},
@@ -807,8 +810,8 @@ VM_OM1_GATE_JSON = rb"""{
   "goal": "om1-run-record",
   "record": "run-suite",
   "recorder": "records/run-env.sh",
-  "recipe": "om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash \"{recorder}\" \"{src}\" \"{gate}/run-suite\" > \"{gate}/run-suite/run-env.out\" 2>&1",
-  "argv": ["make", "--eval", "om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash \"{recorder}\" \"{src}\" \"{gate}/run-suite\" > \"{gate}/run-suite/run-env.out\" 2>&1", "om1-run-record", "-j", "{jobs}", "-C", "test-suite", "all", "TIMED=", "PRINT_LOGS=1", "DISABLED_SUBSYSTEMS="]
+  "recipe": "om1-run-record: ; @if [ \"$(MAKELEVEL)\" != 0 ]; then echo \"om1-run-record: refused in a sub-make (MAKELEVEL $(MAKELEVEL), $(CURDIR))\" >&2; exit 1; fi; OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash \"{recorder}\" \"{src}\" \"{gate}/run-suite\" > \"{gate}/run-suite/run-env.out\" 2>&1\n.DEFAULT_GOAL :=",
+  "argv": ["make", "--eval", "om1-run-record: ; @if [ \"$(MAKELEVEL)\" != 0 ]; then echo \"om1-run-record: refused in a sub-make (MAKELEVEL $(MAKELEVEL), $(CURDIR))\" >&2; exit 1; fi; OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash \"{recorder}\" \"{src}\" \"{gate}/run-suite\" > \"{gate}/run-suite/run-env.out\" 2>&1\n.DEFAULT_GOAL :=", "om1-run-record", "-j", "{jobs}", "-C", "test-suite", "all", "TIMED=", "PRINT_LOGS=1", "DISABLED_SUBSYSTEMS="]
  },
  "gate_record_files": ["toolchain.txt", "gcc-v.txt", "compiler-bins.txt", "rocqworker-link-stderr.txt", "rocqnative-link-stderr.txt", "loadables.txt", "outside.txt"],
  "build_pins": {
@@ -828,7 +831,7 @@ VM_OM1_PROSE = ("purpose",)
 VM_OM1_LOADED_FIELDS = ("gate_options", "direct_runs")
 # INERT stand-ins for the fields that only a certified table fills, never the certified table: check() puts them on
 # each fresh module's VM_OM1_GATE, so that INERT gate records, which name the INERT bundle and recorder, can pass. The
-# production pin names certified table v11; only test_vm_om1_gate_pin asserts its certification fields. Refusal cases
+# production pin names certified table v12; only test_vm_om1_gate_pin asserts its certification fields. Refusal cases
 # (test_vm_om1_gate_uncertified_every_record, the vm-om1-gate-uncertified row) clear certification on explicit fixtures.
 VM_OM1_INERT_BUNDLE = b"INERT certified OM-1 table bundle\n"
 VM_OM1_INERT_RECORDER = b"#!/bin/bash\n# INERT run-env recorder input, never executed\n"
@@ -12419,7 +12422,7 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_vm_om1_gate_pin(self):
         """VM_OM1_GATE embeds the om1-gate.json values that name no customer, with the private pin's own SHA-256, and
-        names certified table v11 (BET-790's decision 29d48cfa). gate_options and direct_runs are not embedded:
+        names certified table v12 (BET-790's decision 8edba5e8). gate_options and direct_runs are not embedded:
         load_vm_om1_gate takes them from the authenticated pin (test_vm_om1_pin_loading). The synthetic pin's embedded
         values equal VM_OM1_GATE's, and each Job mode expands its own argv and record-file set from the loaded synthetic
         pin. INERT certified records exercise the grammar and N-1/N/N+1 counts; refusals use explicit uncertified
@@ -12437,18 +12440,22 @@ class ReleaseCheckTests(unittest.TestCase):
                 self.assertEqual(loaded.vm_gate_files(mode), VM_OM1_RECORD_FILES[mode])
                 self.assertEqual(loaded.vm_om1_options(mode, VM_GATE_SRC, VM_GATE_RECORD_DIR, VM_GATE_OM1),
                                  vm_om1_options(mode))
-        with self.subTest(row="certified-table-v11"):
+        with self.subTest(row="certified-table-v12"):
             gate = check.VM_OM1_GATE
             self.assertIs(gate["certified"], True)
             self.assertEqual((gate["table_version"], dict(gate["bundle"])),
-                             ("v11", {"bytes": 22583429,
-                                      "sha256": "c995abed7744b99ae539fd85e96c728bc916caf06910ae1dfe50658fe153c7ee"}))
+                             ("v12", {"bytes": 24091616,
+                                      "sha256": "b27af15b472849373c34538d1bbae9370c98b5e795595627602cbb8b35edcd13"}))
             self.assertEqual((gate["artifact"], gate["independent_check"], gate["acceptance"]),
-                             ("dispatch://BET-2522/artifact/om1-hand-audit-table-v11-tgz@v1",
-                              "dispatch://BET-2522/artifact/qfs-v2-conformance-review-v1-tgz@v1 (SHA-256 "
-                              "c094e6788ceb93c999023449c636d972f3dd8b1a67f2df5c08aada5dd7cc8df9; record "
-                              "dispatch://BET-2522/comment/5087162c-6960-4cf9-beba-b531fe4f671a)",
-                              "dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9"))
+                             ("dispatch://BET-2522/artifact/om1-hand-audit-table-v12-tgz@v1",
+                              "dispatch://BET-2522/artifact/om1-table-v12-conformance-review-v1-tgz@v1 (SHA-256 "
+                              "efe74a7e8a7fc7ce2083099220ea235e788a22d541020b2d6458e4cc88b99cfd: the conformance review "
+                              "and its first fix check); dispatch://BET-2522/artifact/bet2522-new-h-packet-v1-tgz@v1 "
+                              "(SHA-256 4bfd3e32ac67a1026ee15b8c9af95da063843474e581a667686a7de55f5034f8: "
+                              "reviews/table-fix-check-2.md, the second fix check)",
+                              "dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c (BET-790's decision); "
+                              "dispatch://BET-2522/comment/f04e62d4-60c5-4219-ae2c-484fc41f42ac (its check of the "
+                              "certification record)"))
             self.assertIsNone(gate["uncertified_bundle"])
         with self.subTest(row="lifted-lines"):
             self.assertEqual(check.vm_om1_lifted_lines(), vm_om1_lifted(VM_OM1_GATE_DOC))

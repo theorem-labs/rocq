@@ -402,8 +402,8 @@ TIMEFORMAT_FIX = MappingProxyType({
         b_blob='fc205c02f2a8c9acd8ab9978dbf4302d887e5101',h_blob='a2342b9ba27d07150aaf9d810befc30d5ec966f0',
         delta_sha256='05c0ff11682eebd41fba8df60d62c6a6ef250412df77714bafe5733b4ae3df22'))})
 # Plan v53 "C source auditor and patched runtime": the Q-FS frozen C-only VM tools (om1-gate.json SHA-256
-# f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123, which names table v11 as BET-790 certified it at
-# dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9), prepared and pending BET-790's tool delta review.
+# 2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0, which names table v12 as BET-790 certified it at
+# dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c), prepared and pending BET-790's tool delta review.
 # Earlier pins were reviewed at dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md; that review does
 # not approve these tool deltas. Each hash below is computed from the frozen file itself, by retained file name.
 # raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
@@ -416,13 +416,13 @@ VM_TOOL_SHA256 = MappingProxyType({
     'c-inventory.json':'85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2',
     'r4_map.tsv':'fc44d7f0d5321650d5e6ac5439827c5928a5da9e3fae3fd7d56fa0df659efbe8',
     'rows_c.txt':'0d06a4e80fec4fddc04abb224bf843337890f612f2c73b9482283544307164e1',
-    'run_controls.py':'dd17da8fd20ae1374f8392cbf0abf0ece279c38babeddefa403ff592286d3bc2',
-    'controls.json':'b54a9fc7805c7816103148fba61022d260ca0f5a6ed3b7370535b8346c380c36',
-    'r1job_c.sh':'842373a84c3ce337489cef08832fedc25ccd8a5fa9a43604833f59a511ba6cc4',
+    'run_controls.py':'687e54336b14e6a65d3bf74df260c37ba2e266542a18b3532bfe2784eadffecd',
+    'controls.json':'ab324dc0c55fb4cbc29fcab4743e2e2f666f9bec0abbd4503b2f6aca15077359',
+    'r1job_c.sh':'1f26f4a1c69ad320e477a050eac537db672fcb6f1b827b59a6d995ab6bc95a8c',
     'r1judge_c.py':'2296a3fd88f83068ed471b9ab237a5b3c8c595b421a00171ac927704d47687a5',
     'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7',
     'test_kit_c.py':'430fe865da9c97b6fc58f10709e05f3208756914e8dd7397ccd1fbb1cd327c7a',
-    'test_vm_tools.py':'3fe28bad91bc505a98aff5dab4dbf8929de3b4ff08abcd49c4f0d68d09782b33'})
+    'test_vm_tools.py':'34583400243ccea9427a8d59e4bc0abdeac17c7d91a1c40c6b855313ae35783d'})
 # The kit's own 120-site auditor (original/audit_gc_roots.py): its base/head proof stays under the member's scope.
 VM_KIT_AUDITOR_SHA256 = '629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e'
 # C's whole source closure (rule 9): exactly the 14 files of kernel/byterun/ (the audited target, six headers, four
@@ -517,38 +517,40 @@ VM_CONTENT_REVIEW_BLOCK = 'rocq-release-vm-content-review'
 # gate_options and direct_runs: under BET-790's decision dispatch://BET-2522/comment/07eb541d-f082-4c50-85d4-58661b0c36de
 # this module holds no copy of those two fields and takes them only from the authenticated file at run time
 # (VM_OM1_LOADED). run_records names each mode's run record directories, make_runs each mode's count of
-# make-invocation records, and run_record_unset the variables each record must report once as unset. The file names
-# table v11 as certified, with its certified bundle, artifact, independent check and acceptance (BET-790's decision
-# dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9); integration packet v2's pin 599479e5 named it
-# uncertified. Certification is not approval to run. A gate record is still judged against every pinned field, and an
-# uncertified pin refuses every gate record (vm-om1-gate-uncertified, vm-runtime-gate-mismatch). This constant and
-# VM_TOOL_SHA256 are re-pinned together. Only a test replaces it, on its own fresh module instance.
+# make-invocation records, and run_record_unset the variables each record must report once as unset. An uncertified
+# pin refuses every gate record (vm-om1-gate-uncertified, vm-runtime-gate-mismatch); certification is not approval
+# to run. This constant and VM_TOOL_SHA256 are re-pinned together. Only a test replaces it, on its own fresh module
+# instance.
 VM_OM1_GATE = MappingProxyType({
-    'sha256':'f1060349432d56d3b54da85363995455c039c778c7849504735452cca2307123',
+    'sha256':'2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0',
     'schema':'bet2522-p3-om1-gate/1',
-    'table_version':'v11',
+    'table_version':'v12',
     'certified':True,
-    'artifact':'dispatch://BET-2522/artifact/om1-hand-audit-table-v11-tgz@v1',
-    'independent_check':'dispatch://BET-2522/artifact/qfs-v2-conformance-review-v1-tgz@v1 (SHA-256 '
-                        'c094e6788ceb93c999023449c636d972f3dd8b1a67f2df5c08aada5dd7cc8df9; record '
-                        'dispatch://BET-2522/comment/5087162c-6960-4cf9-beba-b531fe4f671a)',
-    'acceptance':'dispatch://BET-2522/comment/29d48cfa-d830-4bf5-b81b-c0f04790f7d9',
-    'bundle':MappingProxyType({'bytes':22583429,
-                               'sha256':'c995abed7744b99ae539fd85e96c728bc916caf06910ae1dfe50658fe153c7ee'}),
+    'artifact':'dispatch://BET-2522/artifact/om1-hand-audit-table-v12-tgz@v1',
+    'independent_check':'dispatch://BET-2522/artifact/om1-table-v12-conformance-review-v1-tgz@v1 (SHA-256 '
+                        'efe74a7e8a7fc7ce2083099220ea235e788a22d541020b2d6458e4cc88b99cfd: the conformance review and '
+                        'its first fix check); dispatch://BET-2522/artifact/bet2522-new-h-packet-v1-tgz@v1 (SHA-256 '
+                        '4bfd3e32ac67a1026ee15b8c9af95da063843474e581a667686a7de55f5034f8: '
+                        'reviews/table-fix-check-2.md, the second fix check)',
+    'acceptance':"dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c (BET-790's decision); "
+                 'dispatch://BET-2522/comment/f04e62d4-60c5-4219-ae2c-484fc41f42ac (its check of the certification '
+                 'record)',
+    'bundle':MappingProxyType({'bytes':24091616,
+                               'sha256':'b27af15b472849373c34538d1bbae9370c98b5e795595627602cbb8b35edcd13'}),
     'uncertified_bundle':None,
     'staged_name':'om1-table.tgz',
     'bundle_dir':'bet2522-om1',
     'members':MappingProxyType({
-        'om1-table.md':'ed05367cfe1f2f915b7caf700a74f4049a7cccc9bdc0f7fc1f979a2dfb7df5c2',
-        'pins.json':'7ef1b3fbf4b917ef43f2c887a90d96f93be385d8c8b4316383760d7db03fb5c7',
-        'check_pins.py':'f1b2f1df1423b9731ec2fbe6e4a09724c4c715f9490e0883665989749a86a5be',
-        'run_controls.py':'9350e6778745b4eb5e794cb867984b21279b8f738cc325f601e66dc56d608608',
-        'plugin-set.json':'863e040c14c5123665c5dd173c5f94da0cd4cde29ce4737618be23e007174627',
-        'make_plugin_set.py':'c00c6dd77e11154c8d67e7241a29d33a440099dc60887dd7f8c72805dccee250',
+        'om1-table.md':'845a55e9d3d1a0d8ee8ae1fea9a8f1ed40ccec566bc4ade95ae670455fe7a8b2',
+        'pins.json':'ace00b2cc6cfebc97d369fdcf02f7383db47cb902378fcbe8b4e06861b6d712b',
+        'check_pins.py':'dd4ebb5e994c1442c213a7c4acc12a8c3906d15c2d71f40d4c29b0af788ad100',
+        'run_controls.py':'b3fea59dde20f91f9ed38f2f38084cb49750161cca009d2136e71682cc6acf42',
+        'plugin-set.json':'b1242641ce47b2c6ad8508a972c22bddbf935cc31d29e757da3e6e266c69cffc',
+        'make_plugin_set.py':'f588890fb333e8be7a91b695194855b57474becc435f9af779a3eadfba513ff6',
         'records/clean-checkout.sh':'f21a217782aa91fad2dc1a3dd9a9ed04dfd46686694fa59419670b4ec0a2881d',
-        'records/run-env.sh':'9d72b54753b34148f212d1e759311d9179a45ebbc7d5deeb34e42969b70734b0',
+        'records/run-env.sh':'b9c9d177c5419352a9df923cf668edcef3d4bef9023bf3a09024d9718a9b9af1',
         'records/census.sh':'3940f3982cba17c5a3fbb5ec30b23fade23108f09b937dd531e6fda3dd07a470'}),
-    'pin_count':1240,
+    'pin_count':1354,
     'check_count':17,
     'full_suite_collector_record':'om1-gate/collector',
     'source_archive_input':'/w/out/vm-source-clone.tar.gz',
@@ -559,8 +561,8 @@ VM_OM1_GATE = MappingProxyType({
     'run_record_unset':MappingProxyType({'BASH_ENV':'F-1','OCAMLRUNPARAM':'Q-OR','CAMLRUNPARAM':'Q-OR'}),
     'full_suite_make':MappingProxyType({
         'cwd':'{src}','goal':'om1-run-record','record':'run-suite','recorder':'records/run-env.sh',
-        'recipe':'om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1',
-        'argv':('make','--eval','om1-run-record: ; @OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1',
+        'recipe':'om1-run-record: ; @if [ "$(MAKELEVEL)" != 0 ]; then echo "om1-run-record: refused in a sub-make (MAKELEVEL $(MAKELEVEL), $(CURDIR))" >&2; exit 1; fi; OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1\n.DEFAULT_GOAL :=',
+        'argv':('make','--eval','om1-run-record: ; @if [ "$(MAKELEVEL)" != 0 ]; then echo "om1-run-record: refused in a sub-make (MAKELEVEL $(MAKELEVEL), $(CURDIR))" >&2; exit 1; fi; OM1_COQPREFIX=$(COQPREFIX) OM1_BIN=$(BIN) OM1_ROCQLIB=$(ROCQLIB) bash "{recorder}" "{src}" "{gate}/run-suite" > "{gate}/run-suite/run-env.out" 2>&1\n.DEFAULT_GOAL :=',
                 'om1-run-record','-j','{jobs}','-C','test-suite','all','TIMED=','PRINT_LOGS=1','DISABLED_SUBSYSTEMS=')}),
     'gate_record_files':('toolchain.txt','gcc-v.txt','compiler-bins.txt','rocqworker-link-stderr.txt',
                          'rocqnative-link-stderr.txt','loadables.txt','outside.txt'),
