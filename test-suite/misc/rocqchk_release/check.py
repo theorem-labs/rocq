@@ -249,9 +249,9 @@ C-only BET-2571 VM proof (root record types v5, plan v53; the nine raw.vm_* keys
   vm_runtime_config is the build_identity_record of that profile, whose runtime-command stdout is the measured
   ocamlopt -config; vm_judge runs the sealed r1judge_c.py (candidate, the runtime's profile) with --head C over
   exactly the runtime's log tree. capture_purposes assigns them before the profiled fallback; none may be listed in
-  support_captures. VM_TOOL_SHA256 pins the Q-FS frozen tools by retained file name, pending BET-790's tool delta review;
-  VM_C_SOURCE_SHA256 pins C's whole source closure (the 14 kernel/byterun files and the generator) and
-  VM_DERIVED_HEADER_SHA256 the three headers that generator derives.
+  support_captures. VM_TOOL_SHA256 pins the Q-FS frozen tools by retained file name, reviewed at
+  dispatch://BET-2522/comment/da80e766-359d-4abb-afec-0d62d7592d54; VM_C_SOURCE_SHA256 pins C's whole source closure
+  (the 14 kernel/byterun files and the generator) and VM_DERIVED_HEADER_SHA256 the three headers that generator derives.
   k2 raw adds vm_audit_review (a release-read native `dispatch api --path /api/v1/comments/<id>` of the independent
   pre-runtime audit review comment, where <id> is that comment's own id) and vm_applicability (a release-read
   Dispatch comment holding one rocq-release-vm-applicability block with exactly VM_APPLICABILITY_FIELDS) beside
@@ -403,14 +403,14 @@ TIMEFORMAT_FIX = MappingProxyType({
         delta_sha256='05c0ff11682eebd41fba8df60d62c6a6ef250412df77714bafe5733b4ae3df22'))})
 # Plan v53 "C source auditor and patched runtime": the Q-FS frozen C-only VM tools (om1-gate.json SHA-256
 # 2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0, which names table v12 as BET-790 certified it at
-# dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c), prepared and pending BET-790's tool delta review.
-# Earlier pins were reviewed at dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md; that review does
-# not approve these tool deltas. Each hash below is computed from the frozen file itself, by retained file name.
-# raw.vm_source runs the adapted auditor with its frozen C inventory, R4 map and rows;
-# raw.vm_source_controls runs the control battery over its registry; raw.vm_runtime runs the C Job body;
-# raw.vm_judge runs the C judge over the kit's 40 case identities, and its KIT-parser-fixtures case runs the kit's
-# contract rows at C, the battery and the tools' unit tests. Only a test replaces these pins, on its own fresh module
-# instance (like CATALOG_FIXTURES); imports and the CLI keep them.
+# dispatch://BET-2522/comment/8edba5e8-6b10-49ba-81ab-053c69a9d91c), prepared and reviewed at
+# dispatch://BET-2522/comment/da80e766-359d-4abb-afec-0d62d7592d54. Earlier pins were reviewed at
+# dispatch://BET-790/artifact/bet2522-vm-c-applicability-review-v2-md; that review does not approve these tool
+# deltas. Each hash below is computed from the frozen file itself, by retained file name. raw.vm_source runs the
+# adapted auditor with its frozen C inventory, R4 map and rows; raw.vm_source_controls runs the control battery over
+# its registry; raw.vm_runtime runs the C Job body; raw.vm_judge runs the C judge over the kit's 40 case identities,
+# and its KIT-parser-fixtures case runs the kit's contract rows at C, the battery and the tools' unit tests. Only a
+# test replaces these pins, on its own fresh module instance (like CATALOG_FIXTURES); imports and the CLI keep them.
 VM_TOOL_SHA256 = MappingProxyType({
     'audit_gc_roots_c.py':'4a4f5e6c38d9fe04bc78693575d0d89ec5ddd7b17da7fe700f053e940c5fcb2f',
     'c-inventory.json':'85bc358ba83cf2f9c0f6d20528c58192ee039e25b916876a5df5a679e11797e2',
@@ -418,11 +418,11 @@ VM_TOOL_SHA256 = MappingProxyType({
     'rows_c.txt':'0d06a4e80fec4fddc04abb224bf843337890f612f2c73b9482283544307164e1',
     'run_controls.py':'687e54336b14e6a65d3bf74df260c37ba2e266542a18b3532bfe2784eadffecd',
     'controls.json':'ab324dc0c55fb4cbc29fcab4743e2e2f666f9bec0abbd4503b2f6aca15077359',
-    'r1job_c.sh':'1f26f4a1c69ad320e477a050eac537db672fcb6f1b827b59a6d995ab6bc95a8c',
-    'r1judge_c.py':'2296a3fd88f83068ed471b9ab237a5b3c8c595b421a00171ac927704d47687a5',
+    'r1job_c.sh':'b03f3a85ccb63c423a9db3dd2a72aa51818fa0940da274900ccf978a47441e81',
+    'r1judge_c.py':'6f03c3e31d000e1ecc3c3c915e7e5a3599c0754443a05008105c751497cfd427',
     'case_ids.txt':'3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7',
     'test_kit_c.py':'430fe865da9c97b6fc58f10709e05f3208756914e8dd7397ccd1fbb1cd327c7a',
-    'test_vm_tools.py':'34583400243ccea9427a8d59e4bc0abdeac17c7d91a1c40c6b855313ae35783d'})
+    'test_vm_tools.py':'d06ecbf801b2fe834447c6040637519a92fd7f8d3b0584467f731182b9a5e545'})
 # The kit's own 120-site auditor (original/audit_gc_roots.py): its base/head proof stays under the member's scope.
 VM_KIT_AUDITOR_SHA256 = '629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e'
 # C's whole source closure (rule 9): exactly the 14 files of kernel/byterun/ (the audited target, six headers, four

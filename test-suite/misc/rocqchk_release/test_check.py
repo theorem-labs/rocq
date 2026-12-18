@@ -188,8 +188,8 @@ The interface of check.py that these tests fix (one owner function per rule):
       branch. _plant_vm_control(root, header, case) plants each raw VM control in a private copy (_tamper_vm_root
       after _refresh_copy for vm-root-wrong-hash); the member controls are plant_fault plants, and a content-review
       control on a positive member report adds its judgment's own comment read (_plant_vm_content_review). The
-      sealed pins name the Q-FS frozen tools, pending BET-790's tool delta review (287 controls; C's 15-file source
-      closure and its three derived headers). The
+      sealed pins name the Q-FS frozen tools, reviewed at dispatch://BET-2522/comment/da80e766-359d-4abb-afec-0d62d7592d54
+      (287 controls; C's 15-file source closure and its three derived headers). The
       VM tests patch VM_TOOL_SHA256/VM_C_SOURCE_SHA256/VM_DERIVED_HEADER_SHA256 of their own fresh module to INERT
       tool/source/header bytes; every VM record, comment, pin and report here is an INERT stand-in in the sealed
       tools' grammar, never a measured C run or sealed tool. vm-config-* plants end in a READ ERROR naming the code.
@@ -651,9 +651,9 @@ TIMEFORMAT_LINES = {
     "test-suite/misc/rocqchk_cpu_limit.bash": (27, "100644", "", "TIMEFORMAT='%3U %3S'", "TIMEFORMAT='%6U %6S'"),
     "test-suite/misc/print-assumptions-memo-limits.sh": (179, "100755", " cpu() {", "  local TIMEFORMAT='%U %S' t",
                                                          "  local TIMEFORMAT='%6U %6S' t")}
-# Q-FS frozen C-only VM tools, prepared and pending BET-790's tool delta review (om1-gate.json SHA-256
-# 2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0), and C's whole source closure (the 14
-# kernel/byterun files and B's generator), pinned here independently. Each tool hash was computed with sha256sum
+# Q-FS frozen C-only VM tools, prepared and reviewed at dispatch://BET-2522/comment/da80e766-359d-4abb-afec-0d62d7592d54
+# (om1-gate.json SHA-256 2ac73ac7b589ef5d808d3e678a55977f966cb9e3c15e0116f268f67af30e79e0), and C's whole source closure
+# (the 14 kernel/byterun files and B's generator), pinned here independently. Each tool hash was computed with sha256sum
 # from the frozen P3 vm-tools file itself, never copied from a README. Source pins come from the rehearsal/packet.
 # The three derived headers' hashes are of their texts written out from the generator's opcode list and printing code.
 # production_check().VM_TOOL_SHA256, VM_C_SOURCE_SHA256 and VM_DERIVED_HEADER_SHA256 equal these pins.
@@ -666,11 +666,11 @@ VM_TOOL_PINS = {
     "rows_c.txt": "0d06a4e80fec4fddc04abb224bf843337890f612f2c73b9482283544307164e1",
     "run_controls.py": "687e54336b14e6a65d3bf74df260c37ba2e266542a18b3532bfe2784eadffecd",
     "controls.json": "ab324dc0c55fb4cbc29fcab4743e2e2f666f9bec0abbd4503b2f6aca15077359",
-    "r1job_c.sh": "1f26f4a1c69ad320e477a050eac537db672fcb6f1b827b59a6d995ab6bc95a8c",
-    "r1judge_c.py": "2296a3fd88f83068ed471b9ab237a5b3c8c595b421a00171ac927704d47687a5",
+    "r1job_c.sh": "b03f3a85ccb63c423a9db3dd2a72aa51818fa0940da274900ccf978a47441e81",
+    "r1judge_c.py": "6f03c3e31d000e1ecc3c3c915e7e5a3599c0754443a05008105c751497cfd427",
     "case_ids.txt": "3b90bc844902ffc276a0a876fd16636126c672729d415e42f7d2da85e6e04fb7",
     "test_kit_c.py": "430fe865da9c97b6fc58f10709e05f3208756914e8dd7397ccd1fbb1cd327c7a",
-    "test_vm_tools.py": "34583400243ccea9427a8d59e4bc0abdeac17c7d91a1c40c6b855313ae35783d"}
+    "test_vm_tools.py": "d06ecbf801b2fe834447c6040637519a92fd7f8d3b0584467f731182b9a5e545"}
 VM_KIT_AUDITOR = "629ff8b1f5ee5e01b4a7040d89da69ebbbcfb4c3ee5b64c31df9e551772f741e"
 VM_GENERATOR = "kernel/genOpcodeFiles.ml"
 VM_SOURCE_PINS = {
