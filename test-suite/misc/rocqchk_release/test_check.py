@@ -37,14 +37,19 @@ The interface of check.py that these tests fix (one owner function per rule):
       source-kept-paths (97), known-source-paths (116, including 2 dropped and 17 EQ)
       keys: cyclic ids and run names as F prints them; lazyopaque rows "group/selection/mutation/jJ/debug";
       support records "script/id"
-  behavior_verdict(population, outcome) -> (status, reason)
-      population: "S1-S15", "o-honest", "o-object", "o-schema", "p", "t", "u" (the Common behavior oracle rows)
+  behavior_verdict(population, outcome, stock_line=None) -> (status, reason)
+      population: "S1-S15", "o-honest", "o-object", "o-stock", "o-schema", "o-r7", "p", "t", "u" (the Common
+      behavior oracle rows); behavior_population(key, role) names a BEHAVIOR key's row at role baseline (B) or
+      candidate (C), any other role being a RecordError, and only wrongtype-checked's differs: o-schema at B, o-r7
+      (R7's contextual refusal after a Context: dump, as rocqchk_lazyopaque.sh's validation_refused states it) at C.
+      o-stock passes only exit 1 with stock_line as the one fatal line left once ocmp's noworker drops each "Fatal
+      Error: Worker process" block: B's stored corrupt-dep/corrupt-admitted line, with the run's own -R path.
       outcome: {"exit": int or None, "signal": str or None, "timed_out": bool, "output": str or None,
                 "compare_out": str or None, optional "diagnostic": str}
       A diagnostic-only value is a typed historical forge-row excerpt, never a reconstructed raw stream.
-      status: "pass" or "fail"; reason names "exit 0", "fatal object refusal", "timeout", "signal",
-      "stack overflow", "out of memory", "anomaly", "validation failed", "type error",
-      "passing compare verdict" or "incomplete"
+      status: "pass" or "fail"; reason names "exit 0", "fatal object refusal", "stock refusal",
+      "R7 contextual validation refusal", "timeout", "signal", "stack overflow", "out of memory", "anomaly",
+      "validation failed", "type error", "passing compare verdict" or "incomplete"
   collect_profile(job_dir) -> {"status": "pass"|"fail"|"setup", "reason": str, "rows": {id: "ok"|"fail"|"not run"},
       "defect_rows": [ids failing a behaviour assertion]}; a setup failure is "setup", never "fail"
   read_record(path, kind) -> dict; RecordError(Exception) with .reason, raised before any counting; the reason
@@ -60,7 +65,12 @@ The interface of check.py that these tests fix (one owner function per rule):
       reason)
       parse_native_unit_log preserves full native labels; unit_suite_records/native_unit_findings apply the
       independent suite roster (MarshalScan UT prefixes versus full consumer names) and exact framework totals.
-  parse_lazy_rows(text) -> lazyopaque target keys the log holds; lazy_log_verdict(text) -> (accepted, reason)
+  lazyopaque_selected(capture) -> [(target key, selected.tsv row)] of the lazyopaque capture's retained
+      out/lazyopaque/selected.tsv; the "lazy-ids" parser and planter read and write it.
+  lazyopaque_native_targets(capture) -> (fixture keys, binding setup reasons, findings failing every LAZY row,
+      {key: that row's findings}) from selected.tsv, each target's .assertion-status, result.status, profile and
+      binaries-and-source.sha256; a missing or malformed file is a RecordError. _raw_row reads each LAZY row there
+      and passes the binding reasons to its setup channel; no printed LAZY line is row evidence.
   parse_forge_rows(text) -> {row: {assertion: (exit, error or None)}}, assertions "reverted-chk Control",
       "reverted-chk Forge", "control", "base-chk"; forge_verdict(rows) -> (accepted, findings)
   parse_compare_log(text) -> {"ok": n, "skipped": n, "held": n}; compare_verdict(text) -> (accepted, reason)
@@ -113,8 +123,9 @@ The interface of check.py that these tests fix (one owner function per rule):
       facts holds bindings, role, stages [{name,status,reason}], rows [{key,path,kind,status,reason}].
       kind is behavior or regression; row status is ok or fail. Exact keys/order are frozen in r1_required.
       Setup returns (2, "READ ERROR setup <stage>: <reason>\\n"); binding failures name the mismatched field.
-      behavior_execution(key, capture) -> (setup stage or None, passed, reason) is the behavior row the raw
-      collector uses: a process/outcome exit 126 or 127 is a setup stage, while timeouts and signals stay verdicts.
+      behavior_execution(key, capture, role) -> (setup stage or None, passed, reason) is the behavior row the raw
+      collector uses at role: a process/outcome exit 126 or 127 is a setup stage, while timeouts and signals stay
+      verdicts.
       Raw collection uses separate baseline/candidate identities and pre-build/post-build phases. A 1393-key
       baseline collection is not full k1 evidence; pure INERT role-policy rows below prove no actual executions.
   validate_r1_rows(facts, expected), validate_baseline_pair(baseline, candidate, expected) -> findings.
@@ -459,8 +470,148 @@ BEHAVIOR_31 = ("S1-sum-rec; S2-sum-depval; S3-sum-dep; S3b-sum-admit; S4-sum-cha
 LAZY_GROUPS = {"a": 7, "b": 1, "c": 3, "d": 3, "e": 3, "f": 3, "g": 3, "h": 8, "i": 2, "j": 3, "l": 45, "m": 8,
                "n": 8, "o": 84, "p": 8, "q": 32, "r": 8, "s": 4, "t": 6, "u": 8, "v": 4, "w": 32}
 LAZY_COMMON = ("o", "p", "t", "u")
-# Plan v31 lines 187-195 (Common behavior oracle): population -> count.
-ORACLE_POPULATIONS = {"S1-S15": 31, "o-honest": 56, "o-object": 20, "o-schema": 8, "p": 8, "t": 6, "u": 8}
+# Plan reference v2, Common behavior oracle table: population -> count at B (baseline) and at C (candidate).
+ORACLE_POPULATIONS = {
+    "baseline": {"S1-S15": 31, "o-honest": 56, "o-object": 12, "o-stock": 8, "o-schema": 8, "p": 8, "t": 6, "u": 8},
+    "candidate": {"S1-S15": 31, "o-honest": 56, "o-object": 12, "o-stock": 8, "o-schema": 4, "o-r7": 4, "p": 8, "t": 6,
+                  "u": 8}}
+# The same table's named o selections, each at j1/2/4/16; every other o selection is o-honest.
+O_SELECTIONS = {
+    "baseline": {"o-object": ("corrupt-checked", "truncated", "digest-checked"),
+                 "o-stock": ("corrupt-dep", "corrupt-admitted"), "o-schema": ("illtyped", "wrongtype-checked")},
+    "candidate": {"o-object": ("corrupt-checked", "truncated", "digest-checked"),
+                  "o-stock": ("corrupt-dep", "corrupt-admitted"), "o-schema": ("illtyped",),
+                  "o-r7": ("wrongtype-checked",)}}
+# Stored record files of three o selections and of the lazyopaque command: the candidate's reader records and B's.
+# name -> (stored SHA-256, source under STORED_BUNDLES, the bytes, or their zlib stream in base64 where long).
+STORED_BUNDLES = {
+    "candidate": "gs://theorem-build-io/out/BET-2522/7854166267438190023da30849ff1b9e6d178e49/reader/"
+                 "bet2522-read-pxb52/records/bundle/",
+    "baseline": "gs://theorem-build-io/out/BET-2522/7854166267438190023da30849ff1b9e6d178e49/reader/"
+                "bet2522-read-5dlfl/records/bundle/"}
+STORED = {
+    "status 1": (
+        "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "both: status.txt of lazyopaque-o-{corrupt-dep,corrupt-admitted}-j{1,2,4,16}; candidate: of "
+        "lazyopaque-o-wrongtype-checked-j{1,2,4,16}", b"1\n"),
+    "status 129": (
+        "38a407cd7d38b41132709485046d7817571b73c32433877751399e229ce11ce2",
+        "baseline: jobs/focused/behavior-lazyopaque/lazyopaque-o-wrongtype-checked-j{1,2,4,16}/status.txt", b"129\n"),
+    "corrupt-dep stderr": (
+        "907f3089ee3e519aac89149afb8ec46284478df864247506a4d0909eaff5b731",
+        "both: jobs/focused/behavior-lazyopaque/lazyopaque-o-corrupt-dep-j{1,2,4,16}/stderr.txt",
+        b"Fatal Error: User error: /w/out/lazyopaque/d/Dep.vo: input_value: bad object. Try to rebuild it.\n"),
+    "corrupt-admitted stderr": (
+        "900a86be81d1df098cfaf58ac2b2defd0bbb81849829caafd6942f4010604d49",
+        "both: jobs/focused/behavior-lazyopaque/lazyopaque-o-corrupt-admitted-j{1,2,4,16}/stderr.txt",
+        b"Fatal Error: User error: /w/out/lazyopaque/e/Dep.vo: input_value: bad object. Try to rebuild it.\n"),
+    "candidate wrongtype-checked stderr": (
+        "9b328016c2594e2c029d0b717458e39eab11837c31df5fa65484fbfe47333e2c",
+        "candidate: jobs/focused/behavior-lazyopaque/lazyopaque-o-wrongtype-checked-j{1,2,4,16}/stderr.txt",
+        b'Fatal Error: User error: Corrupted file "/w/out/lazyopaque/m/NoOp.vo": library NoOp, segment opaques: '
+        b"Validation failed: tuple size: found 7, expected 1 (in option). Try to rebuild it.\n"),
+    "baseline wrongtype-checked stderr": (
+        "adc47d71edc2ef12a5151e54ee48bc7f288310bded94be657f1833fbdbdbcb57",
+        "baseline: jobs/focused/behavior-lazyopaque/lazyopaque-o-wrongtype-checked-j{1,2,4,16}/stderr.txt",
+        b"Fatal Error: Failure: Validation failed: tuple size: found 7, expected 1 (in option).\n"
+        b"             Please report at http://rocq-prover.org/bugs/.\n"),
+    "candidate wrongtype-checked stdout": (
+        "7cf144f12f97adf1599cfdc682c480710db374647231047d7b74436219ea56a6",
+        "candidate: jobs/focused/behavior-lazyopaque/lazyopaque-o-wrongtype-checked-j{1,2,4,16}/stdout.txt",
+        "eNrtnEtv2kAQgO/5FWi5ZCUfZmzjkF5z4pLm0KOlSm04IEUQpa5E/339ABuC8c5jl4cCjdJkPfbOzqxnvhlinlbLYr4uvo1W78Vitbwb"
+        "w335ZZ5X399NBDa6G41GzRg2v7S/V2I/zHasfY3xfvD47gsGj+Lg0XG6o5Hg6pV6M2NdMmPcWU+3sK19bFStESGOJ9MMH+3w9fbVo8o2"
+        "U9qo+la9FIsGncHKLyAo7bQZ2Ubty7WTjuwgiV84runxjnNHgVoidnuh3rk9TtD6QeoJuS8qb1BP2fgi6E2CHm4hGNAQmON7+8/TNS9t"
+        "vMo+xw3r/VDjo/JfPS/Yz/9b3xOC70NDcx3uvW2y/vkx/1303t3O2E/ZhRs4eNjGoZcy+7ojbZnnd6NX8jBNMM2miAkzjBwGwMiYKI4t"
+        "LyAxcgMlcHXmmJHMsbkbSHLtpQvqpcMkb0XWUKQNVhY/TORUayVf01rAtS3fG/wzUisFN9Zp7Em6jVFAfSvWs1bactYIrGlRomWtV2yt"
+        "i2THGSOI+4ngPsI31drOwN2tnxa1Sf7oLkqO11+50qJlymRY1Ik02xn3Nh5sh6pSzIpnGJ4cFWWI5qiCfpUzw7mKtl4PtlS8WL6aweKL"
+        "UvRR8oyAjkmNMDFp8jKJjDeDIaeGo3QoxacpKX4GI9ArMx4IrC1ykeik1CoqEe6Zkqn88KmkKkChulRQ5bIqNZ5yAZBTtme3sj142e4E"
+        "Q2IvtxcPkYGHI/WbMuha8gkEdMzoRQUIL+DW4ZivdzusxlVykN7cIecHGVQ2cTBmk9+MSX6sDCAGzJCMqSQlNSyJeEnBmyGR81ptCTL7"
+        "S/0mPS+1uqpEcLJwwuNAeqnVBMpXymBZAc4yIrkAapkdguzWIThDh4ACu5RtP4C8MQ95veAYhX0p1OZRRs3BHnWBE8qQ9BnYFS0f/xlo"
+        "trIYWZC7xKTchFiQgGwVaHmpg51rNNQcGJz1vOcD+aTUp4PowBx99aYFsUcUzlScKoNTFV8LEXuIsqVeFhug2mUnLLlQZS0eqctgnZdM"
+        "9pEdg3Veslvn5SI6L0SUp+PqMaBP2EDvESeJZE9cpXcxH5TvXSk4hxjS/57KutreZm1oBSiwHgbgpNaqAsA4yGMT1xywUNuquL2HGSAj"
+        "sG6D3hifboe8T0rXDcmGOq+kp5gfSDs4qySynoiwhPaO+WfI+AIcHwqKrTopBOk9r9W958nEeiDQWx/+JPzO26jo9aHNteqhzWqbBVko"
+        "yyTIWcKFCPtLG0HVhMsQ5ulMepfpc7MGDj/EoLu1oPXIYWrpf2ylFvr0UMvQkyqw36PZnaA70H3sAux/BEPdSPqYv/19nZuobvosF0Xz"
+        "09OqHF/8qtdh9xU0OUD6kkOcPOeYpTk+QB5Dkud5nE7yGCfloelbjkk5nFbD+AjGdobYqAD27j/B/vYa"),
+    "baseline wrongtype-checked stdout": (
+        "e1e8d80eb0f0399edd15ed80f0c12d251691a1eec8aeecadd321fa5cb8e9991c",
+        "baseline: jobs/focused/behavior-lazyopaque/lazyopaque-o-wrongtype-checked-j{1,2,4,16}/stdout.txt",
+        "eNrtnEtv2kAQgO/5FWi5ZCUfZtbGkF5zyqXpoerJUqU2HJAiiFIq0X9fbDDGwXjnsctDgaAE7LF3dmY9880Q87iYL6er5ZfB4m05W8zv"
+        "hnC/fpqvi+c3k4BN7gaDwWYbbt7s3pdi3029bfcY4n3v/v0H9O7F3r3DbE8jwdlL9Z6M9ckMcW8+zcRq+9iknCOCc6NJjg+2/3xt9aiy"
+        "myFtUv4qH4pJg85g6ycQlPbajGyj3cO3ko6sIIlfOK7p8I53RYFawvm9UK3cDido/SD1hNwXpTeoh2x9EfUiwQCXEPRoCMztrfUX6JyX"
+        "tr3MPscNG3zXxkfrn2pcsB//2tADQuhdfWMdrr06Wf98n/5edl7d3thPWYVbOBjXcejbOvv6I+06z+9Hr3Q8STHLJ4gpM4wcBsDEmMQ5"
+        "ywtIjNxACVyNOZ5I5theDSS53amX1FPHSd6KrKFIG6wsfpjIqdZKP6e1gGtbvjf4R2RWCm6sw9iDNAtjCdWlWI1aasuZI7CGRYmWlV7O"
+        "Wh/JDnNGEA8TwUOEb6q1vYG7mT8tapP80ZyUHK8/c6VFy5Rpv6gXaeoRWwsP6k1lKWbFI/QPjooyRLNXQb/KkeFcRVunB3dUPJu/mN7i"
+        "i1L0UfKMgI5JjTAxafIyiYw3oyGnhqN0KMWnKSl+RiPQKzMeCKwtcpHooMwqKhHukZKhwvCppCpAobpUUOWyKjWecgGQU7bnt7I9etnu"
+        "BUNiL7cTD5GBhwP1hzLom/IJBHTMGEQFiC/g1+GYr/c7rMZXcpA+3CHnBxlUbuKgY5PfE5P8WBlADJgxGVNJSmpYEvGSgjdjIue12hJk"
+        "9pf6TXpcZnVVieBg4YDHgfRSqwmUz5TBsgKcZURyAdQyOwT5rUNwhg4BBXYpy74HeR0PeYPgGIV9KdQWUEbNwQF1gRPKkPTpWRU7Pv7T"
+        "02xlMbIgd4lJeRNiQQKyZaDlpQ52rtFQc2Rw1vNeCOSTUp8OoiNz9NWbFsQeUThTcagMTlV8LUTsPsqWellsgHKVnbDkQpW1eKQug3Ve"
+        "MmkjO0brvOS3zstFdF6IKE/H1WNAn7KBPiBOEsmeOMvgYiEoP7hScA4xpP8/lfW1vc3K0ApQYN0MwEmtZQWALsptE9ccsFDbqrh9hhkh"
+        "I7Aug84Yn9Wbgg9K1w3JhjqvZKCYH0k7OKsksu6IsIT2jvlnyPgCHB8Kiq0qKUTpPa/UvefRyAYg0Fsf/iT8zluoGPSmzZXqps1ymUWZ"
+        "KMskyJnChQiHSxtR1YTLEObpTPqU6WOzBg6/xKC5tGDnkcPU0n3bSiX04aaWvjtVoN2j2R+g2dF87QK0v4KhaiS9T1//vkxNUjV95rPl"
+        "5tXjYr199quah20raApMXeFwVLgU1q/z6jWOHgo3Sgt8mBSYYfFe4HhcYA7PhXNYiv0wtrHGVg+wd/8Bj4z3EQ=="),
+    "lazyopaque selected.tsv": (
+        "f0f8dbf5c48f46e866a02d19f3eba8fea5040566376c3885906a5a7f9cb957db",
+        "candidate: jobs/focused/commands/lazyopaque/out/lazyopaque/selected.tsv",
+        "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"),
+    "lazyopaque binaries-and-source.sha256": (
+        "cbf19f51e6a5b6b45c452b3c70f1f79917169b8e340d2a801b34286df5fdb31b",
+        "candidate: jobs/focused/commands/lazyopaque/out/lazyopaque/binaries-and-source.sha256",
+        b"12631f1138e9e629214904f6cadadc8363e158bc0dc283b5b4bb61f1cff7eda9  misc/rocqchk_lazyopaque.sh\n"
+        b"c817479229098ce1dd5cf0e76a98e27b18ac5642cf089b652eca4aa97bd5cc20  /w/src/_build/install/default/bin/rocq\n"
+        b"57718bd582b933f5c1bcae5358553101f10ef3ee6d737d376e00a49ecc502816  /w/src/_build/install/default/bin/coqchk\n"
+        b"57718bd582b933f5c1bcae5358553101f10ef3ee6d737d376e00a49ecc502816  /w/src/_build/install/default/bin/coqchk\n"),
+    "lazyopaque 0": (
+        "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "candidate: jobs/focused/commands/lazyopaque/out/lazyopaque/result.status and each of the 283 "
+        "<name>.assertion-status", b"0\n"),
+    "lazyopaque profile": (
+        "0e716a5fef4e6dc1bcfff22ad52f73ca4eee3f4ea8292f4a1918daa32592889f",
+        "candidate: jobs/focused/commands/lazyopaque/out/lazyopaque/profile", b"full\n")}
+# binary_sha256["coqchk"] of the candidate's jobs/focused/build-identity.json (SHA-256 2ed3b9fd...), the build
+# identity its lazyopaque capture is bound to.
+STORED_COQCHK_SHA256 = "57718bd582b933f5c1bcae5358553101f10ef3ee6d737d376e00a49ecc502816"
+# The stored argv.json of each behavior capture of these selections, the same bytes in both bundles.
+STORED_ARGV_SHA256 = {
+    "corrupt-dep": {1: "4e9c940cb376f0e828bb7602bd125db1addb09192262b57dba840e2574a18bcf",
+                    2: "b1b1870b9c36f36206c2434e33010dd5c1c4e6bcd3ebee1fa6554fa3561873e5",
+                    4: "bf9a204b97d829123b424bb96c18904307b26b56e9efd6c710c1a30f4feff194",
+                    16: "381514889b460e906094a4484bb0d17c93748305d21136a025a7fb87db962643"},
+    "corrupt-admitted": {1: "c33e1ae12bdbed4d9a0602c355ff31599deb7a96c5363e66e22e743e82469269",
+                         2: "3f49e39aabf2a849a1aed163ccacab967edb1fd398790fc51624d4a1f8b2b071",
+                         4: "737f621e62feeb5cfa294cd1ba48a3250d31d8e979a4a77b0002055e74132a83",
+                         16: "d4ba1916c575d8c79ded48af67f1076577ed3cf359150a2bf08c40bfb8d48349"},
+    "wrongtype-checked": {1: "7ba3d0cfa789f2bec2dd9106f07d3f52013ac5539403cfb1c4d76300fd54d13b",
+                          2: "f243c6902b00f3ca4c83ae55a77f8ee428c2633c1fe7200ca9612eacc8c6632a",
+                          4: "6c7577dc8c8c55e4fcbf48371e538e4133138df92c54467447656ca80525daea",
+                          16: "cf1f680bbc4192f4af0ebbe9864513bdfccea78f6d2e7d512748e4c74b306d5d"}}
 # Plan v31 lines 452-468 and 500-503.
 SUPPORT_SCRIPTS = {"rocqchk_name_parts": 235, "rocqchk_private_include": 24, "rocqchk_alias_label": 4,
                    "rocqchk_name_library": 2, "rocqchk_admitted_summary": 3}
@@ -1766,10 +1917,69 @@ class ReleaseCheckTests(unittest.TestCase):
         return {"exit": record["exit"], "signal": None if timed_out else record["signal"], "timed_out": timed_out,
                 "output": self.fixture_text(base + "out"), "compare_out": record.get("compare_out")}
 
-    def assert_verdict(self, check, population, outcome, status, cls):
-        got_status, reason = check.behavior_verdict(population, outcome)
+    def assert_verdict(self, check, population, outcome, status, cls, stock_line=None):
+        got_status, reason = (check.behavior_verdict(population, outcome) if stock_line is None else
+                              check.behavior_verdict(population, outcome, stock_line))
         self.assertEqual(got_status, status, reason)
         self.assertIn(cls, reason.lower())
+
+    def stored_bytes(self, name):
+        """One stored record file of STORED, checked against the SHA-256 that its record names."""
+        digest, _, data = STORED[name]
+        raw = zlib.decompress(base64.b64decode(data)) if isinstance(data, str) else data
+        self.assertEqual(sha256(raw), digest, name)
+        return raw
+
+    def stored_run(self, role, selection, j):
+        """(stdout, stderr, exit, argv) of one stored behavior capture; argv reproduces its stored argv.json."""
+        directory, args = {"corrupt-dep": ("d", ["-norec", "Use"]),
+                           "corrupt-admitted": ("e", ["-admit", "Dep", "-norec", "Use"]),
+                           "wrongtype-checked": ("m", ["-norec", "NoOp"])}[selection]
+        argv = ["coqchk", "-silent", "-o", "-j", str(j), "-R", "/w/out/lazyopaque/" + directory, ""] + args
+        self.assertEqual(sha256((json.dumps(argv, indent=2) + "\n").encode()), STORED_ARGV_SHA256[selection][j])
+        if selection != "wrongtype-checked":
+            return b"", self.stored_bytes(selection + " stderr"), int(self.stored_bytes("status 1")), argv
+        status = "status 1" if role == "candidate" else "status 129"
+        return (self.stored_bytes(role + " wrongtype-checked stdout"),
+                self.stored_bytes(role + " wrongtype-checked stderr"), int(self.stored_bytes(status)), argv)
+
+    def stored_outcome(self, role, selection):
+        """The outcome parser's view (stdout, then stderr) of one stored j1 behavior capture."""
+        stdout, stderr, code, _ = self.stored_run(role, selection, 1)
+        return {"exit": code, "signal": None, "timed_out": False, "output": (stdout + stderr).decode(),
+                "compare_out": None}
+
+    def behavior_capture(self, check, key, stdout, stderr, code, argv):
+        """INERT schema-v1 envelope around authentic streams, bound to its release case as production binds it."""
+        where = self.tmpdir()
+        case = where / "release-case.json"
+        case.write_text(json.dumps({"key": key}))
+        run = self.transport(where / "run", stdout, stderr, code, argv, {str(case): sha256(case.read_bytes())})
+        return check.capture_from_record(run, input_paths={str(case): case})
+
+    def stored_lazyopaque_capture(self, check, changes=None, coqchk=STORED_COQCHK_SHA256):
+        """INERT envelope around the stored out/lazyopaque/ files that the LAZY reader reads, bound to a build
+        identity's coqchk; changes replaces the named files' bytes, or leaves a file out of the record for None."""
+        selected = self.stored_bytes("lazyopaque selected.tsv")
+        files = {"selected.tsv": selected, "result.status": self.stored_bytes("lazyopaque 0"),
+                 "profile": self.stored_bytes("lazyopaque profile"),
+                 "binaries-and-source.sha256": self.stored_bytes("lazyopaque binaries-and-source.sha256")}
+        for line in selected.decode().splitlines()[1:]:
+            files[line.split("\t")[-1] + ".assertion-status"] = self.stored_bytes("lazyopaque 0")
+        files.update(changes or {})
+        root = self.transport(self.tmpdir() / "lazyopaque", b"", b"", 0, ["bash", "misc/rocqchk_lazyopaque.sh"])
+        record = json.loads((root / "record.json").read_text())
+        for name, data in files.items():
+            if data is None:
+                continue
+            path = root / "out/lazyopaque" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            record["files"]["out/lazyopaque/" + name] = {"path": str(path), "bytes": len(data), "sha256": sha256(data)}
+        (root / "record.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        capture = check.capture_from_record(root)
+        capture["bindings"] = {"binary_sha256": {"coqchk": coqchk}}
+        return capture
 
     # ------------------------------------------------------------------ job directories of real records
 
@@ -1919,9 +2129,21 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(len(lazy_common), 106)
         self.assertEqual(collections.Counter(r["group"] for r in lazy if r["group"] in LAZY_COMMON),
                          {"o": 84, "p": 8, "t": 6, "u": 8})
-        self.assertEqual(sum(ORACLE_POPULATIONS.values()), 31 + 106)
 
         check = self.check()
+        # Each behavior key's oracle row at B and at C: only wrongtype-checked's row differs between them.
+        for role, populations in ORACLE_POPULATIONS.items():
+            with self.subTest(oracle=role):
+                self.assertEqual(sum(populations.values()), 31 + 106)
+                observed = {key: check.behavior_population("BEHAVIOR/" + key, role)
+                            for key in behavior_cyclic + lazy_common}
+                self.assertEqual(collections.Counter(observed.values()), populations)
+                self.assertEqual({observed[key] for key in behavior_cyclic}, {"S1-S15"})
+                for row in lazy:
+                    if row["group"] in LAZY_COMMON:
+                        want = row["group"] if row["group"] != "o" else next(
+                            (p for p, names in O_SELECTIONS[role].items() if row["selection"] in names), "o-honest")
+                        self.assertEqual(observed[self.lazy_key(row)], want, self.lazy_key(row))
         # Each substitute is a key the manifest does not hold; tag 243's own runs (U1-tag-244/245) for tag 245.
         tag243_only = [n for n in table[243] if n not in set(table[245])]
         self.assertEqual({n.split(".")[0] for n in tag243_only}, {"U1-tag-244", "U1-tag-245"})
@@ -6380,6 +6602,51 @@ class ReleaseCheckTests(unittest.TestCase):
                           ("M3-shared8-zero-recnorec-o-j1", "anomaly"), ("H-c4-depval-o-j1", "exit 0")):
             with self.subTest(capture=case):
                 self.assert_verdict(check, "o-object", self.o_outcome(case), "fail", cls)
+        # corrupt-dep and corrupt-admitted, at B and C: exit 1 and the exact fatal line of B's stored records, whose
+        # path is the run's own -R directory.
+        for selection, directory in (("corrupt-dep", "d"), ("corrupt-admitted", "e")):
+            line = ("Fatal Error: User error: /w/out/lazyopaque/%s/Dep.vo: input_value: bad object. Try to rebuild it."
+                    % directory)
+            for role in ("baseline", "candidate"):
+                with self.subTest(stored=selection, role=role):
+                    outcome = self.stored_outcome(role, selection)
+                    self.assertEqual(outcome["output"], line + "\n")
+                    self.assert_verdict(check, "o-stock", outcome, "pass", "stock refusal", line)
+                    # The o-object row fails this line, which T's required stock run demands.
+                    self.assert_verdict(check, "o-object", outcome, "fail", "incomplete outcome exit 1")
+                    for j in (1, 2, 4, 16):
+                        key = "BEHAVIOR/o/%s/-/j%d/o" % (selection, j)
+                        capture = self.behavior_capture(check, key, *self.stored_run(role, selection, j))
+                        self.assertEqual(check.behavior_execution(key, capture, role), (None, True, "stock refusal"))
+            key = "BEHAVIOR/o/%s/-/j1/o" % selection
+            stdout, stderr, code, argv = self.stored_run("candidate", selection, 1)
+            with self.subTest(control="bad-object-line-exit-0", selection=selection):
+                self.assert_verdict(check, "o-stock", dict(self.stored_outcome("candidate", selection), exit=0), "fail",
+                                    "stock refusal with wrong exit 0", line)
+                capture = self.behavior_capture(check, key, stdout, stderr, 0, argv)
+                self.assertEqual(check.behavior_execution(key, capture, "candidate"),
+                                 (None, False, "stock refusal with wrong exit 0"))
+            with self.subTest(control="bad-object-line-another-path", selection=selection):
+                # The other selection's stored line under this run's -R, then this line under a -R of the other's.
+                other = {"d": "e", "e": "d"}[directory]
+                foreign = self.stored_bytes({"d": "corrupt-admitted", "e": "corrupt-dep"}[directory] + " stderr")
+                moved = [{"/w/out/lazyopaque/" + directory: "/w/out/lazyopaque/" + other}.get(a, a) for a in argv]
+                self.assert_verdict(check, "o-stock", dict(self.stored_outcome("candidate", selection),
+                                                           output=foreign.decode()), "fail", "incomplete", line)
+                for streams, run_argv in (((stdout, foreign), argv), ((stdout, stderr), moved)):
+                    capture = self.behavior_capture(check, key, *streams, code, run_argv)
+                    self.assertEqual(check.behavior_execution(key, capture, "candidate"),
+                                     (None, False, "incomplete outcome exit 1"))
+            # INERT one-fault plants of the stored stream. ocmp's noworker drops each "Fatal Error: Worker process"
+            # block before it compares, so the stock line beside such a block passes; the line given twice fails.
+            worker = b"Fatal Error: Worker process 9 exited with code 1\n             INERT continuation line.\n"
+            for control, planted, verdict in (
+                    ("bad-object-line-after-worker-block", worker + stderr, (None, True, "stock refusal")),
+                    ("bad-object-line-before-worker-block", stderr + worker, (None, True, "stock refusal")),
+                    ("bad-object-line-repeated", stderr + stderr, (None, False, "incomplete outcome exit 1"))):
+                with self.subTest(control=control, selection=selection):
+                    capture = self.behavior_capture(check, key, stdout, planted, code, argv)
+                    self.assertEqual(check.behavior_execution(key, capture, "candidate"), verdict)
 
     def test_behavior_schema_controls(self):
         check = self.check()
@@ -6402,6 +6669,44 @@ class ReleaseCheckTests(unittest.TestCase):
                        "diagnostic": diagnostic, "compare_out": None}
             self.assert_verdict(check, "o-schema", outcome, "pass", "type error")
             self.assert_verdict(check, "o-object", outcome, "fail", "type error")
+        # wrongtype-checked: the o-schema row at B; at C, R7's refusal as rocqchk_lazyopaque.sh's validation_refused
+        # states it, on the stdout-then-stderr stream that outcome and the script's replay both read.
+        b_outcome = self.stored_outcome("baseline", "wrongtype-checked")
+        c_outcome = self.stored_outcome("candidate", "wrongtype-checked")
+        with self.subTest(stored="wrongtype-checked"):
+            self.assertTrue(c_outcome["output"].startswith("Context: option\n"))
+            self.assert_verdict(check, "o-schema", b_outcome, "pass", "validation failed")
+            self.assert_verdict(check, "o-r7", c_outcome, "pass", "r7 contextual validation refusal")
+            # behavior_verdict tests Corrupted file before validation failed, so o-schema fails R7's line.
+            self.assert_verdict(check, "o-schema", c_outcome, "fail", "fatal object refusal")
+            self.assert_verdict(check, "o-r7", b_outcome, "fail", "validation failed")
+            for j in (1, 2, 4, 16):
+                key = "BEHAVIOR/o/wrongtype-checked/-/j%d/o" % j
+                for role, reason in (("baseline", "validation failed"),
+                                     ("candidate", "R7 contextual validation refusal")):
+                    capture = self.behavior_capture(check, key, *self.stored_run(role, "wrongtype-checked", j))
+                    self.assertEqual(check.behavior_execution(key, capture, role), (None, True, reason))
+        key = "BEHAVIOR/o/wrongtype-checked/-/j1/o"
+        for role, other, reason in (("baseline", "candidate", "fatal object refusal"),
+                                    ("candidate", "baseline", "validation failed")):
+            with self.subTest(control="wrongtype-checked-other-stage-run", role=role):
+                capture = self.behavior_capture(check, key, *self.stored_run(other, "wrongtype-checked", 1))
+                self.assertEqual(check.behavior_execution(key, capture, role), (None, False, reason))
+        stdout, stderr, code, argv = self.stored_run("candidate", "wrongtype-checked", 1)
+        for control, streams, run_exit, reason in (
+                ("without-context-dump", (b"", stderr), code, "missing Context: dump before the refusal"),
+                ("context-line-without-dump", (stdout.split(b"\n", 1)[0] + b"\n", stderr), code,
+                 "missing Context: dump before the refusal"),
+                ("context-dump-after-the-refusal", (stderr + stdout, b""), code,
+                 "missing Context: dump before the refusal"),
+                ("without-validation-failed", (stdout, stderr.replace(b"Validation failed: ", b"")), code,
+                 "no contextual Validation failed refusal of NoOp"),
+                ("exit-0", (stdout, stderr), 0, "fatal object refusal with wrong exit 0")):
+            with self.subTest(control="wrongtype-checked-" + control):
+                output = (streams[0] + streams[1]).decode()
+                self.assert_verdict(check, "o-r7", dict(c_outcome, exit=run_exit, output=output), "fail", reason.lower())
+                capture = self.behavior_capture(check, key, *streams, run_exit, argv)
+                self.assertEqual(check.behavior_execution(key, capture, "candidate"), (None, False, reason))
 
     def test_behavior_segment_bound(self):
         check = self.check()
@@ -6484,9 +6789,16 @@ class ReleaseCheckTests(unittest.TestCase):
         directory = self.transport(root / "behavior", b"ok neutral-unsupported\n", argv=["inert-checker"],
                                    inputs={str(case): sha256(raw)})
         capture = check.capture_from_record(directory, input_paths={str(case): case})
-        with self.assertRaises(check.RecordError) as error:
-            check.behavior_execution(key, capture)
-        self.assertEqual(error.exception.reason, "unsupported behavior key " + key)
+        for role in ("baseline", "candidate"):
+            with self.subTest(role=role):
+                with self.assertRaises(check.RecordError) as error:
+                    check.behavior_execution(key, capture, role)
+                self.assertEqual(error.exception.reason, "unsupported behavior key " + key)
+        for supported in ("BEHAVIOR/S1-sum-rec", "BEHAVIOR/o/wrongtype-checked/-/j1/o"):
+            with self.subTest(role="mutant-assertion", key=supported):
+                with self.assertRaises(check.RecordError) as error:
+                    check.behavior_population(supported, "mutant-assertion")
+                self.assertEqual(error.exception.reason, "unknown behavior role mutant-assertion")
 
     def test_cli_read_error_exceptions(self):
         check, records = self.check(), self.tmpdir()
@@ -7025,27 +7337,20 @@ class ReleaseCheckTests(unittest.TestCase):
                 proc = self.run_check("r1", "--records", records, "--role", "baseline", "--head", B)
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
 
-        def behavior_capture(key, stdout, stderr, code, argv):
-            """INERT schema-v1 envelope around authentic streams, bound to its release case as production binds it."""
-            where = self.tmpdir()
-            case = where / "release-case.json"
-            case.write_text(json.dumps({"key": key}))
-            run = self.transport(where / "run", stdout, stderr, code, argv, {str(case): sha256(case.read_bytes())})
-            return check.capture_from_record(run, input_paths={str(case): case})
-
         refusal = "raw-refusal/captures/S1-sum-rec.scan-off/"
         invocation = self.fixture_json(refusal + "invocation.json")
         streams = (self.fixture_bytes(refusal + "stdout.bin"), self.fixture_bytes(refusal + "stderr.bin"))
         behavior_key = "BEHAVIOR/S1-sum-rec"
         self.assertIn(behavior_key, [r["key"] for r in self.r1_required("baseline")])
         with self.subTest(state="behavior-authentic-refusal-is-a-verdict"):
-            capture = behavior_capture(behavior_key, *streams, invocation["exit"], invocation["argv"])
-            self.assertEqual(check.behavior_execution(behavior_key, capture), (None, True, "fatal object refusal"))
+            capture = self.behavior_capture(check, behavior_key, *streams, invocation["exit"], invocation["argv"])
+            self.assertEqual(check.behavior_execution(behavior_key, capture, "baseline"),
+                             (None, True, "fatal object refusal"))
         for code in (127, 126):
             with self.subTest(state="behavior-missing-tool-exit-%d-is-setup" % code):
                 # INERT one-fault plant of the authentic refusal's transport: only its recorded exit changes.
-                capture = behavior_capture(behavior_key, *streams, code, invocation["argv"])
-                stage, passed, reason = check.behavior_execution(behavior_key, capture)
+                capture = self.behavior_capture(check, behavior_key, *streams, code, invocation["argv"])
+                stage, passed, reason = check.behavior_execution(behavior_key, capture, "baseline")
                 self.assertEqual(stage, {"name": "execution " + behavior_key, "status": "setup",
                                          "reason": "missing tool exit %d" % code})
                 self.assertEqual((passed, reason), (False, "not run: missing tool exit %d" % code))
@@ -7062,9 +7367,9 @@ class ReleaseCheckTests(unittest.TestCase):
             timeout_case = "gcs/BET-2469/baseline-O/cases/C4-rec-o-j1."
             record = self.fixture_json(timeout_case + "json")
             self.assertEqual((record["exit"], record["signal"]), (124, "timeout"))
-            capture = behavior_capture(behavior_key, self.fixture_bytes(timeout_case + "out"), b"", record["exit"],
-                                       record["argv"])
-            self.assertEqual(check.behavior_execution(behavior_key, capture), (None, False, "timeout"))
+            capture = self.behavior_capture(check, behavior_key, self.fixture_bytes(timeout_case + "out"), b"",
+                                            record["exit"], record["argv"])
+            self.assertEqual(check.behavior_execution(behavior_key, capture, "baseline"), (None, False, "timeout"))
         with self.subTest(state="binding"):
             for field, value in (("B", O), ("B_tree", "0" * 40), ("H", F), ("C", F),
                                  ("C_tree", "0" * 40), ("C_parents", list(reversed(expected["C_parents"]))),
@@ -7775,19 +8080,132 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_profile_summary_is_not_row_evidence(self):
         check = self.check()
-        lazy_keys = [self.lazy_key(r) for r in self.lazy_rows()]
-        for rel, cause in (("representative/R/R1-lazyopaque.log.txt", "row"),
-                           ("representative/R/R2-lazyopaque.log.txt", "Segmentation fault")):
+        for rel in ("representative/R/R1-lazyopaque.log.txt", "representative/R/R2-lazyopaque.log.txt"):
             with self.subTest(log=rel):
                 text = self.fixture_text(rel)
                 self.assertIn("==========> SUCCESS <==========", text)
-                self.assertEqual(list(check.parse_lazy_rows(text)), [])
-                accepted, reason = check.lazy_log_verdict(text)
-                self.assertFalse(accepted)
-                self.assertIn(cause, reason)
-                findings = check.validate_inventory("lazy-full", list(check.parse_lazy_rows(text)))
-                for key in lazy_keys:
-                    self.assertTrue(any(key in f for f in findings), key)
+                if rel.endswith("R2-lazyopaque.log.txt"):
+                    self.assertIn("Segmentation fault", text)
+                capture = self.inert_capture(check, "lazyopaque", text.encode(), ["bash", "misc/rocqchk_lazyopaque.sh"])
+                for read in (lambda: check._raw_row("LAZY/" + self.lazy_key(self.lazy_rows()[0]), [capture]),
+                             lambda: check.capture_leaf(capture, "lazy-ids")):
+                    with self.assertRaises(check.RecordError) as error:
+                        read()
+                    self.assertEqual(error.exception.reason,
+                                     "lazyopaque native missing/tampered output out/lazyopaque/selected.tsv")
+
+    def test_lazyopaque_native_rows(self):
+        """Each LAZY row comes from the lazyopaque capture's own retained out/lazyopaque/ files, keyed and bound by its
+        f-lazyopaque-targets.tsv coordinate. The candidate's stored files pass all 283 rows; each term fails on its own
+        control, planted in those files: a failed term fails rows, a binding mismatch is setup, and a missing or
+        malformed file is a read error."""
+        check = self.check()
+        keys = [self.lazy_key(r) for r in self.lazy_rows()]
+        capture = self.stored_lazyopaque_capture(check)
+        selected = check.capture_leaf(capture, "lazy-ids")
+        with self.subTest(state="stored-candidate-capture"):
+            # The fixture's 283 targets, in the script's run order rather than the fixture's.
+            self.assertEqual(sorted(selected), sorted(keys))
+            self.assertNotEqual(selected, keys)
+            cache = {}
+            for key in keys:
+                self.assertEqual(check._raw_row("LAZY/" + key, [capture], cache, "candidate"),
+                                 (True, "lazyopaque native target " + key))
+        with self.subTest(control="target-outside-the-fixture"):
+            with self.assertRaises(check.RecordError) as error:
+                check._raw_row("LAZY/a/-/-/j1/d", [capture])
+            self.assertEqual(error.exception.reason, "unsupported lazyopaque target LAZY/a/-/-/j1/d")
+        lines = self.stored_bytes("lazyopaque selected.tsv").decode().splitlines(keepends=True)
+        header, rows = lines[0], lines[1:]
+        first = rows[0].rstrip("\n").split("\t")
+        target, other = selected[0], selected[1]
+        self.assertEqual(target, "%s/%s/%s/j%s/%s" % tuple(first[1:6]))
+
+        def renumbered(kept):
+            numbered = ("\t".join([str(n)] + row.split("\t")[1:]) for n, row in enumerate(kept, 1))
+            return (header + "".join(numbered)).encode()
+
+        binaries = self.stored_bytes("lazyopaque binaries-and-source.sha256")
+        b_script = sha256(self.fixture_bytes("baseline-content/B/test-suite/misc/rocqchk_lazyopaque.sh")).encode()
+        stored_rocq = binaries.split(b"\n")[1][:64].decode()
+        status = first[6] + ".assertion-status"
+        everyone = set(keys)
+        unbound_script = "lazyopaque binaries-and-source.sha256 names another script than H's rocqchk_lazyopaque.sh"
+        unbound_checker = "lazyopaque binaries-and-source.sha256 checker line is not its build identity's coqchk"
+        for control, changes, coqchk, failing, reason, setup in (
+                ("target-status-1", {status: b"1\n"}, STORED_COQCHK_SHA256, {target},
+                 "lazyopaque target %s assertion-status '1\\n'" % target, False),
+                ("target-status-incomplete", {status: b"incomplete\n"}, STORED_COQCHK_SHA256, {target},
+                 "lazyopaque target %s assertion-status 'incomplete\\n'" % target, False),
+                ("target-status-0-without-newline", {status: b"0"}, STORED_COQCHK_SHA256, {target},
+                 "lazyopaque target %s assertion-status '0'" % target, False),
+                ("target-missing-from-selected", {"selected.tsv": renumbered(rows[1:])}, STORED_COQCHK_SHA256, everyone,
+                 "lazy-full missing " + target, False),
+                ("target-given-twice", {"selected.tsv": renumbered(rows + rows[:1])}, STORED_COQCHK_SHA256, everyone,
+                 "lazy-full duplicate " + target, False),
+                ("result-status-1", {"result.status": b"1\n"}, STORED_COQCHK_SHA256, everyone,
+                 "lazyopaque result.status '1\\n'", False),
+                ("profile-behavior-optu", {"profile": b"behavior-optu\n"}, STORED_COQCHK_SHA256, everyone,
+                 "lazyopaque profile 'behavior-optu\\n'", False),
+                ("b-script", {"binaries-and-source.sha256": b_script + binaries[64:]}, STORED_COQCHK_SHA256, everyone,
+                 unbound_script, True),
+                ("checker-line-not-coqchk",
+                 {"binaries-and-source.sha256": binaries.replace(b"/bin/coqchk\n", b"/bin/rocqchk\n", 1)},
+                 STORED_COQCHK_SHA256, everyone, unbound_checker, True),
+                ("another-checker", {}, stored_rocq, everyone, unbound_checker, True)):
+            with self.subTest(control=control):
+                altered, cache = self.stored_lazyopaque_capture(check, changes, coqchk), {}
+                for key in keys:
+                    row_setup = []
+                    passed, why = check._raw_row("LAZY/" + key, [altered], cache, "candidate", setup_errors=row_setup)
+                    if key in failing:
+                        self.assertFalse(passed, key)
+                        self.assertIn(reason, why.split("; "), key)
+                        self.assertEqual(row_setup, [reason] if setup else [], key)
+                    else:
+                        self.assertEqual((passed, why, row_setup), (True, "lazyopaque native target " + key, []))
+        for control, changes, reason in (
+                ("target-status-file-missing", {status: None},
+                 "lazyopaque native missing/tampered output out/lazyopaque/" + status),
+                ("binaries-and-source-malformed", {"binaries-and-source.sha256": binaries.rsplit(b"\n", 2)[0] + b"\n"},
+                 "lazyopaque native malformed binaries-and-source.sha256")):
+            with self.subTest(control=control):
+                with self.assertRaises(check.RecordError) as error:
+                    check._raw_row("LAZY/" + other, [self.stored_lazyopaque_capture(check, changes)], {}, "candidate")
+                self.assertEqual(error.exception.reason, reason)
+        with self.subTest(control="b-script-is-setup-not-defect"):
+            key = "LAZY/" + target
+            required = next(row for row in check.r1_required("candidate") if row["key"] == key)
+            altered = self.stored_lazyopaque_capture(check, {"binaries-and-source.sha256": b_script + binaries[64:]})
+            altered.update(purpose="candidate")
+            header = {"scope": "candidate", "executions": {"candidate": {key: ["lazyopaque"]}},
+                      "stages": {"candidate": {}}}
+            with mock.patch.object(check, "r1_required", return_value=[required]):
+                profile = check.collect_execution_profile(header, {"lazyopaque": altered}, "candidate")
+            self.assertEqual(profile["stages"], [{"name": "execution " + key, "status": "setup", "reason": unbound_script}])
+            verdict = check.profile_verdict(profile)
+            self.assertEqual((verdict["status"], verdict["rows"], verdict["defect_rows"]), ("setup", {key: "not run"}, []))
+            self.assertEqual(check.r1_report(profile, {}),
+                             (2, "READ ERROR setup execution " + key + ": " + unbound_script + "\n"))
+        # The lazy-ids planter writes the native selected.tsv; each planted inventory fault fails the rows.
+        for control, wanted, needle in (
+                ("lazy-ids-short", selected[1:], "lazy-full missing " + target),
+                ("lazy-ids-duplicate", selected + [target], "lazy-full duplicate " + target),
+                ("lazy-ids-substituted", selected[:-1] + ["a/-/-/j1/d"], "lazy-full unexpected a/-/-/j1/d")):
+            with self.subTest(control=control):
+                planted = self.stored_lazyopaque_capture(check)
+                check.plant_capture_leaf(planted, "lazy-ids", "", wanted)
+                reread = check.capture_from_record(planted["directory"])
+                reread["bindings"] = planted["bindings"]
+                self.assertEqual(check.capture_leaf(reread, "lazy-ids"), wanted)
+                passed, why = check._raw_row("LAZY/" + other, [reread], {}, "candidate")
+                self.assertFalse(passed, why)
+                self.assertIn(needle, why)
+        with self.subTest(control="lazy-ids-not-a-coordinate"):
+            with self.assertRaises(check.RecordError) as error:
+                check.plant_capture_leaf(self.stored_lazyopaque_capture(check), "lazy-ids", "",
+                                         selected[:-1] + ["unexpected-row-key"])
+            self.assertEqual(error.exception.reason, "lazyopaque target key is not five coordinates unexpected-row-key")
 
     def test_forge_row_identity(self):
         check = self.check()

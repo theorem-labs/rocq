@@ -3263,7 +3263,46 @@ def read_record(path, kind):
     return record
 
 
-def behavior_verdict(population, outcome):
+# Stock's refusal of Dep.vo's corrupted opaques table in rocqchk_lazyopaque.sh case (o) corrupt-dep and
+# corrupt-admitted, as B's stored records hold it. With ROCQCHK_STOCK, the script's ocmp requires the target to
+# print it too. {} is the run's own -R directory.
+O_STOCK_REFUSAL = 'Fatal Error: User error: {}/Dep.vo: input_value: bad object. Try to rebuild it.'
+
+# rocqchk_lazyopaque.sh's validation_refused (with loader_refused): R7's contextual refusal of NoOp's opaques
+# segment in case (o) wrongtype-checked.
+R7_VALIDATION_REFUSAL = re.compile(r'^Fatal Error: User error: Corrupted file "[^"\n]*/NoOp\.vo": library NoOp, '
+                                   r'segment opaques: Validation failed: .*\. Try to rebuild it\.$',re.M)
+
+
+def _context_dump_before_fatal(text):
+    """validation_refused's awk: a nonblank line after a Context: line and before the next Fatal Error: line."""
+    context = dump = False
+    for line in text.split('\n'):
+        if line.startswith('Context: '):
+            context = True
+        elif context and line.startswith('Fatal Error: '):
+            return dump
+        elif context and line.strip(' \t'):
+            dump = True
+    return False
+
+
+def _drop_worker_fatal(text):
+    """The lines that ocmp compares: noworker's drop_fatal removes each Fatal Error: Worker process line and the
+    indented lines that continue it, since the worker it names depends on the schedule."""
+    kept,skip = [],False
+    for line in text.split('\n'):
+        if line.startswith('Fatal Error: Worker process'):
+            skip = True
+        elif not (skip and line.startswith(' ')):
+            skip = False
+            kept.append(line)
+    return kept
+
+
+def behavior_verdict(population, outcome, stock_line=None):
+    """stock_line is population o-stock's expected fatal line, named by the run's own record: the only fatal line
+    left once the worker-process blocks that ocmp ignores are dropped."""
     text = (outcome.get('output') or '') + (outcome.get('diagnostic') or '')
     lower = text.lower()
     code = outcome.get('exit')
@@ -3280,6 +3319,9 @@ def behavior_verdict(population, outcome):
         reason = 'anomaly'
     elif population != 'o-honest' and compare and re.search(r'pass|success|true', str(compare), re.I):
         reason = 'passing compare verdict'
+    elif stock_line is not None and [line for line in _drop_worker_fatal(text)
+                                     if line.startswith('Fatal Error:')]==[stock_line]:
+        reason = 'stock refusal' if code == 1 else 'stock refusal with wrong exit ' + str(code)
     elif re.search(r'Fatal Error:.*(?:Corrupted file|changed while it was being checked|premature end of file)', text, re.S):
         reason = 'fatal object refusal' if code == 1 else 'fatal object refusal with wrong exit ' + str(code)
     elif 'validation failed' in lower:
@@ -3297,6 +3339,16 @@ def behavior_verdict(population, outcome):
         return ('pass' if reason == 'exit 0' and complete else 'fail'), reason
     if population == 'o-schema':
         return ('pass' if reason in ('validation failed','type error') and code not in (None,0) else 'fail'), reason
+    if population == 'o-stock':
+        return ('pass' if reason == 'stock refusal' else 'fail'), reason
+    if population == 'o-r7':
+        if reason != 'fatal object refusal':
+            return 'fail',reason
+        if not R7_VALIDATION_REFUSAL.search(text):
+            return 'fail','no contextual Validation failed refusal of NoOp'
+        if not _context_dump_before_fatal(text):
+            return 'fail','missing Context: dump before the refusal'
+        return 'pass','R7 contextual validation refusal'
     if population not in ('S1-S15','o-object','p','t','u'):
         return 'fail','unknown population ' + str(population)
     return ('pass' if reason == 'fatal object refusal' else 'fail'), reason
@@ -3408,18 +3460,6 @@ def native_unit_findings(suite, text, make_exit=0, require_success=True):
 def unit_summary_verdict(text, make_exit):
     findings = native_unit_findings('marshalScan_test',text,make_exit)
     return not findings, '; '.join(findings)
-
-
-def parse_lazy_rows(text):
-    # Retention emits explicit coordinates; native SUCCESS/group names are not rows.
-    return re.findall(r'^LAZY (\S+) (?:ok|FAIL)(?:\s|$)',text,re.M)
-
-
-def lazy_log_verdict(text):
-    if 'Segmentation fault' in text:
-        return False,'Segmentation fault'
-    findings = validate_inventory('lazy-full',parse_lazy_rows(text))
-    return not findings, 'row inventory: '+'; '.join(findings) if findings else '283 rows'
 
 
 def parse_forge_rows(text):
@@ -3985,6 +4025,71 @@ def _support_retention(make, script):
     if summary['total']!=str(sum(counts.values())) or any(summary[k]!=str(counts[k]) for k in SUPPORT_KINDS):
         raise RecordError('support native summary.txt count mismatch '+script)
     return tsv_rows,twin_rows
+
+
+LAZYOPAQUE_OUT = 'out/lazyopaque/'
+LAZYOPAQUE_SELECTED = ('ordinal','group','selection','mutation','j','debug','name')
+
+
+def lazyopaque_selected(capture):
+    """The lazyopaque capture's retained selected.tsv: [(target key, row)] in the script's run order."""
+    raw = _native_output_bytes(capture,LAZYOPAQUE_OUT+'selected.tsv','lazyopaque native')
+    lines = _text(raw,'selected.tsv').splitlines()
+    if not lines or tuple(lines[0].split('\t'))!=LAZYOPAQUE_SELECTED:
+        raise RecordError('lazyopaque native malformed selected.tsv header')
+    rows = []
+    for index,line in enumerate(lines[1:],1):
+        cols = line.split('\t')
+        if (len(cols)!=len(LAZYOPAQUE_SELECTED) or cols[0]!=str(index) or
+                not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*',cols[-1])):
+            raise RecordError('lazyopaque native malformed selected.tsv row '+str(index))
+        row = dict(zip(LAZYOPAQUE_SELECTED,cols))
+        rows.append((_lazy_key(row),row))
+    return rows
+
+
+def _lazyopaque_unbound(capture, text):
+    """Setup reasons from binaries-and-source.sha256, the script's sha256sum of itself, rocq, its checker and its
+    reference. A capture whose file names another script than H's rocqchk_lazyopaque.sh, or another checker than its
+    own build identity's coqchk, is no run of H's script on C's checker, as for crafted/H1-lazyopaque-stock. A file of
+    another form is no output of that sha256sum: malformed native evidence, like a malformed selected.tsv."""
+    lines = text.split('\n')
+    rows = [re.fullmatch(r'([0-9a-f]{64})  (.+)',line) for line in lines[:-1]]
+    if lines[-1] or len(rows)!=4 or not all(rows):
+        raise RecordError('lazyopaque native malformed binaries-and-source.sha256')
+    unbound = []
+    script = _bytes(Path(__file__).resolve().parent.parent/'rocqchk_lazyopaque.sh')
+    if Path(rows[0][2]).name!='rocqchk_lazyopaque.sh' or rows[0][1]!=sha256(script):
+        unbound.append("lazyopaque binaries-and-source.sha256 names another script than H's rocqchk_lazyopaque.sh")
+    checker = capture.get('bindings',{}).get('binary_sha256',{}).get('coqchk')
+    if Path(rows[2][2]).name!='coqchk' or rows[2][1]!=checker:
+        unbound.append("lazyopaque binaries-and-source.sha256 checker line is not its build identity's coqchk")
+    return unbound
+
+
+def lazyopaque_native_targets(capture):
+    """The LAZY rows' judgments from the lazyopaque capture's own retained out/lazyopaque/ files.
+
+    Returns (the fixture's target keys, setup reasons, findings that fail every target, {target key: its own
+    findings}).
+    """
+    def one_line(name):
+        return _text(_native_output_bytes(capture,LAZYOPAQUE_OUT+name,'lazyopaque native'),name)
+    expected = manifest('lazy-full')
+    selected = lazyopaque_selected(capture)
+    shared = _inventory('lazy-full',[key for key,_ in selected],expected)
+    # The script writes each one-value file with printf '%s\n'.
+    for name,want in (('result.status','0\n'),('profile','full\n')):
+        value = one_line(name)
+        if value!=want:
+            shared.append('lazyopaque '+name+' '+repr(value))
+    unbound = _lazyopaque_unbound(capture,one_line('binaries-and-source.sha256'))
+    own = {}
+    for key,row in selected:
+        status = one_line(row['name']+'.assertion-status')
+        if status!='0\n':
+            own.setdefault(key,[]).append('lazyopaque target '+key+' assertion-status '+repr(status))
+    return set(expected),unbound,shared,own
 
 
 def _support_observation(script, row, entry, log_text, log_capture, declared, used_pairs):
@@ -11229,12 +11334,30 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
                         _save_json(directory/name,row)
         _write_capture(capture)
         return
+    if parser=='lazy-ids':
+        rows = dict(lazyopaque_selected(capture))
+        template = next(iter(rows.values()),None)
+        if template is None and wanted:
+            raise RecordError('cannot extend an empty native assertion list')
+        lines = ['\t'.join(LAZYOPAQUE_SELECTED)]
+        for ordinal,key in enumerate(wanted,1):
+            row = rows.get(key)
+            if row is None:
+                coordinate = key.split('/')
+                if len(coordinate)!=5 or not coordinate[3].startswith('j'):
+                    raise RecordError('lazyopaque target key is not five coordinates '+str(key))
+                # A planted target reads the first retained target's files.
+                row = dict(template,group=coordinate[0],selection=coordinate[1],mutation=coordinate[2],
+                           j=coordinate[3][1:],debug=coordinate[4])
+            lines.append('\t'.join([str(ordinal)]+[row[field] for field in LAZYOPAQUE_SELECTED[1:]]))
+        (directory/(LAZYOPAQUE_OUT+'selected.tsv')).write_text('\n'.join(lines)+'\n')
+        _write_capture(capture)
+        return
     if parser.endswith('-ids') or parser.startswith('unit-ids:'):
         if parser.startswith('unit-ids:'):
             base = 'unit:'+parser.partition(':')[2]
         else:
-            base = {'cyclic-ids':'cyclic','forge-ids':'forge','compare-ids':'compare',
-                    'lazy-ids':'lazy-ids','judge-ids':'judge-ids'}[parser]
+            base = {'cyclic-ids':'cyclic','forge-ids':'forge','compare-ids':'compare','judge-ids':'judge-ids'}[parser]
         if base in ('cyclic',) or base.startswith('unit:'):
             old = _capture_value(capture,base)
             lookup = {row['id']:row for row in old}
@@ -11257,10 +11380,6 @@ def plant_capture_leaf(capture, parser, pointer, replacement):
             lines = ['forge %s: %s exit=%d%s' % (name,assertion,code,' error='+error if error is not None else '')
                      for name in wanted for assertion,(code,error) in old.get(name,template).items()]
             keep = [l for l in original.splitlines() if not re.search(r'forge [\w-]+: .* exit=',l)]
-        elif base=='lazy-ids':
-            existing = {m[1]:m[0] for m in re.finditer(r'^LAZY (\S+) .+$',original,re.M)}
-            lines = [existing.get(key,'LAZY '+key+' ok') for key in wanted]
-            keep = [l for l in original.splitlines() if not l.startswith('LAZY ')]
         else:
             existing = {key:line for line in original.splitlines() for key in parse_judges_methods(line)}
             lines = [existing.get(key,key+' (__main__.C6LinearRule.'+key+') ... ok') for key in wanted]
@@ -11658,7 +11777,7 @@ def _capture_value(capture, parser):
     if parser=='cyclic-ids':
         return [r[0] for r in parse_cyclic_log(stdout)]
     if parser=='lazy-ids':
-        return parse_lazy_rows(stdout)
+        return [key for key,_ in lazyopaque_selected(capture)]
     if parser=='judge-ids':
         return parse_judges_methods(stdout)
     if parser=='forge-ids':
@@ -14461,8 +14580,16 @@ def _raw_row(key, records, cache=None, role=None, setup_errors=None):
     if suite=='PY':
         return parse_judges_methods(text).count(case)==1 and bool(re.search(r'^OK$',text,re.M)), 'Python method '+case
     if suite=='LAZY':
-        matches = re.findall(r'^LAZY '+re.escape(case)+r' (ok|FAIL)(?:\s|$)',text,re.M)
-        return matches==['ok'], 'lazy target row '+case
+        if len(records)!=1:
+            raise RecordError('LAZY requires the one lazyopaque capture '+key)
+        cache_key = ('lazyopaque-native',id(records[0]))
+        if cache_key not in cache:
+            cache[cache_key] = lazyopaque_native_targets(records[0])
+        targets,unbound,shared,own = cache[cache_key]
+        if case not in targets:
+            raise RecordError('unsupported lazyopaque target '+key)
+        findings = [setup(reason) for reason in unbound]+shared+own.get(case,[])
+        return not findings, '; '.join(findings) if findings else 'lazyopaque native target '+case
     if suite=='EXT':
         cache_key = ('ext-run',tuple(id(r) for r in records))
         if cache_key not in cache:
@@ -14514,8 +14641,32 @@ def _raw_row(key, records, cache=None, role=None, setup_errors=None):
     raise RecordError('unknown R1 suite '+suite)
 
 
-def behavior_execution(key, capture):
-    """One behavior row from its one actual capture: (setup stage or None, passed, reason).
+def behavior_population(key, role):
+    """The Common behavior oracle row of one BEHAVIOR key at role: baseline is B, candidate is C."""
+    if role not in ('baseline','candidate'):
+        raise RecordError('unknown behavior role '+str(role))
+    name = key.removeprefix('BEHAVIOR/')
+    if name in manifest('behavior-cyclic'):
+        return 'S1-S15'
+    coordinate = next((r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==name),None)
+    if coordinate is None:
+        raise RecordError('unsupported behavior key '+key)
+    group,selection = coordinate['group'],coordinate['selection']
+    if group!='o':
+        return group
+    if selection in ('corrupt-checked','truncated','digest-checked'):
+        return 'o-object'
+    if selection in ('corrupt-dep','corrupt-admitted'):
+        return 'o-stock'
+    if selection=='illtyped':
+        return 'o-schema'
+    if selection=='wrongtype-checked':
+        return 'o-schema' if role=='baseline' else 'o-r7'
+    return 'o-honest'
+
+
+def behavior_execution(key, capture, role):
+    """One behavior row from its one actual capture at role: (setup stage or None, passed, reason).
 
     A process or parsed outcome exit of 126 or 127 (not executable, command not
     found) is a setup stage in the regression branch's shape, never a behavior
@@ -14523,24 +14674,14 @@ def behavior_execution(key, capture):
     """
     if _capture_value(capture,'case-id')!=key:
         raise RecordError('binding actual behavior case '+key)
-    name = key.removeprefix('BEHAVIOR/')
-    if name in manifest('behavior-cyclic'):
-        population = 'S1-S15'
-    else:
-        coordinate = next((r for r in _tsv('derived/f-lazyopaque-targets.tsv') if _lazy_key(r)==name),None)
-        if coordinate is None:
-            raise RecordError('unsupported behavior key '+key)
-        group,selection = coordinate['group'],coordinate['selection']
-        population = group
-        if group=='o':
-            population = ('o-object' if selection in ('corrupt-checked','corrupt-dep','corrupt-admitted','truncated','digest-checked')
-                          else 'o-schema' if selection in ('illtyped','wrongtype-checked') else 'o-honest')
+    population = behavior_population(key,role)
     outcome = _capture_value(capture,'outcome')
     missing = [code for code in (capture['record']['exit'],outcome['exit']) if code in (126,127)]
     if missing:
         reason = 'missing tool exit %d' % missing[0]
         return dict(name='execution '+key,status='setup',reason=reason),False,'not run: '+reason
-    status,reason = behavior_verdict(population,outcome)
+    stock_line = O_STOCK_REFUSAL.format(_capture_value(capture,'argv:-R')) if population=='o-stock' else None
+    status,reason = behavior_verdict(population,outcome,stock_line)
     return None,status=='pass',reason
 
 
@@ -14594,7 +14735,7 @@ def collect_execution_profile(header, captures, role):
             if len(ids)!=1 or ids[0] in behavior_captures:
                 raise RecordError('duplicate/multiple behavior execution '+row['key'])
             behavior_captures.add(ids[0])
-            stage,passed,reason = behavior_execution(row['key'],records[0])
+            stage,passed,reason = behavior_execution(row['key'],records[0],role)
             if stage is not None:
                 stages.append(stage)
         else:
