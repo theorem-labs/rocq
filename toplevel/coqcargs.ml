@@ -27,6 +27,8 @@ type t =
   ; output_context : bool
 
   ; record_timeouts : bool
+
+  ; write_interface : bool
   }
 
 let default =
@@ -42,6 +44,8 @@ let default =
   ; output_context = false
 
   ; record_timeouts = false
+
+  ; write_interface = false
   }
 
 let depr opt =
@@ -134,6 +138,9 @@ let parse arglist : t =
 
         |"-record-timeouts" ->
           { oval with record_timeouts = true }
+
+        |"-write-interface" ->
+          { oval with write_interface = true }
 
         (* Rest *)
         | s ->

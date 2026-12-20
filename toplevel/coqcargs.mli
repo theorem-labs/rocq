@@ -40,6 +40,10 @@ type t =
 
   (* -record-timeouts: write the timeout record beside the output file *)
   ; record_timeouts : bool
+
+  (* -write-interface: write the interface f.vos beside f.vo, with no
+     source position in either *)
+  ; write_interface : bool
   }
 
 val default : t

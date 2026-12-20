@@ -481,6 +481,20 @@ and ``rocq repl``, unless stated otherwise:
   compilation, which writes no output file, records ``null`` over whatever the
   ``.vo`` compilation recorded. Without the
   option nothing is removed or written.
+:-write-interface: *Rocq compile only*. Also write ``file.vos`` beside
+  ``file.vo``: the interface of the library, made of the summary, library and
+  vm segments of ``file.vo`` byte for byte and of an opaque table with as many
+  entries, all empty. A library compiled with the interface laid at
+  ``file.vo``'s path records the digest of ``file.vo``, so it loads beside
+  ``file.vo``, and :ref:`rocqchk <rocqchk>` over the real ``file.vo`` checks the
+  opaque proofs. Unlike the ``.vos`` file of ``-vos``, the interface keeps the
+  private universe constraints of opaque proofs. Under the option, no object
+  of the library stores a source position, in either file, and each fresh
+  universe level is named by the declaration that makes it, or by the proof
+  that the command works on, and a counter of that declaration, so a comment
+  or a layout change leaves both files as they were, and an edit of an opaque
+  proof that keeps its universe constraints leaves the interface as it was.
+  The option refuses ``-vos`` and ``-vok``, which write no ``.vo`` file.
 :-w (all|none|w₁,…,wₙ): Configure the display of warnings. This
   option expects all, none or a comma-separated list of warning names or
   categories (see Section :ref:`controlling-display`).

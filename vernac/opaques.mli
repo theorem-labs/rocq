@@ -36,6 +36,10 @@ val dump : ?except:Future.UUIDSet.t -> unit -> opaque_disk * Opaqueproof.opaque_
     undoing a merge before the table is written out). *)
 val map_disk : (Constr.t -> Constr.t) -> opaque_disk -> opaque_disk
 
+(** A table of as many entries as the given one, each empty: the opaque
+    table of a library's interface ([-write-interface]). *)
+val erase_disk : opaque_disk -> opaque_disk
+
 module Summary :
 sig
   type t

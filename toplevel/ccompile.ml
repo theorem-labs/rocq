@@ -75,6 +75,7 @@ let compile opts stm_options injections copts ~echo ~f_in ~f_out =
   let long_f_dot_in, long_f_dot_out =
     ensure_exists_with_prefix ~src:f_in ~tgt:f_out ~src_ext:ext_in ~tgt_ext:ext_out in
   let () = if copts.record_timeouts then record_timeouts_at_exit ~target:long_f_dot_out in
+  let () = if copts.write_interface then UnivGen.name_levels_by_declaration () in
   match mode with
   | BuildVo | BuildVok ->
       let doc, sid = Topfmt.(in_phase ~phase:LoadingPrelude)
@@ -105,7 +106,12 @@ let compile opts stm_options injections copts ~echo ~f_in ~f_out =
       let wall_clock2 = Unix.gettimeofday () in
       (* In .vo production, dump a complete .vo file. *)
       let () = if mode = BuildVo then begin
-          Library.save_library_to ~output_native_objects Library.ProofsTodoNone ldir long_f_dot_out;
+          let interface =
+            if copts.write_interface
+            then Some (Filename.remove_extension long_f_dot_out ^ ".vos")
+            else None
+          in
+          Library.save_library_to ?interface ~output_native_objects Library.ProofsTodoNone ldir long_f_dot_out;
           wrote_target := true
         end
       in

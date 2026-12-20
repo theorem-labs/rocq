@@ -125,9 +125,37 @@ let new_univ_id =
   let cnt = ref 0 in
   fun () -> incr cnt; !cnt
 
+(* Under [rocq compile -write-interface], a fresh level is named by the
+   declaration that makes it ([set_declaration]) and a counter of that
+   declaration, in place of the counter of the process: then the levels of a
+   declaration do not depend on how many levels the proofs before it made,
+   and an edit of an opaque proof that keeps its constraints leaves the
+   interface of the library as it was. A counter is never reset, so each
+   name is made once. *)
+let declaration_counters : (string, int ref) Hashtbl.t option ref = ref None
+
+let declaration = ref ""
+
+let name_levels_by_declaration () =
+  if Option.is_empty !declaration_counters then
+    declaration_counters := Some (Hashtbl.create 97)
+
+let names_levels_by_declaration () = Option.has_some !declaration_counters
+
+let set_declaration name = declaration := name
+
 let new_univ_global () =
   let s = if Flags.async_proofs_is_worker() then !Flags.async_proofs_worker_id else "" in
-  Univ.UGlobal.make (Global.current_dirpath ()) s (new_univ_id ())
+  match !declaration_counters with
+  | None -> Univ.UGlobal.make (Global.current_dirpath ()) s (new_univ_id ())
+  | Some counters ->
+    let s = if CString.is_empty s then !declaration else s ^ ":" ^ !declaration in
+    let counter = match Hashtbl.find_opt counters s with
+      | Some counter -> counter
+      | None -> let counter = ref 0 in Hashtbl.add counters s counter; counter
+    in
+    incr counter;
+    Univ.UGlobal.make (Global.current_dirpath ()) s !counter
 
 let fresh_level () =
   Univ.Level.make (new_univ_global ())

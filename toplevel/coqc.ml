@@ -35,6 +35,9 @@ rocq compile specific options:\
 \n                         many timeouts this compilation armed and how many\
 \n                         fired, tactic workers included, and the sha256 of the\
 \n                         output file; refuses -async-proofs and -vos\
+\n  -write-interface       write f.vos beside f.vo: the library with its opaque\
+\n                         proofs left out, loaded at f.vo's path by an importer;\
+\n                         neither file stores a source position; refuses -vos and -vok\
 \n"
 }
 
@@ -79,8 +82,19 @@ let check_countable_timeouts opts stm_opts =
   if stm_opts.async_proofs_mode <> APoff then refuse "-async-proofs";
   if opts.Coqcargs.compilation_mode = Coqcargs.BuildVos then refuse "-vos"
 
+(* -write-interface derives the interface from the .vo that the compilation
+   writes, and -vos and -vok write none. *)
+let check_vo_output opts =
+  match opts.Coqcargs.compilation_mode with
+  | Coqcargs.BuildVo -> ()
+  | Coqcargs.BuildVos | Coqcargs.BuildVok ->
+    CErrors.user_err
+      Pp.(str "-write-interface is incompatible with -vos and -vok: \
+               the interface is written beside the .vo, which they do not write.")
+
 let fix_stm_opts opts stm_opts =
   let () = if opts.Coqcargs.record_timeouts then check_countable_timeouts opts stm_opts in
+  let () = if opts.Coqcargs.write_interface then check_vo_output opts in
   match opts.Coqcargs.compilation_mode with
   | BuildVos ->
     (* We need to disable error resiliency, otherwise some errors

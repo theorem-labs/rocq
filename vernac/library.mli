@@ -60,13 +60,21 @@ val require_library_syntax_from_dirpath
     ".vos" file, depending on the todo_proofs argument.
 
     [output_native_objects]: when producing vo objects, also compile
-    the native-code version. *)
+    the native-code version.
+
+    [interface]: also write there the interface of the library: the
+    summary, library and vm segments of the file, byte for byte, and an
+    opaque table of as many entries, all empty, so that the library digest
+    that an importer records is the file's. Then no object of the library
+    stores a source position, in either file ([Libobject.strip_locations]).
+    [rocq compile -write-interface] gives it. *)
 
 type 'doc todo_proofs =
  | ProofsTodoNone (* for .vo *)
  | ProofsTodoSomeEmpty of Future.UUIDSet.t (* for .vos *)
 
 val save_library_to :
+  ?interface:string ->
   'document todo_proofs ->
   output_native_objects:bool ->
   DirPath.t -> string -> unit

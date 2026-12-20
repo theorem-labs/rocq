@@ -157,9 +157,27 @@ let interp_gen ~verbosely ~st ~interp_fn cmd =
     Vernacstate.Interp.invalidate_cache ();
     Exninfo.iraise exn
 
+(* Under [rocq compile -write-interface], the fresh universe levels of a
+   command are named by the declaration that it makes or else by the proof
+   that it works on (UnivGen.set_declaration), with the modules and sections
+   around it, so that the name is unique in the library. *)
+let declaration_of_command ~st cmd =
+  let open Vernacextend in
+  let id = match Vernac_classifier.classify_vernac cmd with
+    | VtStartProof (_, id :: _) | VtSideff (id :: _, _) -> Some id
+    | _ ->
+      Option.map (Vernacstate.LemmaStack.with_top ~f:Declare.Proof.get_name)
+        st.Vernacstate.interp.lemmas
+  in
+  match id with
+  | None -> ""
+  | Some id -> Names.DirPath.to_string (Libnames.add_dirpath_suffix (Lib.current_dirpath true) id)
+
 (* Regular interp *)
 let interp ~intern ?(verbosely=true) ~st cmd =
   Vernacstate.unfreeze_full_state st;
+  if UnivGen.names_levels_by_declaration () then
+    UnivGen.set_declaration (declaration_of_command ~st cmd);
   vernac_pperr_endline Pp.(fun () -> str "interpreting: " ++ Ppvernac.pr_vernac_expr cmd.CAst.v.expr);
   let entry = NewProfile.profile "synterp" (fun () -> Synterp.synterp_control ~intern cmd) () in
   let interp = NewProfile.profile "interp" (fun () -> interp_gen ~verbosely ~st ~interp_fn:interp_control entry) () in

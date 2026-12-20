@@ -802,6 +802,29 @@ let save_library_base f sum lib proofs vmlib =
     Sys.remove f;
     Exninfo.iraise iexn
 
+(* The interface of a library: the summary, library and vm segments of its
+   .vo [vo], byte for byte, and [proofs], an opaque table whose entries are
+   all empty. The library segment's digest, which an importer records, is
+   thus the .vo's, and an importer compiled against the interface loads
+   beside the .vo. *)
+let save_interface_to ~vo f proofs =
+  let vo = raw_intern_library vo in
+  let write () =
+    let open Memprof_coq.Resource_bind in
+    let& ch = Memprof_coq.Masking.with_resource ~acquire:raw_extern_library ~release:ObjFile.close_out f in
+    ObjFile.copy_segment vo ch ~segment:summary_seg;
+    ObjFile.copy_segment vo ch ~segment:library_seg;
+    ObjFile.marshal_out_segment ch ~segment:opaques_seg proofs;
+    ObjFile.copy_segment vo ch ~segment:vm_seg
+  in
+  match write () with
+  | () -> ObjFile.close_in vo
+  | exception exn ->
+    let iexn = Exninfo.capture exn in
+    ObjFile.close_in vo;
+    Sys.remove f;
+    Exninfo.iraise iexn
+
 (* This is the basic vo save structure *)
 let save_library_struct ~output_native_objects dir =
   let md_compiled, md_objects, md_syntax_objects, vmlib, ast, info =
@@ -830,7 +853,7 @@ let save_library dir : library_t =
   let digest = Marshal.to_string md [] |> Digest.string in
   mk_library sd md (Dvo_or_vi digest) (Vmlibrary.inject vmlib)
 
-let save_library_to todo_proofs ~output_native_objects dir f =
+let save_library_to ?interface todo_proofs ~output_native_objects dir f =
   assert(
     let expected_extension = match todo_proofs with
       | ProofsTodoNone -> ".vo"
@@ -848,6 +871,13 @@ let save_library_to todo_proofs ~output_native_objects dir f =
     Safe_typing.is_joined_environment (Global.safe_env ()))
   in
   let sd, md, vmlib, ast = save_library_struct ~output_native_objects dir in
+  let md =
+    if Option.is_empty interface then md
+    else
+      { md with
+        md_objects = Declaremods.strip_locations md.md_objects;
+        md_syntax_objects = Declaremods.strip_locations md.md_syntax_objects }
+  in
   (* The structure is unmerged inside [Safe_typing.export]; the opaque table
      is written separately, so undo the merge here too. *)
   let opaque_table =
@@ -857,6 +887,7 @@ let save_library_to todo_proofs ~output_native_objects dir f =
   in
   (* Writing vo payload *)
   save_library_base f sd md opaque_table vmlib;
+  Option.iter (fun i -> save_interface_to ~vo:f i (Opaques.erase_disk opaque_table)) interface;
   (* Writing native code files *)
   if output_native_objects then
     let fn = Filename.dirname f ^"/"^ Nativecode.mod_uid_of_dirpath dir in
