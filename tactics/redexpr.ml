@@ -463,6 +463,13 @@ let make0 ?dyn name =
 
 let wit_red_expr = make0 "redexpr"
 
+(* The payload of a user reduction has a type that no stripper knows. *)
+let strip_glob_red_expr : glob_red_expr -> glob_red_expr =
+  RedStrip.glob_red_expr (fun (_ : Genarg.glevel user_red_expr) ->
+      LocStrip.unknown "user reduction expression (Redexpr.User)")
+
+let () = Genstrip.register_strip0 wit_red_expr strip_glob_red_expr
+
 module Intern = struct
   open CAst
   open Constrexpr
