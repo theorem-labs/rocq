@@ -59,6 +59,20 @@ val new_sort_global : Id.t -> Sorts.QGlobal.t
 val fresh_level : unit -> Level.t
 val fresh_sort_quality : unit -> Sorts.QVar.t
 
+(** From now on, name each fresh level by the declaration set with
+    {!set_declaration} and a counter of that declaration, in place of a
+    counter of the process, so that the levels of a declaration do not
+    depend on how many levels the commands before it made. Each name is
+    still made once. [rocq compile -write-interface] asks for it. *)
+val name_levels_by_declaration : unit -> unit
+
+val names_levels_by_declaration : unit -> bool
+
+(** The declaration that names the fresh levels from now on, under
+    {!name_levels_by_declaration}: a name unique in the library, or [""]
+    for the commands that declare nothing and work on no proof. *)
+val set_declaration : string -> unit
+
 (** Build a fresh instance for a given context, its associated substitution and
     the instantiated constraints. *)
 

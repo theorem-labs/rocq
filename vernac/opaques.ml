@@ -79,6 +79,8 @@ let get_opaque_disk i t =
    table is written to the .vo ([-merge-inductives]). *)
 let map_disk f t = Array.map (Option.map (fun ((c, u), b) -> ((f c, u), b))) t
 
+let erase_disk t = Array.make (Array.length t) None
+
 let set_opaque_disk i (c, priv) t =
   let i = Opaqueproof.repr_handle i in
   let () = assert (0 <= i && i < Array.length t) in

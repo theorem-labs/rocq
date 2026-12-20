@@ -78,6 +78,7 @@ type ('a,'b,'discharged) object_declaration = {
   subst_function :  Mod_subst.substitution * 'a -> 'a;
   discharge_function : 'a -> 'discharged option;
   rebuild_function : 'discharged -> 'a;
+  strip_function : 'a -> 'a;
 }
 
 let default_object ?(stage=Summary.Stage.Interp) s = {
@@ -92,6 +93,7 @@ let default_object ?(stage=Summary.Stage.Interp) s = {
   classify_function = (fun _ -> CErrors.anomaly Pp.(str "no classify function for " ++ str s));
   discharge_function = (fun _ -> None);
   rebuild_function = (fun x -> x);
+  strip_function = (fun x -> x);
 }
 
 
@@ -182,6 +184,7 @@ let declare_named_object_full odecl =
       subst_function = (fun (subst, (id, o)) -> id, odecl.subst_function (subst, o));
       discharge_function = (fun (id, o) -> Option.map (fun x -> id, x) (odecl.discharge_function o));
       rebuild_function = Util.on_snd odecl.rebuild_function;
+      strip_function = Util.on_snd odecl.strip_function;
     }
   in
   declare_object_gen odecl
@@ -249,6 +252,29 @@ let object_stage (Dyn.Dyn (tag, v)) =
 let object_name (Dyn.Dyn (tag, v)) =
   let O decl = DynMap.find tag !cache_tab in
   decl.object_name
+
+let strip_object (Dyn.Dyn (tag, v) as obj) =
+  let O decl = DynMap.find tag !cache_tab in
+  match decl.strip_function v with
+  | v' -> if v' == v then obj else Dyn.Dyn (tag, v')
+  | exception LocStrip.Unknown _ -> obj
+
+let rec strip_locations = function
+  | ModuleObject (id, subs) -> ModuleObject (id, strip_substitutive subs)
+  | ModuleTypeObject (id, subs) -> ModuleTypeObject (id, strip_substitutive subs)
+  | IncludeObject alg -> IncludeObject (strip_algebraic alg)
+  | KeepObject (id, { keep_objects }) ->
+    KeepObject (id, { keep_objects = List.map strip_locations keep_objects })
+  | EscapeObject (id, { escape_objects }) ->
+    EscapeObject (id, { escape_objects = List.map strip_locations escape_objects })
+  | ExportObject _ as o -> o
+  | AtomicObject obj -> AtomicObject (strip_object obj)
+
+and strip_algebraic = function
+  | Objs objs -> Objs (List.map strip_locations objs)
+  | Ref _ as r -> r
+
+and strip_substitutive (mbids, alg) = (mbids, strip_algebraic alg)
 
 let dump = Dyn.dump
 

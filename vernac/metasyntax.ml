@@ -1032,6 +1032,33 @@ let subst_syntax_extension (subst, (local, (ntn, synext))) =
 let classify_syntax_definition (local, _) =
   if local then Dispose else Substitute
 
+(* The only source locations of a printing rule are the boxes of its
+   unparsing rule ([Ppextend.UnpBox] holds [unparsing Loc.located list]). *)
+let rec strip_unparsing = function
+  | UnpMetaVar _ | UnpBinderMetaVar _ | UnpTerminal _ | UnpCut _ as u -> u
+  | UnpListMetaVar (sub, l) -> UnpListMetaVar (sub, List.map strip_unparsing l)
+  | UnpBinderListMetaVar (b, q, l) ->
+    UnpBinderListMetaVar (b, q, List.map strip_unparsing l)
+  | UnpBox (b, l) -> UnpBox (b, List.map (LocStrip.located strip_unparsing) l)
+
+let strip_notation_printing_rules r =
+  { r with notation_printing_unparsing =
+             List.map strip_unparsing r.notation_printing_unparsing }
+
+let strip_generic_notation_printing_rules r =
+  { r with notation_printing_rules =
+             strip_notation_printing_rules r.notation_printing_rules }
+
+(* A syntax extension holds a notation level, entry keys and grammar
+   production items (strings, identifiers and entry keys): no source
+   location outside its printing rules. *)
+let strip_syntax_extension (local, (ntn, synext)) =
+  (local,
+   (ntn,
+    { synext with
+      synext_notprint =
+        Option.map strip_generic_notation_printing_rules synext.synext_notprint }))
+
 let inSyntaxExtension : syntax_extension_obj -> obj =
   declare_object
     {(default_object "SYNTAX-EXTENSION") with
@@ -1039,7 +1066,8 @@ let inSyntaxExtension : syntax_extension_obj -> obj =
      open_function = simple_open ~cat:notation_cat cache_syntax_extension;
      cache_function = cache_syntax_extension;
      subst_function = subst_syntax_extension;
-     classify_function = classify_syntax_definition}
+     classify_function = classify_syntax_definition;
+     strip_function = strip_syntax_extension}
 
 (** ******************************************************************** **)
 (** Precedences                                                          **)
@@ -1699,13 +1727,24 @@ let subst_notation (subst, nobj) =
 let classify_notation nobj =
   if nobj.notobj_local then Dispose else Substitute
 
+(* The interpretation of a notation ([notobj_interp], a
+   [Notation_term.interpretation]) holds source locations, and the specific
+   printing rules hold those of their boxes. The remaining fields are flags,
+   scope names, notation keys, dirpaths and user warnings. *)
+let strip_notation nobj =
+  { nobj with
+    notobj_interp = ConstrStrip.interpretation nobj.notobj_interp;
+    notobj_specific_pp_rules =
+      Option.map strip_notation_printing_rules nobj.notobj_specific_pp_rules }
+
 let inNotation : notation_obj -> obj =
   declare_object {(default_object "NOTATION") with
        open_function = simple_open ~cat:notation_cat open_notation;
        cache_function = cache_notation;
        subst_function = subst_notation;
        load_function = load_notation;
-       classify_function = classify_notation}
+       classify_function = classify_notation;
+       strip_function = strip_notation}
 
 (**********************************************************************)
 (* Registration of interpretation scopes opening/closing              *)
@@ -2145,7 +2184,20 @@ let inNotationActivation : locality_flag * (bool * bool * notation_query_pattern
       cache_function = cache_notation_toggle;
       open_function = simple_open cache_notation_toggle;
       subst_function = subst_notation_toggle;
-      classify_function = classify_notation_toggle}
+      classify_function = classify_notation_toggle;
+      strip_function = (fun (local,(on,all,pat)) ->
+          (* The query pattern holds a qualid and an interpretation. *)
+          let pat =
+            { pat with
+              interp_rule_key_pattern =
+                Option.map (function
+                    | Util.Inl _ as k -> k
+                    | Util.Inr q -> Util.Inr (ConstrStrip.qualid q))
+                  pat.interp_rule_key_pattern;
+              interpretation_pattern =
+                Option.map ConstrStrip.interpretation pat.interpretation_pattern }
+          in
+          (local,(on,all,pat)))}
 
 let declare_notation_toggle local ~on ~all s =
   Lib.add_leaf (inNotationActivation (local,(on,all,s)))
