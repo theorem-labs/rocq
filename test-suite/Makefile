@@ -197,6 +197,12 @@ VSUBSYSTEMS := prerequisite success failure bugs bugs-nocoqchk output output-coq
   output-modulo-time $(INTERACTIVE) $(COMPLEXITY) modules stm \
   coqdoc ssr $(wildcard primitive/*) ltac2 coqchk
 
+# A Rocq configured with -qed-kernel-check forced refuses -skip-qed-typecheck
+# (misc/qed_kernel_check_forced.sh tests that build), so there the .v tests
+# whose coq-prog-args pass it are left out of their subsystems.
+QED_KERNEL_CHECK_EXCLUDED := $(if $(filter forced,$(QED_KERNEL_CHECK)),$(shell \
+  grep -rl --include='*.v' -e 'coq-prog-args:.*"-skip-qed-typecheck"' $(VSUBSYSTEMS) output-coqchk 2>/dev/null))
+
 # All subsystems
 SUBSYSTEMS := $(filter-out $(DISABLED_SUBSYSTEMS),$(VSUBSYSTEMS) misc ide ide coqchk output-coqchk coqwc coq-makefile precomputed-time-tests tools $(UNIT_TESTS))
 
@@ -265,7 +271,7 @@ clean:
 #######################################################################
 
 define vdeps
-$(1): $(patsubst %.v,%.v.log,$(wildcard $(1)/*.v))
+$(1): $(patsubst %.v,%.v.log,$(filter-out $(QED_KERNEL_CHECK_EXCLUDED),$(wildcard $(1)/*.v)))
 endef
 $(foreach S,$(VSUBSYSTEMS),$(eval $(call vdeps,$(S))))
 
@@ -501,7 +507,7 @@ $(addsuffix .log,$(wildcard output-coqtop/*.v)): %.v.log: %.v %.out $(PREREQUISI
 	} > "$@"
 	$(HIDE)$(call REPORT_TIMER,$@)
 
-output-coqchk: $(addsuffix .log,$(wildcard output-coqchk/*.v))
+output-coqchk: $(addsuffix .log,$(filter-out $(QED_KERNEL_CHECK_EXCLUDED),$(wildcard output-coqchk/*.v)))
 $(addsuffix .log,$(wildcard output-coqchk/*.v)): %.v.log: %.v %.out $(PREREQUISITELOG)
 	$(SHOW) "TEST      $< $(call get_coq_prog_args_in_parens,"$<")"
 	$(HIDE){ \

@@ -20,8 +20,14 @@ type 'a const_entry_body = 'a Entries.proof_output Future.computation
 
 let skip_qed_typecheck = ref false
 
+let refuse_skip_qed_typecheck skip =
+  if skip && Coq_config.qed_kernel_check_forced then
+    CErrors.user_err Pp.(str "Skip Qed Typecheck cannot be turned on: this Rocq was configured with -qed-kernel-check forced.");
+  skip
+
 let { Goptions.get = skip_qed_typecheck_flag } =
-  Goptions.declare_bool_option_and_ref ~key:["Skip";"Qed";"Typecheck"] ~value:false ()
+  Goptions.declare_interpreted_option_and_ref refuse_skip_qed_typecheck Fun.id
+    ~stage:Summary.Stage.Interp ~key:["Skip";"Qed";"Typecheck"] Goptions.BoolKind ~value:false ()
 
 type opaque_proof =
 | Checked of Safe_typing.opaque_certificate
@@ -121,7 +127,9 @@ let declare_defined_opaque ?feedback_id ~poly i (body : Safe_typing.private_cons
   let skip_flag = skip_qed_typecheck_flag () in
   let proof = Future.chain body begin fun pf ->
       let proof =
-        if !skip_qed_typecheck || skip_flag then unchecked_opaque ~poly i pf
+        (* A plugin can write [skip_qed_typecheck], so the build's switch is read here too. *)
+        if not Coq_config.qed_kernel_check_forced && (!skip_qed_typecheck || skip_flag)
+        then unchecked_opaque ~poly i pf
         else Checked (Safe_typing.check_opaque (Global.safe_env ()) i pf)
       in
       let () = Option.iter (fun id -> Feedback.feedback ~id Feedback.Complete) feedback_id in

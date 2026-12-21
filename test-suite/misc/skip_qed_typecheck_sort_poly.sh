@@ -8,6 +8,14 @@
 set -euo pipefail
 
 export PATH="$BIN:$PATH"
+
+# A Rocq configured with -qed-kernel-check forced refuses -skip-qed-typecheck;
+# qed_kernel_check_forced.sh tests that build.
+if [ "$(rocq -config | sed -n 's/^QED_KERNEL_CHECK=//p')" = forced ]; then
+  echo "skipped: this Rocq was configured with -qed-kernel-check forced"
+  exit 0
+fi
+
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 

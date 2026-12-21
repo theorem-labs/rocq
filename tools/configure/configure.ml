@@ -391,6 +391,8 @@ let print_summary prefs arch camlenv install_dirs browser =
   pr "  Web browser                 : %s\n" browser;
   pr "  Rocq web site               : %s\n" prefs.coqwebsite;
   pr "  Bytecode VM enabled         : %B\n" prefs.bytecodecompiler;
+  pr "  Qed kernel check            : %s\n"
+    (if prefs.qedkernelcheckforced then "forced" else "optional");
   pr "  Native Compiler enabled     : %s\n\n" (pr_native prefs.nativecompiler);
   (pr "  Paths where installation is expected by Rocq Makefile:\n";
    List.iter
@@ -447,6 +449,7 @@ let write_coq_config_ml install_prefix camlenv coqenv caml_flags caml_version_nu
   pr_s "wwwrefman" (prefs.coqwebsite ^ "doc/V" ^ coq_version ^ "/refman/");
   pr_s "wwwstdlib" (prefs.coqwebsite ^ "doc/V" ^ coq_version ^ "/corelib/");
   pr_b "bytecode_compiler" prefs.bytecodecompiler;
+  pr_b "qed_kernel_check_forced" prefs.qedkernelcheckforced;
   pr "type native_compiler = NativeOff | NativeOn of { ondemand : bool }\n";
   pr "let native_compiler = %s\n"
     (match prefs.nativecompiler with

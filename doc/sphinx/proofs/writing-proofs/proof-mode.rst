@@ -238,6 +238,10 @@ When the proof is completed, you can exit proof mode with commands such as
    :cmd:`Print Assumptions` reports each constant whose proof was not
    typechecked. Subproofs declared by :tacn:`abstract` are still typechecked
    when the tactic runs.
+   In a Rocq built after ``./configure -qed-kernel-check forced``, turning this
+   flag on is an error, with any locality and with ``-set``;
+   ``Unset Skip Qed Typecheck`` still works, and the kernel typechecks every
+   opaque proof.
 
    .. warning:: A library compiled with this flag on can contain an ill-typed
       proof, for instance one built with ``exact_no_check``, until ``rocqchk``
