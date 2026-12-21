@@ -38,6 +38,8 @@ type t =
   (** override default browser command [for RocqIDE] *)
   ; bytecodecompiler : bool
   (** Enable/disable Rocq's VM *)
+  ; qedkernelcheckforced : bool
+  (** Whether rocq compile refuses every way to turn off the kernel's check at Qed *)
   ; nativecompiler : nativecompiler
   (** Enable/disable Rocq's native compiler *)
   ; coqwebsite : string

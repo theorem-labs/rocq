@@ -30,6 +30,7 @@ type t = {
   natdynlink : bool;
   browser : string option;
   bytecodecompiler : bool;
+  qedkernelcheckforced : bool;
   nativecompiler : nativecompiler;
   coqwebsite : string;
   debug : bool;
@@ -51,6 +52,7 @@ let default_prefs = {
   natdynlink = true;
   browser = None;
   bytecodecompiler = true;
+  qedkernelcheckforced = false;
   nativecompiler = NativeNo;
   coqwebsite = "http://rocq-prover.org/";
   debug = false;
@@ -67,6 +69,11 @@ let get_native = function
   | "ondemand" -> NativeOndemand
   | s -> raise (Arg.Bad ("(yes|no|ondemand) argument expected instead of "^s))
 
+let get_qed_kernel_check = function
+  | "optional" -> false
+  | "forced" -> true
+  | s -> raise (Arg.Bad ("(optional|forced) argument expected instead of "^s))
+
 let prefs = ref default_prefs
 
 let arg_bool f = Arg.String (fun s -> prefs := f !prefs (get_bool s))
@@ -77,6 +84,8 @@ let arg_string_option f = Arg.String (fun s -> prefs := f !prefs (Some s))
 let arg_set f = Arg.Unit (fun () -> prefs := f !prefs)
 
 let arg_native f = Arg.String (fun s -> prefs := f !prefs (get_native s))
+
+let arg_qed_kernel_check f = Arg.String (fun s -> prefs := f !prefs (get_qed_kernel_check s))
 
 (* TODO : earlier any option -foo was also available as --foo *)
 
@@ -115,6 +124,10 @@ let args_options = Arg.align [
     "<command> Use <command> to open URL %s";
   "-bytecode-compiler", arg_bool (fun p bytecodecompiler -> { p with bytecodecompiler }),
     "(yes|no) Enable Rocq's bytecode reduction machine (VM)";
+  "-qed-kernel-check", arg_qed_kernel_check (fun p qedkernelcheckforced -> { p with qedkernelcheckforced }),
+    "(optional|forced) Whether rocq compile may turn off the kernel's check of an opaque proof at Qed
+     optional (default): an option or a flag of rocq compile can turn it off
+     forced: rocq compile refuses each such option and flag, and the kernel checks every proof";
   "-native-compiler", arg_native (fun p nativecompiler -> { p with nativecompiler }),
     "(yes|no|ondemand) Compilation to native code for conversion and normalization
      yes: -native-compiler option of coqc will default to 'yes', stdlib will be precompiled

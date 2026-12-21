@@ -1,0 +1,5 @@
+src/META.coq-test-suite
+-I src
+
+src/skipQedReference.mlg
+src/skip_qed_reference_plugin.mlpack

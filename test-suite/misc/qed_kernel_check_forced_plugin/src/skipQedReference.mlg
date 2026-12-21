@@ -1,0 +1,8 @@
+DECLARE PLUGIN "coq-test-suite.skip_qed_reference"
+
+VERNAC COMMAND EXTEND SkipQedReference CLASSIFIED AS SIDEFF
+| [ "Skip" "Qed" "Typecheck" "Reference" ] -> {
+    Opaques.skip_qed_typecheck := true;
+    Feedback.msg_notice Pp.(str "Opaques.skip_qed_typecheck := true")
+  }
+END

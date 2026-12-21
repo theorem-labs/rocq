@@ -215,7 +215,9 @@ let print_config ?(prefix_var_name="") env f =
     (match Coq_config.native_compiler with
      | Coq_config.NativeOn {ondemand=false} -> "yes"
      | Coq_config.NativeOff -> "no"
-     | Coq_config.NativeOn {ondemand=true} -> "ondemand")
+     | Coq_config.NativeOn {ondemand=true} -> "ondemand");
+  fprintf f "%sQED_KERNEL_CHECK=%s\n" prefix_var_name
+    (if Coq_config.qed_kernel_check_forced then "forced" else "optional")
 
 let query_getenv = function
   | Boot -> assert false

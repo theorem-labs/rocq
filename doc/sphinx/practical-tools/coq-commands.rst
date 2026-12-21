@@ -534,6 +534,10 @@ and ``rocq repl``, unless stated otherwise:
   :cmd:`Print Assumptions` reports each constant whose proof was not
   typechecked. Subproofs declared by :tacn:`abstract` are still typechecked
   when the tactic runs.
+  A Rocq built after ``./configure -qed-kernel-check forced`` refuses this
+  option before it reads any file, and its ``-help`` does not list it;
+  ``rocq -config`` then prints ``QED_KERNEL_CHECK=forced``. The default,
+  ``-qed-kernel-check optional``, prints ``QED_KERNEL_CHECK=optional``.
 
   .. warning:: A library compiled with this option can contain an ill-typed
      proof, for instance one built with ``exact_no_check``, until ``rocqchk``

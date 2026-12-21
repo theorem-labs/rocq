@@ -420,7 +420,10 @@ let parse_args ~init arglist : t * string list =
     |"-time" -> { oval with config = { oval.config with time = Some ToFeedback }}
     |"-time-file" -> { oval with config = { oval.config with time = Some (ToFile (next())) }}
     | "-profile" -> { oval with config = { oval.config with profile = Some (next()) } }
-    |"-skip-qed-typecheck" -> { oval with config = { oval.config with skip_qed_typecheck = true } }
+    |"-skip-qed-typecheck" ->
+      if Coq_config.qed_kernel_check_forced then
+        error_wrong_arg "Error: option -skip-qed-typecheck is not available: this Rocq was configured with -qed-kernel-check forced.";
+      { oval with config = { oval.config with skip_qed_typecheck = true } }
     |"-type-in-type" -> set_logic (fun o -> { o with type_in_type = true }) oval
     |"-unicode" -> add_vo_require oval "Utf8_core" None (Some Import)
     |"-where" -> set_query oval PrintWhere
