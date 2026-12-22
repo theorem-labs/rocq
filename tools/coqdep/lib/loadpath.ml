@@ -17,11 +17,22 @@ type filename = string
 type root = filename * dirpath
 
 (** File operations *)
-let absolute_dir dir =
-  let current = Sys.getcwd () in
-    Sys.chdir dir;
-    let dir' = Sys.getcwd () in
+(* [absolute_dir] is asked for the folder of a file once for each key
+   that the file is registered under, and each question costs four
+   system calls, which are slow under sandboxes such as gVisor: keep
+   each answer. Rocq dep always goes back to its working directory, so
+   a relative [dir] has the same answer at each call. *)
+let absolute_dir =
+  let cache : (string, string) Hashtbl.t = Hashtbl.create 97 in
+  fun dir ->
+    match Hashtbl.find_opt cache dir with
+    | Some dir' -> dir'
+    | None ->
+      let current = Sys.getcwd () in
+      Sys.chdir dir;
+      let dir' = Sys.getcwd () in
       Sys.chdir current;
+      Hashtbl.add cache dir dir';
       dir'
 
 let absolute_file_name ~filename_concat basename odir =
