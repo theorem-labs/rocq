@@ -1,0 +1,7 @@
+[intern /w/fixtures/trees/c5f/ClC5.vo ...
+ done]
+
+[intern /w/fixtures/trees/c5f/C5.vo ...
+ failed!]
+
+Fatal Error: User error: Corrupted file "/w/fixtures/trees/c5f/C5.vo": library T.C5, segment opaques: its value holds a cycle: the item at byte 26 refers back to object 4, which contains it. Try to rebuild it.

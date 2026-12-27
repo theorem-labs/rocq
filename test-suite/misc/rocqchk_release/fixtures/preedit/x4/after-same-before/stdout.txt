@@ -1,0 +1,10 @@
+k1 (R1): one named check that fails before the fix and passes at the head
+required: R1 check `<command>`; R1 before <commit> exit <n != 0, not 126/127> with its output block; R1 after <head> exit 0 with its output block; R1 grade <comment link> | owed | not needed: <reason>; optional: R1 carried: <R1 after commit> -> <head>: <reason> (a malformed one fails wherever it stands), checked only where the R1 after commit is not the head: it counts when its from is the R1 after commit, its head the head under review and the R1 after commit an ancestor of that head; k1 then ends CARRIED (exit 3), not PASS, when nothing else fails; optional: R1 setup `<command>`, read only with --rerun (a malformed one fails wherever it stands)
+found:
+  R1 check: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py`
+  R1 before: f89a66dc2071a95fcac37358103271d32f099b9d exit 1
+    output: 1 lines
+  R1 after: f89a66dc2071a95fcac37358103271d32f099b9d exit 0
+    output: 1 lines
+  R1 grade: not needed: inert reader input
+FAIL R1 before and R1 after must be distinct commits (before f89a66dc2071a95fcac37358103271d32f099b9d, after f89a66dc2071a95fcac37358103271d32f099b9d): an empty comparison is not a pass

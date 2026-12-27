@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-banned-7.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 276,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-7/argv.json",
+      "sha256": "fa8e41cf92f8b59e18f829e985bfcdf382b510a2b4dcbf3d6f603ab283a9f4a2"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-7/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-7/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 2630,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-banned-7/stdout.txt",
+      "sha256": "d61bf73b6633a82e7c7003ae5e04c8b3ae9540e18c6a1d6998592b4887ab0c22"
+    }
+  },
+  "finished": "2026-12-08T11:54:51.361544+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-banned-7.md": "f62d20b11393b19b7efd6516924932baa856d1e7649d1fc2d282d37df2d65cfe"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-banned-7.md": "f62d20b11393b19b7efd6516924932baa856d1e7649d1fc2d282d37df2d65cfe"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:51.167811+00:00"
+}

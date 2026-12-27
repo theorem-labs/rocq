@@ -1,0 +1,13 @@
+[
+  "prlimit",
+  "--as=2147483648",
+  "python3",
+  "bet790_reads_delivery_candidate.py",
+  "k7",
+  "--children",
+  "x2-children.txt",
+  "--sessions",
+  "x2-sessions.txt",
+  "--delivery-children",
+  "delivery-children.txt"
+]

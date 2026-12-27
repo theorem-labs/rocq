@@ -13,8 +13,48 @@ open System
 
 let magic_number = 0x436F7121l (* "Coq!" *)
 
-let error_corrupted file s =
-  CErrors.user_err (str file ++ str ": " ++ str s ++ str ". Try to rebuild it.")
+exception Bad_vo of { bad_file : string; bad_segment : string; bad_reason : string }
+
+let () = CErrors.register_handler (function
+  | Bad_vo { bad_file; bad_segment; bad_reason } ->
+    Some (str (Printf.sprintf "Corrupted file \"%s\": segment %s: %s. Try to rebuild it."
+                 bad_file bad_segment bad_reason))
+  | _ -> None)
+
+let missing_segment ~file id =
+  raise (Bad_vo { bad_file = file; bad_segment = id;
+                  bad_reason = "the table of segments has no " ^ id ^ " entry" })
+
+let bad_table ~file reason =
+  raise (Bad_vo { bad_file = file; bad_segment = "table of segments"; bad_reason = reason })
+
+(* Every test is on the int32 itself, before [to_int] converts it: on a
+   runtime whose int has 31 bits, [Int32.to_int] drops bit 31, so a negative
+   length would read as a small positive one. *)
+let check_name_length ~left ~max_len ~to_int nlen =
+  if Int32.compare nlen 0l < 0 then `Negative
+  else
+    let n = Int64.of_int32 nlen in
+    if Int64.compare n left > 0 then `Past_end
+    else if Int64.compare n (Int64.of_int max_len) > 0 then `Too_long
+    else `Name (to_int nlen)
+
+let name_length_reason ~entry ~max_len nlen =
+  if Int32.compare nlen 0l < 0 then
+    Printf.sprintf "entry %d declares a name of %ld bytes" entry nlen
+  else
+    Printf.sprintf "entry %d declares a name of %ld bytes, more than this runtime's longest string (%d)"
+      entry nlen max_len
+
+let with_table_reader ~file f =
+  try f ()
+  with
+  | End_of_file -> error_corrupted file "premature end of file"
+  | Failure s | Sys_error s -> error_corrupted file s
+  | Bad_magic_number _ | Bad_version_number _ | Bad_vo _ as e ->
+    Exninfo.iraise (Exninfo.capture e)
+  | e when CErrors.noncritical e ->
+    bad_table ~file ("the table of segments does not read: " ^ Printexc.to_string e)
 
 let open_trapping_failure name =
   try open_out_bin name
@@ -78,9 +118,19 @@ type 'a id = { id : string }
 
 let make_id id = { id }
 
-let input_segment_summary ch =
+(* [size] is the length of the file and [entry] the index of the entry in the
+   table, from 0. A name past the end of the file reads as the end of the file,
+   before anything is allocated for it. *)
+let input_segment_summary ~file ~size ~entry ch =
   let nlen = input_int32 ch in
-  let name = really_input_string ch (Int32.to_int nlen) in
+  let left = Int64.sub size (LargeFile.pos_in ch) in
+  let max_len = Sys.max_string_length in
+  let n = match check_name_length ~left ~max_len ~to_int:Int32.to_int nlen with
+    | `Name n -> n
+    | `Past_end -> raise End_of_file
+    | `Negative | `Too_long -> bad_table ~file (name_length_reason ~entry ~max_len nlen)
+  in
+  let name = really_input_string ch n in
   let pos = input_int64 ch in
   let len = input_int64 ch in
   let hash = Digest.input ch in
@@ -95,16 +145,21 @@ let output_segment_summary ch seg =
   let () = Digest.output ch seg.hash in
   ()
 
-let rec input_segment_summaries ch n accu =
+let rec input_segment_summaries ~file ~size ch entry n accu =
   if Int32.equal n 0l then accu
   else
-    let s = input_segment_summary ch in
+    let s = input_segment_summary ~file ~size ~entry ch in
     let accu = CString.Map.add s.name s accu in
-    input_segment_summaries ch (Int32.pred n) accu
+    input_segment_summaries ~file ~size ch (entry + 1) (Int32.pred n) accu
+
+let find_segment h id =
+  match CString.Map.find_opt id h.in_segments with
+  | Some s -> s
+  | None -> missing_segment ~file:h.in_filename id
 
 let marshal_in_segment (type a) h ~segment : a * Digest.t =
   let { in_channel = ch } = h in
-  let s = CString.Map.find segment.id h.in_segments in
+  let s = find_segment h segment.id in
   let () = LargeFile.seek_in ch s.pos in
   let (v : a) = marshal_in h.in_filename ch in
   let () = assert (Int64.equal (LargeFile.pos_in ch) (Int64.add s.pos s.len)) in
@@ -154,7 +209,7 @@ let marshal_out_binary h ~segment =
   ch, finish
 
 let open_in ~file =
-  try
+  with_table_reader ~file (fun () ->
     let ch = open_in_bin file in
     let magic = input_int32 ch in
     let version = input_int32 ch in
@@ -172,17 +227,15 @@ let open_in ~file =
     let summary_pos = input_int64 ch in
     let () = LargeFile.seek_in ch summary_pos in
     let nsum = input_int32 ch in
-    let seg = input_segment_summaries ch nsum CString.Map.empty in
-    { in_filename = file; in_channel = ch; in_segments = seg }
-  with
-  | End_of_file -> error_corrupted file "premature end of file"
-  | Failure s | Sys_error s -> error_corrupted file s
+    let size = LargeFile.in_channel_length ch in
+    let seg = input_segment_summaries ~file ~size ch 0 nsum CString.Map.empty in
+    { in_filename = file; in_channel = ch; in_segments = seg })
 
 let close_in ch =
   close_in ch.in_channel
 
 let get_segment (type a) ch ~(segment : a id) : a segment =
-  (CString.Map.find segment.id ch.in_segments :> a segment)
+  (find_segment ch segment.id :> a segment)
 
 let segments ch = ch.in_segments
 

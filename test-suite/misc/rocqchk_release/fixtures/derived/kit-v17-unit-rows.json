@@ -1,0 +1,9 @@
+{
+  "UT-catch": ["load-refused", "user-error", "not-found", "failure", "assert-failure", "anomaly", "match-failure", "break", "out-of-memory", "stack-overflow"],
+  "UT-namelen": ["zero", "left-1", "left", "left+1", "max-past", "bit30-past", "neg1", "min", "below-max32", "at-max32", "over-max32", "bit30-32", "max-32", "min-32", "bit31-small-32", "left-0", "negative-text", "too-long-text"],
+  "UT-handler": ["eof", "failure", "sys-error", "magic", "version", "bad-vo", "other-invalid-arg", "other-not-found", "oom", "stack", "break", "assert", "match", "anomaly", "timeout", "equal-functional", "value"],
+  "UT-cut": ["esc-under", "esc-at", "esc-over", "esc-over-ctl", "raw-under", "raw-at", "raw-over", "empty", "v63", "v64", "v65", "n1023", "n1024", "n1025", "quote-under", "quote-over", "bad8"],
+  "UT-refusal": ["text", "library-escaped", "chain-1023", "chain-1024", "chain-1025", "table-library-long", "constant-long", "reason-escape-once"],
+  "UT-w1": ["w1-index-block"],
+  "UT-w2": ["w2-reason-same", "w2-reason-dual", "w2-library-same", "w2-library-dual", "w2-file-recorded", "w2-file-located", "w2-file-none", "w2-index-block", "w2-table-imm", "w2-table-block"]
+}

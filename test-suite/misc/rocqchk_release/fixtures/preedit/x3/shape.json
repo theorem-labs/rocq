@@ -1,0 +1,16 @@
+{
+  "capture": "X3",
+  "checks": {
+    "exit_zero": true,
+    "final_pass": true,
+    "inputs_unchanged": true,
+    "no_merged_pr": true,
+    "one_finding": true,
+    "r11_check": true,
+    "required": true
+  },
+  "fixture_count": 1,
+  "last_line": "PASS",
+  "record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x3/record.json",
+  "standing_release_pass": false
+}

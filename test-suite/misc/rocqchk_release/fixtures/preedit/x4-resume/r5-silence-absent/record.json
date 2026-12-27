@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-silence-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 289,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-absent/argv.json",
+      "sha256": "e51704b8570da0707e44a7b1f4c32f5e3c5fbc63c8a05e79f9b0788fac60168a"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1666,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/r5-silence-absent/stdout.txt",
+      "sha256": "b8fa8d8908318b22098ecaabcf9a5a72fb6139ce301189db4e4d992cfa388960"
+    }
+  },
+  "finished": "2026-12-08T12:06:05.758866+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-silence-absent.md": "ea63d7670f494305ba8e2727eaf7f4f9bb29e21b63abc9fb7e04ad651715cbd7"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/r5-silence-absent.md": "ea63d7670f494305ba8e2727eaf7f4f9bb29e21b63abc9fb7e04ad651715cbd7"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:06:05.570475+00:00"
+}

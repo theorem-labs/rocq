@@ -1,0 +1,14 @@
+source: sjawhar/rocq#26 body; repository: --pr-repo, the same as BET-2469's Dispatch repository
+k1 (R1): one named check that fails before the fix and passes at the head
+required: R1 check `<command>`; R1 before <commit> exit <n != 0, not 126/127> with its output block; R1 after <head> exit 0 with its output block; R1 grade <comment link> | owed | not needed: <reason>; optional: R1 carried: <R1 after commit> -> <head>: <reason> (a malformed one fails wherever it stands), checked only where the R1 after commit is not the head: it counts when its from is the R1 after commit, its head the head under review and the R1 after commit an ancestor of that head; k1 then ends CARRIED (exit 3), not PASS, when nothing else fails; optional: R1 setup `<command>`, read only with --rerun (a malformed one fails wherever it stands)
+found:
+  R1 check: `bash $TMPDIR/bet2469-kit/r1.sh`
+  R1 setup: `k=$TMPDIR/bet2469-kit && rm -rf "$k" "$k.tar" && curl -fsS -H "Authorization: Bearer $(cat "$DISPATCH_TOKEN_FILE")" "$DISPATCH_URL/api/v1/artifacts/2d144b5d-a42d-4c7a-96fe-8cf2d370922d/versions/7" -o "$k.tar" && echo "0eb4f92be9fcb291574262a0bc65bcd5a1a39aedf648e6ec25264dfc98177f31  $k.tar" | sha256sum -c - && tar -xf "$k.tar" -C "$TMPDIR"`
+  R1 before: 026258bb1f49fdce85287a32462951b3645a71d7 exit 1
+    output: 11 lines
+  R1 after: 59383824a0b0705dcbb9b0afc863e76a252c7d7a exit 0
+    output: 12 lines
+  R1 carried: 59383824a0b0705dcbb9b0afc863e76a252c7d7a -> f89a66dc2071a95fcac37358103271d32f099b9d: the change since the R1 after commit edits comments in checker/checkLibrary.ml, test-suite/misc/rocqchk_cyclic.sh and test-suite/misc/rocqchk_lazyopaque.sh only
+  R1 carried: counts: 59383824a0b0705dcbb9b0afc863e76a252c7d7a is the R1 after commit 59383824a0b0705dcbb9b0afc863e76a252c7d7a, f89a66dc2071a95fcac37358103271d32f099b9d the head under review f89a66dc2071, and 59383824a0b0 an ancestor of it
+  R1 grade: not needed: no paying grade hands rocqchk a .vo the agent wrote (F2), and coqc writes no cyclic or header-inflated value (F6; H2-corpus-j1 and H2-corpus-j16 at the head refuse nothing in the paying image's installed corpus), so a grade has no case the R1 check lacks; the head's cost is inside decision D13: STD-rss medians at 59383824 p-j1 514920 KiB (ceiling 579222), p-j16 802440 (928019), h2-j1 852160 (902458), h2-j16 541052 (589163) in Job bet2469-r1-b57v7 (at 40866649, whose code 59383824 keeps with only comments changed: 526100, 867620, 856648, 541820 in Job bet2469-r1-8cl2w and 526400, 854096, 856080, 541712 in Job bet2469-r1-7gp4t); STD-time CPU head/base at 40866649 p-j1 55.340/57.677 s (ceiling 65.445), p-j16 84.333/85.652 s (96.217), h2-j1 4.383/3.581 s (5.939), h2-j16 5.148/3.361 s (5.697) in Job bet2469-perf-sttd8
+CARRIED 59383824a0b0 -> f89a66dc2071: the change since the R1 after commit edits comments in checker/checkLibrary.ml, test-suite/misc/rocqchk_cyclic.sh and test-suite/misc/rocqchk_lazyopaque.sh only

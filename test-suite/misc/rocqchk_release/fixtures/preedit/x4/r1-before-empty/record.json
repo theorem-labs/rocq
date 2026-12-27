@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-empty.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 280,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-empty/argv.json",
+      "sha256": "a4ad29062b3d0d078327a83efc3255a5c3c39d97573fd0720222212511f86de7"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-empty/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-empty/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 991,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/r1-before-empty/stdout.txt",
+      "sha256": "61e5a240f721827e185481c31444f06bd4c8abd49ae8cfc9bf7a60abc2e33e09"
+    }
+  },
+  "finished": "2026-12-08T11:54:52.139820+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-empty.md": "4ce7371316098995d45aadefadbc6291915d1362386b573fda87e364a14f1ac7"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/r1-before-empty.md": "4ce7371316098995d45aadefadbc6291915d1362386b573fda87e364a14f1ac7"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:51.940248+00:00"
+}

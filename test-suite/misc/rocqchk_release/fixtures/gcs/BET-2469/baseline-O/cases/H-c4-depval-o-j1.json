@@ -1,0 +1,83 @@
+{
+ "id": "H-c4-depval-o-j1",
+ "route": "depval",
+ "j": "1",
+ "mode": "o",
+ "template": "@RC@ -silent -o -bytecode-compiler yes -j 1 -R @TREE:c4@ T -norec T.X -norec T.Client",
+ "what": "honest c4: X and Client checked, the grader form; must pass",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/H-c4-depval-o-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/H-c4-depval-o-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/c4",
+  "T",
+  "-norec",
+  "T.X",
+  "-norec",
+  "T.Client"
+ ],
+ "cwd": "/w/cases/H-c4-depval-o-j1",
+ "exit": 0,
+ "signal": null,
+ "elapsed_s": 0.063,
+ "peak_rss_kib": 34352,
+ "user_s": 0.042,
+ "sys_s": 0.018,
+ "marks": {
+  "intern": [
+   "before-148639"
+  ],
+  "check": [
+   "before-148639"
+  ]
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 148636,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id H-c4-depval-o-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 4448,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/c4",
+  "T",
+  "-norec",
+  "T.X",
+  "-norec",
+  "T.Client"
+ ],
+ "trees": [
+  "c4"
+ ],
+ "forge": "c4: honest",
+ "diag_head": "\\nCONTEXT SUMMARY\\n===============\\n\\n* Theory: Set is predicative\\n  \\n* Theory: Rewrite rules are not allowed\\n  \\n* Axioms: <none>\\n  \\n* Constants/Inductives relying on type-in-type: <none>\\n  ",
+ "diag_tail": "    Corelib.Init.Peano\\n    Corelib.Init.Byte\\n    Corelib.Init.Equality\\n    Corelib.Init.Prelude\\n\\n"
+}

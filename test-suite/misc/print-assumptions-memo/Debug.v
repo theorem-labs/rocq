@@ -24,8 +24,8 @@ Print Assumptions h.
 Print Assumptions g.
 
 Module M.
-  (* Opening a module keeps the environment but changes the current module,
-     which decides how sealed constants are looked up: the first query walks
+  (* Opening a module keeps the environment but changes the current module
+     path, which the entries' key holds as a precaution: the first query walks
      everything again, the second replays [g]. *)
   Print Assumptions g.
   Print Assumptions g.

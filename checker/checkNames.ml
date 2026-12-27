@@ -27,7 +27,11 @@ let valid_kername kn =
   let mp, label = KerName.repr kn in
   valid_modpath mp && valid_id label
 
-let quote s = "\"" ^ String.escaped s ^ "\""
+let text_bound = 1024
+
+let quote s = System.bounded_quote text_bound s
+
+let text s = System.bounded_text ~escape:true text_bound s
 
 (* The shared pieces of the refusal messages, so that a change of wording
    lands in every message at once: a kernel name quoted, a name with its

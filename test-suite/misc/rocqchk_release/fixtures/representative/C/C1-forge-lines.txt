@@ -1,0 +1,14 @@
+1421:2026-12-08T01:11:17.2047398Z [36;1m    echo "FAIL $name: cannot copy the source tree"[0m
+1426:2026-12-08T01:11:17.2048887Z [36;1m    echo "FAIL $name: unfix.patch does not apply"[0m
+1437:2026-12-08T01:11:17.2053146Z [36;1m    echo "FAIL $name: the reverted copy does not build"[0m
+1442:2026-12-08T01:11:17.2065074Z [36;1m    dev/ci/forge-check.sh "$d" "$copy/_build/install/default" \[0m
+1448:2026-12-08T01:11:17.2066947Z [36;1m  echo "FAIL: no forge directory under dev/ci/forge/"[0m
+6042:2026-12-08T01:12:58.7609237Z forge parray-630: base-chk exit=129 error=ArrayTooLong
+9267:2026-12-08T01:14:08.1896229Z forge rocq-22760: base-chk exit=129 error=Type error: ActualType
+12543:2026-12-08T01:15:18.2846182Z forge rocq-fdelta-sealed: base-chk exit=129 error=Error: Module typing error: the entry "Forge.A.X.d" -> "Forge.A.X.c" of library "Forge"
+15853:2026-12-08T01:16:28.5371391Z forge rocq-fdelta-sealedac: base-chk exit=129 error=Error: Module typing error: the entry "Forge.A.X.d" -> "Forge.A.X.c" of library "Forge"
+19075:2026-12-08T01:17:39.2368586Z forge rocq-private-functor: base-chk exit=129 error=Fatal Error: Error: Module typing error: the entry "Forge.B.foo" -> "Forge.Q.foo" of library "Forge": signature components for field "foo" do not match: a non-private declaration was expected.
+22290:2026-12-08T01:18:49.5873521Z forge rocq-private-include: base-chk exit=129 error=CaseOnPrivateInd
+25577:2026-12-08T01:19:59.3080494Z forge rocqchk-alias-label: base-chk exit=129 error=Error: Module typing error: the entry "Forge.F.k" -> "Forge.P.X.d" of library "Forge"
+28825:2026-12-08T01:21:08.9912204Z forge rocqchk-register-type: base-chk exit=129 error=is registered as the primitive type int63_type, but it is not a parameter, in library "Forge".
+32104:2026-12-08T01:22:18.7771405Z forge rocqchk-repeated-label: base-chk exit=1 error=declares the label ax twice among its constants, inductive types, constructors and rewrite rules.

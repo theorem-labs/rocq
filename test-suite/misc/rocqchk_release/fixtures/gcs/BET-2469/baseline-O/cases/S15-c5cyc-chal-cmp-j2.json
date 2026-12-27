@@ -1,0 +1,87 @@
+{
+ "id": "S15-c5cyc-chal-cmp-j2",
+ "route": "chal",
+ "j": "2",
+ "mode": "cmp",
+ "template": "@RC@ -silent -j 2 -Q @TREE:c5@ T @CMP:c5f:T.X.q:X.vo@ -norec T.X",
+ "what": "S15: -compare at -j 2, the challenge X's opaques table is C5's cyclic proof, which nothing reads; accept, refuse or hang",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/S15-c5cyc-chal-cmp-j2/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/S15-c5cyc-chal-cmp-j2/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-j",
+  "2",
+  "-Q",
+  "/w/trees/c5",
+  "T",
+  "-compare",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/config.json",
+  "-challenge",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/challenge",
+  "-compare-out",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/out.json",
+  "-norec",
+  "T.X"
+ ],
+ "cwd": "/w/cases/S15-c5cyc-chal-cmp-j2",
+ "exit": 0,
+ "signal": null,
+ "elapsed_s": 0.113,
+ "peak_rss_kib": 42756,
+ "user_s": 0.068,
+ "sys_s": 0.041,
+ "marks": {
+  "intern": [
+   "before-170793"
+  ],
+  "check": [
+   "before-170793"
+  ]
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 170790,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id S15-c5cyc-chal-cmp-j2 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 3557,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-j",
+  "2",
+  "-Q",
+  "/w/trees/c5",
+  "T",
+  "-compare",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/config.json",
+  "-challenge",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/challenge",
+  "-compare-out",
+  "/w/cases/S15-c5cyc-chal-cmp-j2/out.json",
+  "-norec",
+  "T.X"
+ ],
+ "trees": [
+  "c5",
+  "c5f"
+ ],
+ "forge": "c5: honest; c5f: ok: verified C5: /w/trees/c5f/X.vo: opaque entry 0 is c1 = Cast (c2, DEFAULTcast, Sort Prop), c2 = Cast (c1, DEFAULTcast, Sort Prop), c1 != c2; q's OpaqueDef has 0 substitutions and 0 cooking infos",
+ "diag_head": "",
+ "diag_tail": "path: Ltac2 -> /w/inst/lib/coq/user-contrib/Ltac2\\npath: Ltac2.Compat -> /w/inst/lib/coq/user-contrib/Ltac2/Compat\\npath: <> -> /w/inst/lib/coq/user-contrib\\npath: <> -> .\\npath: T -> /w/trees/c5\\npath: T -> /w/cases/S15-c5cyc-chal-cmp-j2/challenge",
+ "compare_out": "{\"format\":1,\"theorems\":[{\"name\":\"T.X.q\",\"verdict\":\"pass\",\"reason\":\"\",\"axioms\":[],\"flags\":[]}],\"declarations\":[]}\n"
+}

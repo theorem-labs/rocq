@@ -1,0 +1,18 @@
+TEST SUCCEEDED: UT1 each accepted marshal code, against Marshal.from_channel
+TEST SUCCEEDED: UT2 each refused item and disallowed tag, each length bound at its limit
+TEST SUCCEEDED: UT3 header and framing checks 1-9, in order
+TEST FAILED: UT4 three-colour cycle detection (5 of 18 checks failed:
+UT4 self-cycle, Analyze grammar: Analyze grammar accepted it, expected the refusal "its value holds a cycle: the item at byte 21 refers back to object 0, which contains it"
+UT4 two-cycle, Analyze grammar: Analyze grammar accepted it, expected the refusal "its value holds a cycle: the item at byte 22 refers back to object 0, which contains it"
+UT4 two-cycle below the root, Analyze grammar: Analyze grammar accepted it, expected the refusal "its value holds a cycle: the item at byte 23 refers back to object 1, which contains it"
+UT4 cycle through CODE_SHARED16, Analyze grammar: Analyze grammar accepted it, expected the refusal "its value holds a cycle: the item at byte 325 refers back to object 0, which contains it"
+UT4 cycle through CODE_SHARED32, Analyze grammar: Analyze grammar accepted it, expected the refusal "its value holds a cycle: the item at byte 70025 refers back to object 0, which contains it")
+TEST SUCCEEDED: UT5 a chain 1,000,000 deep
+TEST SUCCEEDED: UT6 differential oracle on Dep snapshots
+TEST SUCCEEDED: UT7 chunked binding digest and input window invariant
+TEST SUCCEEDED: UT8 forward blocks built by Analyze.instantiate
+TEST SUCCEEDED: UT9 32-bit runtime rules
+TEST SUCCEEDED: UT10 Analyze.parse_channel and parse_string with their stock signatures
+*** Ran 10 tests, with 9 successes and 1 failures ***
+==========> FAILURE <==========
+    unit-tests/checker/marshalScan_test.ml ... Error!

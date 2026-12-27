@@ -1,0 +1,21 @@
+TEST SUCCEEDED: the parent runs with ROCQCHK_CAPTURE_RAISE unset
+TEST SUCCEEDED: H U1 returns true and writes nothing
+TEST SUCCEEDED: H U2 writes a line and returns true
+TEST SUCCEEDED: H U3 writes with no flush and returns true
+TEST SUCCEEDED: H U4 raises Failure
+TEST SUCCEEDED: H U5 raises Sys.Break
+TEST SUCCEEDED: H U6 returns false
+TEST SUCCEEDED: B U1 returns true and writes nothing
+TEST SUCCEEDED: B U2 writes a line and returns true
+TEST SUCCEEDED: B U3 writes with no flush and returns true
+TEST SUCCEEDED: B U4 raises Failure
+TEST SUCCEEDED: B U5 raises Sys.Break
+TEST SUCCEEDED: B U6 returns false
+TEST SUCCEEDED: P entry
+TEST SUCCEEDED: P try
+TEST SUCCEEDED: P tried
+TEST SUCCEEDED: P flush
+TEST SUCCEEDED: P exit
+*** Ran 18 tests, with 18 successes and 0 failures ***
+==========> SUCCESS <==========
+    unit-tests/checker/checkDischarged_capture_test.ml ... Ok

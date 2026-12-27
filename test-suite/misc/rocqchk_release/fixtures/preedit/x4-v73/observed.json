@@ -1,0 +1,58 @@
+[
+  {
+    "exit": 1,
+    "expected_cause": "no `## BET-790 records` section",
+    "fixture_count": 1,
+    "id": "section-absent-k3",
+    "last_line": "FAIL no `## BET-790 records` section in the body file /legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/inert-inputs/section-absent-k3.md",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/section-absent-k3/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "ASCII",
+    "fixture_count": 1,
+    "id": "section-non-ascii-k3",
+    "last_line": "FAIL record section line 4 'R11: owed \u00e9': holds non-ASCII U+00E9: every line outside fenced blocks must be ASCII",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/section-non-ascii-k3/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 grading decision",
+    "fixture_count": 1,
+    "id": "r3-grading-decision-absent",
+    "last_line": "FAIL R3 grading decision: absent",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-grading-decision-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 grading decision",
+    "fixture_count": 1,
+    "id": "r3-grading-decision-empty",
+    "last_line": "FAIL R3 grading decision: empty",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-grading-decision-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 open blocking findings",
+    "fixture_count": 1,
+    "id": "r3-open-blocking-findings-absent",
+    "last_line": "FAIL R3 open blocking findings: absent",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-absent/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "R3 open blocking findings",
+    "fixture_count": 1,
+    "id": "r3-open-blocking-findings-empty",
+    "last_line": "FAIL R3 open blocking findings: empty",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/r3-open-blocking-findings-empty/record.json"
+  },
+  {
+    "exit": 1,
+    "expected_cause": "must be 0",
+    "fixture_count": 1,
+    "id": "blocking-positive",
+    "last_line": "FAIL R3 open blocking findings: 1 (must be 0)",
+    "record": "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/blocking-positive/record.json"
+  }
+]

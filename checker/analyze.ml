@@ -1,75 +1,3 @@
-(** Headers *)
-
-let prefix_small_block =         0x80
-let prefix_small_int =           0x40
-let prefix_small_string =        0x20
-
-[@@@ocaml.warning "-32"]
-let code_int8 =                  0x00
-let code_int16 =                 0x01
-let code_int32 =                 0x02
-let code_int64 =                 0x03
-let code_shared8 =               0x04
-let code_shared16 =              0x05
-let code_shared32 =              0x06
-let code_double_array32_little = 0x07
-let code_block32 =               0x08
-let code_string8 =               0x09
-let code_string32 =              0x0A
-let code_double_big =            0x0B
-let code_double_little =         0x0C
-let code_double_array8_big =     0x0D
-let code_double_array8_little =  0x0E
-let code_double_array32_big =    0x0F
-let code_codepointer =           0x10
-let code_infixpointer =          0x11
-let code_custom =                0x12
-let code_block64 =               0x13
-let code_shared64 =              0x14
-let code_string64 =              0x15
-let code_double_array64_big =    0x16
-let code_double_array64_little = 0x17
-let code_custom_len =            0x18
-let code_custom_fixed =          0x19
-
-[@@@ocaml.warning "-37"]
-type code_descr =
-| CODE_INT8
-| CODE_INT16
-| CODE_INT32
-| CODE_INT64
-| CODE_SHARED8
-| CODE_SHARED16
-| CODE_SHARED32
-| CODE_DOUBLE_ARRAY32_LITTLE
-| CODE_BLOCK32
-| CODE_STRING8
-| CODE_STRING32
-| CODE_DOUBLE_BIG
-| CODE_DOUBLE_LITTLE
-| CODE_DOUBLE_ARRAY8_BIG
-| CODE_DOUBLE_ARRAY8_LITTLE
-| CODE_DOUBLE_ARRAY32_BIG
-| CODE_CODEPOINTER
-| CODE_INFIXPOINTER
-| CODE_CUSTOM
-| CODE_BLOCK64
-| CODE_SHARED64
-| CODE_STRING64
-| CODE_DOUBLE_ARRAY64_BIG
-| CODE_DOUBLE_ARRAY64_LITTLE
-| CODE_CUSTOM_LEN
-| CODE_CUSTOM_FIXED
-
-let code_max = 0x19
-
-(* See runtime/caml/intext.h. OCaml writes the 20-byte "small" header, with
-   four 32-bit fields, when both the length of the marshalled data and the
-   number of shared objects fit in 32 bits, and the 32-byte "big" header, with
-   three 64-bit fields, otherwise. *)
-let magic_number_small = "\132\149\166\190"
-let magic_number_big = "\132\149\166\191"
-
 (** Memory reification *)
 
 module LargeArray :
@@ -121,15 +49,6 @@ struct
 
 end
 
-type repr =
-| RInt of int
-| Rint64 of Int64.t
-| RFloat64 of float
-| RBlock of (int * int) (* tag × len *)
-| RString of string
-| RPointer of int
-| RCode of int
-
 type data =
 | Int of int (* value *)
 | Ptr of int (* pointer *)
@@ -155,318 +74,61 @@ sig
   val parse : input -> (data * obj LargeArray.t)
 end
 
-module Make(M : Input) =
+(* All routes use this scanner-backed graph decoder. The legacy functor
+   below first materializes a frame; the bounded routes parse directly. *)
+module Counted(M : MarshalScan.Input) =
 struct
 
-open M
+module Scan = MarshalScan.Make(M)
 
-type input = M.t
-
-let current_offset = ref 0
-
-let input_byte chan =
-  let () = incr current_offset in
-  input_byte chan
-
-let input_binary_int chan =
-  let () = current_offset := !current_offset + 4 in
-  input_binary_int chan
-
-let input_char chan = Char.chr (input_byte chan)
-let input_string len chan = String.init len (fun _ -> input_char chan)
-
-(* Unsigned big-endian integer on [n] bytes, or [None] if it does not fit in
-   a native int. *)
-let input_uint n chan =
-  let rec loop acc n =
-    if Int.equal n 0 then acc
-    else
-      let b = input_byte chan in
-      let acc = match acc with
-      | Some acc when acc <= max_int lsr 8 -> Some ((acc lsl 8) lor b)
-      | _ -> None
-      in
-      loop acc (pred n)
-  in
-  loop (Some 0) n
-
-let input_nobjects n chan = match input_uint n chan with
-| Some n -> n
-| None -> failwith "Too many marshalled objects for this architecture"
-
-(* Returns the number of shared objects. The other header fields (data length
-   and sizes in words) are not needed to parse the data and may exceed the
-   native int range on 32-bit architectures. *)
-let parse_header chan =
-  let () = current_offset := 0 in
-  let magic = input_string 4 chan in
-  if String.equal magic magic_number_small then
-    let _length = input_uint 4 chan in
-    let objects = input_nobjects 4 chan in
-    let _size32 = input_uint 4 chan in
-    let _size64 = input_uint 4 chan in
-    objects
-  else if String.equal magic magic_number_big then
-    let _reserved = input_uint 4 chan in
-    let _length = input_uint 8 chan in
-    let objects = input_nobjects 8 chan in
-    let _size64 = input_uint 8 chan in
-    objects
-  else failwith "Not marshalled data"
-
-let input_int8s chan =
-  let i = input_byte chan in
-  if i land 0x80 = 0
-    then i
-    else i lor ((-1) lsl 8)
-
-let input_int8u = input_byte
-
-let input_int16s chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let ans = (i lsl 8) lor j in
-  if i land 0x80 = 0
-    then ans
-    else ans lor ((-1) lsl 16)
-
-let input_int16u chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  (i lsl 8) lor j
-
-let input_int32s chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let ans = (i lsl 24) lor (j lsl 16) lor (k lsl 8) lor l in
-  if i land 0x80 = 0
-    then ans
-    else ans lor ((-1) lsl 31)
-
-let input_int32u chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  (i lsl 24) lor (j lsl 16) lor (k lsl 8) lor l
-
-let input_int64s chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let m = input_byte chan in
-  let n = input_byte chan in
-  let o = input_byte chan in
-  let p = input_byte chan in
-  let ans =
-    (i lsl 56) lor (j lsl 48) lor (k lsl 40) lor (l lsl 32) lor
-    (m lsl 24) lor (n lsl 16) lor (o lsl 8) lor p
-  in
-  if i land 0x80 = 0
-    then ans
-    else ans lor ((-1) lsl 63)
-
-let input_int64u chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let m = input_byte chan in
-  let n = input_byte chan in
-  let o = input_byte chan in
-  let p = input_byte chan in
-  (i lsl 56) lor (j lsl 48) lor (k lsl 40) lor (l lsl 32) lor
-  (m lsl 24) lor (n lsl 16) lor (o lsl 8) lor p
-
-let input_header32 chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let tag = l in
-  let len = (i lsl 14) lor (j lsl 6) lor (k lsr 2) in
-  (tag, len)
-
-let input_header64 chan =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let m = input_byte chan in
-  let n = input_byte chan in
-  let o = input_byte chan in
-  let p = input_byte chan in
-  let tag = p in
-  let len =
-    (i lsl 46) lor (j lsl 38) lor (k lsl 30) lor (l lsl 22) lor
-    (m lsl 14) lor (n lsl 6) lor (o lsr 2)
-  in
-  (tag, len)
-
-let input_cstring chan : string =
-  let buff = Buffer.create 17 in
-  let rec loop () =
-    match input_char chan with
-    | '\o000' -> Buffer.contents buff
-    | c -> Buffer.add_char buff c |> loop
-  in loop ()
-
-let input_intL chan : int64 =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let m = input_byte chan in
-  let n = input_byte chan in
-  let o = input_byte chan in
-  let p = input_byte chan in
-  let ( lsl ) x y = Int64.(shift_left (of_int x) y) in
-  let ( lor ) = Int64.logor in
-  (i lsl 56) lor (j lsl 48) lor (k lsl 40) lor (l lsl 32) lor
-  (m lsl 24) lor (n lsl 16) lor (o lsl 8) lor (Int64.of_int p)
-
-let input_double_big chan : float =
-  Int64.float_of_bits (input_intL chan)
-
-let input_double_little chan : float =
-  let i = input_byte chan in
-  let j = input_byte chan in
-  let k = input_byte chan in
-  let l = input_byte chan in
-  let m = input_byte chan in
-  let n = input_byte chan in
-  let o = input_byte chan in
-  let p = input_byte chan in
-  let ( lsl ) x y = Int64.(shift_left (of_int x) y) in
-  let ( lor ) = Int64.logor in
-  let bits =
-    (p lsl 56) lor (o lsl 48) lor (n lsl 40) lor (m lsl 32) lor
-    (l lsl 24) lor (k lsl 16) lor (j lsl 8) lor (Int64.of_int i) in
-  Int64.float_of_bits bits
-
-(* Writes [s] to standard error as [Printf.eprintf] would, through the
-   output functions of [Format.err_formatter], so that whoever holds that
-   output holds this too. The formatter's own state is left alone. *)
-let eprint_raw ?(flush = false) s =
-  let out, flush_out = Format.pp_get_formatter_output_functions Format.err_formatter () in
-  out s 0 (String.length s);
-  if flush then flush_out ()
-
-let parse_object chan =
-  let data = input_byte chan in
-  if prefix_small_block <= data then
-    let tag = data land 0x0F in
-    let len = (data lsr 4) land 0x07 in
-    RBlock (tag, len)
-  else if prefix_small_int <= data then
-    RInt (data land 0x3F)
-  else if prefix_small_string <= data then
-    let len = data land 0x1F in
-    RString (input_string len chan)
-  else if data > code_max then
-    assert false
-  else match (Obj.magic data) with
-  | CODE_INT8 ->
-    RInt (input_int8s chan)
-  | CODE_INT16 ->
-    RInt (input_int16s chan)
-  | CODE_INT32 ->
-    RInt (input_int32s chan)
-  | CODE_INT64 ->
-    RInt (input_int64s chan)
-  | CODE_SHARED8 ->
-    RPointer (input_int8u chan)
-  | CODE_SHARED16 ->
-    RPointer (input_int16u chan)
-  | CODE_SHARED32 ->
-    RPointer (input_int32u chan)
-  | CODE_BLOCK32 ->
-    RBlock (input_header32 chan)
-  | CODE_BLOCK64 ->
-    RBlock (input_header64 chan)
-  | CODE_STRING8 ->
-    let len = input_int8u chan in
-    RString (input_string len chan)
-  | CODE_STRING32 ->
-    let len = input_int32u chan in
-    RString (input_string len chan)
-  | CODE_CODEPOINTER ->
-    let addr = input_int32u chan in
-    for _i = 0 to 15 do ignore (input_byte chan); done;
-    RCode addr
-  | CODE_CUSTOM
-  | CODE_CUSTOM_FIXED ->
-    begin match input_cstring chan with
-    | "_j" -> Rint64 (input_intL chan)
-    | s -> eprint_raw (Printf.sprintf "Unhandled custom code: %s" s); assert false
-    end
-  | CODE_DOUBLE_BIG ->
-    RFloat64 (input_double_big chan)
-  | CODE_DOUBLE_LITTLE ->
-    RFloat64 (input_double_little chan)
-  | CODE_DOUBLE_ARRAY32_LITTLE
-  | CODE_DOUBLE_ARRAY8_BIG
-  | CODE_DOUBLE_ARRAY8_LITTLE
-  | CODE_DOUBLE_ARRAY32_BIG
-  | CODE_INFIXPOINTER
-  | CODE_SHARED64
-  | CODE_STRING64
-  | CODE_DOUBLE_ARRAY64_BIG
-  | CODE_DOUBLE_ARRAY64_LITTLE
-  | CODE_CUSTOM_LEN
-    -> eprint_raw ~flush:true (Printf.sprintf "Unhandled code %04x\n" data); assert false
-
-let parse chan =
-  let size = parse_header chan in
-  let memory = LargeArray.make size (Struct ((-1), [||])) in
-  let current_object = ref 0 in
+(* One pass over the stream: [Scan] reads the header and each item, and
+   checks them before it returns them: the header's object count and each
+   block's size and string's length against the bytes left, invalid
+   references, cycles when [ctx.cycles], and the codes and the items no
+   checked library holds (a forward block's field when the next item is
+   read). So nothing here is allocated from a count or a size before it
+   has passed its bound. The scan's own refusals raise
+   [MarshalScan.Load_refused]; a failure stock reports in its own words
+   raises [Failure], among them an input that ends inside the header and
+   an item that needs a byte past the [remaining] bytes. An input that
+   holds fewer bytes than [remaining] and ends after the header raises
+   [End_of_file]. This builds the indexed graph from the items the scan
+   returns. The graph has the header's object count of entries, which the
+   value must allocate exactly ([Scan.finish]). Returns the graph and the
+   scan's counts. *)
+let parse ctx ~remaining chan =
+  let st = Scan.start ctx MarshalScan.Analyze ~keep:true chan ~remaining in
+  let memory = LargeArray.make (Scan.objects st) (Struct ((-1), [||])) in
   let fill_obj = function
-  | RPointer n ->
-    let data = Ptr (!current_object - n) in
-    data, None
-  | RInt n ->
-    let data = Int n in
-    data, None
-  | RString s ->
-    let data = Ptr !current_object in
-    let () = LargeArray.set memory !current_object (String s) in
-    let () = incr current_object in
-    data, None
-  | RBlock (tag, 0) ->
-    (* Atoms are never shared *)
-    let data = Atm tag in
-    data, None
-  | RBlock (tag, len) ->
-    let data = Ptr !current_object in
-    let nblock = Array.make len (Atm (-1)) in
-    let () = LargeArray.set memory !current_object (Struct (tag, nblock)) in
-    let () = incr current_object in
-    data, Some nblock
-  | RCode addr ->
-    let data = Fun addr in
-    data, None
-  | Rint64 i ->
-    let data = Ptr !current_object in
-    let () = LargeArray.set memory !current_object (Int64 i) in
-    let () = incr current_object in
-    data, None
-  | RFloat64 f ->
-    let data = Ptr !current_object in
-    let () = LargeArray.set memory !current_object (Float64 f) in
-    let () = incr current_object in
-    data, None
+  | MarshalScan.Int n -> Int n, None
+  | MarshalScan.Shared i -> Ptr i, None
+  | MarshalScan.Atom tag -> Atm tag, None
+  | MarshalScan.Block (i, tag, size) ->
+    let nblock = Array.make size (Atm (-1)) in
+    let () = LargeArray.set memory i (Struct (tag, nblock)) in
+    Ptr i, Some nblock
+  | MarshalScan.String (i, s) ->
+    let () = LargeArray.set memory i (String s) in
+    Ptr i, None
+  | MarshalScan.Double (i, f) ->
+    let () = LargeArray.set memory i (Float64 f) in
+    Ptr i, None
+  (* A 32-bit runtime stores a 63-bit primitive integer in a [_j] custom
+     block, which the scanner returns on that runtime alone; it is decoded
+     as an [Int64]. *)
+  | MarshalScan.Custom (i, v) ->
+    let () = LargeArray.set memory i (Int64 v) in
+    Ptr i, None
+  | MarshalScan.Float_array _ ->
+    invalid_arg "Analyze.parse: an item outside the Analyze grammar"
   in
-
   let rec fill block off accu =
-    if Array.length block = off then
+    if Int.equal (Array.length block) off then
       match accu with
       | [] -> ()
       | (block, off) :: accu -> fill block off accu
     else
-      let data, nobj = fill_obj (parse_object chan) in
+      let data, nobj = fill_obj (Scan.next st) in
       let () = block.(off) <- data in
       let block, off, accu = match nobj with
       | None -> block, succ off, accu
@@ -476,61 +138,243 @@ let parse chan =
   in
   let ans = [|Atm (-1)|] in
   let () = fill ans 0 [] in
-  (ans.(0), memory)
+  let counts = Scan.finish st in
+  (ans.(0), memory), counts
 
-let parse chan : _ * _ =
+let parse ctx ~remaining chan : _ * _ =
   NewProfile.profile "analyze"
-    (fun () -> parse chan)
+    (fun () -> parse ctx ~remaining chan)
     ()
 
-end
+end [@@inline]
 
+(* The channel's bytes from the value's first, read ahead into one buffer
+   from [ScanPool.chunk_pool]: at each refill, what one [input] gives, at
+   most what the channel holds at that moment. [parse_channel_from] puts
+   the channel back at the byte after the value. *)
 module IChannel =
 struct
-  type t = in_channel
-  let input_byte = input_byte
-  let input_binary_int = input_binary_int
+  type t = { ic : in_channel; win : MarshalScan.window }
+
+  let window r = r.win
+
+  let refill r =
+    let w = r.win in
+    let n = input r.ic w.MarshalScan.buf 0 (Bytes.length w.MarshalScan.buf) in
+    if Int.equal n 0 then raise End_of_file;
+    w.MarshalScan.lo <- 0;
+    w.MarshalScan.hi <- n
 end
 
-module IString =
+module PChannel = Counted(IChannel)
+module PBytes = Counted(MarshalScan.Bytes_input)
+
+(* The bytes of the file of [size] bytes from [start], the channel's
+   position, which the value read there may use: what bounds the header's
+   object count and each item. The value read, the channel is at its last
+   byte's successor, where a read of one byte at a time leaves it. *)
+let parse_channel_from ctx ch ~start ~size =
+  let remaining = MarshalScan.bytes_left ~pos:start ~size in
+  let buf = ScanPool.take ScanPool.chunk_pool 65536 in
+  let src = { IChannel.ic = ch; win = { MarshalScan.buf; lo = 0; hi = 0 } } in
+  let (_, counts) as r = PChannel.parse ctx ~remaining src in
+  LargeFile.seek_in ch (Int64.add start (Int64.of_int counts.MarshalScan.bytes));
+  ScanPool.give ScanPool.chunk_pool buf;
+  r
+
+let parse_channel_with_counts ctx ch =
+  let start = LargeFile.pos_in ch in
+  parse_channel_from ctx ch ~start ~size:(LargeFile.in_channel_length ch)
+
+let parse_bytes_with_counts ctx b ~len =
+  PBytes.parse ctx ~remaining:len (MarshalScan.Bytes_input.make b ~pos:0 ~len)
+
+let parse_string_with_counts ctx s =
+  parse_bytes_with_counts ctx (Bytes.unsafe_of_string s) ~len:(String.length s)
+
+(* The stock entry points' context: placeholder names, and cycles refused. *)
+let default_context file = {
+  MarshalScan.file; library = "<unknown>"; segment = "<unknown>"; route = MarshalScan.Rec;
+  site = MarshalScan.Decode; cycles = true }
+
+(* A materialized frame is replayed through one fixed window. The first
+   chunk is the window's borrowed buffer; later chunks are copied into it
+   only after its previous bytes have been consumed. *)
+module IFrame =
 struct
-  type t = (string * int ref)
+  type t = { win : MarshalScan.window; mutable chunks : Bytes.t list }
 
-  let input_byte (s, off) =
-    let ans = Char.code (s.[!off]) in
-    let () = incr off in
-    ans
+  let window r = r.win
 
-  let input_binary_int chan =
-    let i = input_byte chan in
-    let j = input_byte chan in
-    let k = input_byte chan in
-    let l = input_byte chan in
-    let ans = (i lsl 24) lor (j lsl 16) lor (k lsl 8) lor l in
-    if i land 0x80 = 0
-      then ans
-      else ans lor ((-1) lsl 31)
+  let refill r = match r.chunks with
+  | [] -> raise End_of_file
+  | chunk :: chunks ->
+    let len = Bytes.length chunk in
+    Bytes.blit chunk 0 r.win.MarshalScan.buf 0 len;
+    r.win.MarshalScan.lo <- 0;
+    r.win.MarshalScan.hi <- len;
+    r.chunks <- chunks
+end
+
+module PFrame = Counted(IFrame)
+
+(* The two magics of a marshal header (runtime/caml/intext.h). *)
+let magic_small = 0x8495A6BEl
+let magic_big = 0x8495A6BFl
+
+(* The byte-reader route materializes one frame, then runs the same
+   counted graph decoder as the bounded routes. Only header framing is
+   read here: the shared scanner still owns every item and graph check.
+   Storage grows by fixed-size chunks as bytes arrive, not by the declared
+   length. No single buffer has to hold the whole frame.
+
+   The small header is 20 bytes, with the unsigned data length in bytes
+   4-7; the big header is 32 bytes, with that length in bytes 8-15. An
+   unknown magic is passed to the scanner after the same first 20 bytes
+   that its header reader takes. Source exceptions escape unchanged.
+
+   Only a complete stored frame is given to the scanner. Its bound is
+   exactly the bytes obtained, never a declaration or a pooled capacity.
+   Analyze ignores data_len, so this adapter also requires the parsed
+   value to consume that whole frame. An oversized declaration may have
+   consumed following bytes before that refusal; no rollback is promised. *)
+let parse_frame ctx read_byte i =
+  let header = Bytes.create 32 in
+  let read b ~pos ~len =
+    for k = pos to pos + len - 1 do Bytes.set b k (Char.chr (read_byte i)) done
+  in
+  read header ~pos:0 ~len:20;
+  let magic = Bytes.get_int32_be header 0 in
+  let hlen, data_len =
+    if Int32.equal magic magic_big then begin
+      read header ~pos:20 ~len:12;
+      32, Bytes.get_int64_be header 8
+    end
+    else if Int32.equal magic magic_small then
+      20, Int64.logand (Int64.of_int32 (Bytes.get_int32_be header 4)) 0xFFFFFFFFL
+    else 20, 0L
+  in
+  (* A negative [data_len] represents an unsigned length above Int64.max_int.
+     The frame length must fit the scanner's native-int byte count. *)
+  if Int64.compare data_len 0L < 0
+     || Int64.compare data_len (Int64.of_int (max_int - hlen)) > 0 then
+    MarshalScan.refuse ctx (Printf.sprintf
+                              "its marshal header declares %Lu data bytes, whose frame length this runtime cannot represent"
+                              data_len);
+  let len = hlen + Int64.to_int data_len in
+  let chunk_size = 65536 in
+  let buf = ScanPool.take ScanPool.chunk_pool chunk_size in
+  Bytes.blit header 0 buf 0 hlen;
+  let first_len = min chunk_size len in
+  read buf ~pos:hlen ~len:(first_len - hlen);
+  let rec collect left chunks =
+    if Int.equal left 0 then List.rev chunks
+    else begin
+      (* Obtain a byte before allocating another chunk. A huge declaration
+         with a short source allocates only for bytes actually reached. *)
+      let first = Char.chr (read_byte i) in
+      let n = min chunk_size left in
+      let chunk = Bytes.create n in
+      Bytes.set chunk 0 first;
+      read chunk ~pos:1 ~len:(n - 1);
+      collect (left - n) (chunk :: chunks)
+    end
+  in
+  let chunks = collect (len - first_len) [] in
+  let src = { IFrame.win = { MarshalScan.buf; lo = 0; hi = first_len }; chunks } in
+  let r, counts = PFrame.parse ctx ~remaining:len src in
+  if not (Int.equal counts.MarshalScan.bytes len) then
+    MarshalScan.refuse ctx (Printf.sprintf
+                              "its marshal header declares %d data bytes and its value ends after %d"
+                              (len - hlen) (counts.MarshalScan.bytes - hlen));
+  ScanPool.give ScanPool.chunk_pool buf;
+  r
+
+module Make(M : Input) =
+struct
+
+type input = M.t
+
+let parse i = parse_frame (default_context "<input>") M.input_byte i
 
 end
 
-module PChannel = Make(IChannel)
-module PString = Make(IString)
+(* The decision of [parse_channel], made before it reads anything:
+   [Some size] when the descriptor of [ch] is a regular file whose end, at
+   [size], is measured, and the descriptor's offset then put back where it
+   was, which leaves the position of [ch] as it was; [None] when it is not
+   a regular file, or when [fstat] or a seek fails before the offset has
+   moved (a seek that fails leaves the offset as it was: POSIX lseek). When
+   putting the offset back fails or gives another offset, the position of
+   [ch] is unknown: this raises [Sys_error], before anything is read.
+   [LargeFile.in_channel_length], which raises the same [Sys_error] whether
+   or not it moved the offset, cannot tell those cases apart, and [st_size]
+   alone does not measure a regular file of a pseudo file system, which can
+   give 0 while it has bytes. [regular_file_end_with ~seek] makes that
+   decision with [seek] as the descriptor's seek, which is
+   [Unix.LargeFile.lseek] in [regular_file_end]: the seam exists so that a
+   test can make the put-back fail or return another offset. *)
+let regular_file_end_with ~seek ch =
+  let fd = Unix.descr_of_in_channel ch in
+  let open Unix.LargeFile in
+  match fstat fd with
+  | exception Unix.Unix_error _ -> None
+  | { st_kind = Unix.S_REG; _ } ->
+    (match seek fd 0L Unix.SEEK_CUR with
+     | exception Unix.Unix_error _ -> None
+     | offset ->
+       match seek fd 0L Unix.SEEK_END with
+       | exception Unix.Unix_error _ -> None
+       | size ->
+         let restored =
+           try Int64.equal (seek fd offset Unix.SEEK_SET) offset
+           with Unix.Unix_error _ -> false
+         in
+         if not restored then
+           raise (Sys_error "Analyze.parse_channel: the offset of the channel's descriptor could not be put back");
+         Some size)
+  | _ -> None
 
-let parse_channel = PChannel.parse
-let parse_string s = PString.parse (s, ref 0)
+let regular_file_end ch = regular_file_end_with ~seek:Unix.LargeFile.lseek ch
 
+let parse_channel ch =
+  let ctx = default_context "<channel>" in
+  match regular_file_end ch with
+  | Some size -> fst (parse_channel_from ctx ch ~start:(LargeFile.pos_in ch) ~size)
+  | None -> parse_frame ctx input_byte ch
+
+let parse_string s = fst (parse_string_with_counts (default_context "<string>") s)
+
+(* An accepted forward block ([Obj.forward_tag], size 1) is built only once
+   its field exists. [Obj.new_block] fills a new block with [()], and a
+   collection that meets a forward block whose field is not a double, a
+   forward block or a lazy block replaces every pointer to it by that field
+   (runtime/minor_gc.c; the major GC's mark alike), so a forward block
+   allocated in the first pass and filled in the second could be lost to
+   its [()]. The scanner admits a forward block only when its field is a
+   double or such a forward block, so each chain of forward blocks ends at
+   a double, which the first pass builds. Between the passes each chain is
+   built from its end, on an explicit stack, each block by [Obj.with_tag],
+   which copies the field into the new block before anything else can
+   allocate (runtime/obj.c). *)
 let instantiate (p, mem) =
   let len = LargeArray.length mem in
   let ans = LargeArray.make len (Obj.repr 0) in
-  (* First pass: initialize the subobjects *)
+  let is_forward tag blk = Int.equal tag Obj.forward_tag && Int.equal (Array.length blk) 1 in
+  let forward_field i = match LargeArray.get mem i with
+  | Struct (tag, blk) when is_forward tag blk -> Some blk.(0)
+  | Struct _ | Int64 _ | Float64 _ | String _ -> None
+  in
+  (* First pass: initialize the subobjects, but the forward blocks *)
+  let has_forward = ref false in
   for i = 0 to len - 1 do
-    let obj = match LargeArray.get mem i with
-    | Struct (tag, blk) -> Obj.new_block tag (Array.length blk)
-    | Int64 i -> Obj.repr i
-    | Float64 f -> Obj.repr f
-    | String str -> Obj.repr str
-    in
-    LargeArray.set ans i obj
+    match LargeArray.get mem i with
+    | Struct (tag, blk) ->
+      if is_forward tag blk then has_forward := true
+      else LargeArray.set ans i (Obj.new_block tag (Array.length blk))
+    | Int64 i64 -> LargeArray.set ans i (Obj.repr i64)
+    | Float64 f -> LargeArray.set ans i (Obj.repr f)
+    | String str -> LargeArray.set ans i (Obj.repr str)
   done;
   let get_data = function
   | Int n -> Obj.repr n
@@ -538,14 +382,44 @@ let instantiate (p, mem) =
   | Atm tag -> Obj.new_block tag 0
   | Fun _ -> assert false (* We shouldn't serialize closures *)
   in
-  (* Second pass: set the pointers *)
+  (* The forward blocks: from each one not built yet, follow the chain of
+     forward blocks not built yet that its field starts, then build them
+     from the last. [state]: '\001' once on the stack, '\002' once built. *)
+  if !has_forward then begin
+    let state = Bytes.make len '\000' in
+    for i = 0 to len - 1 do
+      if Option.has_some (forward_field i) && Char.equal (Bytes.get state i) '\000' then begin
+        let stack = ref [] in
+        let next = ref (Some i) in
+        while Option.has_some !next do
+          let j = Option.get !next in
+          Bytes.set state j '\001';
+          stack := j :: !stack;
+          next := match forward_field j with
+            | Some (Ptr k) when Option.has_some (forward_field k) ->
+              (match Bytes.get state k with
+               | '\000' -> Some k
+               | '\001' -> invalid_arg "Analyze.instantiate: a cycle of forward blocks"
+               | _ -> None)
+            | Some _ | None -> None
+        done;
+        List.iter (fun j ->
+            let field = get_data (Option.get (forward_field j)) in
+            LargeArray.set ans j (Obj.with_tag Obj.forward_tag (Obj.repr (Some field)));
+            Bytes.set state j '\002')
+          !stack
+      end
+    done
+  end;
+  (* Second pass: set the pointers, but of the forward blocks *)
   for i = 0 to len - 1 do
     match LargeArray.get mem i with
-    | Struct (_, blk) ->
-      let obj = LargeArray.get ans i in
-      for k = 0 to Array.length blk - 1 do
-        Obj.set_field obj k (get_data blk.(k))
-      done
+    | Struct (tag, blk) ->
+      if not (is_forward tag blk) then
+        let obj = LargeArray.get ans i in
+        for k = 0 to Array.length blk - 1 do
+          Obj.set_field obj k (get_data blk.(k))
+        done
     | Int64 _
     | Float64 _
     | String _ -> ()

@@ -1,0 +1,13 @@
+[
+  "prlimit",
+  "--as=2147483648",
+  "python3",
+  "/legion/scratch/tmp/bet2522-round179/x4v73/capture/bet790_reads_r3_v73.py",
+  "k3",
+  "--body-file",
+  "/legion/scratch/tmp/bet2522-round179/x4v73/capture/x4-v73/inert-inputs/r3-grading-decision-absent.md",
+  "--head",
+  "f89a66dc2071a95fcac37358103271d32f099b9d",
+  "--owner-sessions",
+  "/legion/scratch/tmp/bet2522-round179/x4v73/capture/owner-sessions.txt"
+]

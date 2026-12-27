@@ -1,0 +1,40 @@
+k5 (R5): the check passes only on a positive answer
+required: R1 check `<command>`, a plain command (none of '(' ')' ';' '&' '|' '<' '>' '`' '$('); R5 cases <N > 0>; five mutation commands: R5 missing file, R5 empty, R5 silence, R5 partial, R5 skipped, each exactly the R1 command (the text in its backticks, as a literal prefix) followed by nothing or by a space and space-separated mutation arguments, each matching ^[A-Za-z0-9_./=:,+-]+$ and none the token `cases`, `required`, `required:` (any case) (any other command, a bare `false` or `exit 1`, fails); with --run, each exits exactly 1 (exit 0, 2 or more, 126/127 or the shell's own `not found` fail), its output is split into lines on `\n` only (one trailing `\r` dropped per line), its STDOUT holds the runner's own count line: a line matching ^(?:cases required|required cases): ([0-9]+)(?:\s|$) (raw, at the line start) whose number is R5 cases, and that is its only count line: any other stdout or stderr line that, Markdown stripped, matches (?i)(?:cases\s+required|required\s+cases)\s*: (any case, any whitespace, any number, even the same one) fails; and its STDOUT holds a line that, Markdown stripped, begins `FAIL` (a FAIL line or count line on stderr only does not count); the state word is not read (the R5 label names the state)
+limit: the count line shows the runner ran and failed; it does not show that each mutation planted its state (the child's tester checks each state's FAIL line by hand)
+found:
+  R5 cases: 1485
+  R1 check: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py`
+  R1 command: python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py
+  R1 command is plain: yes
+  R5 missing file: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=missing-file`
+  R5 empty: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=empty`
+  R5 silence: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=silence`
+  R5 partial: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py exit-126`
+  R5 skipped: `python3 /legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/tiny.py plant=skipped`
+  mutation commands found: 5 of 5
+  R5 missing file is the R1 command and arguments: yes
+  R5 empty is the R1 command and arguments: yes
+  R5 silence is the R1 command and arguments: yes
+  R5 partial is the R1 command and arguments: yes
+  R5 skipped is the R1 command and arguments: yes
+  ran R5 missing file in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-5036: exit 1; stdout count lines (raw form): 1485; count lines of any form on stdout and stderr: 1
+    stdout | cases required: 1485
+    stdout | FAIL inert
+    stdout FAIL line: 'FAIL inert'
+  ran R5 empty in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-5036: exit 1; stdout count lines (raw form): 1485; count lines of any form on stdout and stderr: 1
+    stdout | cases required: 1485
+    stdout | FAIL inert
+    stdout FAIL line: 'FAIL inert'
+  ran R5 silence in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-5036: exit 1; stdout count lines (raw form): 1485; count lines of any form on stdout and stderr: 1
+    stdout | cases required: 1485
+    stdout | FAIL inert
+    stdout FAIL line: 'FAIL inert'
+  ran R5 partial in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-5036: exit 126; stdout count lines (raw form): 1485; count lines of any form on stdout and stderr: 1
+    stdout | cases required: 1485
+    stdout | FAIL inert
+    stdout FAIL line: 'FAIL inert'
+  ran R5 skipped in /legion/scratch/tmp/bet2522-preedit.DgOQlm/reader-tmp/bet790-reads/wt-f89a66dc2071-5036: exit 1; stdout count lines (raw form): 1485; count lines of any form on stdout and stderr: 1
+    stdout | cases required: 1485
+    stdout | FAIL inert
+    stdout FAIL line: 'FAIL inert'
+FAIL R5 partial did not run: exit 126 (no stderr)

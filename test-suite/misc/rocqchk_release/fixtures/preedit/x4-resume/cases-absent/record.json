@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 284,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-absent/argv.json",
+      "sha256": "6671b083558076d5f2fd0b70d54bf73543dbef25ecaaadde5d513d6b54ad88c1"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1800,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-absent/stdout.txt",
+      "sha256": "95943b0930da8233e27dbd76e05dffc7da8099e4b622759481b0ee8bae7023d4"
+    }
+  },
+  "finished": "2026-12-08T12:06:02.556571+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-absent.md": "c355f3f48685d38b4600dff442da3af90f0d6d15677cc5b6c2727bc7cba0ccb4"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-absent.md": "c355f3f48685d38b4600dff442da3af90f0d6d15677cc5b6c2727bc7cba0ccb4"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:06:02.378087+00:00"
+}

@@ -64,7 +64,7 @@ type 'a repr =
 module type S =
 sig
   type obj
-  val input : in_channel -> obj
+  val input : file:string -> segment:string -> in_channel -> obj
   val repr : obj -> obj repr
   val size : obj -> int
   val oid : obj -> int option
@@ -74,7 +74,7 @@ module ReprObj : S =
 struct
   type obj = Obj.t * int list
 
-  let input chan =
+  let input ~file:_ ~segment:_ chan =
     let obj = input_value chan in
     let () = CObj.register_shared_size obj in
     (obj, [])
@@ -143,8 +143,16 @@ struct
     | Float64 _ -> OTHER (* TODO: pretty-print float64 values *)
     | String s -> STRING s
 
-  let input ch =
-    let obj, mem = parse_channel ch in
+  (* The context of the checker's scan (MarshalScan), but that votour reads
+     a value that holds a cycle: it walks the graph by hand and builds no
+     value from it. Every other rule of the scan holds. Votour does not
+     know which library a file holds before it reads it. *)
+  let context ~file ~segment = {
+    MarshalScan.file; library = "?"; segment; route = MarshalScan.Rec; site = MarshalScan.Decode;
+    cycles = false }
+
+  let input ~file ~segment ch =
+    let (obj, mem), _ = parse_channel_with_counts (context ~file ~segment) ch in
     let () = memory := mem in
     let () = sizes := LargeArray.make (LargeArray.length mem) (-1) in
     let seen = LargeArray.make (LargeArray.length mem) false in
@@ -472,10 +480,14 @@ let visit_vo f =
        let seg = segments.(seg) in
        let open ObjFile in
        LargeFile.seek_in ch seg.pos;
-       let o = Repr.input ch in
-       let () = Visit.init () in
-       let typ = try List.assoc seg.name known_segments with Not_found -> v_any in
-       Visit.visit typ o []
+       begin match Repr.input ~file:f ~segment:seg.name ch with
+       | o ->
+         let () = Visit.init () in
+         let typ = try List.assoc seg.name known_segments with Not_found -> v_any in
+         Visit.visit typ o []
+       | exception MarshalScan.Load_refused r ->
+         Printf.printf "%s\n%!" (MarshalScan.refusal_text r)
+       end
     | CmdParent | CmdSort | CmdList -> ()
     | CmdHelp ->
       help ()

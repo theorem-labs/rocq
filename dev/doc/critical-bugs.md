@@ -29,6 +29,11 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [guard checker does not check for correct recursive calls when passed as uniform argument in a nested fixpoint](#guard-checker-does-not-check-for-correct-recursive-calls-when-passed-as-uniform-argument-in-a-nested-fixpoint)
       - [guard checker does not count argument-less recursive calls to compute uniform arguments of a nested mutual fixpoint](#guard-checker-does-not-count-argument-less-recursive-calls-to-compute-uniform-arguments-of-a-nested-mutual-fixpoint)
       - [incorrect variance inference for a constructor applied in a letin of a constructor type](#incorrect-variance-inference-for-a-constructor-applied-in-a-letin-of-a-constructor-type)
+      - [incorrect reification in lazy machine of matches with universe polymorphism](#incorrect-reification-in-lazy-machine-of-matches-with-universe-polymorphism)
+      - [guard checker computes commutative cuts in the wrong environment and breaks propositional extensionality](#guard-checker-computes-commutative-cuts-in-the-wrong-environment-and-breaks-propositional-extensionality)
+      - [wrong binder relevance on SProp inductive types during constructor typechecking](#wrong-binder-relevance-on-sprop-inductive-types-during-constructor-typechecking)
+    - [Section system](#section-system)
+      - [projections are cooked in wrong environment](#projections-are-cooked-in-wrong-environment)
     - [Module system](#module-system)
       - [missing universe constraints in typing "with" clause of a module type](#missing-universe-constraints-in-typing-with-clause-of-a-module-type)
       - [universe constraints for module subtyping not stored in vo files](#universe-constraints-for-module-subtyping-not-stored-in-vo-files)
@@ -39,6 +44,9 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [Missing substitution when strengthening aliased functors](#missing-substitution-when-strengthening-aliased-functors)
       - [Incorrect subtyping rule for universe polymorphic "with Definition".](#incorrect-subtyping-rule-for-universe-polymorphic-with-definition)
       - [Subtyping ignored elimination constraints](#subtyping-ignored-elimination-constraints)
+    - [Including functor application generates garbage delta-resolvers](#including-functor-application-generates-garbage-delta-resolvers)
+      - [Subtyping of inductive types ignores uniform parameters making it inconsistent with propext](#subtyping-of-inductive-types-ignores-uniform-parameters-making-it-inconsistent-with-propext)
+      - [Missing module substitution in primitive arrays](#missing-module-substitution-in-primitive-arrays)
     - [Universes](#universes)
       - [issue with two parameters in the same universe level](#issue-with-two-parameters-in-the-same-universe-level)
       - [universe polymorphism can capture global universes](#universe-polymorphism-can-capture-global-universes)
@@ -52,10 +60,12 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [Incorrect discharge of sort polymorphic inductive squashing with section polymorphic sort](#incorrect-discharge-of-sort-polymorphic-inductive-squashing-with-section-polymorphic-sort)
       - [Missing universe substitution in primitive array instance in lazy](#missing-universe-substitution-in-primitive-array-instance-in-lazy)
       - [Double universe substitution in letins from indices in match return clause](#double-universe-substitution-in-letins-from-indices-in-match-return-clause)
+      - [Universe checking state gets confused when locally changed in module](#universe-checking-state-gets-confused-when-locally-changed-in-module)
     - [Primitive projections](#primitive-projections)
       - [check of guardedness of extra arguments of primitive projections missing](#check-of-guardedness-of-extra-arguments-of-primitive-projections-missing)
       - [records based on primitive projections became possibly recursive without the guard condition being updated](#records-based-on-primitive-projections-became-possibly-recursive-without-the-guard-condition-being-updated)
       - [incorrect checking of subtyping with algebraic universes](#incorrect-checking-of-subtyping-with-algebraic-universes)
+      - [kernel accepted indexed primitive records](#kernel-accepted-indexed-primitive-records)
     - [Conversion machines](#conversion-machines)
       - [the invariant justifying some optimization was wrong for some combination of sharing side effects](#the-invariant-justifying-some-optimization-was-wrong-for-some-combination-of-sharing-side-effects)
       - [collision between constructors when more than 256 constructors in a type](#collision-between-constructors-when-more-than-256-constructors-in-a-type)
@@ -78,6 +88,7 @@ This file recollects knowledge about critical bugs found in Coq since version 8.
       - [incorrect handling of universe polymorphism](#incorrect-handling-of-universe-polymorphism)
       - [Forgotten universe substitution with Register Inline on universe polymorphic definition](#forgotten-universe-substitution-with-register-inline-on-universe-polymorphic-definition)
       - [kernel reduction drops the lift on a primitive array](#kernel-reduction-drops-the-lift-on-a-primitive-array)
+      - [VM PUSHACCMANY opcode corrupted stack on overlapping copies](#vm-pushaccmany-opcode-corrupted-stack-on-overlapping-copies)
     - [Side-effects](#side-effects)
       - [polymorphic side-effects inside monomorphic definitions incorrectly handled as not inlined](#polymorphic-side-effects-inside-monomorphic-definitions-incorrectly-handled-as-not-inlined)
       - [Section variables used in side effects not checked by Proof using](#section-variables-used-in-side-effects-not-checked-by-proof-using)
@@ -356,6 +367,46 @@ and lack of checking of relevance marks on constants in coqchk
   The bug occurs when the reduced type has a stuck match on a universe polymorphic inductive.
   The exploit in the issue uses Definitional UIP but the code is incorrect even without that flag.
 
+#### guard checker computes commutative cuts in the wrong environment and breaks propositional extensionality
+- component: guard checking
+- introduced: 8.8 ([#920](https://github.com/rocq-prover/rocq/pull/920))
+- impacted released versions: from 8.8 although inconsistency with propext was achievable in other ways
+- impacted coqchk versions: Same
+- fixed in: 9.2.1, 9.3.1, 9.4 ([#22763](https://github.com/rocq-prover/rocq/pull/22763))
+- found by: Pierre-Marie Pédrot
+- exploit: test-suite/bugs/bug_guard_filter_stack_env.v
+- GH issue number: none
+- risk: requires the use of propext
+
+#### wrong binder relevance on SProp inductive types during constructor typechecking
+
+- component: inductive declarations, SProp
+- introduced: V8.10 ([23f84f37c6](https://github.com/rocq-prover/rocq/commit/23f84f37c674a07e925925b7e0d50d7ee8414093), introduction of relevance marks for SProp)
+- impacted released versions: V8.10 to V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.2.1, V9.3.1, V9.4 ([#22925](https://github.com/rocq-prover/rocq/pull/22925))
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22924.v
+- GH issue number: [#22924](https://github.com/rocq-prover/rocq/issues/22924)
+- risk: In an inductive declaration with sort SProp, needs a local definition in
+  constructor arguments, introducing a binder with type the inductive
+  being declared, and using the variable as another type
+  (another inductive in the current block, or with different indices).
+
+### Section system
+
+#### projections are cooked in wrong environment
+
+- component: sections, projections
+- introduced: V8.12 (inductive cooking doesn't recheck it)
+- impacted released versions: V8.12 to V9.3.0
+- impacted coqchk versions: none
+- fixed in: V9.2.1, V9.3.1, v9.4 [#22767](https://github.com/rocq-prover/rocq/issues/22767)
+- found by: Axel Mierczuk, Spencer Michaels
+- exploit: test-suite/bugs/bug_22761.v
+- GH issue number: [#22761](https://github.com/rocq-prover/rocq/issues/22761)
+- risk: needs local definition in record parameters, in a section with variables
+
 ### Module system
 
 #### missing universe constraints in typing "with" clause of a module type
@@ -498,6 +549,18 @@ and lack of checking of relevance marks on constants in coqchk
 - found by: Pierre-Marie Pédrot flanked by Claude Opus 5
 - issue: #22510
 - risk: not a full proof of False, but dangerous when using propext
+
+#### Missing module substitution in primitive arrays
+
+- component: modules, primitive arrays
+- introduced: V8.13 ([0ea2d0ff4e](https://github.com/rocq-prover/rocq/commit/0ea2d0ff4ed84e1cc544c958b8f6e98f6ba2e9b6), introduction of primitive arrays)
+- impacted released versions: V8.13 to V9.3.0
+- impacted coqchk versions: none (coqchk rejects the exploit when rechecking the instantiated module signature)
+- fixed in: V9.2.1, V9.3.1, V9.4 ([#22922](https://github.com/rocq-prover/rocq/pull/22922))
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/primitive/arrays/mod_subst.v
+- GH issue number: rocq-prover/rocq#22921
+- risk: needs to use primitive arrays and functors
 
 ### Universes
 
@@ -739,6 +802,18 @@ fix.
 - exploit: see issue
 - risk: needs usage of explicit algebraic universe annotations, coqchk
         may catch through defunctorialization
+
+#### kernel accepted indexed primitive records
+
+- component: inductive declarations, primitive projections
+- introduced: V8.5 (introduction of primitive projections)
+- impacted released versions: V8.5 to V9.3.0
+- impacted coqchk versions: same
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Thomas Lamiaux; exploit by Gregory Nisbet (using Gemini)
+- exploit: test-suite/unit-tests/kernel/indexed_prim_record.ml
+- GH issue number: [#21494](https://github.com/rocq-prover/rocq/issues/21494)
+- risk: requires a plugin calling `Safe_typing.add_mind` directly or a crafted `.vo` file (not reachable from Gallina `Record` syntax)
 
 ### Conversion machines
 
@@ -1003,6 +1078,18 @@ For instance `α` and `__U03b1_` were the same in the native compiler.
 - risk: when reducing a primitive array under binders, the lift on the
   array was eagerly dropped, producing wrong normal forms and letting the
   kernel accept ill-typed terms
+
+#### VM PUSHACCMANY opcode corrupted stack on overlapping copies
+
+- component: "virtual machine" (compilation to bytecode ran by a C-interpreter)
+- introduced: V8.20 ([#18967](https://github.com/rocq-prover/rocq/pull/18967))
+- impacted released versions: V8.20 to V9.3.0
+- impacted coqchk versions: same (only when using -bytecode-compiler yes)
+- fixed in: V9.2.1, V9.3.1, V9.4
+- found by: Gregory Nisbet (using Gemini)
+- exploit: test-suite/bugs/bug_22930.v
+- GH issue number: [#22930](https://github.com/rocq-prover/rocq/issues/22930)
+- risk: low for hand-written terms, at it requires a long sequence of trivial let bindings
 
 ### Side-effects
 

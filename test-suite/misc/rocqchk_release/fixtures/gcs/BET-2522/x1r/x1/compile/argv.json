@@ -1,0 +1,12 @@
+[
+  "ocamlfind",
+  "ocamlopt",
+  "-thread",
+  "-O3",
+  "-package",
+  "rocq-runtime.kernel,rocq-runtime.checklib,unix",
+  "-linkpkg",
+  "vo_relevance.ml",
+  "-o",
+  "/w/out/vo_relevance"
+]

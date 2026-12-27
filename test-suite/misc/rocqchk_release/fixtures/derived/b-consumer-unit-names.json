@@ -1,0 +1,92 @@
+{
+  "checkWorkers_test": {
+    "source": "test-suite/unit-tests/checker/checkWorkers_test.ml",
+    "blob": "79d8d6b26f88e7ea856bec523774ffa39d1af5f6",
+    "source_sha256": "f85bc3a5f4bf5a0126009dcc18e9ee8b1151faca1f3d2b76171db567ba42566a",
+    "names": [
+      "no early stop: every check runs once",
+      "few checks left: all dealt, in batches as documented",
+      "after the libraries, N workers run at once",
+      "workers dealt by finish that end together are all reaped",
+      "budget 0: each worker completes one check, all run once",
+      "short budget: every check runs once",
+      "libraries: batches stripe whole libraries",
+      "libraries: the walk deals libraries 0 to 3 to one batch, and its worker runs a prefix of it",
+      "libraries: no small batch while the libraries are checked",
+      "several workers, budget 0: every check runs once",
+      "refusal in the re-queued tail surfaces",
+      "refusal surfaces without early stop",
+      "refusal surfaces, several workers",
+      "libraries, no early stop: one batch, newest first, then finish",
+      "libraries, no early stop: three batches, newest first, then finish",
+      "libraries, budget 0: the newest check heads its batch, -j 2",
+      "libraries, budget 0: the newest checks head the three batches, -j 4",
+      "libraries, budget 0, three windows: every check runs once",
+      "libraries, short budget, three windows: every check runs once",
+      "libraries: refusal in a batch surfaces",
+      "libraries, budget 0, three windows: refusal surfaces",
+      "workers that end together are all reaped",
+      "no report fails the worker",
+      "short report fails the worker",
+      "long report fails the worker",
+      "report of 0 fails the worker",
+      "negative report fails the worker",
+      "report above the batch size fails the worker",
+      "huge report fails the worker",
+      "report off by one above the batch size fails the worker",
+      "exit code 7 after a good report fails the worker",
+      "kill after a good report fails the worker",
+      "raise while reporting fails the worker",
+      "a good report is accepted",
+      "negative budget is refused"
+    ]
+  },
+  "validate_tags_test": {
+    "source": "test-suite/unit-tests/checker/validate_tags_test.ml",
+    "blob": "161332dc4fc4a65275cd40e003846df0422e807e",
+    "source_sha256": "141c28853b5f32af457ae02232404df00adf112aa1a61beb29d3f1ef5b2a2362",
+    "names": [
+      "val_block admits exactly the non-constant constructor tags"
+    ]
+  },
+  "checkDischarged_capture_test": {
+    "source": "test-suite/unit-tests/checker/checkDischarged_capture_test.ml",
+    "blob": "a4d28d1b212320f8d1b977dcd4217e24bdca5981",
+    "source_sha256": "acff30a929cedd6eda1a8da62ff2fd822434c7dad65297ce5e485fe25bb85f2f",
+    "names": [
+      "the parent runs with ROCQCHK_CAPTURE_RAISE unset",
+      "H U1 returns true and writes nothing",
+      "H U2 writes a line and returns true",
+      "H U3 writes with no flush and returns true",
+      "H U4 raises Failure",
+      "H U5 raises Sys.Break",
+      "H U6 returns false",
+      "B U1 returns true and writes nothing",
+      "B U2 writes a line and returns true",
+      "B U3 writes with no flush and returns true",
+      "B U4 raises Failure",
+      "B U5 raises Sys.Break",
+      "B U6 returns false",
+      "P entry",
+      "P try",
+      "P tried",
+      "P flush",
+      "P exit"
+    ]
+  },
+  "name_slots_test": {
+    "source": "test-suite/unit-tests/checker/name_slots_test.ml",
+    "blob": "470e1658f0f15a877ddc5b443bdb429c94d6366f",
+    "source_sha256": "f1421fb5f0db90b96d728f07616c6f4b068d6012f319da336dd4619299fa6d81",
+    "names": [
+      "every cst|mind path has a row",
+      "every cst|mind map entry is a path",
+      "no cst|mind path has two rows",
+      "every cst|mind row is a row of the table above",
+      "every delta_resolver path has a row",
+      "every delta_resolver map entry is a path",
+      "no delta_resolver path has two rows",
+      "every delta_resolver row is a row of the table above"
+    ]
+  }
+}

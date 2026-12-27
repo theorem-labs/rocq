@@ -1,0 +1,14 @@
+required: 3 children: BET-2469, BET-2483, BET-2522; R7 record authors: the 1 sessions in /legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/sessions.txt
+required primary coverage: BET-2469, BET-2483
+required delivery coverage: BET-2522
+found:
+  defect table at line 1 of /legion/scratch/tmp/bet790-delivery-jfbf2_6o/proof/inert-final/selected-delivery-positive/table.md: 3 rows; spec versions: 1 on dates 2026-12-08
+  own-row cell: the `Fix` cell (column 3 of the header's 3)
+  BET-2469: primary coverage: own rows (first `Legion child dispatch://` key of the own-row cell (the `Fix` cell; under a header of 4 cells or fewer with no `Fix` cell, the last non-empty cell after the first) is BET-2469) [3, 4]; other rows naming it (not counted as primary) none
+    BET-2469 (body file): R7 new defects: none
+  BET-2483: primary coverage: own rows (first `Legion child dispatch://` key of the own-row cell (the `Fix` cell; under a header of 4 cells or fewer with no `Fix` cell, the last non-empty cell after the first) is BET-2483) [5]; other rows naming it (not counted as primary) none
+    BET-2483 (body file): R7 new defects: none
+  BET-2522: primary coverage: own rows (first `Legion child dispatch://` key of the own-row cell (the `Fix` cell; under a header of 4 cells or fewer with no `Fix` cell, the last non-empty cell after the first) is BET-2522) none; other rows naming it (not counted as primary) [3, 4]
+  BET-2522: delivery coverage: rows with `Release delivery dispatch://BET-2522` in the named `Fix` cell and a different primary `Legion child dispatch://` key [3, 4]
+    BET-2522 (body file): R7 new defects: none
+PASS

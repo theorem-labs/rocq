@@ -1,0 +1,22 @@
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:1:TEST SUCCEEDED: UT1 each accepted marshal code, against Marshal.from_channel
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:2:TEST SUCCEEDED: UT2 each refused item and disallowed tag, each length bound at its limit
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:3:TEST SUCCEEDED: UT3 header and framing checks 1-9, in order
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:4:TEST SUCCEEDED: UT4 three-colour cycle detection
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:5:TEST SUCCEEDED: UT5 a chain 1,000,000 deep
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:6:TEST SUCCEEDED: UT6 differential oracle on Dep snapshots
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:7:TEST SUCCEEDED: UT7 chunked binding digest and input window invariant
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:8:TEST SUCCEEDED: UT8 forward blocks built by Analyze.instantiate
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:9:TEST SUCCEEDED: UT9 32-bit runtime rules
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:10:TEST SUCCEEDED: UT10 Analyze.parse_channel and parse_string with their stock signatures
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R1-marshalScan.log:11:*** Ran 10 tests, with 10 successes and 0 failures ***
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:1:TEST SUCCEEDED: UT1 each accepted marshal code, against Marshal.from_channel
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:2:TEST SUCCEEDED: UT2 each refused item and disallowed tag, each length bound at its limit
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:3:TEST SUCCEEDED: UT3 header and framing checks 1-9, in order
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:4:TEST FAILED: UT4 three-colour cycle detection (5 of 18 checks failed:
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:10:TEST SUCCEEDED: UT5 a chain 1,000,000 deep
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:11:TEST SUCCEEDED: UT6 differential oracle on Dep snapshots
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:12:TEST SUCCEEDED: UT7 chunked binding digest and input window invariant
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:13:TEST SUCCEEDED: UT8 forward blocks built by Analyze.instantiate
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:14:TEST SUCCEEDED: UT9 32-bit runtime rules
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:15:TEST SUCCEEDED: UT10 Analyze.parse_channel and parse_string with their stock signatures
+/legion/scratch/tmp/bet2522-planner-17A4/fixture-capture/fixtures/R/R3-log.log:16:*** Ran 10 tests, with 9 successes and 1 failures ***

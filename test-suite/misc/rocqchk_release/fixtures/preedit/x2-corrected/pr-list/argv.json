@@ -1,0 +1,13 @@
+[
+  "gh",
+  "pr",
+  "list",
+  "--repo",
+  "sjawhar/rocq",
+  "--head",
+  "legion/BET-2522",
+  "--state",
+  "all",
+  "--json",
+  "number"
+]

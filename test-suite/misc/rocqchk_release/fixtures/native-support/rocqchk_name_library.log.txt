@@ -1,0 +1,3 @@
+==========> TESTING misc/rocqchk_name_library.sh <==========
+==========> SUCCESS <==========
+    misc/rocqchk_name_library.sh ... Ok

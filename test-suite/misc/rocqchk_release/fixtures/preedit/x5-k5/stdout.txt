@@ -1,0 +1,21 @@
+source: sjawhar/rocq#26 body; repository: --pr-repo
+k5 (R5): the check passes only on a positive answer
+required: R1 check `<command>`, a plain command (none of '(' ')' ';' '&' '|' '<' '>' '`' '$('); R5 cases <N > 0>; five mutation commands: R5 missing file, R5 empty, R5 silence, R5 partial, R5 skipped, each exactly the R1 command (the text in its backticks, as a literal prefix) followed by nothing or by a space and space-separated mutation arguments, each matching ^[A-Za-z0-9_./=:,+-]+$ and none the token `cases`, `required`, `required:` (any case) (any other command, a bare `false` or `exit 1`, fails)
+limit: the count line shows the runner ran and failed; it does not show that each mutation planted its state (the child's tester checks each state's FAIL line by hand)
+found:
+  R5 cases: 151
+  R1 check: `bash $TMPDIR/bet2469-kit/r1.sh`
+  R1 command: bash $TMPDIR/bet2469-kit/r1.sh
+  R1 command is plain: yes
+  R5 missing file: `bash $TMPDIR/bet2469-kit/r1.sh plant=missing-file`
+  R5 empty: `bash $TMPDIR/bet2469-kit/r1.sh plant=empty`
+  R5 silence: `bash $TMPDIR/bet2469-kit/r1.sh plant=silence`
+  R5 partial: `bash $TMPDIR/bet2469-kit/r1.sh plant=partial`
+  R5 skipped: `bash $TMPDIR/bet2469-kit/r1.sh plant=skipped`
+  mutation commands found: 5 of 5
+  R5 missing file is the R1 command and arguments: yes
+  R5 empty is the R1 command and arguments: yes
+  R5 silence is the R1 command and arguments: yes
+  R5 partial is the R1 command and arguments: yes
+  R5 skipped is the R1 command and arguments: yes
+PASS

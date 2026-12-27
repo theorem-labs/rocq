@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k1",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/after-nonzero.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 278,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-nonzero/argv.json",
+      "sha256": "df14ce0e294f7de126cce68048d047f1277d90397362a0c76d29f7f37cc3d3b0"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-nonzero/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-nonzero/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1058,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/after-nonzero/stdout.txt",
+      "sha256": "de310bbfb0c0a35977f373ff43fcd39272921f84802f5d8810b1abe0fea45e5a"
+    }
+  },
+  "finished": "2026-12-08T11:54:53.782578+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/after-nonzero.md": "c1f5831c508c123c51a09d8b9a0500e4657e3ba2fe8ec16c4c86d6866ebb0ef9"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/after-nonzero.md": "c1f5831c508c123c51a09d8b9a0500e4657e3ba2fe8ec16c4c86d6866ebb0ef9"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:53.611211+00:00"
+}

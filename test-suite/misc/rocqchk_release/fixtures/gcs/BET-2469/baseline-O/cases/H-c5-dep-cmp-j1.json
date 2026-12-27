@@ -1,0 +1,87 @@
+{
+ "id": "H-c5-dep-cmp-j1",
+ "route": "dep",
+ "j": "1",
+ "mode": "cmp",
+ "template": "@RC@ -silent -j 1 -Q @TREE:c5@ T @CMP:c5:T.Client.use:X.vo,Client.vo@ -norec T.Client",
+ "what": "honest c5: -compare with -norec T.Client against the honest challenge; must pass",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/H-c5-dep-cmp-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/H-c5-dep-cmp-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-j",
+  "1",
+  "-Q",
+  "/w/trees/c5",
+  "T",
+  "-compare",
+  "/w/cases/H-c5-dep-cmp-j1/config.json",
+  "-challenge",
+  "/w/cases/H-c5-dep-cmp-j1/challenge",
+  "-compare-out",
+  "/w/cases/H-c5-dep-cmp-j1/out.json",
+  "-norec",
+  "T.Client"
+ ],
+ "cwd": "/w/cases/H-c5-dep-cmp-j1",
+ "exit": 0,
+ "signal": null,
+ "elapsed_s": 0.115,
+ "peak_rss_kib": 44592,
+ "user_s": 0.089,
+ "sys_s": 0.024,
+ "marks": {
+  "intern": [
+   "before-150123"
+  ],
+  "check": [
+   "before-150123"
+  ]
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 150120,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id H-c5-dep-cmp-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 3551,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-j",
+  "1",
+  "-Q",
+  "/w/trees/c5",
+  "T",
+  "-compare",
+  "/w/cases/H-c5-dep-cmp-j1/config.json",
+  "-challenge",
+  "/w/cases/H-c5-dep-cmp-j1/challenge",
+  "-compare-out",
+  "/w/cases/H-c5-dep-cmp-j1/out.json",
+  "-norec",
+  "T.Client"
+ ],
+ "trees": [
+  "c5",
+  "c5"
+ ],
+ "forge": "c5: honest",
+ "diag_head": "",
+ "diag_tail": "path: Ltac2 -> /w/inst/lib/coq/user-contrib/Ltac2\\npath: Ltac2.Compat -> /w/inst/lib/coq/user-contrib/Ltac2/Compat\\npath: <> -> /w/inst/lib/coq/user-contrib\\npath: <> -> .\\npath: T -> /w/trees/c5\\npath: T -> /w/cases/H-c5-dep-cmp-j1/challenge",
+ "compare_out": "{\"format\":1,\"theorems\":[{\"name\":\"T.Client.use\",\"verdict\":\"pass\",\"reason\":\"\",\"axioms\":[],\"flags\":[]}],\"declarations\":[]}\n"
+}

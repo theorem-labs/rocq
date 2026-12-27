@@ -1,0 +1,27 @@
+{
+  "capture": "X2 corrected",
+  "checks": {
+    "delivery_two_rows": true,
+    "exit_zero": true,
+    "final_pass": true,
+    "inputs_unchanged": true,
+    "no_port_pr": true,
+    "primary_body_read": true,
+    "spec_unchanged_across_call": true
+  },
+  "earlier_observation_kept": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2/record.json",
+  "fixture_count": 1,
+  "last_line": "PASS",
+  "reader_record": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x2-corrected/reader/record.json",
+  "spec_comparison": {
+    "approval_metadata": true,
+    "content_bytes": true,
+    "content_sha256": true,
+    "latest_version": true,
+    "latest_version_entry": true
+  },
+  "spec_content_bytes": 1019649,
+  "spec_content_sha256": "c7f3d148f896a00fd827ccfd161f6f9ac1c9b42fe4ded0d2a0b3299c453e7f53",
+  "spec_version": 1262,
+  "standing_release_pass": false
+}

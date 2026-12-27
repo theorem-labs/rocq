@@ -1,0 +1,11 @@
+TEST SUCCEEDED: every cst|mind path has a row
+TEST SUCCEEDED: every cst|mind map entry is a path
+TEST SUCCEEDED: no cst|mind path has two rows
+TEST SUCCEEDED: every cst|mind row is a row of the table above
+TEST SUCCEEDED: every delta_resolver path has a row
+TEST SUCCEEDED: every delta_resolver map entry is a path
+TEST SUCCEEDED: no delta_resolver path has two rows
+TEST SUCCEEDED: every delta_resolver row is a row of the table above
+*** Ran 8 tests, with 8 successes and 0 failures ***
+==========> SUCCESS <==========
+    unit-tests/checker/name_slots_test.ml ... Ok

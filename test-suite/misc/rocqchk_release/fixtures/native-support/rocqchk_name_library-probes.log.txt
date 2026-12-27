@@ -1,0 +1,14 @@
+--- c-admit-vmoff: rocqchk -o -Q /w/tmp/tmp.223k3mUVsx/base BadNames -admit BadNames.zqxlib ; exit 1 ---
+[intern /w/tmp/tmp.223k3mUVsx/base/zqxlib.vo ...
+ failed!]
+
+Fatal Error: User error: The file /w/tmp/tmp.223k3mUVsx/base/zqxlib.vo contains compiled library "BadNames.zqx\nib" and not library BadNames.zqxlib.
+--- end c-admit-vmoff ---
+RESULT c-admit-vmoff: PASS-REFUSED (exit 1, raw line: no, expected text: yes, report start/end/stopped: no/no/no)
+--- c-admit-vmon: rocqchk -bytecode-compiler yes -o -Q /w/tmp/tmp.223k3mUVsx/base BadNames -admit BadNames.zqxlib ; exit 1 ---
+[intern /w/tmp/tmp.223k3mUVsx/base/zqxlib.vo ...
+ failed!]
+
+Fatal Error: User error: The file /w/tmp/tmp.223k3mUVsx/base/zqxlib.vo contains compiled library "BadNames.zqx\nib" and not library BadNames.zqxlib.
+--- end c-admit-vmon ---
+RESULT c-admit-vmon: PASS-REFUSED (exit 1, raw line: no, expected text: yes, report start/end/stopped: no/no/no)

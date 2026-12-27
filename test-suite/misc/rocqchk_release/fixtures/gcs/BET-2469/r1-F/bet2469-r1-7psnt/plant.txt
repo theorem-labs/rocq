@@ -1,0 +1,2 @@
+applied: deleted test-suite/misc/rocqchk_cyclic/src/C4.v
+intact

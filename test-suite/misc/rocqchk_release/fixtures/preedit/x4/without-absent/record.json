@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k4",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/without-absent.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 279,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-absent/argv.json",
+      "sha256": "2f017ac55691d6449d066883267d43e6a0356300057041a75062275a837203f2"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-absent/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-absent/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 403,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/without-absent/stdout.txt",
+      "sha256": "dc271e2cb4c3a9e04bba5eaf09b3be9a43a1f45993c5b76f754dc88d0ef5bbf1"
+    }
+  },
+  "finished": "2026-12-08T11:54:59.108646+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/without-absent.md": "19de243025ef72bcbe13fe4edc69ce80c33c256ca9082ffb955638b6cfff0a5e"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4/inert-inputs/without-absent.md": "19de243025ef72bcbe13fe4edc69ce80c33c256ca9082ffb955638b6cfff0a5e"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T11:54:58.914794+00:00"
+}

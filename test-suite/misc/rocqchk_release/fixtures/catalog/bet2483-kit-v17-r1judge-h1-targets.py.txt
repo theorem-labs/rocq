@@ -1,0 +1,27 @@
+H1_TARGETS = [
+    ("H1-lazyopaque", ["misc/rocqchk_lazyopaque.log"]),
+    ("H1-compare", ["misc/compare.log"]),
+    ("H1-statement", ["misc/statement_report_unreadable.log", "misc/statement_report_incomplete.log",
+                      "misc/statement_report_admit.log", "misc/statement_report_flags.log",
+                      "misc/statement_report_negatives.log", "misc/statement_report_primitives.log",
+                      "misc/statement_report_sealing.log", "misc/statement_report_view.log",
+                      "misc/statement_report_wide.log"]),
+    ("H1-lazyopaque-stock", ["misc/rocqchk_lazyopaque.stock.log"]),
+    ("H1-other", ["misc/rocqchk_%s.log" % n for n in (
+        "admitted_summary", "application_axiom_summary", "application_bound_summary", "ascribed_axiom_summary",
+        "binnum", "binnum_arith", "binnum_call", "binnum_conv", "binnum_inspect", "binnum_literal", "binnum_packed",
+        "binnum_univ", "delta_alias", "sealed_axiom_summary", "vm_bytecode")]),
+    ("H1-names", ["misc/rocqchk_name_%s.log" % n for n in (
+        "constructor", "dependency", "functor_param", "functor_signature", "implementation", "label", "library",
+        "packet", "separators", "summary")] + ["misc/statement_report_name_%s.log" % n for n in (
+            "admitted", "escape", "unresolved")]),
+    ("H1-parallel", ["misc/rocqchk_parallel.log", "misc/rocqchk_stream.log"]),
+    ("H1-forge", ["misc/rocqchk_sigalias.log", "misc/rocqchk_nested_resolver.log", "misc/rocqchk_alias_label.log",
+                  "misc/rocqchk_inline_hint.log", "misc/rocqchk_primitive_type.log",
+                  "misc/rocqchk_alias_rewrite_rule.log", "misc/rocqchk_register_type.log",
+                  "misc/rocqchk_repeated_label.log", "misc/rocqchk_functor_loop_summary.log",
+                  "misc/rocqchk_walk_stop_summary.log"]),
+    ("H1-loader", ["misc/rocqchk_reorder.log", "misc/rocqchk_releasetable.log", "misc/rocqchk_release.log",
+                   "misc/rocqchk_cook.log", "misc/norec-validation-order.log"]),
+    ("H1-votour", ["misc/votour.log"]),
+]

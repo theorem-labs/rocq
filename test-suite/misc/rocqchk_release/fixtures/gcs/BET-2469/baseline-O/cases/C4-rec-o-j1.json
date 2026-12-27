@@ -1,0 +1,75 @@
+{
+ "id": "C4-rec-o-j1",
+ "route": "rec",
+ "j": "1",
+ "mode": "o",
+ "template": "@RC@ -silent -o -bytecode-compiler yes -j 1 -R @TREE:c4f@ T T.X",
+ "what": "C4: M's Struct field list cyclic; static reading: CheckLibrary.check_names inside intern_from_file loops (INTERN_AT mark, no CHECK_AT mark, then timeout); route rec (T.X), -o",
+ "command": [
+  "timeout",
+  "--foreground",
+  "60",
+  "env",
+  "OCAMLRUNPARAM=b",
+  "ROCQCHK_INTERN_AT=before:T.X:/w/cases/C4-rec-o-j1/hooks/intern",
+  "ROCQCHK_CHECK_AT=before:T.X:/w/cases/C4-rec-o-j1/hooks/check",
+  "/w/inst/bin/rocqchk",
+  "-d",
+  "misc",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/c4f",
+  "T",
+  "T.X"
+ ],
+ "cwd": "/w/cases/C4-rec-o-j1",
+ "exit": 124,
+ "signal": "timeout",
+ "elapsed_s": 60.005,
+ "peak_rss_kib": 24836,
+ "user_s": 59.986,
+ "sys_s": 0.013,
+ "marks": {
+  "intern": [
+   "before-151293"
+  ],
+  "check": []
+ },
+ "hook_lib": "T.X",
+ "limit_s": 60,
+ "stack_kib": 8192,
+ "as_kib": 25165824,
+ "survivors": [
+  {
+   "pid": 151290,
+   "ppid": 1,
+   "state": "S",
+   "cmd": "python3 /w/bet2469-kit/basecases.py run --id C4-rec-o-j1 --cases /w/bet2469-kit/cases.tsv --trees /w/trees --rc /w/inst/bin/rocqchk --coqlib /w/inst/lib/coq --work /w/cases --rec /w/rec --guard 25165824 --kit /w/bet2469-kit"
+  }
+ ],
+ "output_bytes": 3506,
+ "argv": [
+  "/w/inst/bin/rocqchk",
+  "-silent",
+  "-o",
+  "-bytecode-compiler",
+  "yes",
+  "-j",
+  "1",
+  "-R",
+  "/w/trees/c4f",
+  "T",
+  "T.X"
+ ],
+ "trees": [
+  "c4f"
+ ],
+ "forge": "c4f: ok: verified C4: /w/trees/c4f/X.vo: M's Struct implementation field list is one cons cell (label q) whose tail is the cell itself",
+ "diag_head": "",
+ "diag_tail": "path: Corelib -> /w/inst/lib/coq/../rocq-runtime/plugins\\npath: Ltac2 -> /w/inst/lib/coq/user-contrib/Ltac2\\npath: Ltac2.Compat -> /w/inst/lib/coq/user-contrib/Ltac2/Compat\\npath: <> -> /w/inst/lib/coq/user-contrib\\npath: <> -> .\\npath: T -> /w/trees/c4f"
+}

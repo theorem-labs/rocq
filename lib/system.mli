@@ -118,7 +118,23 @@ val output_int64 : out_channel -> int64 -> unit
 val marshal_out : out_channel -> 'a -> unit
 val marshal_in : string -> in_channel -> 'a
 
+val error_corrupted : string -> string -> 'a
+(** [error_corrupted file s] raises the user error
+    [<file>: <s>. Try to rebuild it.], with which [marshal_in] reports a
+    failure of [Marshal.from_channel]. *)
+
 val check_caml_version : caml:string -> file:string -> unit
+
+(** [bounded_text ~escape n s] is [s] when it has at most [n] bytes, escaped
+    by [String.escaped] when [escape]. A longer [s] gives its first [n] bytes
+    escaped, then [" [... <length of s> bytes]"]. For text read from a file,
+    whose length and bytes nothing bounds. *)
+val bounded_text : escape:bool -> int -> string -> string
+
+(** [bounded_quote n s] is [s] escaped between double quotes when it has at
+    most [n] bytes. A longer [s] gives its first [n] bytes escaped between
+    double quotes, then [" [... <length of s> bytes]"]. *)
+val bounded_quote : int -> string -> string
 
 (** {6 Time stamps.} *)
 

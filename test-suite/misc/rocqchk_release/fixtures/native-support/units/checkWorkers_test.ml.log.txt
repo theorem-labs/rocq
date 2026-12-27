@@ -1,0 +1,38 @@
+TEST SUCCEEDED: no early stop: every check runs once
+TEST SUCCEEDED: few checks left: all dealt, in batches as documented
+TEST SUCCEEDED: after the libraries, N workers run at once
+TEST SUCCEEDED: workers dealt by finish that end together are all reaped
+TEST SUCCEEDED: budget 0: each worker completes one check, all run once
+TEST SUCCEEDED: short budget: every check runs once
+TEST SUCCEEDED: libraries: batches stripe whole libraries
+TEST SUCCEEDED: libraries: the walk deals libraries 0 to 3 to one batch, and its worker runs a prefix of it
+TEST SUCCEEDED: libraries: no small batch while the libraries are checked
+TEST SUCCEEDED: several workers, budget 0: every check runs once
+TEST SUCCEEDED: refusal in the re-queued tail surfaces
+TEST SUCCEEDED: refusal surfaces without early stop
+TEST SUCCEEDED: refusal surfaces, several workers
+TEST SUCCEEDED: libraries, no early stop: one batch, newest first, then finish
+TEST SUCCEEDED: libraries, no early stop: three batches, newest first, then finish
+TEST SUCCEEDED: libraries, budget 0: the newest check heads its batch, -j 2
+TEST SUCCEEDED: libraries, budget 0: the newest checks head the three batches, -j 4
+TEST SUCCEEDED: libraries, budget 0, three windows: every check runs once
+TEST SUCCEEDED: libraries, short budget, three windows: every check runs once
+TEST SUCCEEDED: libraries: refusal in a batch surfaces
+TEST SUCCEEDED: libraries, budget 0, three windows: refusal surfaces
+TEST SUCCEEDED: workers that end together are all reaped
+TEST SUCCEEDED: no report fails the worker
+TEST SUCCEEDED: short report fails the worker
+TEST SUCCEEDED: long report fails the worker
+TEST SUCCEEDED: report of 0 fails the worker
+TEST SUCCEEDED: negative report fails the worker
+TEST SUCCEEDED: report above the batch size fails the worker
+TEST SUCCEEDED: huge report fails the worker
+TEST SUCCEEDED: report off by one above the batch size fails the worker
+TEST SUCCEEDED: exit code 7 after a good report fails the worker
+TEST SUCCEEDED: kill after a good report fails the worker
+TEST SUCCEEDED: raise while reporting fails the worker
+TEST SUCCEEDED: a good report is accepted
+TEST SUCCEEDED: negative budget is refused
+*** Ran 35 tests, with 35 successes and 0 failures ***
+==========> SUCCESS <==========
+    unit-tests/checker/checkWorkers_test.ml ... Ok

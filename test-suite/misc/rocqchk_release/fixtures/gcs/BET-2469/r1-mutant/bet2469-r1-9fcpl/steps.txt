@@ -1,0 +1,27 @@
+2026-12-07T19:55:28Z +0s start job=bet2469-r1-9fcpl node=gke-theorem-us-centr-nap-n4d-highmem--04241a58-zn5w identity=builds-bet-jobs@theorem-agent-infra.iam.gserviceaccount.com
+2026-12-07T19:55:29Z +1s R1 at 40866649c939a9eba4027031ee2aba353107e5c3, argument 'mutant=mu-w1-opaques'
+2026-12-07T19:55:29Z +1s stage test_kit: start
+2026-12-07T19:55:31Z +3s stage test_kit: 2s, status 0
+2026-12-07T19:55:32Z +4s tree build env: dune 3.23.1, ocaml 4.14.2, zstd no, nproc 32, cpu.max 1600000 100000; recipe 271bb8449a02
+2026-12-07T19:55:32Z +4s stage tree-build: start
+2026-12-07T19:55:34Z +6s commit 40866649c939a9eba4027031ee2aba353107e5c3 tree c10dd8095fbd352bb003c0376fefbc586dfa7bb2 checked out in /w/src
+2026-12-07T19:55:44Z +16s tree build restored from gs://theorem-build-io/out/bet/BET-2469/treebuild/40866649c939a9eba4027031ee2aba353107e5c3.2106f3c76138.271bb8449a02.tar.gz (336074490 bytes, sha256 acc2c01502c032a1) in 10s; built by: job=bet2469-r1-llhrx seconds=15 end=2026-12-07T19:54:42Z 
+2026-12-07T19:55:44Z +16s stage tree-build: 12s, status 0
+2026-12-07T19:55:45Z +17s stage mutant-apply: start
+2026-12-07T19:55:45Z +17s patch applied: 1 paths changed:  M checker/marshalScan.ml;
+2026-12-07T19:55:45Z +17s stage mutant-apply: 0s, status 0
+2026-12-07T19:55:46Z +18s stage mutant-rebuild: start
+2026-12-07T19:55:48Z +20s make world ok in 2s (make world 'DUNEOPT=-j 32' 'MAIN_TARGETS=rocq-runtime.install coq-core.install rocq-core.install coqide-server.install'); dune started 10 processes in its last call; The Rocq Prover, version 9.2+rc2
+2026-12-07T19:55:48Z +20s stage mutant-rebuild: 2s, status 0
+2026-12-07T19:55:48Z +20s stage ounit: start
+2026-12-07T19:55:53Z +25s opam's dry run for ounit2.2.2.7 failed or plans more than installs (the switch is left as it is):  - install seq base [required by ounit2]; - remove coq-hammer-tactics 1.3.2+9.2*; - remove linux-process-semantics dev*; - install ounit2 2.2.7;
+2026-12-07T19:55:53Z +25s the switch had no findlib package seq: wrote /opt/opam-root/harness/lib/seq/META, as opam's seq.base does
+2026-12-07T19:55:54Z +26s ounit2 2.2.7 built from ounit (sha256 90f6e63bd1240a51) and installed into /opt/opam-root/harness/lib
+2026-12-07T19:55:54Z +26s ocamlfind list | grep ounit: ounit2              (version: 2.2.7);ounit2.advanced     (version: 2.2.7);ounit2.threads      (version: 2.2.7);
+2026-12-07T19:55:55Z +27s stage ounit: 7s, status 0
+2026-12-07T19:55:55Z +27s stage tests: start
+2026-12-07T19:56:15Z +47s stage tests: 20s, status 0
+2026-12-07T19:56:16Z +48s stage h1: start
+2026-12-07T19:58:27Z +179s stage h1: 131s, status 0
+2026-12-07T19:58:34Z +186s R1 judge exit 1: 140 ids ok, 11 FAIL
+2026-12-07T19:58:34Z +186s END rc=0

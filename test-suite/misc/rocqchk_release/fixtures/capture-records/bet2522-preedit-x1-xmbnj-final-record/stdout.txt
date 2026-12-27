@@ -1,0 +1,218 @@
+{
+    "apiVersion": "batch/v1",
+    "kind": "Job",
+    "metadata": {
+        "annotations": {
+            "theorem.dev/omp-session-title": "BET-2522 P1 pre-edit x1",
+            "theorem.dev/repository": "sjawhar/rocq"
+        },
+        "creationTimestamp": "2026-12-08T12:12:09Z",
+        "generateName": "bet2522-preedit-x1-",
+        "generation": 2,
+        "labels": {
+            "kueue.x-k8s.io/queue-name": "build",
+            "owner": "sjawhar",
+            "project": "bet",
+            "theorem.dev/issue": "bet-2522",
+            "theorem.dev/omp-session": "01a25577-34b3-735a-946e-58d936d0cafa",
+            "theorem.dev/submitter-account": "legion.legion-worker"
+        },
+        "name": "bet2522-preedit-x1-xmbnj",
+        "namespace": "builds-bet",
+        "resourceVersion": "1796732170053967017",
+        "uid": "6963a18d-e17e-4a17-b51e-4052187e209e"
+    },
+    "spec": {
+        "activeDeadlineSeconds": 7200,
+        "backoffLimit": 0,
+        "completionMode": "NonIndexed",
+        "completions": 1,
+        "managedBy": "kueue.x-k8s.io/multikueue",
+        "manualSelector": false,
+        "parallelism": 1,
+        "podReplacementPolicy": "Failed",
+        "selector": {
+            "matchLabels": {
+                "batch.kubernetes.io/controller-uid": "6963a18d-e17e-4a17-b51e-4052187e209e"
+            }
+        },
+        "suspend": false,
+        "template": {
+            "metadata": {
+                "annotations": {
+                    "kueue.x-k8s.io/workload": "job-bet2522-preedit-x1-xmbnj-69ee0",
+                    "size.theorem.dev/run": "{\"basis\": \"Plan v31 primary shape (16 CPU, 32Gi, 60Gi); red runner one Python process, input under 32 KiB\", \"memory_margin\": \"2 GiB for red; X1 keeps plan 32 GiB, not yet measured\", \"disk_margin\": \"2 GiB for red; X1 keeps plan 60 GiB, spot class boot disks are 256 GB\"}",
+                    "size.theorem.dev/source": "placeholder",
+                    "theorem.dev/omp-session-title": "BET-2522 P1 pre-edit x1"
+                },
+                "labels": {
+                    "batch.kubernetes.io/controller-uid": "6963a18d-e17e-4a17-b51e-4052187e209e",
+                    "batch.kubernetes.io/job-name": "bet2522-preedit-x1-xmbnj",
+                    "controller-uid": "6963a18d-e17e-4a17-b51e-4052187e209e",
+                    "job-name": "bet2522-preedit-x1-xmbnj",
+                    "kueue.x-k8s.io/cluster-queue-name": "builds-bet",
+                    "kueue.x-k8s.io/local-queue-name": "build",
+                    "kueue.x-k8s.io/podset": "main",
+                    "owner": "sjawhar",
+                    "project": "bet",
+                    "theorem.dev/issue": "bet-2522",
+                    "theorem.dev/kind": "bet2522-preedit-x1",
+                    "theorem.dev/omp-session": "01a25577-34b3-735a-946e-58d936d0cafa",
+                    "theorem.dev/submitter-account": "legion.legion-worker"
+                }
+            },
+            "spec": {
+                "activeDeadlineSeconds": 7200,
+                "automountServiceAccountToken": false,
+                "containers": [
+                    {
+                        "command": [
+                            "/bin/bash",
+                            "-c",
+                            "mkdir -p /w/tmp \u0026\u0026 export TMPDIR=/w/tmp \u0026\u0026 echo \"$ENTRY_B64\" | base64 -d \u003e /w/entry.sh \u0026\u0026 exec bash /w/entry.sh"
+                        ],
+                        "env": [
+                            {
+                                "name": "JOB_NAME",
+                                "valueFrom": {
+                                    "fieldRef": {
+                                        "apiVersion": "v1",
+                                        "fieldPath": "metadata.labels['batch.kubernetes.io/job-name']"
+                                    }
+                                }
+                            },
+                            {
+                                "name": "NODE_NAME",
+                                "valueFrom": {
+                                    "fieldRef": {
+                                        "apiVersion": "v1",
+                                        "fieldPath": "spec.nodeName"
+                                    }
+                                }
+                            },
+                            {
+                                "name": "TASK",
+                                "value": "x1"
+                            },
+                            {
+                                "name": "JOB_IMAGE",
+                            },
+                            {
+                                "name": "JOB_CLASS",
+                                "value": "spot"
+                            },
+                            {
+                                "name": "DEADLINE",
+                                "value": "7200"
+                            },
+                            {
+                                "name": "ENTRY_B64",
+                                "value": "IyEvYmluL2Jhc2gKIyBCRVQtMjQ2OSBKb2IgcHJlbHVkZSAodGhlIEJFVC0xNzA3IGtpdCdzIHByZWx1ZGUsIGl0c2VsZiBCRVQtMTYwMidzLCB3aXRoIEJFVC0yNDY5J3Mgb3V0cHV0IHByZWZpeGVzKS4gRXZlcnkKIyBKb2I6IEdDUyB0aHJvdWdoIHRoZSBwb2QncyBvd24gR29vZ2xlIGlkZW50aXR5IChtZXRhZGF0YSB0b2tlbiksIHRoZSBvdXRwdXQgcHJlZml4IHJlc3VsdHMvQkVULTI0NjkvJFRBU0svJEpPQl9OQU1FLwojIChvciBLRUVQX1BSRUZJWC8kSk9CX05BTUUvKSwgYSBzdGVwIGxvZyB1cGxvYWRlZCBhcyBpdCBncm93cywgYW5kIHRoZSBzdGFjayBsaW1pdCByZWFkIGJhY2suIFRoZSB0YXNrIHNjcmlwdAojIGZvbGxvd3MgdGhpcyB0ZXh0IGluIHRoZSBzYW1lIGZpbGUuCnNldCAtdQpUMD0kKGRhdGUgKyVzKQpXPS93OyBta2RpciAtcCAiJFcvaW4iICIkVy9vdXQiOyBjZCAiJFciIHx8IGV4aXQgOTAKIyBydW5uaW5nIGZpbGVzIChyZXBsYWNlZCBhcyB0aGV5IGdyb3cpIGdvIHVuZGVyIG91dC8gKGtlcHQgNjAgZGF5cyk7IGZpbmFsIGZpbGVzIGFyZSBjcmVhdGVkIG9uY2UgdW5kZXIKIyByZXN1bHRzLyAobmV2ZXIgcmVwbGFjZWQgb3IgZGVsZXRlZDogdGhlIGJ1Y2tldCByZWZ1c2VzIGEgcmVwbGFjZW1lbnQgdGhlcmUpCk9VVD0ib3V0L0JFVC0yNTIyL3ByZWVkaXQvJHtUQVNLfS8ke0pPQl9OQU1FfSIKS0VFUD0iJHtLRUVQX1BSRUZJWDotcmVzdWx0cy9CRVQtMjUyMi9wcmVlZGl0LyR7VEFTS319LyR7Sk9CX05BTUV9Igp0b2soKSB7IGN1cmwgLWZzUyAtbSAzMCAtLXJldHJ5IDMgLUggJ01ldGFkYXRhLUZsYXZvcjogR29vZ2xlJyBcCiAgaHR0cDovL21ldGFkYXRhLmdvb2dsZS5pbnRlcm5hbC9jb21wdXRlTWV0YWRhdGEvdjEvaW5zdGFuY2Uvc2VydmljZS1hY2NvdW50cy9kZWZhdWx0L3Rva2VuIHwKICBweXRob24zIC1jICdpbXBvcnQganNvbixzeXM7cHJpbnQoanNvbi5sb2FkKHN5cy5zdGRpbilbImFjY2Vzc190b2tlbiJdKSc7IH0KZW5jKCkgeyBweXRob24zIC1jICdpbXBvcnQgc3lzLHVybGxpYi5wYXJzZTtwcmludCh1cmxsaWIucGFyc2UucXVvdGUoc3lzLmFyZ3ZbMV0sc2FmZT0iIikpJyAiJDEiOyB9CiMgZ2dldCA8b2JqZWN0PiA8ZmlsZT46IGRvd25sb2FkIGdzOi8vdGhlb3JlbS1idWlsZC1pby88b2JqZWN0PjsgZmFpbHMgd2hlbiB0aGUgb2JqZWN0IGlzIG5vdCB0aGVyZQpnZ2V0KCkgeyBjdXJsIC1mc1MgLS1yZXRyeSAzIC1IICJBdXRob3JpemF0aW9uOiBCZWFyZXIgJCh0b2spIiAtbyAiJDIiIFwKICAiaHR0cHM6Ly9zdG9yYWdlLmdvb2dsZWFwaXMuY29tL3N0b3JhZ2UvdjEvYi90aGVvcmVtLWJ1aWxkLWlvL28vJChlbmMgIiQxIik/YWx0PW1lZGlhIjsgfQojIGdwdXQgPGZpbGU+IFs8bmFtZT5dOiB1cGxvYWQgdG8gJE9VVC88bmFtZT4KZ3B1dCgpIHsgbG9jYWwgbj0kezI6LSQoYmFzZW5hbWUgIiQxIil9CiAgY3VybCAtZnNTIC0tcmV0cnkgMyAtWCBQT1NUIC1IICJBdXRob3JpemF0aW9uOiBCZWFyZXIgJCh0b2spIiAtSCAnQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0nIFwKICAgIC1UICIkMSIgImh0dHBzOi8vc3RvcmFnZS5nb29nbGVhcGlzLmNvbS91cGxvYWQvc3RvcmFnZS92MS9iL3RoZW9yZW0tYnVpbGQtaW8vbz91cGxvYWRUeXBlPW1lZGlhJm5hbWU9JChlbmMgIiRPVVQvJG4iKSIgXAogICAgPi9kZXYvbnVsbCB8fCBlY2hvICJ1cGxvYWQgb2YgJG4gZmFpbGVkIiA+JjI7IH0KIyBnY3JlYXRlIDxmaWxlPiA8b2JqZWN0PjogY3JlYXRlIGdzOi8vdGhlb3JlbS1idWlsZC1pby88b2JqZWN0PiBvbmNlOyBmYWlscyAocXVpZXRseSkgd2hlbiBpdCBpcyBhbHJlYWR5IHRoZXJlCmdjcmVhdGUoKSB7CiAgY3VybCAtZnNTIC0tcmV0cnkgMyAtWCBQT1NUIC1IICJBdXRob3JpemF0aW9uOiBCZWFyZXIgJCh0b2spIiAtSCAnQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0nIFwKICAgIC1UICIkMSIgImh0dHBzOi8vc3RvcmFnZS5nb29nbGVhcGlzLmNvbS91cGxvYWQvc3RvcmFnZS92MS9iL3RoZW9yZW0tYnVpbGQtaW8vbz91cGxvYWRUeXBlPW1lZGlhJmlmR2VuZXJhdGlvbk1hdGNoPTAmbmFtZT0kKGVuYyAiJDIiKSIgXAogICAgPi9kZXYvbnVsbCAyPiYxOyB9CiMgZ2tlZXAgPGZpbGU+IFs8bmFtZT5dOiBjcmVhdGUgJEtFRVAvPG5hbWU+IG9uY2UKZ2tlZXAoKSB7IGxvY2FsIG49JHsyOi0kKGJhc2VuYW1lICIkMSIpfQogIGN1cmwgLWZzUyAtLXJldHJ5IDMgLVggUE9TVCAtSCAiQXV0aG9yaXphdGlvbjogQmVhcmVyICQodG9rKSIgLUggJ0NvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtJyBcCiAgICAtVCAiJDEiICJodHRwczovL3N0b3JhZ2UuZ29vZ2xlYXBpcy5jb20vdXBsb2FkL3N0b3JhZ2UvdjEvYi90aGVvcmVtLWJ1aWxkLWlvL28/dXBsb2FkVHlwZT1tZWRpYSZpZkdlbmVyYXRpb25NYXRjaD0wJm5hbWU9JChlbmMgIiRLRUVQLyRuIikiIFwKICAgID4vZGV2L251bGwgfHwgZWNobyAia2VlcCBvZiAkbiBmYWlsZWQiID4mMjsgfQpsb2coKSB7IGVjaG8gIiQoZGF0ZSAtdSArJUZUJVRaKSArJCgoICQoZGF0ZSArJXMpIC0gVDAgKSlzICQqIiB8IHRlZSAtYSAiJFcvb3V0L3N0ZXBzLnR4dCI7IGdwdXQgIiRXL291dC9zdGVwcy50eHQiIHN0ZXBzLnR4dDsgfQojIGZpbiA8cmM+OiBsb2cgdGhlIGVuZCwgdGhlbiBrZWVwIGV2ZXJ5IGZpbGUgb2Ygb3V0LyB1bmRlciByZXN1bHRzLywgZG9uZS50eHQgKHdoZW4gdGhlcmUgaXMgb25lKSBsYXN0CmZpbigpIHsgbG9nICJFTkQgcmM9JDEiCiAgZm9yIGYgaW4gIiRXIi9vdXQvKjsgZG8gWyAtZiAiJGYiIF0gJiYgWyAiJChiYXNlbmFtZSAiJGYiKSIgIT0gZG9uZS50eHQgXSAmJiBna2VlcCAiJGYiOyBkb25lCiAgWyAtZiAiJFcvb3V0L2RvbmUudHh0IiBdICYmIGdrZWVwICIkVy9vdXQvZG9uZS50eHQiCiAgZXhpdCAiJDEiOyB9CiMgc2V0c3RhY2sgPEtpQj46IHNvZnQgPSB3YW50LCBoYXJkIGZpbml0ZSBhbmQgPj0gd2FudCwgcmVhZCBiYWNrOyByZWZ1c2VzIG90aGVyd2lzZQpzZXRzdGFjaygpIHsgbG9jYWwgd2FudD0kMQogIHVsaW1pdCAtUyAtcyAiJHdhbnQiIDI+L2Rldi9udWxsIHx8IHsgdWxpbWl0IC1IIC1zICIkd2FudCIgMj4vZGV2L251bGwgfHwgdHJ1ZTsgdWxpbWl0IC1TIC1zICIkd2FudCI7IH0KICB7IFsgIiQodWxpbWl0IC1IcykiID0gdW5saW1pdGVkIF0gJiYgdWxpbWl0IC1IIC1zICIkd2FudCIgMj4vZGV2L251bGw7IH0gfHwgdHJ1ZQogIGxvY2FsIHNvZnQgaGFyZDsgc29mdD0kKHVsaW1pdCAtU3MpOyBoYXJkPSQodWxpbWl0IC1IcykKICBbICIkc29mdCIgPSAiJHdhbnQiIF0gfHwgeyBsb2cgInN0YWNrIHNvZnQgaXMgJHNvZnQsIHdhbnQgJHdhbnQ7IHJlZnVzaW5nIjsgZmluIDI7IH0KICBbICIkaGFyZCIgIT0gdW5saW1pdGVkIF0gJiYgWyAiJGhhcmQiIC1nZSAiJHdhbnQiIF0gfHwgeyBsb2cgInN0YWNrIGhhcmQgaXMgJGhhcmQ7IHJlZnVzaW5nIjsgZmluIDI7IH0KICBsb2cgInN0YWNrIHNvZnQ9JHNvZnQgaGFyZD0kaGFyZCBLaUIiOyB9CmZvciB2IGluICQoY29tcGdlbiAtZSB8IGdyZXAgJ15GSUxFXycpOyBkbyBlY2hvICIkeyF2fSIgfCBiYXNlNjQgLWQgPiAiJFcvaW4vJHt2I0ZJTEVffSI7IGRvbmUKZW1haWw9JChjdXJsIC1mc1MgLW0gNSAtSCAnTWV0YWRhdGEtRmxhdm9yOiBHb29nbGUnIFwKICBodHRwOi8vMTY5LjI1NC4xNjkuMjU0L2NvbXB1dGVNZXRhZGF0YS92MS9pbnN0YW5jZS9zZXJ2aWNlLWFjY291bnRzL2RlZmF1bHQvZW1haWwgMj4vZGV2L251bGwgfHwgdHJ1ZSkKeyBkYXRlIC11OyBlY2hvICJqb2I9JEpPQl9OQU1FIG5vZGU9JE5PREVfTkFNRSBjbGFzcz0kSk9CX0NMQVNTIGltYWdlPSRKT0JfSU1BR0UgZGVhZGxpbmU9JERFQURMSU5FIjsgbnByb2M7IGZyZWUgLWcKICB1bmFtZSAtYTsgaWQ7IGVjaG8gImlkZW50aXR5OiAke2VtYWlsOi1ub25lfSI7IGNhdCAvc3lzL2ZzL2Nncm91cC9jcHUubWF4IDI+L2Rldi9udWxsOyBjYXQgL3N5cy9mcy9jZ3JvdXAvbWVtb3J5Lm1heCAyPi9kZXYvbnVsbAogIGVjaG8gIm1lbW9yeS5vb20uZ3JvdXA6ICQoY2F0IC9zeXMvZnMvY2dyb3VwL21lbW9yeS5vb20uZ3JvdXAgMj4vZGV2L251bGwgfHwgZWNobyB1bnJlYWRhYmxlKSIKICBlY2hvICJ1bGltaXQgLXMgc29mdCAkKHVsaW1pdCAtU3MpIGhhcmQgJCh1bGltaXQgLUhzKTsgdWxpbWl0IC12ICQodWxpbWl0IC12KSI7IH0gPiAiJFcvb3V0L2Vudi50eHQiIDI+JjEKZ3B1dCAiJFcvb3V0L2Vudi50eHQiIGVudi50eHQKbG9nICJzdGFydCBqb2I9JEpPQl9OQU1FIG5vZGU9JE5PREVfTkFNRSBpZGVudGl0eT0ke2VtYWlsOi1ub25lfSIKCiMgQkVULTI1MjIgUDEgWDEgKHBsYW4gdjMxKTogZGV2ZWxvcGVyIGJ1aWxkIG9mIEIgdGhyb3VnaCBraXQgdjcgdHJlZWJ1aWxkLnNoICh0Yl9pbml0LCB0Yl9vdW5pdCwgdGJfYnVpbGQsIHdoaWNoCiMgcnVucyB0Yl93b3JsZCksIHRoZW4gdGhlIGV4dGVybmFsIHZvX3JlbGV2YW5jZSBjb21waWxlIGFuZCBmb3VyLWZpbGUgcnVuICh4MS5weSkuCiMgRXhpdDogMCB0aGUgZXhwZWN0ZWQgc2hhcGU7IDIgc2V0dXAgZmFpbHVyZSBvciBtaXNzaW5nIHRvb2wgKG5vIGZpeHR1cmUpOyAzIGFueSBvdGhlciBzaGFwZSAobm8gZml4dHVyZSkuCngxX3NldHVwX2ZhaWwoKSB7CiAgZWNobyAiJDEiID4gIiRXL291dC94MS1zZXR1cC1mYWlsdXJlLnR4dCIKICBbIC1uICIkezI6LX0iIF0gJiYgWyAtZiAiJDIiIF0gJiYgdGJfZXJydGFpbCAiJDIiID4gIiRXL291dC94MS1idWlsZC10YWlsLnR4dCIKICBlY2hvIDIgPiAiJFcvb3V0L3gxLWV4aXQudHh0IgogIGxvZyAiWDEgc2V0dXAgZmFpbHVyZTogJDEiCiAgZmluIDIKfQpweXRob24zICIkVy9pbi9mZXRjaCIgfHwgeDFfc2V0dXBfZmFpbCAidGhlIHN0YWdlZCBpbnB1dCBvciB0aGUgQiBzb3VyY2UgZXhwb3J0IGZhaWxlZCBpdHMgcGlubmVkIGNoZWNrcyIKZm9yIHYgaW4gJChjb21wZ2VuIC1lIHwgZ3JlcCAtRSAnXihGSUxFXy4qfEVOVFJZX0I2NCkkJyk7IGRvIHVuc2V0ICIkdiI7IGRvbmUKLiAiJFcvaW5wdXQvdHJlZWJ1aWxkLnNoIgp0Yl9pbml0CnRiX291bml0ICIkVy9pbnB1dC9vdW5pdC0yLjIuNy50YnoiIHx8IHgxX3NldHVwX2ZhaWwgIm91bml0MjogJFRCX1dIWSIgIiRXL291dC9vdW5pdC1zcmMubG9nIgpUQl9TUkM9IiRXL3NyYyIKdGJfYnVpbGQgIiRXL291dC90cmVlYnVpbGQubG9nIiB8fCB4MV9zZXR1cF9mYWlsICJ0aGUgZGV2ZWxvcGVyIGJ1aWxkIG9mIEIgZmFpbGVkOiAkVEJfV0hZIiAiJFcvb3V0L3RyZWVidWlsZC5sb2ciCmd6aXAgLWYgIiRXL291dC90cmVlYnVpbGQubG9nIgpsb2cgInRyZWUgYnVpbGQgb2YgQiBpbiAke1RCX1NFQ09ORFN9cyAoJFRCX0NPTU1BTkQpOyAkKGhlYWQgLW4gMSAiJFcvb3V0L3ZlcnNpb24udHh0IikiCnB5dGhvbjMgIiRXL2lucHV0L3gxLnB5IgpyYz0kPwplY2hvICIkcmMiID4gIiRXL291dC94MS1leGl0LnR4dCIKbG9nICJYMSBydW5uZXIgZXhpdCAkcmMiCmZpbiAiJHJjIgo="
+                            },
+                            {
+                                "name": "INPUT_OBJECT",
+                                "value": "in/BET-2522/preedit/x1/a640dae49501767fa046c21c8366e7c12a9fb1228b97e0f9d123495c89280932.tar.gz"
+                            },
+                            {
+                                "name": "INPUT_GENERATION",
+                                "value": "1796731921967169"
+                            },
+                            {
+                                "name": "INPUT_SHA256",
+                                "value": "a640dae49501767fa046c21c8366e7c12a9fb1228b97e0f9d123495c89280932"
+                            },
+                            {
+                                "name": "KEEP_PREFIX",
+                                "value": "out/BET-2522/preedit/x1-final"
+                            },
+                            {
+                                "name": "FILE_fetch",
+                                "value": "IiIiSm9iLXNpZGU6IGRvd25sb2FkIHRoZSBnZW5lcmF0aW9uLXBpbm5lZCBYMSBpbnB1dCwgY2hlY2sgaXRzIFNIQS0yNTYsIGFuZCB2ZXJpZnkgdGhlIEIgc291cmNlIGV4cG9ydApibG9iIGJ5IGJsb2IgKHBhdHRlcm4gb2YgdGhlIHByb2R1Y2VyIGNhcHN1bGUncyBpby5weSBnZXQvdmVyaWZ5X3NvdXJjZSkuIEV4aXQgbm9uLXplcm8gb24gYW55IG1pc21hdGNoLiIiIgppbXBvcnQgaGFzaGxpYgppbXBvcnQganNvbgppbXBvcnQgb3MKZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCmltcG9ydCB0YXJmaWxlCmltcG9ydCB1cmxsaWIucGFyc2UKaW1wb3J0IHVybGxpYi5yZXF1ZXN0CgpXID0gUGF0aCgnL3cnKQpPVVQgPSBXIC8gJ291dCcKQiA9ICdhMjEyNzdmYjcwZTU1YWU1OWZhNmRmNTI0Mzc3YmNlOGJlZmNlZGIxJwpCVCA9ICdmOGZkM2U2NjE0MDk3MjEwOWQzMDgzNTAwZDI3MzM5NjZmOGUzYmIxJwoKCmRlZiBzYXZlKHBhdGgsIHZhbHVlKToKICAgIHBhdGgud3JpdGVfdGV4dChqc29uLmR1bXBzKHZhbHVlLCBpbmRlbnQ9Miwgc29ydF9rZXlzPVRydWUpICsgJ1xuJykKCgpkZWYgYmxvYihkYXRhKToKICAgIHJldHVybiBoYXNobGliLnNoYTEoYidibG9iICcgKyBzdHIobGVuKGRhdGEpKS5lbmNvZGUoKSArIGInXDAnICsgZGF0YSkuaGV4ZGlnZXN0KCkKCgpkZWYgbWFpbigpOgogICAgb2JqLCBnZW4sIHdhbnQgPSBvcy5lbnZpcm9uWydJTlBVVF9PQkpFQ1QnXSwgb3MuZW52aXJvblsnSU5QVVRfR0VORVJBVElPTiddLCBvcy5lbnZpcm9uWydJTlBVVF9TSEEyNTYnXQogICAgcmVxID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCgnaHR0cDovL21ldGFkYXRhLmdvb2dsZS5pbnRlcm5hbC9jb21wdXRlTWV0YWRhdGEvdjEvaW5zdGFuY2Uvc2VydmljZS1hY2NvdW50cy8nCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICdkZWZhdWx0L3Rva2VuJywgaGVhZGVycz17J01ldGFkYXRhLUZsYXZvcic6ICdHb29nbGUnfSkKICAgIHdpdGggdXJsbGliLnJlcXVlc3QudXJsb3BlbihyZXEsIHRpbWVvdXQ9MzApIGFzIHI6CiAgICAgICAgdG9rZW4gPSBqc29uLmxvYWQocilbJ2FjY2Vzc190b2tlbiddCiAgICB1cmwgPSAoJ2h0dHBzOi8vc3RvcmFnZS5nb29nbGVhcGlzLmNvbS9zdG9yYWdlL3YxL2IvdGhlb3JlbS1idWlsZC1pby9vLycgKyB1cmxsaWIucGFyc2UucXVvdGUob2JqLCBzYWZlPScnKQogICAgICAgICAgICsgJz8nICsgdXJsbGliLnBhcnNlLnVybGVuY29kZSh7J2FsdCc6ICdtZWRpYScsICdnZW5lcmF0aW9uJzogZ2VufSkpCiAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4odXJsbGliLnJlcXVlc3QuUmVxdWVzdCh1cmwsIGhlYWRlcnM9eydBdXRob3JpemF0aW9uJzogJ0JlYXJlciAnICsgdG9rZW59KSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0aW1lb3V0PTMwMCkgYXMgcjoKICAgICAgICBkYXRhID0gci5yZWFkKCkKICAgIGRlbCB0b2tlbgogICAgZ290ID0gaGFzaGxpYi5zaGEyNTYoZGF0YSkuaGV4ZGlnZXN0KCkKICAgIHNhdmUoT1VUIC8gJ3gxLWlucHV0LXJlY2VpcHQuanNvbicsIHsnb2JqZWN0Jzogb2JqLCAnZ2VuZXJhdGlvbic6IGdlbiwgJ2V4cGVjdGVkX3NoYTI1Nic6IHdhbnQsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgJ3JlY2VpdmVkX3NoYTI1Nic6IGdvdCwgJ2J5dGVzJzogbGVuKGRhdGEpfSkKICAgIGFzc2VydCBnb3QgPT0gd2FudCwgJ3N0YWdlZCBpbnB1dCBTSEEtMjU2IG1pc21hdGNoJwogICAgKFcgLyAnaW5wdXQudGFyLmd6Jykud3JpdGVfYnl0ZXMoZGF0YSkKICAgIChXIC8gJ2lucHV0JykubWtkaXIoKQogICAgd2l0aCB0YXJmaWxlLm9wZW4oVyAvICdpbnB1dC50YXIuZ3onKSBhcyB0OgogICAgICAgIGZvciBtIGluIHQuZ2V0bWVtYmVycygpOgogICAgICAgICAgICBhc3NlcnQgbS5pc2ZpbGUoKSBhbmQgJy8nIG5vdCBpbiBtLm5hbWUgYW5kIG0ubmFtZSBub3QgaW4gKCcnLCAnLicsICcuLicpLCBtLm5hbWUKICAgICAgICB0LmV4dHJhY3RhbGwoVyAvICdpbnB1dCcpCiAgICByYXcgPSAoVyAvICdpbnB1dC9jb21taXQucmF3JykucmVhZF9ieXRlcygpCiAgICBhc3NlcnQgaGFzaGxpYi5zaGExKGInY29tbWl0ICcgKyBzdHIobGVuKHJhdykpLmVuY29kZSgpICsgYidcMCcgKyByYXcpLmhleGRpZ2VzdCgpID09IEIKICAgIGFzc2VydCByYXcuc3RhcnRzd2l0aCgoJ3RyZWUgJyArIEJUICsgJ1xuJykuZW5jb2RlKCkpCiAgICBtYW5pZmVzdCA9IGpzb24ubG9hZHMoKFcgLyAnaW5wdXQvc291cmNlLW1hbmlmZXN0Lmpzb24nKS5yZWFkX3RleHQoKSkKICAgIGFzc2VydCBtYW5pZmVzdFsnY29tbWl0J10gPT0gQiBhbmQgbWFuaWZlc3RbJ3RyZWUnXSA9PSBCVAogICAgc3JjID0gVyAvICdzcmMnCiAgICBzcmMubWtkaXIoKQogICAgd2l0aCB0YXJmaWxlLm9wZW4oVyAvICdpbnB1dC9zb3VyY2UudGFyLmd6JykgYXMgdDoKICAgICAgICBhc3NlcnQgdC5wYXhfaGVhZGVycy5nZXQoJ2NvbW1lbnQnLCAnJykuc3RyaXAoKSA9PSBCCiAgICAgICAgZm9yIG0gaW4gdC5nZXRtZW1iZXJzKCk6CiAgICAgICAgICAgIGFzc2VydCBub3QgbS5uYW1lLnN0YXJ0c3dpdGgoJy8nKSBhbmQgJy4uJyBub3QgaW4gUGF0aChtLm5hbWUpLnBhcnRzLCBtLm5hbWUKICAgICAgICAgICAgYXNzZXJ0IG0uaXNkaXIoKSBvciBtLmlzZmlsZSgpLCAnbm9uLXJlZ3VsYXIgc291cmNlIG1lbWJlciAnICsgbS5uYW1lCiAgICAgICAgdC5leHRyYWN0YWxsKHNyYykKICAgIHNlZW4gPSBzZXQoKQogICAgZm9yIHAgaW4gc3JjLnJnbG9iKCcqJyk6CiAgICAgICAgaWYgcC5pc19maWxlKCk6CiAgICAgICAgICAgIHNlZW4uYWRkKHN0cihwLnJlbGF0aXZlX3RvKHNyYykpKQogICAgYXNzZXJ0IHNlZW4gPT0gc2V0KG1hbmlmZXN0WydmaWxlcyddKSwgJ3NvdXJjZSBleHBvcnQgZmlsZSBzZXQgZGlmZmVycyBmcm9tIEIgdHJlZScKICAgIGZvciBuYW1lLCBleHBlY3QgaW4gbWFuaWZlc3RbJ2ZpbGVzJ10uaXRlbXMoKToKICAgICAgICBwID0gc3JjIC8gbmFtZQogICAgICAgIGIgPSBwLnJlYWRfYnl0ZXMoKQogICAgICAgIGFzc2VydCBibG9iKGIpID09IGV4cGVjdFsnYmxvYiddLCBuYW1lCiAgICAgICAgYXNzZXJ0IGJvb2wob3Muc3RhdChwKS5zdF9tb2RlICYgMG8xMDApID09IChleHBlY3RbJ21vZGUnXSA9PSAnMTAwNzU1JyksIG5hbWUgKyAnIG1vZGUnCiAgICBzYXZlKE9VVCAvICd4MS1zb3VyY2UtdmVyaWZ5Lmpzb24nLCB7J2NvbW1pdCc6IEIsICd0cmVlJzogQlQsICdmaWxlc19jaGVja2VkJzogbGVuKHNlZW4pLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICdhbGxfYmxvYnNfbWF0Y2gnOiBUcnVlLCAnZmlsZV9zZXRfZXF1YWwnOiBUcnVlfSkKICAgIHByaW50KCdYMSBpbnB1dCAnICsgZ290ICsgJyBnZW5lcmF0aW9uICcgKyBnZW4gKyAnOyAnICsgc3RyKGxlbihzZWVuKSkgKyAnIEIgYmxvYnMgdmVyaWZpZWQnLCBmbHVzaD1UcnVlKQoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICBtYWluKCkK"
+                            }
+                        ],
+                        "imagePullPolicy": "IfNotPresent",
+                        "name": "run",
+                        "resources": {
+                            "limits": {
+                                "cpu": "17",
+                                "ephemeral-storage": "60Gi",
+                                "memory": "32Gi"
+                            },
+                            "requests": {
+                                "cpu": "16",
+                                "ephemeral-storage": "60Gi",
+                                "memory": "32Gi"
+                            }
+                        },
+                        "securityContext": {
+                            "allowPrivilegeEscalation": false,
+                            "capabilities": {
+                                "drop": [
+                                    "NET_RAW"
+                                ]
+                            },
+                            "runAsGroup": 0,
+                            "runAsUser": 0
+                        },
+                        "terminationMessagePath": "/dev/termination-log",
+                        "terminationMessagePolicy": "File",
+                        "volumeMounts": [
+                            {
+                                "mountPath": "/w",
+                                "name": "w"
+                            }
+                        ]
+                    }
+                ],
+                "dnsPolicy": "ClusterFirst",
+                "nodeSelector": {
+                    "cloud.google.com/compute-class": "spot"
+                },
+                "restartPolicy": "Never",
+                "schedulerName": "default-scheduler",
+                "securityContext": {},
+                "terminationGracePeriodSeconds": 30,
+                "volumes": [
+                    {
+                        "emptyDir": {},
+                        "name": "w"
+                    }
+                ]
+            }
+        },
+        "ttlSecondsAfterFinished": 86400
+    },
+    "status": {
+        "conditions": [
+            {
+                "lastProbeTime": "2026-12-08T12:13:07Z",
+                "lastTransitionTime": "2026-12-08T12:13:07Z",
+                "message": "Job resumed",
+                "reason": "JobResumed",
+                "status": "False",
+                "type": "Suspended"
+            },
+            {
+                "lastProbeTime": "2026-12-08T12:16:09Z",
+                "lastTransitionTime": "2026-12-08T12:16:09Z",
+                "message": "Job has reached the specified backoff limit",
+                "reason": "BackoffLimitExceeded",
+                "status": "True",
+                "type": "FailureTarget"
+            },
+            {
+                "lastProbeTime": "2026-12-08T12:16:09Z",
+                "lastTransitionTime": "2026-12-08T12:16:09Z",
+                "message": "Job has reached the specified backoff limit",
+                "reason": "BackoffLimitExceeded",
+                "status": "True",
+                "type": "Failed"
+            }
+        ],
+        "failed": 1,
+        "ready": 0,
+        "startTime": "2026-12-08T12:13:07Z",
+        "terminating": 0,
+        "uncountedTerminatedPods": {}
+    }
+}

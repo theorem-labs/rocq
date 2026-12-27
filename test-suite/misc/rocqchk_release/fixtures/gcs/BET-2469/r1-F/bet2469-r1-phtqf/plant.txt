@@ -1,0 +1,2 @@
+applied: truncated test-suite/misc/rocqchk_cyclic/src/C4.v to 0 bytes
+intact

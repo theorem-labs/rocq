@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "prlimit",
+    "--as=2147483648",
+    "python3",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py",
+    "k5",
+    "--body-file",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-zero.md",
+    "--head",
+    "f89a66dc2071a95fcac37358103271d32f099b9d"
+  ],
+  "cwd": "/legion/scratch/tmp/bet2522-preedit.DgOQlm",
+  "exit": 1,
+  "files": {
+    "argv.json": {
+      "bytes": 282,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-zero/argv.json",
+      "sha256": "a78242781b8d60dc876ebc1bdce6b8092cc7286fcc886ed5d964fbe81eece326"
+    },
+    "status.txt": {
+      "bytes": 2,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-zero/status.txt",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "stderr.txt": {
+      "bytes": 0,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-zero/stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "bytes": 1788,
+      "path": "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/cases-zero/stdout.txt",
+      "sha256": "16365e5190096d43c9e991de5a6a0ac8bd846ea74c7399d7da34a0550522bd36"
+    }
+  },
+  "finished": "2026-12-08T12:06:02.754455+00:00",
+  "inputs": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-zero.md": "27a1aeb93f6deb94130b14bd06318f7e2ba5b728d23d98ccf42753181babfc55"
+  },
+  "inputs_after": {
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/bet790_reads.py": "98a7121b83d9223acba841f36b2231df82f809d0dceaadba7417a78538d19e5f",
+    "/legion/scratch/tmp/bet2522-preedit.DgOQlm/x4-resume/inert-inputs/cases-zero.md": "27a1aeb93f6deb94130b14bd06318f7e2ba5b728d23d98ccf42753181babfc55"
+  },
+  "schema_version": 1,
+  "started": "2026-12-08T12:06:02.558158+00:00"
+}
