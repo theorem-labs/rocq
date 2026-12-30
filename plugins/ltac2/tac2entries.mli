@@ -67,8 +67,8 @@ val register_syntax_class : ?strip:('glb -> 'glb) -> Id.t -> 'glb syntax_class_d
 (** Create a new syntax class with the provided name. [strip] is the
     location stripper (see {!LocStrip}) of the internalized argument
     ['glb]: it must replace every source location and change nothing else.
-    Without it, [rocq compile -write-interface] stores a notation using
-    this class with its source locations. *)
+    Without it, [rocq compile -write-interface] refuses a library with a
+    notation that uses this class. *)
 
 type syntax_class
 

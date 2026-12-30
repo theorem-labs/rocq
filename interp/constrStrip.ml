@@ -14,11 +14,7 @@
 open Constrexpr
 open Notation_term
 
-let id x = x
-
-let qualid (q : Libnames.qualid) : Libnames.qualid = LocStrip.cast id q
-let lident (x : Names.lident) : Names.lident = LocStrip.cast id x
-let lname (x : Names.lname) : Names.lname = LocStrip.cast id x
+let leaf = LocStrip.leaf
 
 let or_by_notation f (x : 'a or_by_notation) : 'a or_by_notation =
   LocStrip.cast (function
@@ -29,17 +25,13 @@ let or_by_notation f (x : 'a or_by_notation) : 'a or_by_notation =
 
 let sort_name_expr = function
   | (CSProp | CProp | CSet | CRawType _) as s -> s
-  | CType q -> CType (qualid q)
-
-let glob_sort_gen f = function
-  | Glob_term.UAnonymous { rigid } -> Glob_term.UAnonymous { rigid }
-  | Glob_term.UNamed x -> Glob_term.UNamed (f x)
+  | CType q -> CType (leaf q)
 
 let univ_level_expr (l : univ_level_expr) : univ_level_expr =
-  glob_sort_gen sort_name_expr l
+  Glob_ops.map_glob_sort_gen sort_name_expr l
 
 let qvar_expr = function
-  | CQVar q -> CQVar (qualid q)
+  | CQVar q -> CQVar (leaf q)
   | CQAnon loc -> CQAnon (LocStrip.loc_opt loc)
   | CRawQVar _ as q -> q
 
@@ -55,70 +47,28 @@ let relevance_info_expr r = Option.map relevance_expr r
 
 let sort_expr ((q, s) : sort_expr) : sort_expr =
   (Option.map qvar_expr q,
-   glob_sort_gen (List.map (fun (n, k) -> (sort_name_expr n, k))) s)
+   Glob_ops.map_glob_sort_gen (List.map (fun (n, k) -> (sort_name_expr n, k))) s)
 
 let instance_expr ((qs, us) : instance_expr) : instance_expr =
   (List.map quality_expr qs, List.map univ_level_expr us)
 
-let univ_constraint_expr ((u, k, v) : univ_constraint_expr) : univ_constraint_expr =
-  (sort_name_expr u, k, sort_name_expr v)
-
-let elim_constraint_expr ((q, k, q') : elim_constraint_expr) : elim_constraint_expr =
-  (quality_expr q, k, quality_expr q')
-
-let sort_constraint_expr = function
-  | UnivCst c -> UnivCst (univ_constraint_expr c)
-  | ElimCst c -> ElimCst (elim_constraint_expr c)
-let gen_universe_decl fq fe fi fu (d : (_, _, _, _) UState.gen_universe_decl)
-  : (_, _, _, _) UState.gen_universe_decl =
-  let open UState in
-  { univdecl_qualities = fq d.univdecl_qualities;
-    univdecl_extensible_qualities = d.univdecl_extensible_qualities;
-    univdecl_elim_constraints = fe d.univdecl_elim_constraints;
-    univdecl_instance = fi d.univdecl_instance;
-    univdecl_extensible_instance = d.univdecl_extensible_instance;
-    univdecl_univ_constraints = fu d.univdecl_univ_constraints;
-    univdecl_extensible_constraints = d.univdecl_extensible_constraints }
-
-let universe_decl_expr (d : universe_decl_expr) : universe_decl_expr =
-  gen_universe_decl (List.map lident) (List.map elim_constraint_expr)
-    (List.map lident) (List.map univ_constraint_expr) d
-
-let lident_with_variance ((x, v) : lident_with_variance) : lident_with_variance =
-  (lident x, v)
-
-let cumul_univ_decl_expr (d : cumul_univ_decl_expr) : cumul_univ_decl_expr =
-  gen_universe_decl (List.map lident_with_variance) (List.map elim_constraint_expr)
-    (List.map lident_with_variance) (List.map univ_constraint_expr) d
-
-let ident_decl ((x, d) : ident_decl) : ident_decl =
-  (lident x, Option.map universe_decl_expr d)
-
-let cumul_ident_decl ((x, d) : cumul_ident_decl) : cumul_ident_decl =
-  (lident x, Option.map cumul_univ_decl_expr d)
-
-let name_decl ((x, d) : name_decl) : name_decl =
-  (lname x, Option.map universe_decl_expr d)
-
 (** Terms *)
-
-let explicitation (e : explicitation CAst.t) = LocStrip.cast id e
 
 let rec cases_pattern_expr (p : cases_pattern_expr) : cases_pattern_expr =
   LocStrip.cast cases_pattern_expr_r p
 
 and cases_pattern_expr_r = function
-  | CPatAlias (p, na) -> CPatAlias (cases_pattern_expr p, lname na)
+  | CPatAlias (p, na) -> CPatAlias (cases_pattern_expr p, leaf na)
   | CPatCstr (q, l1, l2) ->
-    CPatCstr (qualid q, Option.map (List.map cases_pattern_expr) l1,
+    CPatCstr (leaf q, Option.map (List.map cases_pattern_expr) l1,
               List.map cases_pattern_expr l2)
-  | CPatAtom q -> CPatAtom (Option.map qualid q)
+  | CPatAtom q -> CPatAtom (Option.map leaf q)
   | CPatOr l -> CPatOr (List.map cases_pattern_expr l)
   | CPatNotation (sc, ntn, subst, args) ->
     CPatNotation (sc, ntn, cases_pattern_notation_substitution subst,
                   List.map cases_pattern_expr args)
   | CPatPrim _ as p -> p
-  | CPatRecord l -> CPatRecord (List.map (fun (q, p) -> (qualid q, cases_pattern_expr p)) l)
+  | CPatRecord l -> CPatRecord (List.map (fun (q, p) -> (leaf q, cases_pattern_expr p)) l)
   | CPatDelimiters (d, s, p) -> CPatDelimiters (d, s, cases_pattern_expr p)
   | CPatCast (p, c) -> CPatCast (cases_pattern_expr p, constr_expr c)
 
@@ -132,42 +82,38 @@ and cases_pattern_notation_substitution (l1, l2, l3) =
 
 and constr_expr (c : constr_expr) : constr_expr = LocStrip.cast constr_expr_r c
 
-and ref_inst (q, inst) = (qualid q, Option.map instance_expr inst)
+and ref_inst (q, inst) = (leaf q, Option.map instance_expr inst)
 
-and app_arg (c, e) = (constr_expr c, Option.map explicitation e)
+and app_arg (c, e) = (constr_expr c, Option.map leaf e)
 
 and constr_expr_r = function
-  | CRef (q, inst) -> CRef (qualid q, Option.map instance_expr inst)
-  | CFix (x, l) -> CFix (lident x, List.map fix_expr l)
-  | CCoFix (x, l) -> CCoFix (lident x, List.map cofix_expr l)
+  | CRef (q, inst) -> CRef (leaf q, Option.map instance_expr inst)
+  | CFix (x, l) -> CFix (leaf x, List.map fix_expr l)
+  | CCoFix (x, l) -> CCoFix (leaf x, List.map cofix_expr l)
   | CProdN (bl, c) -> CProdN (List.map local_binder_expr bl, constr_expr c)
   | CLambdaN (bl, c) -> CLambdaN (List.map local_binder_expr bl, constr_expr c)
   | CLetIn (na, b, t, c) ->
-    CLetIn (lname na, constr_expr b, Option.map constr_expr t, constr_expr c)
+    CLetIn (leaf na, constr_expr b, Option.map constr_expr t, constr_expr c)
   | CAppExpl (r, args) -> CAppExpl (ref_inst r, List.map constr_expr args)
   | CApp (f, args) -> CApp (constr_expr f, List.map app_arg args)
   | CProj (expl, r, args, c) ->
     CProj (expl, ref_inst r, List.map app_arg args, constr_expr c)
-  | CRecord l -> CRecord (List.map (fun (q, c) -> (qualid q, constr_expr c)) l)
+  | CRecord l -> CRecord (List.map (fun (q, c) -> (leaf q, constr_expr c)) l)
   | CCases (st, rt, tms, brs) ->
     CCases (st, Option.map constr_expr rt, List.map case_expr tms,
             List.map branch_expr brs)
   | CLetTuple (nas, (na, rt), b, c) ->
-    CLetTuple (List.map lname nas, (Option.map lname na, Option.map constr_expr rt),
+    CLetTuple (List.map leaf nas, (Option.map leaf na, Option.map constr_expr rt),
                constr_expr b, constr_expr c)
   | CIf (c, (na, rt), b1, b2) ->
-    CIf (constr_expr c, (Option.map lname na, Option.map constr_expr rt),
+    CIf (constr_expr c, (Option.map leaf na, Option.map constr_expr rt),
          constr_expr b1, constr_expr b2)
   | CHole _ as c -> c (* glob_evar_kind holds no location *)
-  | CGenarg _ ->
-    (* A raw generic argument: strippers are registered at the glob level
-       only (Genstrip), so there is no typed way to strip it. *)
-    LocStrip.unknown "raw generic argument (CGenarg)"
+  | CGenarg g -> CGenarg (Genstrip.generic_raw_strip g)
   | CGenargGlob g -> CGenargGlob (Genstrip.generic_strip g)
   | CPatVar _ as c -> c
   | CEvar (ev, args) ->
-    CEvar (LocStrip.cast id ev,
-           List.map (fun (x, c) -> (lident x, constr_expr c)) args)
+    CEvar (leaf ev, List.map (fun (x, c) -> (leaf x, constr_expr c)) args)
   | CSort s -> CSort (sort_expr s)
   | CCast (c, k, t) -> CCast (constr_expr c, k, constr_expr t)
   | CNotation (sc, ntn, subst) -> CNotation (sc, ntn, constr_notation_substitution subst)
@@ -179,32 +125,32 @@ and constr_expr_r = function
             constr_expr def, constr_expr ty)
 
 and case_expr ((c, na, p) : case_expr) : case_expr =
-  (constr_expr c, Option.map lname na, Option.map cases_pattern_expr p)
+  (constr_expr c, Option.map leaf na, Option.map cases_pattern_expr p)
 
 and branch_expr (b : branch_expr) : branch_expr =
   LocStrip.cast (fun (pats, c) ->
       (List.map (List.map cases_pattern_expr) pats, constr_expr c)) b
 
 and fix_expr ((x, r, ord, bl, t, c) : fix_expr) : fix_expr =
-  (lident x, relevance_info_expr r, Option.map fixpoint_order_expr ord,
+  (leaf x, relevance_info_expr r, Option.map fixpoint_order_expr ord,
    List.map local_binder_expr bl, constr_expr t, constr_expr c)
 
 and cofix_expr ((x, r, bl, t, c) : cofix_expr) : cofix_expr =
-  (lident x, relevance_info_expr r, List.map local_binder_expr bl,
+  (leaf x, relevance_info_expr r, List.map local_binder_expr bl,
    constr_expr t, constr_expr c)
 
 and fixpoint_order_expr (o : fixpoint_order_expr) : fixpoint_order_expr =
   LocStrip.cast (function
-      | CStructRec x -> CStructRec (lident x)
-      | CWfRec (x, c) -> CWfRec (lident x, constr_expr c)
+      | CStructRec x -> CStructRec (leaf x)
+      | CWfRec (x, c) -> CWfRec (leaf x, constr_expr c)
       | CMeasureRec (x, m, r) ->
-        CMeasureRec (Option.map lident x, constr_expr m, Option.map constr_expr r)) o
+        CMeasureRec (Option.map leaf x, constr_expr m, Option.map constr_expr r)) o
 
 and local_binder_expr = function
   | CLocalAssum (nas, r, bk, t) ->
-    CLocalAssum (List.map lname nas, relevance_info_expr r, bk, constr_expr t)
+    CLocalAssum (List.map leaf nas, relevance_info_expr r, bk, constr_expr t)
   | CLocalDef (na, r, b, t) ->
-    CLocalDef (lname na, relevance_info_expr r, constr_expr b, Option.map constr_expr t)
+    CLocalDef (leaf na, relevance_info_expr r, constr_expr b, Option.map constr_expr t)
   | CLocalPattern p -> CLocalPattern (cases_pattern_expr p)
 
 and constr_notation_substitution (l1, l2, l3, l4) =
@@ -212,19 +158,6 @@ and constr_notation_substitution (l1, l2, l3, l4) =
    List.map (List.map constr_expr) l2,
    List.map kinded_cases_pattern_expr l3,
    List.map (List.map local_binder_expr) l4)
-
-(** Modules *)
-
-let with_declaration_ast = function
-  | CWith_Module (ids, q) -> CWith_Module (LocStrip.cast id ids, qualid q)
-  | CWith_Definition (ids, ud, c) ->
-    CWith_Definition (LocStrip.cast id ids, Option.map universe_decl_expr ud, constr_expr c)
-
-let rec module_ast (m : module_ast) : module_ast =
-  LocStrip.cast (function
-      | CMident q -> CMident (qualid q)
-      | CMapply (m, q) -> CMapply (module_ast m, qualid q)
-      | CMwith (m, w) -> CMwith (module_ast m, with_declaration_ast w)) m
 
 (** Globalized terms paired with their source *)
 

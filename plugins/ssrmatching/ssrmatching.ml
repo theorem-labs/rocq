@@ -1141,7 +1141,7 @@ let wit_rpatternty = add_genarg "rpatternty" (fun env sigma -> pr_pattern pr_cpa
    type. *)
 let strip_cpattern ({ kind; pattern; interpretation } : cpattern) : cpattern =
   match interpretation with
-  | Some _ -> LocStrip.unknown "ssrmatching cpattern with interp_sign"
+  | Some _ -> LocStrip.unknown "an ssreflect pattern with an interpretation closure"
   | None ->
     { kind; pattern = ConstrStrip.glob_constr_and_expr pattern; interpretation = None }
 

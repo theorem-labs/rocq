@@ -629,7 +629,7 @@ ARGUMENT EXTEND test
   PRINTED BY { pr_itest' }
   INTERPRETED BY { interp_test }
   STRIPPED BY { fun (Test (c, x, y)) ->
-    Test (c, Tacstrip.or_var (fun n -> n) x, Tacstrip.or_var (fun n -> n) y) }
+    Test (c, GlobStrip.or_var (fun n -> n) x, GlobStrip.or_var (fun n -> n) y) }
   RAW_PRINTED BY { pr_test' }
   GLOB_PRINTED BY { pr_test' }
 | [ int_or_var(x) comparison(c) int_or_var(y) ] -> { Test(c,x,y) }

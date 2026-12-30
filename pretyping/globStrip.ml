@@ -12,11 +12,10 @@
 
 open Glob_term
 
-let lident (id : Names.lident) = LocStrip.cast (fun x -> x) id
-let lname (na : Names.lname) = LocStrip.cast (fun x -> x) na
+let leaf = LocStrip.leaf
 
 let glob_qvar = function
-  | GLocalQVar na -> GLocalQVar (lname na)
+  | GLocalQVar na -> GLocalQVar (leaf na)
   | (GQVar _ | GRawQVar _) as q -> q
 
 let glob_relevance = function
@@ -31,23 +30,16 @@ let glob_quality = function
 
 let glob_sort_name = function
   | (GSProp | GProp | GSet | GUniv _ | GRawUniv _) as s -> s
-  | GLocalUniv id -> GLocalUniv (lident id)
+  | GLocalUniv id -> GLocalUniv (leaf id)
 
-let glob_sort_gen f = function
-  | UAnonymous { rigid } -> UAnonymous { rigid }
-  | UNamed x -> UNamed (f x)
-
-let glob_level l = glob_sort_gen glob_sort_name l
+let glob_level l = Glob_ops.map_glob_sort_gen glob_sort_name l
 
 let glob_instance ((qs, us) : glob_instance) : glob_instance =
   (List.map glob_quality qs, List.map glob_level us)
 
 let glob_sort ((q, s) : glob_sort) : glob_sort =
   (Option.map glob_qvar q,
-   glob_sort_gen (List.map (fun (n, k) -> (glob_sort_name n, k))) s)
-
-let glob_constraint ((u, k, v) : glob_constraint) : glob_constraint =
-  (glob_sort_name u, k, glob_sort_name v)
+   Glob_ops.map_glob_sort_gen (List.map (fun (n, k) -> (glob_sort_name n, k))) s)
 
 (* [glob_evar_kind] (Evar_kinds) holds no location: GlobRef, Id, Name,
    question_mark (Name, Constant, inductive), bools. *)
@@ -66,8 +58,7 @@ and glob_constr_r : 'a. 'a glob_constr_r -> 'a glob_constr_r = function
   | GRef (r, inst) -> GRef (r, Option.map glob_instance inst)
   | GVar _ as c -> c
   | GEvar (ev, args) ->
-    GEvar (LocStrip.cast (fun x -> x) ev,
-           List.map (fun (id, c) -> (lident id, glob_constr c)) args)
+    GEvar (leaf ev, List.map (fun (id, c) -> (leaf id, glob_constr c)) args)
   | GPatVar _ as c -> c
   | GApp (f, args) -> GApp (glob_constr f, List.map glob_constr args)
   | GLambda (na, r, bk, t, b) ->
@@ -102,7 +93,7 @@ and glob_decl : 'a. 'a glob_decl_g -> 'a glob_decl_g =
   (na, relevance_info r, bk, Option.map glob_constr b, glob_constr t)
 
 and predicate_pattern : 'a. 'a predicate_pattern_g -> 'a predicate_pattern_g =
-  fun (na, ind) -> (na, Option.map (LocStrip.cast (fun x -> x)) ind)
+  fun (na, ind) -> (na, Option.map leaf ind)
 
 and tomatch_tuple : 'a. 'a tomatch_tuple_g -> 'a tomatch_tuple_g =
   fun (c, p) -> (glob_constr c, predicate_pattern p)
@@ -111,19 +102,6 @@ and cases_clause : 'a. 'a cases_clause_g -> 'a cases_clause_g =
   fun cl ->
   LocStrip.cast (fun (ids, pats, c) ->
       (ids, List.map cases_pattern pats, glob_constr c)) cl
-
-let disjunctive_cases_clause cl =
-  LocStrip.cast (fun (ids, pats, c) ->
-      (ids, List.map (List.map cases_pattern) pats, glob_constr c)) cl
-
-let extended_glob_local_binder_r = function
-  | GLocalAssum (na, r, bk, t) -> GLocalAssum (na, relevance_info r, bk, glob_constr t)
-  | GLocalDef (na, r, b, t) ->
-    GLocalDef (na, relevance_info r, glob_constr b, Option.map glob_constr t)
-  | GLocalPattern ((pats, ids), id, bk, t) ->
-    GLocalPattern ((List.map cases_pattern pats, ids), id, bk, glob_constr t)
-
-let extended_glob_local_binder b = LocStrip.dast extended_glob_local_binder_r b
 
 let rec constr_pattern_r (p : Pattern.uninstantiated_pattern) : Pattern.uninstantiated_pattern =
   let open Pattern in
@@ -152,7 +130,7 @@ let uninstantiated_pattern = constr_pattern_r
 
 let or_var f = function
   | Locus.ArgArg x -> Locus.ArgArg (f x)
-  | Locus.ArgVar id -> Locus.ArgVar (lident id)
+  | Locus.ArgVar id -> Locus.ArgVar (leaf id)
 
 let occurrences_gen f = function
   | Locus.AllOccurrences -> Locus.AllOccurrences

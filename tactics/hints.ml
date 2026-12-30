@@ -200,8 +200,11 @@ let hint_as_term h = (h.hint_uctx, h.hint_term)
 
 let fresh_key =
   let id = Summary.ref ~name:"HINT-COUNTER" 0 in
+  let cnt = DeclCount.make () in
   fun () ->
-    let cur = incr id; !id in
+    (* The summary is not reset after an opaque proof that a loaded file or
+       [Proof term] holds, so its counter keeps what the proof took. *)
+    let cur = if DeclCount.is_enabled () then DeclCount.next cnt else (incr id; !id) in
     let lbl = Id.of_string ("_" ^ string_of_int cur) in
     let kn = Lib.make_kn lbl in
     let (mp, _) = KerName.repr kn in
@@ -1344,7 +1347,7 @@ let strip_autohint obj =
   let strip_code (code : raw_hint hint_ast) = match code with
     | Res_pf _ | ERes_pf _ | Give_exact _ | Res_pf_THEN_trivial_fail _
     | Unfold_nth _ -> code
-    | Extern (pat, tac) -> Extern (pat, Gentactic.strip tac)
+    | Extern (pat, tac) -> Extern (pat, LocStrip.owned obj.hint_name Gentactic.strip tac)
   in
   let strip_hint ((k, data) : hint_entry) : hint_entry =
     (k, { data with code = { data.code with obj = strip_code data.code.obj } })

@@ -437,8 +437,11 @@ let auto_multi_rewrite ?(conds=Naive) lems cl =
    rewrite hints. *)
 let fresh_key =
   let id = Summary.ref ~name:"REWHINT-COUNTER" 0 in
+  let cnt = DeclCount.make () in
   fun () ->
-    let cur = incr id; !id in
+    (* The summary is not reset after an opaque proof that a loaded file or
+       [Proof term] holds, so its counter keeps what the proof took. *)
+    let cur = if DeclCount.is_enabled () then DeclCount.next cnt else (incr id; !id) in
     let lbl = Id.of_string ("_" ^ string_of_int cur) in
     let kn = Lib.make_kn lbl in
     let (mp, _) = KerName.repr kn in
@@ -530,7 +533,7 @@ let subst_hintrewrite (subst,(rbase,list as node)) =
 (* Only the tactic of a rewrite rule can hold a source location; the rest
    are kernel names, kernel terms, universes and a flag. *)
 let strip_hintrewrite (local, (rbase, rules)) =
-  let strip_rule r = { r with rew_tac = Option.map Gentactic.strip r.rew_tac } in
+  let strip_rule r = { r with rew_tac = Option.map (LocStrip.owned rbase Gentactic.strip) r.rew_tac } in
   (local, (rbase, List.map strip_rule rules))
 
 let inHintRewrite : Libobject.locality * (string * rew_rule list) -> Libobject.obj =

@@ -302,7 +302,9 @@ let inTacticGrammar : tactic_grammar_obj * Tacenv.alias_tactic -> obj =
        classify_function = classify_tactic_notation;
        strip_function = (fun (tobj, body) ->
            (strip_tactic_grammar_obj tobj,
-            { body with Tacenv.alias_body = Tacstrip.strip_tactic body.Tacenv.alias_body }))}
+            { body with Tacenv.alias_body =
+                          LocStrip.owned (KerName.to_string tobj.tacobj_key)
+                            Tacstrip.strip_tactic body.Tacenv.alias_body }))}
 
 let cache_tactic_syntax tobj =
   let key = tobj.tacobj_key in
@@ -951,10 +953,11 @@ let argument_extend (type a b c) ~plugin ~name ~ignore_kw ?strip (arg : (a, b, c
   let () = match (strip : b argument_strip option) with
   | Some (ArgStripFun f) -> Genstrip.register_strip0 wit f
   | Some (ArgStripWit w) -> Genstrip.register_strip0 wit (fun v -> Genstrip.strip w v)
-  | None ->
-    (* No stripper given, as by a plugin that predates the option: the
-       value as it is, locations included. *)
-    Genstrip.register_strip0 wit (fun v -> v)
+  | None -> ()
+  in
+  let () = match arg.arg_intern with
+  | ArgInternWit w -> Genstrip.register_raw_strip0 wit (fun v -> Genstrip.raw_strip w v)
+  | ArgInternFun _ -> ()
   in
   let tag = match arg.arg_tag with
   | None ->

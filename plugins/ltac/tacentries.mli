@@ -153,10 +153,8 @@ type 'b argument_subst =
 | ArgSubstFun : 'b Gensubst.subst_fun -> 'b argument_subst
 | ArgSubstWit : ('a, 'b, 'c) Genarg.genarg_type -> 'b argument_subst
 
-(** How [rocq compile -write-interface] stores a globalized value of an
-    argument: through a location stripper (see [Genstrip]), or through the
-    stripper of another argument. The optional [?strip] of
-    [argument_extend]. *)
+(** The location stripper of the globalized values of an argument (see
+    [Genstrip]): a function, or the one of another argument. *)
 type 'b argument_strip =
 | ArgStripFun : 'b Genstrip.strip_fun -> 'b argument_strip
 | ArgStripWit : ('a, 'b, 'c) Genarg.genarg_type -> 'b argument_strip
@@ -181,6 +179,6 @@ val argument_extend : plugin:string -> name:string -> ignore_kw:bool ->
   ?strip:'b argument_strip ->
   ('a, 'b, 'c) tactic_argument ->
   ('a, 'b, 'c) Genarg.genarg_type * 'a Procq.Entry.t
-(** [strip]: how [rocq compile -write-interface] stores a value of this
-    argument. Without it, the value is stored as it is, source locations
-    included. *)
+(** [strip]: how [rocq compile -write-interface] removes the source locations
+    of a value of this argument. Without it, that compilation refuses a library
+    that stores such a value. *)

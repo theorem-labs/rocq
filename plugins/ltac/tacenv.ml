@@ -174,7 +174,8 @@ let inMD : tacdef -> obj =
      open_function = filtered_open open_md;
      subst_function = subst_md;
      classify_function = classify_md;
-     strip_function = (fun d -> { d with expr = Tacstrip.strip_tactic d.expr })}
+     strip_function = (fun d ->
+         { d with expr = LocStrip.owned (Id.to_string d.id) Tacstrip.strip_tactic d.expr })}
 
 let register_ltac for_ml local ?deprecation id tac =
   Lib.add_leaf (inMD {local; id; for_ml; expr=tac; depr=deprecation})
@@ -219,7 +220,9 @@ let inReplace : tacreplace -> obj =
      open_function = filtered_open open_replace;
      subst_function = subst_replace;
      classify_function = classify_replace;
-     strip_function = (fun r -> { r with repl_expr = Tacstrip.strip_tactic r.repl_expr })}
+     strip_function = (fun r ->
+         { r with repl_expr =
+                    LocStrip.owned (KerName.to_string r.repl_tac) Tacstrip.strip_tactic r.repl_expr })}
 
 let redefine_ltac repl_local repl_tac repl_expr =
   Lib.add_leaf (inReplace {repl_local; repl_tac; repl_expr})

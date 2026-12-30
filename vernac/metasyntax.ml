@@ -1733,7 +1733,8 @@ let classify_notation nobj =
    scope names, notation keys, dirpaths and user warnings. *)
 let strip_notation nobj =
   { nobj with
-    notobj_interp = ConstrStrip.interpretation nobj.notobj_interp;
+    notobj_interp =
+      LocStrip.owned (snd (fst nobj.notobj_notation)) ConstrStrip.interpretation nobj.notobj_interp;
     notobj_specific_pp_rules =
       Option.map strip_notation_printing_rules nobj.notobj_specific_pp_rules }
 
@@ -2192,7 +2193,7 @@ let inNotationActivation : locality_flag * (bool * bool * notation_query_pattern
               interp_rule_key_pattern =
                 Option.map (function
                     | Util.Inl _ as k -> k
-                    | Util.Inr q -> Util.Inr (ConstrStrip.qualid q))
+                    | Util.Inr q -> Util.Inr (LocStrip.leaf q))
                   pat.interp_rule_key_pattern;
               interpretation_pattern =
                 Option.map ConstrStrip.interpretation pat.interpretation_pattern }

@@ -139,7 +139,8 @@ type ('raw, 'glb) user_red_spec = {
   ured_gprint : Environ.env -> Evd.evar_map -> 'glb -> Pp.t;
 }
 
-type 'a spec = Spec : ('raw, 'glb) user_red_spec -> ('raw * 'glb) spec
+type 'a spec =
+| Spec : ('raw, 'glb) user_red_spec * ('glb -> 'glb) option -> ('raw * 'glb) spec
 
 module Dyn = Dyn.Make()
 
@@ -153,9 +154,9 @@ type 'a user_red_expr =
 | RawRed : ('a * 'b) Dyn.tag * 'a -> Genarg.rlevel user_red_expr
 | GlbRed : ('a * 'b) Dyn.tag * 'b -> Genarg.glevel user_red_expr
 
-let create (type raw glb) name (red : (raw, glb) user_red_spec) =
+let create (type raw glb) ?(strip : (glb -> glb) option) name (red : (raw, glb) user_red_spec) =
   let tag : (raw * glb) Dyn.tag = Dyn.create name in
-  let () = map := Map.add tag (Spec red) !map in
+  let () = map := Map.add tag (Spec (red, strip)) !map in
   UserRed tag
 
 let make (type a b) (tag : (a, b) user_red) (v : a) : Genarg.rlevel user_red_expr =
@@ -163,8 +164,14 @@ let make (type a b) (tag : (a, b) user_red) (v : a) : Genarg.rlevel user_red_exp
   RawRed (tag, v)
 
 let get tag =
-  let (Spec decl) = Map.find tag !map in
+  let (Spec (decl, _)) = Map.find tag !map in
   decl
+
+let get_strip tag =
+  let (Spec (_, strip)) = Map.find tag !map in
+  match strip with
+  | Some strip -> strip
+  | None -> fun _ -> LocStrip.unknown ("the user reduction " ^ Dyn.repr tag)
 
 end
 
@@ -186,6 +193,13 @@ let subst_user_red_expr subst usr =
   let User.GlbRed (tag, v) = usr in
   let decl = User.get tag in
   User.GlbRed (tag, decl.User.ured_subst subst v)
+
+let strip_glob_user_red_expr usr =
+  let User.GlbRed (tag, v) = usr in
+  User.GlbRed (tag, User.get_strip tag v)
+
+let strip_raw_user_red_expr (User.RawRed (tag, _) : Genarg.rlevel user_red_expr) =
+  LocStrip.unknown ("the raw user reduction " ^ User.Dyn.repr tag)
 
 let eval_user_red_expr usr =
   let User.GlbRed (tag, v) = usr in
@@ -451,7 +465,13 @@ let inReduction : bool * string * red_expr -> Libobject.obj =
      subst_function =
        (fun (subs,(b,s,e)) -> b,s,subst_red_expr subs e);
      classify_function =
-       (fun ((b,_,_)) -> if b then Dispose else Substitute) }
+       (fun ((b,_,_)) -> if b then Dispose else Substitute);
+     strip_function =
+       (fun (b,s,e) ->
+          (* Kernel terms and patterns: only a user reduction can hold a
+             location. *)
+          let id x = x in
+          b, s, LocStrip.owned s (Redops.map_red_expr_gen id id id strip_glob_user_red_expr) e) }
 
 let declare_red_expr locality s expr =
     Lib.add_leaf (inReduction (locality,s,expr))
@@ -463,12 +483,13 @@ let make0 ?dyn name =
 
 let wit_red_expr = make0 "redexpr"
 
-(* The payload of a user reduction has a type that no stripper knows. *)
-let strip_glob_red_expr : glob_red_expr -> glob_red_expr =
-  RedStrip.glob_red_expr (fun (_ : Genarg.glevel user_red_expr) ->
-      LocStrip.unknown "user reduction expression (Redexpr.User)")
+let strip_glob_red_expr r = RedStrip.glob_red_expr strip_glob_user_red_expr r
 
-let () = Genstrip.register_strip0 wit_red_expr strip_glob_red_expr
+let strip_raw_red_expr r = RedStrip.raw_red_expr strip_raw_user_red_expr r
+
+let () =
+  Genstrip.register_strip0 wit_red_expr strip_glob_red_expr;
+  Genstrip.register_raw_strip0 wit_red_expr strip_raw_red_expr
 
 module Intern = struct
   open CAst

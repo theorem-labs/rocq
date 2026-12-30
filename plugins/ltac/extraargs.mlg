@@ -130,7 +130,7 @@ ARGUMENT EXTEND occurrences
   INTERPRETED BY { interp_occs }
   GLOBALIZED BY { glob_occs }
   SUBSTITUTED BY { subst_occs }
-  STRIPPED BY { Tacstrip.or_var (fun l -> l) }
+  STRIPPED BY { GlobStrip.or_var (fun l -> l) }
 
   RAW_PRINTED BY { pr_occurrences }
   GLOB_PRINTED BY { pr_occurrences }
@@ -233,7 +233,7 @@ ARGUMENT EXTEND hloc
     INTERPRETED BY { interp_place }
     GLOBALIZED BY { intern_place }
     SUBSTITUTED BY { subst_place }
-    STRIPPED BY { Option.map (fun (id, fl) -> (Tacstrip.lident id, fl)) }
+    STRIPPED BY { Option.map (fun (id, fl) -> (LocStrip.leaf id, fl)) }
     RAW_PRINTED BY { pr_loc_place }
     GLOB_PRINTED BY { pr_loc_place }
 | [ ] ->
@@ -360,7 +360,7 @@ ARGUMENT EXTEND strategy_level_or_var
     INTERPRETED BY { interp_strategy }
     GLOBALIZED BY { intern_strategy }
     SUBSTITUTED BY { subst_strategy }
-    STRIPPED BY { Tacstrip.or_var (fun x -> x) }
+    STRIPPED BY { GlobStrip.or_var (fun x -> x) }
     RAW_PRINTED BY { pr_loc_strategy }
     GLOB_PRINTED BY { pr_loc_strategy }
 | [ strategy_level(n) ] -> { ArgArg n }

@@ -1,5 +1,7 @@
-(* The corpus of misc/write_interface.sh: each kind of declaration that
-   stores a term, a tactic or a name with its source position. *)
+(* The corpus of misc/write_interface.sh: each kind of object that can store
+   a source position and that a file can declare with Corelib alone. Add Ring
+   and Add Field need the standard library, and a declared reduction holds a
+   position only where a plugin defines the reduction. *)
 
 Universe corpus_u.
 
@@ -46,6 +48,27 @@ Ltac count_down n := lazymatch n with 0 => idtac | S ?m => count_down m end.
 
 Tactic Notation "use" constr(x) := exact x.
 
+Ltac redefined := idtac.
+#[global] Ltac redefined ::= solve_easy.
+
+Notation "p *** q" := (Build_point (px p * px q) (py p * py q))
+  (at level 40, left associativity, format "'[' p  ***  q ']'").
+
+Notation "'by_ltac'" := ltac:(exact I).
+
+Notation switched_off := origin.
+Disable Notation switched_off.
+
+#[global] Generalizable Variables gen_A gen_B.
+
+Record num := mk_num { num_uint : Number.uint }.
+Declare Scope num_scope.
+Number Notation num mk_num num_uint : num_scope.
+
+#[export] Obligation Tactic := solve_easy.
+
+#[export] Set Firstorder Solver solve_easy.
+
 Declare Reduction corpus_red := cbv beta delta [origin].
 
 Class Default (A : Type) := { default : A }.
@@ -61,6 +84,7 @@ Create HintDb corpus_db.
 #[export] Hint Unfold origin : corpus_db.
 #[export] Hint Constructors color : corpus_db.
 #[export] Hint Rewrite plus_zero : corpus_rw.
+#[export] Hint Rewrite plus_zero using solve_easy : corpus_rw.
 
 Section Sec.
   Variable A : Type.
@@ -112,6 +136,13 @@ Ltac2 Type corpus_record := { field1 : int; field2 : constr }.
 
 Ltac2 Notation "true_by_ltac2" := exact_true ().
 
+Ltac2 Notation "true_term" := constr:(I).
+
+Ltac2 Abbreviation true_abbreviation := exact_true.
+
+Ltac2 mutable corpus_mutable () := constr:(0).
+Ltac2 Set corpus_mutable := fun () => constr:(1).
+
 Ltac2 call_ltac1 () := ltac1:(solve_easy).
 
 Lemma ltac2_lemma : True.
@@ -130,3 +161,11 @@ Ltac ssr_intro := move=> ?.
 
 Lemma ssr_lemma (P Q : Prop) : P -> Q -> P.
 Proof. by move=> p _. Qed.
+
+Ltac ssr_views := move=> /ltac:(idtac) /ltac:(exact (fun H => H))
+  /ltac:(let x := eval cbv beta delta [origin] in origin in exact (fun H : x = x => H)).
+
+Lemma color_view (c : color) : c = Red -> Red = c.
+Proof. by move=> ->. Qed.
+
+Hint View for move/ color_view.

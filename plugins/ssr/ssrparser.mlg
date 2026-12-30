@@ -90,7 +90,8 @@ let strip_tactic_grammar_obj ((key, body, parule) : tactic_grammar_obj) =
     | Pptactic.TacNonTerm x -> Pptactic.TacNonTerm (LocStrip.located (fun x -> x) x)
   in
   (key,
-   { body with Tacenv.alias_body = Tacstrip.strip_tactic body.Tacenv.alias_body },
+   { body with Tacenv.alias_body =
+                 LocStrip.owned (KerName.to_string key) Tacstrip.strip_tactic body.Tacenv.alias_body },
    { parule with Pptactic.pptac_prods = List.map strip_prod parule.Pptactic.pptac_prods })
 
 let inSsrGrammar : tactic_grammar_obj -> obj =
@@ -194,16 +195,12 @@ let strip_ssrhoi = function
   | Hyp h -> Hyp (strip_ssrhyp h)
   | Id h -> Id (strip_ssrhyp h)
 
-let strip_or_var (v : 'a Locus.or_var) : 'a Locus.or_var = match v with
-  | Locus.ArgArg x -> Locus.ArgArg x
-  | Locus.ArgVar id -> Locus.ArgVar (LocStrip.cast (fun id -> id) id)
-
 (* A glob ast_closure_term has no interp_sign (it is set only at
    interpretation time). Its glob_env holds identifier sets, the
-   notation-variable status and the Genintern.Store (see ledger). *)
+   notation-variable status and the Genintern.Store. *)
 let strip_ast_closure_term (t : ast_closure_term) : ast_closure_term =
   match t.interp_env with
-  | Some _ -> LocStrip.unknown "ssr ast_closure_term with interp_sign"
+  | Some _ -> LocStrip.unknown "an ssreflect term with an interpretation closure"
   | None -> { t with body = ConstrStrip.constr_expr t.body }
 
 let strip_ssrterm ((k, c) : ssrterm) : ssrterm =
@@ -444,7 +441,7 @@ open Pltac
 
 ARGUMENT EXTEND ssrindex PRINTED BY { pr_ssrindex }
   INTERPRETED BY { interp_index }
-  STRIPPED BY { strip_or_var }
+  STRIPPED BY { GlobStrip.or_var (fun x -> x) }
 END
 
 

@@ -19,14 +19,22 @@
     runtime shape of a value, so it cannot erase a value that only looks like
     a location. *)
 
-exception Unknown of string
+exception Unknown of {
+    what : string;  (** what has no stripper *)
+    loc : Loc.t option;  (** of the innermost located node around it *)
+    owner : string option;  (** the name of the object that holds it *)
+  }
 (** Raised by a stripper that reaches a value it cannot strip by type, such
     as a generic argument or an extension with no registered stripper. The
-    string names what it reached. The library then stores the object as it
-    is. *)
+    library is then not written: [Libobject.strip_locations] turns the
+    exception into an error for the user. *)
 
 val unknown : string -> 'a
-(** [unknown what] raises [Unknown what]. *)
+(** [unknown what] raises [Unknown] with no location and no owner. *)
+
+val owned : string -> ('a -> 'b) -> 'a -> 'b
+(** [owned name f x] is [f x], and names the owner of what [f] cannot
+    strip. *)
 
 val fixed : Loc.t
 (** The fixed value that replaces a field of type [Loc.t]. *)
@@ -40,8 +48,12 @@ val loc_opt : Loc.t option -> Loc.t option
 val cast : ('a -> 'b) -> 'a CAst.t -> 'b CAst.t
 (** Strip the location of the node and map its value. *)
 
+val leaf : 'a CAst.t -> 'a CAst.t
+(** {!cast} for a node whose value holds no location, such as a [lident],
+    an [lname] or a [qualid]. *)
+
 val dast : ('a -> 'b) -> ('a, 'c) DAst.t -> ('b, 'c) DAst.t
-(** Same for a [DAst] node; a delayed value is forced. *)
+(** {!cast} for a [DAst] node; a delayed value is forced. *)
 
 val located : ('a -> 'b) -> 'a Loc.located -> 'b Loc.located
-(** Same for a [Loc.located] pair. *)
+(** {!cast} for a [Loc.located] pair. *)

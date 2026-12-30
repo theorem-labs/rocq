@@ -68,9 +68,7 @@ let discharge_inductive names =
 let strip_inductive obj =
   { ind_names =
       List.map
-        (fun (typ, cons) ->
-           (LocStrip.cast (fun id -> id) typ,
-            List.map (LocStrip.cast (fun id -> id)) cons))
+        (fun (typ, cons) -> (LocStrip.leaf typ, List.map LocStrip.leaf cons))
         obj.ind_names }
 
 let objInductive : (Id.t * inductive_obj) Libobject.Dyn.tag =

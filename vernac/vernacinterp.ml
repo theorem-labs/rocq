@@ -43,6 +43,16 @@ let interp_control_gen ~loc ~st ~unfreeze_transient control f =
   then noop
   else res
 
+(* A command that makes no declaration and neither starts nor ends a proof,
+   such as [Set] or [Fail Definition], starts no part of [DeclCount], so that
+   adding one inside an opaque proof moves no number after it. *)
+let start_part_at cmd =
+  let open Vernacextend in
+  if DeclCount.is_enabled () && not (Vernacprop.has_query_control cmd) then
+    match Vernac_classifier.classify_vernac cmd with
+    | VtStartProof _ | VtSideff (_ :: _, _) | VtQed _ -> DeclCount.start_part ()
+    | VtSideff ([], _) | VtProofStep _ | VtQuery | VtProofMode _ | VtMeta -> ()
+
 (* [loc] is the [Loc.t] of the vernacular command being interpreted. *)
 let rec interp_expr ?loc ~st cmd =
   let before_univs = Global.universes () in
@@ -89,8 +99,9 @@ and vernac_load ~verbosely entries =
   (* Note that no proof should be open here, so the state here is just token for now *)
   let st = Vernacstate.freeze_full_state () in
   let v_mod = if verbosely then Flags.verbosely else Flags.silently in
-  let interp_entry (stack, pm) (CAst.{ loc; v = cmd }, synterp_st) =
+  let interp_entry (stack, pm) (syntax, CAst.{ loc; v = cmd }, synterp_st) =
     Vernacstate.Synterp.unfreeze synterp_st;
+    start_part_at syntax;
     let st = Vernacstate.{ synterp = synterp_st; interp = { st.interp with Interp.lemmas = stack; program = pm }} in
     v_mod (interp_control ~st) (CAst.make ?loc cmd)
   in
@@ -157,27 +168,10 @@ let interp_gen ~verbosely ~st ~interp_fn cmd =
     Vernacstate.Interp.invalidate_cache ();
     Exninfo.iraise exn
 
-(* Under [rocq compile -write-interface], the fresh universe levels of a
-   command are named by the declaration that it makes or else by the proof
-   that it works on (UnivGen.set_declaration), with the modules and sections
-   around it, so that the name is unique in the library. *)
-let declaration_of_command ~st cmd =
-  let open Vernacextend in
-  let id = match Vernac_classifier.classify_vernac cmd with
-    | VtStartProof (_, id :: _) | VtSideff (id :: _, _) -> Some id
-    | _ ->
-      Option.map (Vernacstate.LemmaStack.with_top ~f:Declare.Proof.get_name)
-        st.Vernacstate.interp.lemmas
-  in
-  match id with
-  | None -> ""
-  | Some id -> Names.DirPath.to_string (Libnames.add_dirpath_suffix (Lib.current_dirpath true) id)
-
 (* Regular interp *)
 let interp ~intern ?(verbosely=true) ~st cmd =
   Vernacstate.unfreeze_full_state st;
-  if UnivGen.names_levels_by_declaration () then
-    UnivGen.set_declaration (declaration_of_command ~st cmd);
+  start_part_at cmd;
   vernac_pperr_endline Pp.(fun () -> str "interpreting: " ++ Ppvernac.pr_vernac_expr cmd.CAst.v.expr);
   let entry = NewProfile.profile "synterp" (fun () -> Synterp.synterp_control ~intern cmd) () in
   let interp = NewProfile.profile "interp" (fun () -> interp_gen ~verbosely ~st ~interp_fn:interp_control entry) () in
@@ -204,6 +198,7 @@ end
 let fs_intern = Intern.fs_intern
 
 let interp_qed_delayed_proof ~proof ~st ~control (CAst.{loc; v = pe } as e) : Vernacstate.Interp.t =
+  DeclCount.start_part ();
   NewProfile.profile "interp-delayed-qed" (fun () ->
       interp_gen ~verbosely:false ~st
         ~interp_fn:(interp_qed_delayed_control ~proof ~control) e)

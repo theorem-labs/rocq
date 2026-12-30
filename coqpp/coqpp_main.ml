@@ -686,7 +686,7 @@ let print_ast fmt arg =
   | None, None, Some t ->
     fprintf fmt "@ ~strip:@[(Tacentries.ArgStripWit (%a))@]" print_wit t
   | None, Some _, _ | None, None, None ->
-    (* Tacentries.argument_extend's default: the value as it is. *)
+    (* Whether such a value holds a location is not known here. *)
     ()
   in
   let interp fmt () = match arg.argext_interp, arg.argext_type with

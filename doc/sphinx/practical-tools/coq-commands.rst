@@ -488,13 +488,30 @@ and ``rocq repl``, unless stated otherwise:
   ``file.vo``'s path records the digest of ``file.vo``, so it loads beside
   ``file.vo``, and :ref:`rocqchk <rocqchk>` over the real ``file.vo`` checks the
   opaque proofs. Unlike the ``.vos`` file of ``-vos``, the interface keeps the
-  private universe constraints of opaque proofs. Under the option, no object
-  of the library stores a source position, in either file, and each fresh
-  universe level is named by the declaration that makes it, or by the proof
-  that the command works on, and a counter of that declaration, so a comment
-  or a layout change leaves both files as they were, and an edit of an opaque
-  proof that keeps its universe constraints leaves the interface as it was.
-  The option refuses ``-vos`` and ``-vok``, which write no ``.vo`` file.
+  private universe constraints of opaque proofs.
+
+  Under the option, both files are written without the source positions that
+  the objects of the library hold, so a comment or a layout change leaves them
+  as they were. A plugin can define an argument, a user reduction or an Ltac2
+  syntax class and give no function that removes the positions of its values:
+  an object that holds such a value is an error, which names the object and
+  its kind, and neither file is written. An object of a kind that a plugin
+  defines without such a function is written as it is, and nothing reports a
+  position that it holds.
+
+  Under the option, the fresh universe levels are numbered by place. Each
+  command that declares a name or starts a proof, and the end of each proof,
+  starts a new part of the file, and the ``k``-th level that part ``p`` makes
+  has the number ``1000000 * p + k``. A level that has no name of its own is
+  printed with that number: ``file.3000001`` is the first level of part 3. So an
+  edit of an opaque proof that keeps its universe constraints leaves the
+  interface as it was. Two edits do change later numbers: one that adds a
+  declaration inside the proof or removes one, and one of a proof that makes
+  more than 1000000 levels, whose numbers run on into those of the next parts.
+
+  The option runs the goals of the ``par:`` selector in the main process. It
+  refuses ``-async-proofs``, whose workers name levels after themselves, and
+  ``-vos`` and ``-vok``, which write no ``.vo`` file.
 :-w (all|none|w₁,…,wₙ): Configure the display of warnings. This
   option expects all, none or a comma-separated list of warning names or
   categories (see Section :ref:`controlling-display`).

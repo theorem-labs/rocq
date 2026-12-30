@@ -24,10 +24,6 @@ val raw_tacexpr : raw_tacexpr -> raw_tacexpr
 (** For globalized raw expressions (abbreviations, untyped notations).
     Raises on [CTacExt], which globalization never leaves. *)
 
-val raw_typexpr : raw_typexpr -> raw_typexpr
-
-val raw_patexpr : raw_patexpr -> raw_patexpr
-
 val sexpr : sexpr -> sexpr
 
 val notation_data : Tac2env.notation_data -> Tac2env.notation_data

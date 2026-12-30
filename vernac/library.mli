@@ -66,7 +66,10 @@ val require_library_syntax_from_dirpath
     summary, library and vm segments of the file, byte for byte, and an
     opaque table of as many entries, all empty, so that the library digest
     that an importer records is the file's. Then no object of the library
-    stores a source position, in either file ([Libobject.strip_locations]).
+    stores a source position, in either file ([Libobject.strip_locations]),
+    and an object whose positions cannot be removed is an error, raised before
+    either file is written. An interface already there is removed before the
+    file is written.
     [rocq compile -write-interface] gives it. *)
 
 type 'doc todo_proofs =

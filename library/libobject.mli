@@ -74,7 +74,10 @@ open Mod_subst
      it holds removed, as a typed stripper of [LocStrip] does. A library
      compiled with [rocq compile -write-interface] stores what it returns
      (see [strip_locations]). The default, the identity, is for an object
-     that holds no source location.
+     that holds no source location: an object that holds one and keeps the
+     default is stored with it, and nothing reports it. A strip function that
+     reaches a value it cannot strip raises [LocStrip.Unknown], best within
+     [LocStrip.owned] so that the error names the object.
 
   Any type defined as a persistent object must be pure (e.g. no references) and
   marshallable by the OCaml Marshal module (e.g. no closures).
@@ -250,9 +253,10 @@ val object_stage : obj -> Summary.Stage.t
 
 val strip_locations : t -> t
 (** The objects with the source locations removed, each by the strip
-    function of its kind. An object whose strip function raises
-    [LocStrip.Unknown], as one that holds a generic argument with no
-    registered stripper does, is kept as it is. *)
+    function of its kind.
+    @raise CErrors.UserError when a strip function raises [LocStrip.Unknown],
+    as one that reaches a generic argument with no registered stripper does.
+    The error names the object, its kind and what was reached. *)
 
 type discharged_obj
 

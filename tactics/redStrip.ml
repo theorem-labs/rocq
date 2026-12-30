@@ -8,41 +8,28 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-(** Typed location strippers of globalized reduction expressions
-    (see redStrip.mli). *)
+(** Typed location strippers of reduction expressions (see redStrip.mli). *)
 
 open Genredexpr
 
-let g_trm = ConstrStrip.glob_constr_and_expr
+(* [Redops.map_red_expr_gen] leaves the occurrences as they are. *)
+let red_expr trm cst pat usr r =
+  let occs (o, x) = (GlobStrip.occurrences_expr o, x) in
+  let r = match r with
+    | Simpl (fl, ctx) -> Simpl (fl, Option.map occs ctx)
+    | Unfold l -> Unfold (List.map occs l)
+    | Pattern l -> Pattern (List.map occs l)
+    | CbvVm ctx -> CbvVm (Option.map occs ctx)
+    | CbvNative ctx -> CbvNative (Option.map occs ctx)
+    | Red | Hnf | Cbv _ | Cbn _ | Lazy _ | Fold _ | ExtraRedExpr _ | UserRed _ -> r
+  in
+  Redops.map_red_expr_gen trm cst pat usr r
 
-let g_cst (c : g_cst) : g_cst =
-  GlobStrip.or_var (fun (ev, short) -> (ev, Option.map ConstrStrip.lident short)) c
+let glob_red_expr usr (r : _ glob_red_expr) : _ glob_red_expr =
+  let trm = ConstrStrip.glob_constr_and_expr in
+  let cst = GlobStrip.or_var (fun (ev, short) -> (ev, Option.map LocStrip.leaf short)) in
+  red_expr trm cst trm usr r
 
-let occvar = GlobStrip.or_var (fun (n : int) -> n)
-
-let occs o = GlobStrip.occurrences_gen occvar o
-
-let glob_red_flag (f : g_cst glob_red_flag) : g_cst glob_red_flag =
-  { f with rConst = List.map g_cst f.rConst }
-
-let red_context (c : (g_cst, g_trm, int Locus.or_var) red_context) =
-  Option.map (fun (o, u) ->
-      (occs o, match u with
-        | Util.Inl b -> Util.Inl (g_cst b)
-        | Util.Inr t -> Util.Inr (g_trm t))) c
-
-let glob_red_expr strip_usr (r : 'usr glob_red_expr) : 'usr glob_red_expr =
-  match r with
-  | Red -> Red
-  | Hnf -> Hnf
-  | Simpl (fl, ctx) -> Simpl (glob_red_flag fl, red_context ctx)
-  | Cbv fl -> Cbv (glob_red_flag fl)
-  | Cbn fl -> Cbn (glob_red_flag fl)
-  | Lazy fl -> Lazy (glob_red_flag fl)
-  | Unfold l -> Unfold (List.map (fun (o, c) -> (occs o, g_cst c)) l)
-  | Fold l -> Fold (List.map g_trm l)
-  | Pattern l -> Pattern (List.map (fun (o, c) -> (occs o, g_trm c)) l)
-  | ExtraRedExpr _ as r -> r
-  | CbvVm ctx -> CbvVm (red_context ctx)
-  | CbvNative ctx -> CbvNative (red_context ctx)
-  | UserRed u -> UserRed (strip_usr u)
+let raw_red_expr usr (r : _ raw_red_expr) : _ raw_red_expr =
+  let trm = ConstrStrip.constr_expr in
+  red_expr trm (ConstrStrip.or_by_notation LocStrip.leaf) trm usr r

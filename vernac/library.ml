@@ -885,6 +885,9 @@ let save_library_to ?interface todo_proofs ~output_native_objects dir f =
     then Opaques.map_disk Indmerge.unmerge_constr opaque_table
     else opaque_table
   in
+  (* An interface of an earlier compilation must not outlive its .vo: under
+     -vok an importer loads a .vos file in preference to the .vo. *)
+  Option.iter (fun i -> if Sys.file_exists i then Sys.remove i) interface;
   (* Writing vo payload *)
   save_library_base f sd md opaque_table vmlib;
   Option.iter (fun i -> save_interface_to ~vo:f i (Opaques.erase_disk opaque_table)) interface;

@@ -321,7 +321,7 @@ let classify_prim_token_interpretation infos =
    flags. *)
 let strip_prim_token_infos infos =
   let strip_obj : type a b. (a, b) prim_token_notation_obj -> (a, b) prim_token_notation_obj =
-    fun o -> { o with ty_name = LocStrip.cast (fun q -> q) o.ty_name } in
+    fun o -> { o with ty_name = LocStrip.leaf o.ty_name } in
   let pt_interp_info = match infos.pt_interp_info with
     | Uid _ as i -> i
     | NumberNotation o -> NumberNotation (strip_obj o)

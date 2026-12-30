@@ -658,7 +658,7 @@ let strip_syntax_class (SynclassDyn.Dyn (tag, data)) =
   match SynclassStripMap.find tag !syntax_class_strips with
   | strip -> SynclassDyn.Dyn (tag, strip data)
   | exception Not_found ->
-    LocStrip.unknown ("Ltac2 syntax class " ^ SynclassDyn.repr tag)
+    LocStrip.unknown ("the Ltac2 syntax class " ^ SynclassDyn.repr tag)
 
 module CustomV = struct
   include Tac2Custom
@@ -1000,7 +1000,8 @@ let strip_token = function
 let strip_synext { synext_kn; synext_raw; synext_used; synext_tok; synext_entry;
                    synext_loc; synext_depr } =
   { synext_kn; synext_raw = List.map Tac2strip.sexpr synext_raw; synext_used;
-    synext_tok = List.map strip_token synext_tok; synext_entry; synext_loc;
+    synext_tok = LocStrip.owned (KerName.to_string synext_kn) (List.map strip_token) synext_tok;
+    synext_entry; synext_loc;
     synext_depr }
 
 let inTac2Notation : synext -> obj =
@@ -1042,7 +1043,7 @@ let inTac2NotationInterp : (bool*KerName.t*Tac2env.notation_data) -> obj =
      subst_function = subst_synext_interp;
      classify_function = classify_synext_interp;
      strip_function = (fun (local, kn, data) ->
-         (local, kn, Tac2strip.notation_data data))}
+         (local, kn, LocStrip.owned (KerName.to_string kn) Tac2strip.notation_data data))}
 
 type abbreviation = {
   abbr_body : raw_tacexpr;
@@ -1260,7 +1261,8 @@ let classify_redefinition o = match o.redef_local with
 
 (* locality, kernel name and identifier hold no location *)
 let strip_redefinition { redef_local; redef_kn; redef_body; redef_old } =
-  { redef_local; redef_kn; redef_body = Tac2strip.glb_tacexpr redef_body; redef_old }
+  let redef_body = LocStrip.owned (KerName.to_string redef_kn) Tac2strip.glb_tacexpr redef_body in
+  { redef_local; redef_kn; redef_body; redef_old }
 
 let inTac2Redefinition : redefinition -> obj =
   declare_named_object_gen

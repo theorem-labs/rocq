@@ -11,13 +11,11 @@
 open Names
 open Tac2expr
 
-(** A [CAst] node whose value holds no location: [Libnames.qualid],
-    [Names.lident], [Names.lname], [string CAst.t], [int CAst.t]. *)
-let cast_leaf x = LocStrip.cast (fun v -> v) x
+let leaf = LocStrip.leaf
 
 (** [AbsKn] payloads (kernel names, tuple arities) hold no location. *)
 let or_relid = function
-  | RelId qid -> RelId (cast_leaf qid)
+  | RelId qid -> RelId (leaf qid)
   | AbsKn _ as r -> r
 
 (** {5 Globalized expressions} *)
@@ -69,7 +67,7 @@ and raw_patexpr_r = function
     CPatRecord (List.map (fun (r, p) -> (or_relid r, raw_patexpr p)) fields)
   | CPatCnv (p, t) -> CPatCnv (raw_patexpr p, raw_typexpr t)
   | CPatOr ps -> CPatOr (List.map raw_patexpr ps)
-  | CPatAs (p, id) -> CPatAs (raw_patexpr p, cast_leaf id)
+  | CPatAs (p, id) -> CPatAs (raw_patexpr p, leaf id)
 
 let rec raw_tacexpr e = LocStrip.cast raw_tacexpr_r e
 
@@ -80,7 +78,7 @@ and raw_tacexpr_r = function
   | CTacFun (pats, e) -> CTacFun (List.map raw_patexpr pats, raw_tacexpr e)
   | CTacApp (f, args) -> CTacApp (raw_tacexpr f, List.map raw_tacexpr args)
   | CTacSyn (bnd, kn) ->
-    CTacSyn (List.map (fun (na, e) -> (cast_leaf na, raw_tacexpr e)) bnd, kn)
+    CTacSyn (List.map (fun (na, e) -> (leaf na, raw_tacexpr e)) bnd, kn)
   | CTacLet (isrec, bnd, e) ->
     let bnd = List.map (fun (p, b) -> (raw_patexpr p, raw_tacexpr b)) bnd in
     CTacLet (isrec, bnd, raw_tacexpr e)
@@ -94,9 +92,9 @@ and raw_tacexpr_r = function
   | CTacExt (tag, _) ->
     (* Raw ML payloads have no stripper; globalization never leaves one in
        a stored expression (see [Tac2intern.globalize]). *)
-    LocStrip.unknown ("Ltac2 raw ML object " ^ Tac2dyn.Arg.repr tag)
+    LocStrip.unknown ("the raw Ltac2 ML object " ^ Tac2dyn.Arg.repr tag)
   | CTacGlb (prms, args, body, ty) ->
-    let args = List.map (fun (na, e, t) -> (cast_leaf na, raw_tacexpr e, t)) args in
+    let args = List.map (fun (na, e, t) -> (leaf na, raw_tacexpr e, t)) args in
     CTacGlb (prms, args, glb_tacexpr body, ty)
 
 and raw_taccase (p, e) = (raw_patexpr p, raw_tacexpr e)
@@ -106,10 +104,10 @@ and raw_recexpr fields = List.map (fun (p, e) -> (or_relid p, raw_tacexpr e)) fi
 (** {5 Notation syntax} *)
 
 let rec sexpr = function
-  | SexprStr s -> SexprStr (cast_leaf s)
-  | SexprInt i -> SexprInt (cast_leaf i)
+  | SexprStr s -> SexprStr (leaf s)
+  | SexprInt i -> SexprInt (leaf i)
   | SexprRec (loc, na, args) ->
-    SexprRec (LocStrip.loc loc, LocStrip.cast (Option.map cast_leaf) na, List.map sexpr args)
+    SexprRec (LocStrip.loc loc, LocStrip.cast (Option.map leaf) na, List.map sexpr args)
 
 (* Type parameters and Ltac2 types ([int glb_typexpr]) hold no location. *)
 let notation_data = function

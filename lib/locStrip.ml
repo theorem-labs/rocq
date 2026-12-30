@@ -8,9 +8,9 @@
 (*         *     (see LICENSE file for the text of the license)         *)
 (************************************************************************)
 
-exception Unknown of string
+exception Unknown of { what : string; loc : Loc.t option; owner : string option }
 
-let unknown what = raise (Unknown what)
+let unknown what = raise (Unknown { what; loc = None; owner = None })
 
 let fixed = Loc.initial Loc.ToplevelInput
 
@@ -18,8 +18,21 @@ let loc _ = fixed
 
 let loc_opt _ = None
 
-let cast f x = CAst.make (f x.CAst.v)
+(* The innermost location around the value is the one to report. *)
+let within loc f x = match f x with
+  | y -> y
+  | exception Unknown { what; loc = None; owner } when Option.has_some loc ->
+    raise (Unknown { what; loc; owner })
 
-let dast f x = DAst.make (f (DAst.get x))
+let owned owner f x = match f x with
+  | y -> y
+  | exception Unknown { what; loc; owner = None } ->
+    raise (Unknown { what; loc; owner = Some owner })
 
-let located f (_, x) = (None, f x)
+let cast f x = CAst.make (within x.CAst.loc f x.CAst.v)
+
+let leaf x = CAst.make x.CAst.v
+
+let dast f x = DAst.make (within x.CAst.loc f (DAst.get x))
+
+let located f (loc, x) = (None, within loc f x)

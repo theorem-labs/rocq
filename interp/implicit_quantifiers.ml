@@ -56,7 +56,7 @@ let in_generalizable : bool * lident list option -> obj =
     cache_function = cache_generalizable_type;
     classify_function = (fun (local, _) -> if local then Dispose else Keep);
     strip_function = (fun (local, ids) ->
-        (local, Option.map (List.map (LocStrip.cast (fun id -> id))) ids));
+        (local, Option.map (List.map LocStrip.leaf) ids));
   }
 
 let declare_generalizable ~local gen =

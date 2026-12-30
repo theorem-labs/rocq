@@ -184,7 +184,7 @@ let declare_named_object_full odecl =
       subst_function = (fun (subst, (id, o)) -> id, odecl.subst_function (subst, o));
       discharge_function = (fun (id, o) -> Option.map (fun x -> id, x) (odecl.discharge_function o));
       rebuild_function = Util.on_snd odecl.rebuild_function;
-      strip_function = Util.on_snd odecl.strip_function;
+      strip_function = (fun (id, o) -> (id, LocStrip.owned (Names.Id.to_string id) odecl.strip_function o));
     }
   in
   declare_object_gen odecl
@@ -257,7 +257,16 @@ let strip_object (Dyn.Dyn (tag, v) as obj) =
   let O decl = DynMap.find tag !cache_tab in
   match decl.strip_function v with
   | v' -> if v' == v then obj else Dyn.Dyn (tag, v')
-  | exception LocStrip.Unknown _ -> obj
+  | exception LocStrip.Unknown { what; loc; owner } ->
+    let open Pp in
+    let owner = match owner with
+      | None -> str "an object"
+      | Some name -> str "the object " ++ quote (str name)
+    in
+    CErrors.user_err ?loc
+      (hov 0 (str "Cannot remove the source positions of " ++ owner ++ spc () ++
+              str "of kind " ++ str decl.object_name ++ str ":" ++ spc () ++
+              str what ++ spc () ++ str "has no function that removes them."))
 
 let rec strip_locations = function
   | ModuleObject (id, subs) -> ModuleObject (id, strip_substitutive subs)
