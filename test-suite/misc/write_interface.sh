@@ -474,6 +474,12 @@ t12 () {
   first T12 "$d" A || return
   order_file "$d/A.v" "$kept abstract (exact (let b := ${arrows}Type in I))."
   same_interface T12 "$d" A "a proof that keeps some of its levels in an abstract lemma"
+  # The level of [_] turns the tree of the 12 others, and stays out of the set when Rocq replaces it.
+  local twelve; twelve="Lemma edited : True. Proof. assert (forall $(printf 'T%s ' $(seq 12)): Type, True) as _ by (intros; exact I)."
+  echo "$twelve exact I. Qed." > "$d/K.v"
+  first T12 "$d" K || return
+  echo "$twelve pose (x := fun y : _ => S y); clear x. exact I. Qed." > "$d/K.v"
+  same_interface T12 "$d" K "a proof that makes one more level, which Rocq replaces"
 }
 
 # T13
