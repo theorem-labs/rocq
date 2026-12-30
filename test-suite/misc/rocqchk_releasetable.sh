@@ -13,7 +13,7 @@
 # carried to, not only on the release.
 #
 # Libraries with monomorphic and universe-polymorphic opaque proofs, and,
-# where the build's rocq has the flag, with and without
+# where the build's rocq allows the flag, with and without
 # -skip-qed-typecheck, so that both values of the boolean and both kinds of
 # private universes are in the tables, are checked at -j 1 and -j 2:
 #  (a) this build accepts them at both, as the reference rocqchk does;
@@ -41,10 +41,11 @@ fail() { >&2 echo "FAILURE: $*"; exit 1; }
 # Mono's proofs are monomorphic: the table stores their private universes
 # as PrivateMonomorphic. Poly's are polymorphic, and p2 adds a private
 # universe: PrivatePolymorphic. MonoS and PolyS are the same files, and
-# where the reference rocq has -skip-qed-typecheck they are compiled with
-# it, so that the boolean of their entries is true; where it does not, they
-# are a second pair of ordinary libraries, and the table has no boolean to
-# read. Use reads them through definitions and an opaque proof of its own.
+# where the reference rocq allows -skip-qed-typecheck they are compiled with
+# it, so that the boolean of their entries is true; where it has no such
+# option, or was configured with -qed-kernel-check forced, they are a second
+# pair of ordinary libraries, and the table has no true boolean to read.
+# Use reads them through definitions and an opaque proof of its own.
 cat > "$d/lib/Mono.v" <<'EOF'
 Inductive T : Prop := I | J.
 Definition U := T.
@@ -75,9 +76,15 @@ Definition u2 := MonoS.dm.
 Lemma u3 : MonoS.U. Proof. exact (MonoS.m2 MonoS.m1). Qed.
 EOF
 skipqed=
-if "$ROCQ" c --help 2>&1 | grep -q -- -skip-qed-typecheck; then
-  skipqed=-skip-qed-typecheck
-fi
+case "$("$ROCQ" -config | sed -n 's/^QED_KERNEL_CHECK=//p')" in
+  optional) skipqed=-skip-qed-typecheck ;;
+  forced) ;;
+  # A rocq older than -qed-kernel-check prints no such line: a release of
+  # this series has the option, a stock rocq does not.
+  *) if "$ROCQ" c --help 2>&1 | grep -q -- -skip-qed-typecheck; then
+       skipqed=-skip-qed-typecheck
+     fi ;;
+esac
 for v in Mono Poly; do
   "$ROCQ" c -q -native-compiler no -R "$d/lib" "" "$d/lib/$v.v"
   "$ROCQ" c -q -native-compiler no $skipqed -R "$d/lib" "" "$d/lib/${v}S.v"

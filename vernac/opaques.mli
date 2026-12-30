@@ -13,7 +13,10 @@ type 'a const_entry_body = 'a Entries.proof_output Future.computation
 (** When set, {!declare_defined_opaque} does not let the kernel check the
     proof, and records it as not checked. Default [false]. The
     [-skip-qed-typecheck] option sets it. The [Skip Qed Typecheck] flag has
-    the same effect on each proof declared while it is on. *)
+    the same effect on each proof declared while it is on. Neither takes
+    effect when [Coq_config.qed_kernel_check_forced] holds: in a Rocq
+    configured with [-qed-kernel-check forced], the kernel checks every proof
+    whatever this reference holds, and turning the flag on is a user error. *)
 val skip_qed_typecheck : bool ref
 
 val declare_defined_opaque : ?feedback_id:Stateid.t -> poly:bool ->

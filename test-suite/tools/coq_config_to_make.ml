@@ -27,6 +27,9 @@ let write_makefile coqprefix coqlibinstall best_compiler ocamlfind caml_flags co
   pr "CAMLFLAGS=%s %s\n" caml_flags coq_caml_flags;
   pr "# coqc was said to be '%s'\n" Sys.argv.(1);
   pr "ARCH=%s\n" Coq_config.arch;
+  pr "# configure -qed-kernel-check, as rocq -config prints it\n";
+  pr "QED_KERNEL_CHECK=%s\n"
+    (if Coq_config.qed_kernel_check_forced then "forced" else "optional");
   ()
 
 let coq_warn_error (prefs : Prefs.t) =

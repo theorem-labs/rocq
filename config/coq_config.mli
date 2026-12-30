@@ -72,5 +72,10 @@ val wwwrefman : string
 val wwwbugtracker : string
 
 val bytecode_compiler : bool
+
+(* configure -qed-kernel-check forced: rocq compile refuses -skip-qed-typecheck
+   and the Skip Qed Typecheck flag, and the kernel checks every opaque proof *)
+val qed_kernel_check_forced : bool
+
 type native_compiler = NativeOff | NativeOn of { ondemand : bool }
 val native_compiler : native_compiler

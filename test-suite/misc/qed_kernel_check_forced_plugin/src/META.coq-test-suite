@@ -1,0 +1,11 @@
+package "skip_qed_reference" (
+    directory = "."
+    version = "dev"
+    description = "A test plugin that sets Opaques.skip_qed_typecheck"
+    requires = "rocq-runtime.vernac"
+    archive(byte) = "skip_qed_reference_plugin.cma"
+    archive(native) = "skip_qed_reference_plugin.cmxa"
+    plugin(byte) = "skip_qed_reference_plugin.cma"
+    plugin(native) = "skip_qed_reference_plugin.cmxs"
+)
+directory = "."

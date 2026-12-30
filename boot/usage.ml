@@ -90,8 +90,12 @@ let print_usage_common co command =
 \n  -merge-inductives-verbose  -merge-inductives, and print each merge\
 \n  -indices-matter        levels of indices (and nonuniform parameters) contribute to the level of inductives\
 \n  -type-in-type          disable universe consistency checking\
-\n  -skip-qed-typecheck    do not typecheck opaque proofs at Qed (rocqchk still checks them)\
-\n  -mangle-names x        mangle auto-generated names using prefix x\
+\n";
+  if not Coq_config.qed_kernel_check_forced then
+    output_string co
+      "  -skip-qed-typecheck    do not typecheck opaque proofs at Qed (rocqchk still checks them)\n";
+  output_string co
+ "  -mangle-names x        mangle auto-generated names using prefix x\
 \n  -set \"Foo Bar\"         enable Foo Bar (as Set Foo Bar. in a file)\
 \n  -set \"Foo Bar=value\"   set Foo Bar to value (value is interpreted according to Foo Bar's type)\
 \n  -unset \"Foo Bar\"       disable Foo Bar (as Unset Foo Bar. in a file)\
