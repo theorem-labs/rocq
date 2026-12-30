@@ -11,14 +11,18 @@
 (* The value is read from its marshalled bytes and not from memory, where a
    table of blocks would need their addresses, which the garbage collector
    changes. [Analyze] of the checker reads the same format, but no library of
-   the prover can depend on the checker. *)
+   the prover can depend on the checker.
+
+   A library has millions of blocks, and it is written when the compilation
+   already holds the most memory. So each block of the result is made once and
+   is itself what later blocks are compared with, and a table has 32 bits for
+   each block and its final size from the start: a table that doubles leaves
+   its earlier copies to the garbage collector. *)
 
 exception Unsupported of string
 
 let unsupported fmt = Printf.ksprintf (fun s -> raise (Unsupported s)) fmt
 
-(* Arrays that grow: a library has millions of blocks, and a list or a table
-   of OCaml values for each of them would take several times their memory. *)
 type stack = { mutable data : int array; mutable size : int }
 
 let stack n = { data = Array.make n 0; size = 0 }
@@ -32,35 +36,31 @@ let push s x =
   s.data.(s.size) <- x;
   s.size <- s.size + 1
 
-(* A field is [2 * n] for the integer [n], and [2 * i + 1] for node [i]. Two
-   kinds of nodes have no tag of their own in OCaml: an integer that this
-   leaves no bit for, and an [Int64.t], which is a custom block. *)
-let big_int_tag = 300
-let int64_tag = 301
-
 let tag_bits = 10
 
-(* The fields of a node of raw bytes are where they start and how many they are. *)
-let is_raw tag =
-  tag = Obj.string_tag || tag = Obj.double_tag || tag = Obj.double_array_tag || tag = int64_tag
+(* An [Int64.t] is a custom block, which has no tag of its own in OCaml. *)
+let int64_tag = 301
+
+type table = (int32, Bigarray.int32_elt, Bigarray.c_layout) Bigarray.Array1.t
+
+let table n : table =
+  let a = Bigarray.Array1.create Bigarray.int32 Bigarray.c_layout n in
+  Bigarray.Array1.fill a (-1l);
+  a
+
+let get (a : table) i = Int32.to_int (Bigarray.Array1.get a i)
+let set (a : table) i n = Bigarray.Array1.set a i (Int32.of_int n)
 
 type nodes = {
   source : string;
-  headers : stack; (* the size and the tag of each node *)
-  starts : stack; (* where its fields start in [fields] *)
-  hashes : stack;
-  fields : stack;
-  mutable slots : int array; (* open addressing; -1 is free *)
+  made : Obj.t array; (* the blocks of the result *)
+  mutable count : int;
+  slots : table; (* open addressing over [made]; -1 is free *)
 }
 
-let make_nodes source = {
-  source;
-  headers = stack 65536;
-  starts = stack 65536;
-  hashes = stack 65536;
-  fields = stack 262144;
-  slots = Array.make 131072 (-1);
-}
+let make_nodes source objects =
+  let rec size n = if 2 * n >= 3 * objects then n else size (2 * n) in
+  { source; made = Array.make objects (Obj.repr 0); count = 0; slots = table (size 1024) }
 
 let mix h x = (h lxor x) * 0x2127599b + 0x1e3779b9 lxor (h lsr 29)
 
@@ -77,74 +77,54 @@ let hash_bytes s tag pos len =
   done;
   !h
 
-let rec same_ints a p q n = n = 0 || (a.(p) = a.(q) && same_ints a (p + 1) (q + 1) (n - 1))
-
-let rec same_bytes s p q n =
+let rec same_bytes s v p q n =
   if n >= 8 then
-    Int64.equal (String.get_int64_le s p) (String.get_int64_le s q)
-    && same_bytes s (p + 8) (q + 8) (n - 8)
-  else n = 0 || (Char.equal s.[p] s.[q] && same_bytes s (p + 1) (q + 1) (n - 1))
+    Int64.equal (String.get_int64_le s p) (String.get_int64_le v q)
+    && same_bytes s v (p + 8) (q + 8) (n - 8)
+  else n = 0 || (Char.equal s.[p] v.[q] && same_bytes s v (p + 1) (q + 1) (n - 1))
 
-let grow_slots t =
-  let slots = Array.make (2 * Array.length t.slots) (-1) in
-  let mask = Array.length slots - 1 in
-  for i = 0 to t.headers.size - 1 do
-    let k = ref (t.hashes.data.(i) land mask) in
-    while slots.(!k) >= 0 do k := (!k + 1) land mask done;
-    slots.(!k) <- i
-  done;
-  t.slots <- slots
-
-(* The node whose fields are the last [size] of [t.fields]. They are dropped
-   again where an equal node is there. The fields of a node are nodes made
-   before it, so equal fields are equal integers. *)
-let node t tag size =
-  let start = t.fields.size - size in
-  let a = t.fields.data in
-  let header = (size lsl tag_bits) lor tag in
-  let hash =
-    if is_raw tag then hash_bytes t.source tag a.(start) a.(start + 1)
-    else begin
-      let h = ref (mix 1 header) in
-      for i = start to t.fields.size - 1 do h := mix !h a.(i) done;
-      !h
-    end
-  in
+(* The node with this hash for which [same] holds, or a new one that [make] makes. *)
+let node t hash same make =
   (* A product moves a difference only up, and a slot is taken from the low bits. *)
   let hash = (hash lxor (hash lsr 32)) land max_int in
-  let same i =
-    t.hashes.data.(i) = hash && t.headers.data.(i) = header
-    && (let q = t.starts.data.(i) in
-        if is_raw tag then
-          a.(q + 1) = a.(start + 1) && same_bytes t.source a.(q) a.(start) a.(start + 1)
-        else same_ints a q start size)
+  let mask = Bigarray.Array1.dim t.slots - 1 in
+  let rec find k =
+    let id = get t.slots k in
+    if id < 0 then begin
+      let id = t.count in
+      t.made.(id) <- make ();
+      t.count <- id + 1;
+      set t.slots k id;
+      id
+    end
+    else if same t.made.(id) then id
+    else find ((k + 1) land mask)
   in
-  let mask = Array.length t.slots - 1 in
-  let k = ref (hash land mask) in
-  while t.slots.(!k) >= 0 && not (same t.slots.(!k)) do k := (!k + 1) land mask done;
-  if t.slots.(!k) >= 0 then begin
-    t.fields.size <- start;
-    t.slots.(!k)
-  end
-  else begin
-    let id = t.headers.size in
-    push t.headers header;
-    push t.starts start;
-    push t.hashes hash;
-    t.slots.(!k) <- id;
-    if 2 * t.headers.size > Array.length t.slots then grow_slots t;
-    id
-  end
+  find (hash land mask)
 
-let low32 = (1 lsl 32) - 1
-
-let int_field t n =
-  if (n lsl 1) asr 1 = n then 2 * n
-  else begin
-    push t.fields (n asr 32);
-    push t.fields (n land low32);
-    2 * node t big_int_tag 2 + 1
-  end
+let raw_node t tag pos len =
+  let s = t.source in
+  let float_at pos = Int64.float_of_bits (String.get_int64_le s pos) in
+  let bits_at pos f = Int64.equal (Int64.bits_of_float f) (String.get_int64_le s pos) in
+  let same, make =
+    if tag = Obj.string_tag then
+      (fun o -> Obj.tag o = tag &&
+        (let v : string = Obj.obj o in String.length v = len && same_bytes s v pos 0 len)),
+      (fun () -> Obj.repr (String.sub s pos len))
+    else if tag = Obj.double_tag then
+      (fun o -> Obj.tag o = tag && bits_at pos (Obj.obj o)),
+      (fun () -> Obj.repr (float_at pos))
+    else if tag = Obj.double_array_tag then
+      (fun o -> Obj.tag o = tag &&
+        (let v : float array = Obj.obj o in
+         8 * Array.length v = len &&
+         (let rec go i = i = Array.length v || (bits_at (pos + 8 * i) v.(i) && go (i + 1)) in go 0))),
+      (fun () -> Obj.repr (Array.init (len / 8) (fun i -> float_at (pos + 8 * i))))
+    else
+      (fun o -> Obj.tag o = Obj.custom_tag && Int64.equal (Obj.obj o) (String.get_int64_be s pos)),
+      (fun () -> Obj.repr (String.get_int64_be s pos))
+  in
+  node t (hash_bytes s tag pos len) same make
 
 (* The blocks whose fields are being read, from the outermost one. *)
 type frames = {
@@ -157,7 +137,6 @@ type frames = {
    Marshal counts is [old]: the result is [v], in which each reference to [old]
    is one to [fresh]. *)
 let read ~replace source =
-  let t = make_nodes source in
   let pos = ref 0 in
   let byte () =
     let c = Char.code source.[!pos] in
@@ -179,38 +158,63 @@ let read ~replace source =
     | "\132\149\166\191" -> pos := 16; let n = unsigned 8 in pos := 32; n
     | _ -> unsupported "marshalled data with another header"
   in
-  let node_of = Array.make objects (-1) in
+  if objects > 0x3FFFFFFF then unsupported "%d blocks, too many for its tables" objects;
+  let t = make_nodes source objects in
+  let node_of = table objects in
   let seen = ref 0 in
   let replaced = ref false in
   let open_ = { header = stack 1024; number = stack 1024; missing = stack 1024 } in
-  let values = stack 1024 in
+  (* The fields read so far of the open blocks, and an integer for each that
+     stands for it in a hash, since the address of a block changes. *)
+  let keys = stack 1024 in
+  let fields = ref (Array.make 1024 (Obj.repr 0)) in
   let root = ref None in
-  let rec give field =
+  let block_node tag size =
+    let start = keys.size - size in
+    let fields = !fields in
+    let hash = ref (mix 1 ((size lsl tag_bits) lor tag)) in
+    for i = start to keys.size - 1 do hash := mix !hash keys.data.(i) done;
+    let same o =
+      Obj.tag o = tag && Obj.size o = size
+      && (let rec go i = i = size || (Obj.field o i == fields.(start + i) && go (i + 1)) in go 0)
+    in
+    let make () =
+      let o = Obj.new_block tag size in
+      for i = 0 to size - 1 do Obj.set_field o i fields.(start + i) done;
+      o
+    in
+    let id = node t !hash same make in
+    keys.size <- start;
+    id
+  in
+  let rec give key value =
     let top = open_.header.size - 1 in
-    if top < 0 then root := Some field
+    if top < 0 then root := Some value
     else begin
-      push values field;
+      if keys.size = Array.length !fields then
+        fields := Array.append !fields (Array.make keys.size (Obj.repr 0));
+      !fields.(keys.size) <- value;
+      push keys key;
       let missing = open_.missing.data.(top) - 1 in
       open_.missing.data.(top) <- missing;
-      if replace && top = 0 && missing = 1 then node_of.(1) <- field asr 1;
+      if replace && top = 0 && missing = 1 then set node_of 1 (key asr 1);
       if missing = 0 then begin
         let header = open_.header.data.(top) in
-        let size = header lsr tag_bits in
-        for i = values.size - size to values.size - 1 do push t.fields values.data.(i) done;
-        values.size <- values.size - size;
-        let id = node t (header land (1 lsl tag_bits - 1)) size in
-        node_of.(open_.number.data.(top)) <- id;
+        let id = block_node (header land (1 lsl tag_bits - 1)) (header lsr tag_bits) in
+        set node_of open_.number.data.(top) id;
         open_.header.size <- top;
         open_.number.size <- top;
         open_.missing.size <- top;
-        give (2 * id + 1)
+        give_node id
       end
     end
+  and give_node id = give (2 * id + 1) t.made.(id)
   in
+  let give_int n = give (2 * n) (Obj.repr n) in
   let block tag size =
     if tag >= Obj.lazy_tag then unsupported "a lazy value or an object (tag %d)" tag
     else if size = 0 then
-      if tag = 0 then give (2 * node t 0 0 + 1)
+      if tag = 0 then give (-1) (Obj.repr [||])
       else unsupported "a block with tag %d and no field" tag
     else begin
       push open_.header ((size lsl tag_bits) lor tag);
@@ -220,20 +224,18 @@ let read ~replace source =
     end
   in
   let bytes tag len =
-    push t.fields !pos;
-    push t.fields len;
+    let id = raw_node t tag !pos len in
     pos := !pos + len;
-    let id = node t tag 2 in
-    node_of.(!seen) <- id;
+    set node_of !seen id;
     incr seen;
-    give (2 * id + 1)
+    give_node id
   in
   let shared distance =
     let number = !seen - distance in
     if replace && number = 1 && open_.missing.data.(0) = 1 then replaced := true;
-    let id = node_of.(number) in
+    let id = get node_of number in
     if id < 0 then unsupported "a cyclic value";
-    give (2 * id + 1)
+    give_node id
   in
   let custom () =
     let stop = String.index_from source !pos '\000' in
@@ -246,13 +248,13 @@ let read ~replace source =
   let item () =
     let code = byte () in
     if code >= 0x80 then block (code land 0xF) ((code lsr 4) land 0x7)
-    else if code >= 0x40 then give (2 * (code land 0x3F))
+    else if code >= 0x40 then give_int (code land 0x3F)
     else if code >= 0x20 then bytes Obj.string_tag (code land 0x1F)
     else match code with
-      | 0x00 -> give (int_field t (signed 1))
-      | 0x01 -> give (int_field t (signed 2))
-      | 0x02 -> give (int_field t (signed 4))
-      | 0x03 -> give (int_field t (signed 8))
+      | 0x00 -> give_int (signed 1)
+      | 0x01 -> give_int (signed 2)
+      | 0x02 -> give_int (signed 4)
+      | 0x03 -> give_int (signed 8)
       | 0x04 -> shared (unsigned 1)
       | 0x05 -> shared (unsigned 2)
       | 0x06 -> shared (unsigned 4)
@@ -270,46 +272,15 @@ let read ~replace source =
   in
   let rec items () = match !root with
     | None -> item (); items ()
-    | Some field -> field
+    | Some value -> value
   in
-  let field = items () in
-  if not replace then t, field
-  else begin
-    if not !replaced then unsupported "no reference to the value to replace";
-    t, t.fields.data.(t.starts.data.(field asr 1) + 2)
-  end
-
-let build t field =
-  let made = Array.make t.headers.size (Obj.repr 0) in
-  let value field =
-    if field land 1 = 0 then Obj.repr (field asr 1) else made.(field asr 1)
-  in
-  let get start i = t.fields.data.(start + i) in
-  let float_at pos = Int64.float_of_bits (String.get_int64_le t.source pos) in
-  let make tag size start =
-    if tag = Obj.string_tag then Obj.repr (String.sub t.source (get start 0) (get start 1))
-    else if tag = Obj.double_tag then Obj.repr (float_at (get start 0))
-    else if tag = Obj.double_array_tag then
-      Obj.repr (Array.init (get start 1 / 8) (fun i -> float_at (get start 0 + 8 * i)))
-    else if tag = int64_tag then Obj.repr (String.get_int64_be t.source (get start 0))
-    else if tag = big_int_tag then Obj.repr ((get start 0 lsl 32) lor get start 1)
-    else if size = 0 then Obj.repr [||]
-    else begin
-      let b = Obj.new_block tag size in
-      for i = 0 to size - 1 do Obj.set_field b i (value (get start i)) done;
-      b
-    end
-  in
-  for i = 0 to t.headers.size - 1 do
-    let header = t.headers.data.(i) in
-    made.(i) <- make (header land (1 lsl tag_bits - 1)) (header lsr tag_bits) t.starts.data.(i)
-  done;
-  value field
+  let value = items () in
+  if not replace then value
+  else if not !replaced then unsupported "no reference to the value to replace"
+  else Obj.field value 2
 
 let canonical (type a) (v : a) : a =
-  let t, root = read ~replace:false (Marshal.to_string v []) in
-  Obj.obj (build t root)
+  Obj.obj (read ~replace:false (Marshal.to_string v []))
 
 let canonical_with (type a b) ~(old : b) ~(fresh : b) (v : a) : a =
-  let t, root = read ~replace:true (Marshal.to_string (old, fresh, v) []) in
-  Obj.obj (build t root)
+  Obj.obj (read ~replace:true (Marshal.to_string (old, fresh, v) []))

@@ -61,7 +61,8 @@ let tests = [
       assert_bool "one part" (canonical changed <> canonical copied);
       assert_bool "the order" (canonical (List.rev copied) <> canonical copied)));
   mk_test "many blocks" (TestCase (fun _ ->
-      let l = List.init 300_000 (fun i -> Printf.sprintf "%024d" (i / 2), i) in
+      (* Strings are compared 8 bytes at a time: this length leaves some over. *)
+      let l = List.init 300_000 (fun i -> Printf.sprintf "%021d" (i / 2), i) in
       assert_bool "equal" (MarshalCanon.canonical l = l);
       assert_bool "shorter" (String.length (canonical l) < String.length (write l))));
   mk_test "an integer" (TestCase (fun _ ->
