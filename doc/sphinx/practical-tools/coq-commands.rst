@@ -492,26 +492,41 @@ and ``rocq repl``, unless stated otherwise:
 
   Under the option, both files are written without the source positions that
   the objects of the library hold, so a comment or a layout change leaves them
-  as they were. A plugin can define an argument, a user reduction or an Ltac2
-  syntax class and give no function that removes the positions of its values:
-  an object that holds such a value is an error, which names the object and
-  its kind, and neither file is written. An object of a kind that a plugin
-  defines without such a function is written as it is, and nothing reports a
-  position that it holds.
+  as they were. Some values have no function that removes their positions: the
+  arguments of an ssreflect tactic inside ``ltac:(...)``, such as
+  ``move=> /ltac:(move=> x)``, and those of a plugin that gives none for an
+  argument, a user reduction or an Ltac2 syntax class. An object that holds
+  such a value is an error, and neither file is written. The error names the
+  kind of the object, the value, and the object where it has a name. An object
+  of a kind that a plugin defines without such a function is written as it is,
+  and nothing reports a position that it holds.
 
-  Under the option, the fresh universe levels are numbered by place. Each
-  command that declares a name or starts a proof, and the end of each proof,
-  starts a new part of the file, and the ``k``-th level that part ``p`` makes
-  has the number ``1000000 * p + k``. A level that has no name of its own is
-  printed with that number: ``file.3000001`` is the first level of part 3. So an
-  edit of an opaque proof that keeps its universe constraints leaves the
-  interface as it was. Two edits do change later numbers: one that adds a
-  declaration inside the proof or removes one, and one of a proof that makes
-  more than 1000000 levels, whose numbers run on into those of the next parts.
+  Under the option, the fresh universe levels are numbered by place. Outside
+  proofs, each command that is no query starts a new part of the file. A proof
+  has two parts, one for its statement and script and one from the command
+  that ends it on. Inside a proof, a command that is no proof step starts a
+  new range of the proof's part. The ``k``-th level that range ``r`` of part
+  ``p`` makes has the number ``1000000000000 * p + 1000000000 * r + k``, and a
+  level that has no name of its own is printed with it: ``file.3000000000001``
+  is the first level of part 3.
 
-  The option runs the goals of the ``par:`` selector in the main process. It
-  refuses ``-async-proofs``, whose workers name levels after themselves, and
-  ``-vos`` and ``-vok``, which write no ``.vo`` file.
+  So an edit of an opaque proof that keeps its universe constraints leaves the
+  interface as it was, but for these:
+
+  - one that adds a command inside the proof or removes one: the levels of the
+    later commands of that proof get other numbers;
+  - one that makes more levels before a level that the proof keeps: that level
+    gets another number;
+  - one that adds :tacn:`abstract` in a file that :cmd:`Load` reads or removes
+    it: the lemma of ``abstract`` stays in such a library;
+  - one that makes more than 1000000000 levels between two commands, or adds
+    the 1000th command to a proof: all later numbers can change.
+
+  The option runs the goals of the ``par:`` selector in the main process, as
+  ``-async-proofs-tac-j 0`` does. ``par:`` then accepts a tactic that leaves a
+  goal unsolved, which is an error where a worker runs it. The option refuses
+  ``-async-proofs``, whose workers name levels after themselves, and ``-vos``
+  and ``-vok``, which write no ``.vo`` file.
 :-w (all|none|w₁,…,wₙ): Configure the display of warnings. This
   option expects all, none or a comma-separated list of warning names or
   categories (see Section :ref:`controlling-display`).

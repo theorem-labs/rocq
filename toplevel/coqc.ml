@@ -68,6 +68,10 @@ let coqc_run copts ~opts injections =
     let exit_code = CErrors.exit_code exn in
     exit exit_code
 
+let incompatible option what why =
+  CErrors.user_err
+    Pp.(str option ++ str " is incompatible with " ++ str what ++ str ": " ++ str why ++ str ".")
+
 (* -record-timeouts reports the timeouts of this process, and the tactic
    workers of the par: selector send theirs back with each answer
    (Partac.TacTask). A delegated proof does not, so the two ways of asking
@@ -77,9 +81,7 @@ let coqc_run copts ~opts injections =
 let check_countable_timeouts opts stm_opts =
   let open Stm.AsyncOpts in
   let refuse what =
-    CErrors.user_err
-      Pp.(str "-record-timeouts is incompatible with " ++ str what ++
-          str ": a timeout armed in a delegated proof is not counted.") in
+    incompatible "-record-timeouts" what "a timeout armed in a delegated proof is not counted" in
   if stm_opts.async_proofs_mode <> APoff then refuse "-async-proofs";
   if opts.Coqcargs.compilation_mode = Coqcargs.BuildVos then refuse "-vos"
 
@@ -90,10 +92,7 @@ let check_countable_timeouts opts stm_opts =
    So -async-proofs is refused, and par: runs in this process. *)
 let fix_interface_opts opts stm_opts =
   let open Stm.AsyncOpts in
-  let refuse what why =
-    CErrors.user_err
-      Pp.(str "-write-interface is incompatible with " ++ str what ++ str ": " ++
-          str why ++ str ".") in
+  let refuse = incompatible "-write-interface" in
   let () = match opts.Coqcargs.compilation_mode with
     | Coqcargs.BuildVo -> ()
     | Coqcargs.BuildVos | Coqcargs.BuildVok ->

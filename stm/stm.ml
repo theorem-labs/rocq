@@ -2450,6 +2450,9 @@ let process_transaction ~doc ?(newtip=Stateid.fresh ()) x c =
     let rc = begin
       stm_prerr_endline (fun () ->
         "  classified as: " ^ Vernac_classifier.string_of_vernac_classification c);
+      (* Here and not where the command runs: the end of a proof first runs
+         some commands of the proof again, which start nothing. *)
+      Vernacinterp.start_numbers ~open_proofs:(VCS.proof_nesting ()) expr c;
       match c with
       (* Meta *)
       | VtMeta ->

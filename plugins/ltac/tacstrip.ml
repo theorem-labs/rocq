@@ -25,11 +25,10 @@ let int_or_var x = GlobStrip.or_var (fun (n : int) -> n) x
 type 'a strippers = {
   trm : 'trm -> 'trm;
   pat : 'pat -> 'pat;
-  red_pat : 'rpat -> 'rpat;
   reference : 'ref -> 'ref;
   red_expr :
-    ('trm, 'cst, 'rpat, int or_var, 'lev Redexpr.user_red_expr) Genredexpr.red_expr_gen ->
-    ('trm, 'cst, 'rpat, int or_var, 'lev Redexpr.user_red_expr) Genredexpr.red_expr_gen;
+    ('trm, 'cst, 'trm, int or_var, 'lev Redexpr.user_red_expr) Genredexpr.red_expr_gen ->
+    ('trm, 'cst, 'trm, int or_var, 'lev Redexpr.user_red_expr) Genredexpr.red_expr_gen;
   generic : 'lev Genarg.generic_argument -> 'lev Genarg.generic_argument;
   tac : 'tacexpr -> 'tacexpr;
 }
@@ -37,7 +36,7 @@ constraint 'a = <
     term:'trm;
     dterm:'trm;
     pattern:'pat;
-    red_pattern:'rpat;
+    red_pattern:'trm;
     constant:'cst;
     reference:'ref;
     name:Names.lident;
@@ -150,7 +149,7 @@ let atomic (lv : 'a strippers) (t : 'a gen_atomic_tactic_expr) : 'a gen_atomic_t
       (isrec, ev, (List.map (induction_clause trm) l, Option.map (with_bindings trm) el))
   | TacReduce (r, cl) -> TacReduce (lv.red_expr r, clause cl)
   | TacChange (check, op, c, cl) ->
-    TacChange (check, Option.map lv.red_pat op, trm c, clause cl)
+    TacChange (check, Option.map trm op, trm c, clause cl)
   | TacRewrite (ev, l, cl, by) ->
     TacRewrite (ev, List.map (fun (b, m, c) -> (b, m, with_bindings_arg trm c)) l,
                 clause cl, Option.map lv.tac by)
@@ -218,7 +217,6 @@ and match_rule lv = function
 let rec glob : g_dispatch strippers = {
   trm = ConstrStrip.glob_constr_and_expr;
   pat = ConstrStrip.glob_constr_pattern_and_expr;
-  red_pat = ConstrStrip.glob_constr_and_expr;
   reference = (fun r -> GlobStrip.or_var (LocStrip.located (fun kn -> kn)) r);
   red_expr = Redexpr.strip_glob_red_expr;
   generic = Genstrip.generic_strip;
@@ -228,7 +226,6 @@ let rec glob : g_dispatch strippers = {
 let rec raw : r_dispatch strippers = {
   trm = ConstrStrip.constr_expr;
   pat = ConstrStrip.constr_expr;
-  red_pat = ConstrStrip.constr_expr;
   reference = LocStrip.leaf;
   red_expr = Redexpr.strip_raw_red_expr;
   generic = Genstrip.generic_raw_strip;
@@ -241,10 +238,7 @@ let strip_tactic t = tactic glob t
 
 let () =
   let open Tacarg in
-  let register wit ~raw ~glob =
-    Genstrip.register_raw_strip0 wit raw;
-    Genstrip.register_strip0 wit glob
-  in
+  let open Genstrip in
   let r = raw.trm and g = glob.trm in
   register wit_intropattern ~raw:(intro_pattern r) ~glob:(intro_pattern g) [@warning "-3"];
   register wit_simple_intropattern ~raw:(intro_pattern r) ~glob:(intro_pattern g);

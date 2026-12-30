@@ -896,9 +896,10 @@ type 'b argument_subst =
 | ArgSubstFun : 'b Gensubst.subst_fun -> 'b argument_subst
 | ArgSubstWit : ('a, 'b, 'c) Genarg.genarg_type -> 'b argument_subst
 
-type 'b argument_strip =
-| ArgStripFun : 'b Genstrip.strip_fun -> 'b argument_strip
-| ArgStripWit : ('a, 'b, 'c) Genarg.genarg_type -> 'b argument_strip
+type ('a, 'b) argument_strip =
+| ArgStripFun : 'b Genstrip.strip_fun -> ('a, 'b) argument_strip
+| ArgStripUniform : 'b Genstrip.strip_fun -> ('b, 'b) argument_strip
+| ArgStripWit : ('a, 'b, 'c) Genarg.genarg_type -> ('d, 'b) argument_strip
 
 type ('b, 'c) argument_interp =
 | ArgInterpRet : ('c, 'c) argument_interp
@@ -950,8 +951,9 @@ let argument_extend (type a b c) ~plugin ~name ~ignore_kw ?strip (arg : (a, b, c
   let wit = Genarg.create_arg name in
   let () = Genintern.register_intern0 wit (intern_fun name arg) in
   let () = Gensubst.register_subst0 wit (subst_fun arg) in
-  let () = match (strip : b argument_strip option) with
+  let () = match (strip : (a, b) argument_strip option) with
   | Some (ArgStripFun f) -> Genstrip.register_strip0 wit f
+  | Some (ArgStripUniform f) -> Genstrip.register wit ~raw:f ~glob:f
   | Some (ArgStripWit w) -> Genstrip.register_strip0 wit (fun v -> Genstrip.strip w v)
   | None -> ()
   in

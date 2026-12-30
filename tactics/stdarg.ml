@@ -102,7 +102,6 @@ let () =
 
 let () =
   let open Genstrip in
-  let register wit ~raw ~glob = register_raw_strip0 wit raw; register_strip0 wit glob in
   let both wit f = register wit ~raw:f ~glob:f in
   let no_loc x = x in
   both wit_unit no_loc;

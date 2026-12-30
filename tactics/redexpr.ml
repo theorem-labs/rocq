@@ -488,8 +488,7 @@ let strip_glob_red_expr r = RedStrip.glob_red_expr strip_glob_user_red_expr r
 let strip_raw_red_expr r = RedStrip.raw_red_expr strip_raw_user_red_expr r
 
 let () =
-  Genstrip.register_strip0 wit_red_expr strip_glob_red_expr;
-  Genstrip.register_raw_strip0 wit_red_expr strip_raw_red_expr
+  Genstrip.register wit_red_expr ~raw:strip_raw_red_expr ~glob:strip_glob_red_expr
 
 module Intern = struct
   open CAst

@@ -43,15 +43,14 @@ let interp_control_gen ~loc ~st ~unfreeze_transient control f =
   then noop
   else res
 
-(* A command that makes no declaration and neither starts nor ends a proof,
-   such as [Set] or [Fail Definition], starts no part of [DeclCount], so that
-   adding one inside an opaque proof moves no number after it. *)
-let start_part_at cmd =
+let start_numbers ~open_proofs cmd cls =
   let open Vernacextend in
-  if DeclCount.is_enabled () && not (Vernacprop.has_query_control cmd) then
-    match Vernac_classifier.classify_vernac cmd with
-    | VtStartProof _ | VtSideff (_ :: _, _) | VtQed _ -> DeclCount.start_part ()
-    | VtSideff ([], _) | VtProofStep _ | VtQuery | VtProofMode _ | VtMeta -> ()
+  if not (Vernacprop.has_query_control cmd) then
+    match cls with
+    | VtQed _ when open_proofs <= 1 -> DeclCount.start_part ()
+    | VtStartProof _ | VtSideff _ when open_proofs = 0 -> DeclCount.start_part ()
+    | VtQed _ | VtStartProof _ | VtSideff _ -> DeclCount.start_range ()
+    | VtProofStep _ | VtProofMode _ | VtQuery | VtMeta -> ()
 
 (* [loc] is the [Loc.t] of the vernacular command being interpreted. *)
 let rec interp_expr ?loc ~st cmd =
@@ -101,7 +100,11 @@ and vernac_load ~verbosely entries =
   let v_mod = if verbosely then Flags.verbosely else Flags.silently in
   let interp_entry (stack, pm) (syntax, CAst.{ loc; v = cmd }, synterp_st) =
     Vernacstate.Synterp.unfreeze synterp_st;
-    start_part_at syntax;
+    if DeclCount.is_enabled () then begin
+      let open_proofs =
+        Option.cata (fun s -> List.length (Vernacstate.LemmaStack.get_all_proof_names s)) 0 stack in
+      start_numbers ~open_proofs syntax (Vernac_classifier.classify_vernac syntax)
+    end;
     let st = Vernacstate.{ synterp = synterp_st; interp = { st.interp with Interp.lemmas = stack; program = pm }} in
     v_mod (interp_control ~st) (CAst.make ?loc cmd)
   in
@@ -171,7 +174,6 @@ let interp_gen ~verbosely ~st ~interp_fn cmd =
 (* Regular interp *)
 let interp ~intern ?(verbosely=true) ~st cmd =
   Vernacstate.unfreeze_full_state st;
-  start_part_at cmd;
   vernac_pperr_endline Pp.(fun () -> str "interpreting: " ++ Ppvernac.pr_vernac_expr cmd.CAst.v.expr);
   let entry = NewProfile.profile "synterp" (fun () -> Synterp.synterp_control ~intern cmd) () in
   let interp = NewProfile.profile "interp" (fun () -> interp_gen ~verbosely ~st ~interp_fn:interp_control entry) () in
@@ -198,7 +200,7 @@ end
 let fs_intern = Intern.fs_intern
 
 let interp_qed_delayed_proof ~proof ~st ~control (CAst.{loc; v = pe } as e) : Vernacstate.Interp.t =
-  DeclCount.start_part ();
+  DeclCount.start_range ();
   NewProfile.profile "interp-delayed-qed" (fun () ->
       interp_gen ~verbosely:false ~st
         ~interp_fn:(interp_qed_delayed_control ~proof ~control) e)

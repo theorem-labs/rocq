@@ -25,6 +25,10 @@ val register_strip0 : ('raw, 'glb, 'top) genarg_type -> 'glb strip_fun -> unit
 val register_raw_strip0 : ('raw, 'glb, 'top) genarg_type -> 'raw strip_fun -> unit
 (** Register the stripper of the raw value of an [ExtraArg]. *)
 
+val register : ('raw, 'glb, 'top) genarg_type ->
+  raw:'raw strip_fun -> glob:'glb strip_fun -> unit
+(** Register both. *)
+
 val strip : ('raw, 'glb, 'top) genarg_type -> 'glb strip_fun
 (** The stripper of an argument type. Lists, options and pairs are stripped
     component by component. Applying the stripper of an [ExtraArg] with no

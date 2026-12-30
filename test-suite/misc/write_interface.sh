@@ -10,12 +10,8 @@
 # T1: the interface's opaque entries are all empty, and its other segments
 #     are the .vo's.
 # T2: a comment and a layout shift above every line leave the .vo and the
-#     interface byte-equal; an edit of a Qed proof that makes more fresh
-#     universe levels and keeps the proof's constraints, in a file with
-#     declarations after it, leaves the interface byte-equal and changes
-#     the .vo, and so does one that adds commands that declare nothing; an
-#     edit that changes the proof's constraints, and an edit of the statement,
-#     change the interface.
+#     interface byte-equal; an edit of an opaque proof that changes its universe
+#     constraints, and an edit of the statement, change the interface.
 # T3: a file compiled against its import's interface, laid at the import's
 #     .vo path with no other copy of the import, compiles, and rocqchk over
 #     the import's real .vo and the file's .vo passes and names the axiom
@@ -31,8 +27,10 @@
 #     differ). T5 runs only where ROCQ_BASE_PREFIX is set.
 # T6: the levels that the goals of par: make do not depend on the tactic
 #     workers.
-# T7: an edit of an opaque proof in a file that Load reads leaves the interface
-#     byte-equal.
+# T7: an edit of an opaque proof that keeps its constraints leaves the interface
+#     byte-equal, whatever command follows the proof and whatever commands stand
+#     in it, in a file and in one that Load reads; a query leaves both files as
+#     they were.
 # T8: a polymorphic constant whose levels come from two commands binds them in
 #     the same order with the flag and without it.
 # T9: an object that holds a value with no stripper is refused by name and
@@ -40,8 +38,6 @@
 # T10: an interface of an earlier compilation is gone where the .vo cannot be
 #     written.
 # T11: -vos, -vok and -async-proofs are refused, and no file is written.
-# T12: an edit of the term of a "Proof term." command that makes more levels and
-#     hint keys leaves the interface byte-equal.
 
 set -u
 
@@ -75,6 +71,32 @@ differ () { # differ A B: the segments in which A and B differ, for a message
   segments "$1" && segments "$2" && diff "$1.seg" "$2.seg" | sed -n 's/^[<>] //p' | tr '\n' ' '
 }
 
+first () { # first LABEL DIR NAME: compile DIR/NAME.v to DIR/first.vo and DIR/first.vos
+  compile "$2" "$3" -write-interface || { fail "$1: $3.v does not compile with -write-interface"; return 1; }
+  mv "$2/$3.vo" "$2/first.vo" && mv "$2/$3.vos" "$2/first.vos"
+}
+
+same_files () { # same_files LABEL DIR NAME WHAT [option...]: both files are the first ones
+  local l=$1 d=$2 n=$3 what=$4 ext; shift 4
+  compile "$d" "$n" -write-interface "$@" || { fail "$l: $n.v does not compile after $what"; return; }
+  for ext in vo vos; do
+    cmp -s "$d/first.$ext" "$d/$n.$ext" \
+      || fail "$l: $what changes the .$ext: $(differ "$d/first.$ext" "$d/$n.$ext")"
+  done
+}
+
+same_interface () { # same_interface LABEL DIR NAME WHAT: the .vos is the first one, and the .vo is not
+  compile "$2" "$3" -write-interface || { fail "$1: $3.v does not compile after $4"; return; }
+  cmp -s "$2/first.vo" "$2/$3.vo" && fail "$1: $4 leaves the .vo as it was"
+  cmp -s "$2/first.vos" "$2/$3.vos" \
+    || fail "$1: $4 changes the .vos: $(differ "$2/first.vos" "$2/$3.vos")"
+}
+
+other_interface () { # other_interface LABEL DIR NAME WHAT: the .vos is not the first one
+  compile "$2" "$3" -write-interface || { fail "$1: $3.v does not compile after $4"; return; }
+  cmp -s "$2/first.vos" "$2/$3.vos" && fail "$1: $4 leaves the .vos as it was"
+}
+
 # T1
 t1 () {
   local d=$D/t1
@@ -97,68 +119,33 @@ t1 () {
     || fail "T1: A.vos has ${vos_entries:-no} opaque entries, ${vos_filled:-none} filled; A.vo has ${vo_entries:-no}: the interface needs as many, none filled"
 }
 
-# T2: the corpus, then a comment and a layout shift above each line
+# T2
 t2_layout () {
   local d=$D/t2
   mkdir -p "$d"
   cp "$S/Corpus.v" "$d/Corpus.v"
-  compile "$d" Corpus -write-interface || { fail "T2: Corpus.v does not compile with -write-interface"; return; }
-  mv "$d/Corpus.vo" "$d/first.vo" && mv "$d/Corpus.vos" "$d/first.vos" || { fail "T2: no Corpus.vo and Corpus.vos"; return; }
+  first T2 "$d" Corpus || return
   awk '{ print "(* a comment above *)"; print "   " $0 }' "$S/Corpus.v" > "$d/Corpus.v"
-  compile "$d" Corpus -write-interface || { fail "T2: the shifted Corpus.v does not compile"; return; }
-  cmp -s "$d/first.vo" "$d/Corpus.vo" \
-    || fail "T2: a comment and layout shift changes the .vo: $(differ "$d/first.vo" "$d/Corpus.vo")"
-  cmp -s "$d/first.vos" "$d/Corpus.vos" \
-    || fail "T2: a comment and layout shift changes the interface: $(differ "$d/first.vos" "$d/Corpus.vos")"
+  same_files T2 "$d" Corpus "a comment and layout shift"
 }
 
-# T2: edits of the proof of [edited]; the declarations after it name fresh
-# universe levels
-qed_file () { # qed_file DIR STATEMENT BODY: DIR/Q.v
+qed_file () { # qed_file DIR STATEMENT TERM: DIR/Q.v
   cat > "$1/Q.v" <<EOF
 Universe U1 U2.
-
-Lemma before : True.
-Proof. exact I. Qed.
-
 Lemma edited : $2.
-Proof.
-$3
-Qed.
-
-Definition after := Type.
-
-Lemma after_lemma : forall A : Type, A -> A.
-Proof. intros A x; exact x. Qed.
+Proof. exact ($3). Qed.
 EOF
 }
 
 t2_qed () {
-  local d=$D/t2q v
+  local d=$D/t2q
   mkdir -p "$d"
-  qed_file "$d" True 'exact I.'
-  compile "$d" Q -write-interface || { fail "T2: Q.v does not compile"; return; }
-  mv "$d/Q.vo" "$d/v0.vo" && mv "$d/Q.vos" "$d/v0.vos"
-  # more fresh levels, which the failed pose makes and drops, and the same
-  # constraints
-  qed_file "$d" True 'try (pose (f := fun (A B C : Type) (x : A) => x); fail). exact (let n := 0 in I).'
-  compile "$d" Q -write-interface || { fail "T2: Q.v with more fresh levels does not compile"; return; }
-  cmp -s "$d/v0.vos" "$d/Q.vos" \
-    || fail "T2: a Qed edit that makes more fresh levels and keeps the constraints changes the interface: $(differ "$d/v0.vos" "$d/Q.vos")"
-  cmp -s "$d/v0.vo" "$d/Q.vo" && fail "T2: a Qed edit that changes the proof leaves the .vo as it was"
-  # commands that declare nothing
-  qed_file "$d" True 'Local Set Printing All. Fail Definition none := (0 : Type). exact I.'
-  compile "$d" Q -write-interface || { fail "T2: Q.v with more commands in the proof does not compile"; return; }
-  cmp -s "$d/v0.vos" "$d/Q.vos" \
-    || fail "T2: a Qed edit that adds commands that declare nothing changes the interface: $(differ "$d/v0.vos" "$d/Q.vos")"
-  # the constraint U1 <= U2, which only the proof asks for
-  qed_file "$d" True 'exact (let f := fun (T : Type@{U1}) => (T : Type@{U2}) in I).'
-  compile "$d" Q -write-interface || { fail "T2: Q.v with a new constraint does not compile"; return; }
-  cmp -s "$d/v0.vos" "$d/Q.vos" && fail "T2: a Qed edit that adds a constraint leaves the interface as it was"
-  # a statement edit
-  qed_file "$d" 'True /\ True' 'split; exact I.'
-  compile "$d" Q -write-interface || { fail "T2: Q.v with a new statement does not compile"; return; }
-  cmp -s "$d/v0.vos" "$d/Q.vos" && fail "T2: a statement edit leaves the interface as it was"
+  qed_file "$d" True I
+  first T2 "$d" Q || return
+  qed_file "$d" True 'let f := fun (T : Type@{U1}) => (T : Type@{U2}) in I'
+  other_interface T2 "$d" Q "a constraint that only the proof asks for"
+  qed_file "$d" 'True /\ True' 'conj I I'
+  other_interface T2 "$d" Q "a new statement"
 }
 
 # T3
@@ -255,18 +242,6 @@ t5 () {
   echo "write_interface: T5: the .vo and .glob of A.v and Corpus.v compared with those of $ROCQ_BASE_PREFIX"
 }
 
-first () { # first LABEL DIR NAME: compile DIR/NAME.v to DIR/first.vo and DIR/first.vos
-  compile "$2" "$3" -write-interface || { fail "$1: $3.v does not compile"; return 1; }
-  mv "$2/$3.vo" "$2/first.vo" && mv "$2/$3.vos" "$2/first.vos"
-}
-
-same_interface () { # same_interface LABEL DIR NAME WHAT: after an edit
-  compile "$2" "$3" -write-interface || { fail "$1: the edited $3.v does not compile"; return; }
-  cmp -s "$2/first.vo" "$2/$3.vo" && fail "$1: $4 leaves the .vo as it was"
-  cmp -s "$2/first.vos" "$2/$3.vos" \
-    || fail "$1: $4 changes the interface: $(differ "$2/first.vos" "$2/$3.vos")"
-}
-
 refused () { # refused LABEL DIR NAME TEXT [option...]: no file, and an error that says TEXT
   local l=$1 d=$2 n=$3 text=$4 f; shift 4
   if rocq c -q -R "$d" Lib -write-interface "$@" "$d/$n.v" > "$d/$n.out" 2>&1; then
@@ -295,35 +270,73 @@ EOF
   first T6 "$d" P || return
   for options in '' '-async-proofs-tac-j 0' '-async-proofs-tac-j 4'; do
     # shellcheck disable=SC2086
-    compile "$d" P -write-interface $options || { fail "T6: P.v does not compile with $options"; return; }
-    cmp -s "$d/first.vo" "$d/P.vo" && cmp -s "$d/first.vos" "$d/P.vos" \
-      || fail "T6: a second compilation of a file with par: ($options) changes its files: $(differ "$d/first.vo" "$d/P.vo")"
+    same_files T6 "$d" P "a second compilation with par: ($options)" $options
   done
 }
 
 # T7
-loaded_file () { # loaded_file DIR BODY: DIR/Loaded.v
-  cat > "$1/Loaded.v" <<EOF
-Lemma in_loaded : True.
-Proof.
-$2
-Qed.
+crossing_file () { # crossing_file FILE PROOF: the lemma with this proof, directly before each kind of command
+  local follower n=0
+  {
+    printf '%s\n' 'Set Nested Proofs Allowed.' 'Create HintDb crossing.' 'Lemma by_name : True.' 'Proof. exact I. Qed.'
+    while IFS= read -r follower; do
+      n=$((n + 1))
+      echo "Module M$n."
+      [ "$follower" != 'End S.' ] || echo 'Section S.'
+      printf '%s\n' 'Lemma edited : (True -> True) -> True.' "$2" "$follower" "End M$n."
+    done <<'EOF'
+Definition after := Type.
+Hint Extern 0 True => exact I : crossing.
+Hint Resolve by_name : crossing.
+Lemma after : forall A : Type, A -> A. Proof. intros A x; exact x. Qed.
+End S.
 
-Definition after_in_loaded := Type.
-
-Lemma lemma_in_loaded : forall A : Type, A -> A.
-Proof. intros A x; exact x. Qed.
 EOF
+    echo 'Definition last := Type.'
+  } > "$1"
+}
+
+t7_in () { # t7_in DIR FILE WHERE [EDITS]: DIR/X.v is FILE, or loads it
+  local d=$1 file=$2 where=$3 what proof
+  local levels='try (pose (f := fun A B C : Type => A); fail).' keys='assert (T : True) by auto.'
+  local base='Proof. intros H. exact (let n := 0 in I). Qed.'
+  local kept='Hint Resolve by_name : crossing.
+    Lemma nested : forall A : Type, A -> A. Proof. intros A x; exact x. Qed.
+    Definition kept := Type.'
+  crossing_file "$file" "$base"
+  first T7 "$d" X || return
+  while IFS='|' read -r what proof; do
+    [ -n "$what" ] || continue
+    crossing_file "$file" "$proof"
+    same_interface T7 "$d" X "$what $where"
+  done <<EOF
+Proof term for a script|Proof (fun _ => I).
+Proof term with more levels and hint keys|Proof (fun H => ltac:(${levels%.}; auto using I)).
+a script with more levels|Proof. intros H. $levels exact I. Qed.
+a script with more hint keys|Proof. intros H. $keys exact I. Qed.
+a script with a nested proof and its Abort|Proof. intros H. Lemma inner : Type. Proof. exact (Type -> Type). Abort. exact I. Qed.
+${4-}
+EOF
+  crossing_file "$file" "$base Check (Type -> Type). Print Assumptions edited."
+  same_files T7 "$d" X "a query $where"
+  crossing_file "$file" "Proof. intros H. $kept exact (let n := 0 in I). Qed."
+  first T7 "$d" X || return
+  crossing_file "$file" "Proof. intros H. $levels $keys $kept exact I. Qed."
+  same_interface T7 "$d" X "a script with more levels and hint keys around other commands $where"
+  crossing_file "$file" "Proof. intros H. $kept Admitted."
+  first T7 "$d" X || return
+  crossing_file "$file" "Proof. intros H. $levels $keys $kept Admitted."
+  same_files T7 "$d" X "an admitted script with more levels and hint keys around other commands $where"
 }
 
 t7 () {
   local d=$D/t7
-  mkdir -p "$d"
-  printf '%s\n' 'Load Loaded.' '' 'Definition after_load := Type.' > "$d/L.v"
-  loaded_file "$d" 'exact I.'
-  first T7 "$d" L || return
-  loaded_file "$d" 'try (pose (f := fun (A B C : Type) (x : A) => x); fail). exact (let n := 0 in I).'
-  same_interface T7 "$d" L "an edit of an opaque proof in a loaded file"
+  mkdir -p "$d/file" "$d/load"
+  # Through Load, abstract leaves its lemma in the library, and Fail takes the file back to the start of Load.
+  t7_in "$d/file" "$d/file/X.v" "in a file" 'a script with abstract|Proof. intros H. abstract (exact I). Qed.
+a script with Set and Fail|Proof. Local Set Printing All. Fail Definition none := (0 : Type). intros H. exact I. Qed.'
+  printf '%s\n' 'Load Loaded.' 'Definition after_load := Type.' > "$d/load/X.v"
+  t7_in "$d/load" "$d/load/Loaded.v" "in a loaded file"
 }
 
 # T8
@@ -383,29 +396,6 @@ t11 () {
   refused T11 "$d" A '-write-interface is incompatible with -async-proofs' -async-proofs on
 }
 
-# T12
-exact_file () { # exact_file DIR TERM: DIR/E.v
-  cat > "$1/E.v" <<EOF
-Create HintDb exact_db.
-
-Lemma by_term : True.
-Proof ($2).
-
-#[export] Hint Extern 0 True => exact I : exact_db.
-
-Definition after := Type.
-EOF
-}
-
-t12 () {
-  local d=$D/t12
-  mkdir -p "$d"
-  exact_file "$d" I
-  first T12 "$d" E || return
-  exact_file "$d" 'let n := 0 in ltac:(try (pose (f := fun A B C : Type => A); fail); auto using I)'
-  same_interface T12 "$d" E "an edit of the term of a Proof command"
-}
-
 t1
 t2_layout
 t2_qed
@@ -418,6 +408,5 @@ t8
 t9
 t10
 t11
-t12
 
 exit $rc

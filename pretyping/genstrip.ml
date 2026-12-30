@@ -34,6 +34,10 @@ let register_strip0 = Strip.register0
 
 let register_raw_strip0 = RawStrip.register0
 
+let register wit ~raw ~glob =
+  register_raw_strip0 wit raw;
+  register_strip0 wit glob
+
 let rec strip : type r g t. (r, g, t) genarg_type -> g strip_fun = function
   | ListArg wit -> List.map (strip wit)
   | OptArg wit -> Option.map (strip wit)

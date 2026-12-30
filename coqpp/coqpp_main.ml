@@ -681,6 +681,9 @@ let print_ast fmt arg =
     fprintf fmt "@[Tacentries.ArgSubstFun (fun s v -> v)@]"
   in
   let strip fmt () = match arg.argext_strip, arg.argext_glob, arg.argext_type with
+  | Some f, None, None ->
+    (* The globalized value is the raw one. *)
+    fprintf fmt "@ ~strip:@[(Tacentries.ArgStripUniform (%a))@]" print_code f
   | Some f, _, _ ->
     fprintf fmt "@ ~strip:@[(Tacentries.ArgStripFun (%a))@]" print_code f
   | None, None, Some t ->

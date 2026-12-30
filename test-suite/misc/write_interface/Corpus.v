@@ -162,7 +162,7 @@ Ltac ssr_intro := move=> ?.
 Lemma ssr_lemma (P Q : Prop) : P -> Q -> P.
 Proof. by move=> p _. Qed.
 
-Ltac ssr_views := move=> /ltac:(idtac) /ltac:(exact (fun H => H))
+Ltac ssr_views := move=> /ltac:(idtac) /ltac:(guard 1 = 1) /ltac:(exact (fun H => H))
   /ltac:(let x := eval cbv beta delta [origin] in origin in exact (fun H : x = x => H)).
 
 Lemma color_view (c : color) : c = Red -> Red = c.

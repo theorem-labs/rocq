@@ -4,9 +4,11 @@
 
 `rocq compile -write-interface` stores no source location in a library, so
 each value that a library object holds needs a function that removes its
-locations, a *stripper* (see `lib/locStrip.mli`). A value that has none makes
-that compilation fail with an error that names the object. No other
-compilation calls a stripper, and code that gives none still builds.
+locations, a *stripper* (see `lib/locStrip.mli`). A generic argument, a user
+reduction or an Ltac2 ML object or syntax class that has none makes that
+compilation fail where an object holds such a value. An object kind that has
+none does not: see `strip_function` below. No other compilation calls a
+stripper, and code that gives none still builds.
 
 - `Libobject.object_declaration` has a new field `strip_function`. Its default,
   the identity, is right for an object that holds no location. **Give one for an
@@ -15,13 +17,14 @@ compilation calls a stripper, and code that gives none still builds.
   the record must add this one.
 
 - `ARGUMENT EXTEND` has a new clause `STRIPPED BY { f }`, after `SUBSTITUTED
-  BY`, where `f` is the stripper of the globalized value. An argument that is
-  `TYPED AS` another one and has no `GLOBALIZED BY` takes the other's stripper.
-  In ML, `Tacentries.argument_extend` takes `?strip`.
+  BY`, where `f` is the stripper of the globalized value, and of the raw value
+  too where the argument has neither `TYPED AS` nor `GLOBALIZED BY`. An argument
+  that is `TYPED AS` another one and has no `GLOBALIZED BY` takes the other's
+  strippers. In ML, `Tacentries.argument_extend` takes `?strip`.
 
 - `Genstrip.register_strip0` registers the stripper of the globalized value of
-  a generic argument, and `Genstrip.register_raw_strip0` that of its raw value,
-  which an object can hold inside a `constr_expr`.
+  a generic argument, `Genstrip.register_raw_strip0` that of its raw value,
+  which an object can hold inside a `constr_expr`, and `Genstrip.register` both.
 
 - `Redexpr.User.create`, `Tac2entries.register_syntax_class` take `?strip`, and
   `Tac2env.define_ml_strip` registers the stripper of an Ltac2 ML object.
@@ -31,7 +34,7 @@ compilation calls a stripper, and code that gives none still builds.
 - `UnivGen` takes its numbers from `DeclCount`. A plugin that keeps its own
   counter, and stores the numbers in library objects, should use
   `DeclCount.next`: under `-write-interface`, an edit of an opaque proof then
-  moves no later number.
+  moves no later number. `lib/declCount.mli` states the rule and its limits.
 
 - `Synterp.EVernacLoad` holds the syntax of each loaded command, beside its
   entry and its state.

@@ -439,9 +439,7 @@ let fresh_key =
   let id = Summary.ref ~name:"REWHINT-COUNTER" 0 in
   let cnt = DeclCount.make () in
   fun () ->
-    (* The summary is not reset after an opaque proof that a loaded file or
-       [Proof term] holds, so its counter keeps what the proof took. *)
-    let cur = if DeclCount.is_enabled () then DeclCount.next cnt else (incr id; !id) in
+    let cur = DeclCount.next_or_summary cnt id in
     let lbl = Id.of_string ("_" ^ string_of_int cur) in
     let kn = Lib.make_kn lbl in
     let (mp, _) = KerName.repr kn in
