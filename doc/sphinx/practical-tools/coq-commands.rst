@@ -539,6 +539,13 @@ and ``rocq repl``, unless stated otherwise:
     constraint, as in ``exact (let T := Type in I)``. So the edit must keep as
     many of them, with the same numbers: a level gets another number where the
     edit makes more levels before it, or turns a script into ``Proof term.``.
+  - The end of a proof under :cmd:`Fail` or :cmd:`Succeed` before its real end,
+    such as ``Fail Qed.`` or ``Succeed Admitted.``, and a ``Fail Definition`` or
+    ``Succeed Definition`` after a command with a lasting effect: the levels that
+    the proof keeps after it get other numbers, also if that definition makes no
+    level. After the end of a proof under :cmd:`Fail` or :cmd:`Succeed`, so does
+    what a nested proof declares at its :cmd:`Qed`, such as the hint of an
+    :cmd:`Instance`.
   - In a section, a proof without :cmd:`Proof using` that uses another section
     variable: the lemma then takes that variable when the section ends.
   - A proof that makes levels which nothing keeps: Rocq then builds the
@@ -554,9 +561,12 @@ and ``rocq repl``, unless stated otherwise:
   - A :cmd:`Fail` before a :cmd:`Module` with parameters in the proof moves the
     numbers of later module parameters.
 
-  A polymorphic constant whose proof ends with :cmd:`Defined` and holds a command
-  with a lasting effect, and after it a :cmd:`Fail`, can bind its levels in
-  another order than without the option.
+  A polymorphic constant whose proof ends with :cmd:`Defined` can bind its levels
+  in another order than without the option, if the proof holds a command with a
+  lasting effect, and after it a ``Fail Definition``, a ``Succeed Definition`` or
+  an :cmd:`Undo`, or before it a ``Fail Qed.``. An explicit instance such as
+  ``c@{u v}`` then gives its levels in that other order. Levels that the
+  statement of ``c`` declares keep the order in which it names them.
 
   The option runs the goals of the ``par:`` selector in the main process, as
   ``-async-proofs-tac-j 0`` does. ``par:`` then accepts a tactic that leaves a

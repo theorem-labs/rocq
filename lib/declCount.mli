@@ -22,7 +22,8 @@
     read. Rocq runs such a command two times, in the proof and for the file
     around it, and gives each of them a place. A proof step, a query such as
     [Check], and a command under [Fail] or [Succeed] have none: they go on in
-    the range that they find.
+    the range that they find. Only the end of a proof under [Fail] or [Succeed],
+    such as [Fail Qed], starts a spare range, and what follows it goes on there.
 
     A command takes its numbers from its place, whether the counters are
     before that place or after it: the document runs its commands in an order
