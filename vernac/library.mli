@@ -66,11 +66,16 @@ val require_library_syntax_from_dirpath
     summary, library and vm segments of the file, byte for byte, and an
     opaque table of as many entries, all empty, so that the library digest
     that an importer records is the file's. Then no object of the library
-    stores a source position, in either file ([Libobject.strip_locations]),
-    and an object whose positions cannot be removed is an error, raised before
-    either file is written. An interface already there is removed before the
-    file is written.
+    stores a source position, in either file ([Libobject.strip_locations]), and
+    the bytes of these segments depend on their value alone ([MarshalCanon]).
+    An object whose positions cannot be removed, or a value that cannot be
+    copied, is an error, raised before either file is written. An interface
+    already there is removed before the file is written.
     [rocq compile -write-interface] gives it. *)
+
+val sorted_context_set : Univ.ContextSet.t -> Univ.ContextSet.t
+(** The same levels and constraints, added to empty sets in their order: the
+    trees of the two sets then depend on their elements alone. *)
 
 type 'doc todo_proofs =
  | ProofsTodoNone (* for .vo *)

@@ -12,30 +12,26 @@
     names that a library stores: its fresh universe levels, sort variables
     and hint keys.
 
-    [rocq compile -write-interface] cuts the commands of a file in parts, and
-    a part in ranges. Every part and range has numbers of its own: the [k]-th
-    number of range [r] of part [p] is [p * 10^12 + r * 10^9 + k].
+    [rocq compile -write-interface] cuts the numbers of a file in parts of
+    1000 ranges, and a range has 10^8 numbers. The first 500 ranges of a part
+    are the places of its commands, and the others are spare.
 
-    - Outside proofs, each command starts a part.
-    - A proof has two parts, whatever stands in it: one for its statement and
-      its script, and one from the command that ends it on. Rocq then runs
-      some commands of the script again, which take their numbers in the first
-      range of the second part, and what the proof declares takes its own in
-      the next range.
-    - Inside a proof, each command that is no proof step starts a range. Rocq
-      keeps what some of them make while the proof is open, such as a
-      definition, a nested lemma, or any command of a file that [Load] reads.
-    - A query, such as [Check], and a command under [Fail] or [Succeed] start
-      nothing.
+    A command outside proofs has a part of its own, and so have the statement
+    of a proof and the command that ends it. The commands inside a proof have
+    their places in the part of its statement, in the order in which they are
+    read. Rocq runs such a command two times, in the proof and for the file
+    around it, and gives each of them a place. A proof step, a query such as
+    [Check], and a command under [Fail] or [Succeed] have none: they go on in
+    the range that they find.
 
-    So the script of a proof moves no number of what follows the proof, nor of
-    a command that stands in it. A command that is added to a proof or removed
-    from it moves those of the later commands of the same proof.
+    A command takes its numbers from its place, whether the counters are
+    before that place or after it: the document runs its commands in an order
+    that a query in a proof can change. If a command runs again, or takes all
+    the numbers of its range, it goes on in the next spare range of its part.
+    So each range is entered one time, no number is given twice, and how many
+    numbers a proof step takes moves no number of a command.
 
-    A counter only grows, so no number is given twice and the order of the
-    numbers is the order in which they were made. A range that takes more than
-    10^9 numbers, or a part with more than 1000 ranges, runs on into the
-    numbers after its own, which then move with it.
+    A part that has no range left goes on in a part that nothing has yet.
 
     Without the option a counter gives 1, 2, 3 and so on. *)
 
@@ -44,10 +40,28 @@ val enable : unit -> unit
 val is_enabled : unit -> bool
 
 val start_part : unit -> unit
-(** The numbers taken from now on belong to a new part. *)
+(** The places given from now on are those of a new part. *)
+
+type place
+
+val no_place : place
+
+val new_place : unit -> place
+(** The next place of the part that was started last. *)
+
+val another_place : place -> place
+(** A new place for a second run of the command that has this one: none if it
+    has none. *)
+
+val enter : place -> unit
+(** The numbers taken from now on are those of the place, or of a spare range
+    of its part if it was entered before. Nothing changes for [no_place]. *)
 
 val start_range : unit -> unit
-(** The numbers taken from now on belong to a new range of the same part. *)
+(** The numbers taken from now on are those of a spare range of the part that
+    they were taken from. The end of a proof calls it before it declares what
+    the proof proves, so [Proof t], whose tactics run in its place, gives the
+    declaration the numbers that [Qed] gives it. *)
 
 type t
 

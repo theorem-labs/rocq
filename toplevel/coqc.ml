@@ -103,6 +103,9 @@ let fix_interface_opts opts stm_opts =
       refuse "-async-proofs"
         "the universe levels of a delegated proof are named after the worker that ran it"
   in
+  let () = if Sys.int_size < 63 then
+      refuse "a 32-bit machine" "the numbers of the universe levels need 63 bits"
+  in
   { stm_opts with async_proofs_n_tacworkers = 0 }
 
 let fix_stm_opts opts stm_opts =

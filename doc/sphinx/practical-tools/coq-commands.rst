@@ -501,32 +501,69 @@ and ``rocq repl``, unless stated otherwise:
   of a kind that a plugin defines without such a function is written as it is,
   and nothing reports a position that it holds.
 
+  Under the option, the bytes that the two files share depend only on the
+  values that they hold, and not on how the compilation came to them. Equal
+  parts of a value are written one time, and the universe constraints of the
+  library in a sorted order. So two equal values that an object of a plugin
+  holds are one value in the library, also where they can change in place, as
+  references do.
+  A cyclic value, a lazy value, an object or a custom block that is no 64-bit
+  integer is an error, and neither file is written.
+
+  The library does not say which constant or inductive type its universe
+  constraints come from: in a file that imports it, :cmd:`Print Universes` names
+  the library as the source of a constraint. In the file itself, it still names
+  the constant or inductive type, until the end of the module that holds it.
+
   Under the option, the fresh universe levels are numbered by place. Outside
-  proofs, each command that is no query starts a new part of the file. A proof
-  has two parts, one for its statement and script and one from the command
-  that ends it on. Inside a proof, a command that is no proof step starts a
-  new range of the proof's part. The ``k``-th level that range ``r`` of part
-  ``p`` makes has the number ``1000000000000 * p + 1000000000 * r + k``, and a
-  level that has no name of its own is printed with it: ``file.3000000000001``
-  is the first level of part 3.
+  proofs, each command starts a new part of the file, but for a query and a
+  command under :cmd:`Fail` or :cmd:`Succeed`. A proof has two parts, one for
+  its statement and script and one for the command that ends it. Inside a proof,
+  each command that is no proof step has a range of its own in the proof's part,
+  with the same exceptions. The ``k``-th level that range ``r`` of part ``p``
+  makes has the number ``100000000000 * p + 100000000 * r + k``, and a level
+  that has no name of its own is printed with it: ``file.300000000001`` is the
+  first level of part 3.
 
-  So an edit of an opaque proof that keeps its universe constraints leaves the
-  interface as it was, but for these:
+  So an edit of an opaque proof that keeps its statement and the universe
+  constraints of the library leaves the interface as it was, but for these:
 
-  - one that adds a command inside the proof or removes one: the levels of the
-    later commands of that proof get other numbers;
-  - one that makes more levels before a level that the proof keeps: that level
-    gets another number;
-  - one that adds :tacn:`abstract` in a file that :cmd:`Load` reads or removes
-    it: the lemma of ``abstract`` stays in such a library;
-  - one that makes more than 1000000000 levels between two commands, or adds
-    the 1000th command to a proof: all later numbers can change.
+  - In a proof that itself holds a command with a lasting effect, such as
+    :cmd:`Hint Resolve`, the numbers move when an edit adds or removes another
+    such command or a command that goes back, such as :cmd:`Undo`. The first
+    such command also moves the levels that the proof keeps after it. Each of
+    them takes a range for the file and one for each open proof, so with more
+    than about 250 of them in one proof, the numbers of the later parts can move
+    too.
+  - The levels that the proof keeps are in the library, also without a
+    constraint, as in ``exact (let T := Type in I)``. So the edit must keep as
+    many of them, with the same numbers: a level gets another number where the
+    edit makes more levels before it, or turns a script into ``Proof term.``.
+  - In a section, a proof without :cmd:`Proof using` that uses another section
+    variable: the lemma then takes that variable when the section ends.
+  - A proof that makes levels which nothing keeps: Rocq then builds the
+    constraints of that proof again, without those of the form ``Set <= u``
+    and with one constraint for two equal levels. They mean the same, but the
+    library holds other ones.
+  - The lemma of :tacn:`abstract`, and a scheme that a tactic such as
+    :tacn:`rewrite` makes when it first needs it, stay in the library after
+    ``Proof term.``, where an :cmd:`Undo` follows them in the proof, in a file
+    that :cmd:`Load` reads and in an opaque :cmd:`Let`.
+  - An ``abstract`` lemma can decide the order in which a polymorphic constant
+    of a section holds its constraints, if it has the same ones.
+  - A :cmd:`Fail` before a :cmd:`Module` with parameters in the proof moves the
+    numbers of later module parameters.
+
+  A polymorphic constant whose proof ends with :cmd:`Defined` and holds a command
+  with a lasting effect, and after it a :cmd:`Fail`, can bind its levels in
+  another order than without the option.
 
   The option runs the goals of the ``par:`` selector in the main process, as
   ``-async-proofs-tac-j 0`` does. ``par:`` then accepts a tactic that leaves a
   goal unsolved, which is an error where a worker runs it. The option refuses
-  ``-async-proofs``, whose workers name levels after themselves, and ``-vos``
-  and ``-vok``, which write no ``.vo`` file.
+  ``-async-proofs``, whose workers name levels after themselves, ``-vos`` and
+  ``-vok``, which write no ``.vo`` file, and a 32-bit machine, whose integers
+  are too short for these numbers.
 :-w (all|none|w₁,…,wₙ): Configure the display of warnings. This
   option expects all, none or a comma-separated list of warning names or
   categories (see Section :ref:`controlling-display`).

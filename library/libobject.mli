@@ -256,7 +256,8 @@ val strip_locations : t -> t
     function of its kind.
     @raise CErrors.UserError when a strip function raises [LocStrip.Unknown],
     as one that reaches a generic argument with no registered stripper does.
-    The error names the object, its kind and what was reached. *)
+    The error names the kind of the object, what was reached, and the object
+    where it has a name. *)
 
 type discharged_obj
 

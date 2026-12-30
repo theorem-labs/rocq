@@ -29,6 +29,12 @@ val do_constraint : poly:bool -> Constrexpr.sort_constraint_expr list -> unit
 
 val add_constraint_source : GlobRef.t -> Univ.ContextSet.t -> unit
 
+val forget_constraint_sources : unit -> unit
+(** From now on, the end of a module, or of the library, drops the sources in
+    it. A source holds the constraints that no declaration before it made, so
+    the constraints of an opaque proof decide which sources there are and what
+    they hold. *)
+
 val constraint_sources : unit -> (GlobRef.t * Univ.UnivConstraints.t) list
 (** Returns constraints associated to globrefs, newest first. *)
 

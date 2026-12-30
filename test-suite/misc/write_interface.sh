@@ -3,9 +3,9 @@
 # rocq compile -write-interface writes F.vos beside F.vo, the interface of
 # the library: the summary, library and vm segments of the .vo byte for
 # byte, and an opaque table of as many entries, all empty. Under the flag no
-# object of the library stores a source position, and the fresh universe
-# levels are numbered by place, so that an edit of an opaque proof leaves the
-# interface as it was.
+# object of the library stores a source position, the fresh universe levels are
+# numbered by place, and the bytes of a segment depend on its value alone, so
+# that an edit of an opaque proof leaves the interface as it was.
 #
 # T1: the interface's opaque entries are all empty, and its other segments
 #     are the .vo's.
@@ -18,8 +18,10 @@
 #     that only the import's opaque proof uses.
 # T4: the objects of the corpus of T2 (write_interface/Corpus.v) and the same
 #     objects stripped are equal but for the positions, none is left, and the
-#     corpus holds a position in each kind of object that the test lists
-#     (write_interface/stripped.ml).
+#     corpus holds a position in each kind of object that the test lists. The
+#     library that is written equals the stripped one but for the trees of its
+#     levels and constraints, which hold the same ones
+#     (write_interface/stripped.ml). rocqchk passes on it.
 # T5: without the flag, each .glob is byte-equal to the one that the build
 #     installed at $ROCQ_BASE_PREFIX writes, the build of the branch this
 #     change is on, and each .vo holds the same values but for the digests
@@ -38,6 +40,16 @@
 # T10: an interface of an earlier compilation is gone where the .vo cannot be
 #     written.
 # T11: -vos, -vok and -async-proofs are refused, and no file is written.
+# T12: an opaque proof that uses names, terms and constraints of the file after
+#     it, or makes levels that it does not keep, leaves the interface
+#     byte-equal: neither what the library shares nor the order of its levels
+#     and constraints shows them.
+# T13: the numbers of the commands in a proof and after it do not depend on how
+#     many numbers its tactics take, on a query or a failing command between
+#     two of them, or on how many commands there are, and Undo and Reset leave
+#     those after the proof as they were.
+# T14: Print Universes names the constant that a constraint comes from in the
+#     file itself, and the library in a file that imports it.
 
 set -u
 
@@ -183,7 +195,10 @@ t4 () {
       "$d/stripped.ml" -o "$d/stripped.exe" > "$d/build.out" 2>&1 \
     || { cat "$d/build.out"; fail "T4: stripped.ml does not build"; return; }
   "$d/stripped.exe" "$d/Corpus.vo" > "$d/stripped.out" 2>&1 \
-    || { cat "$d/stripped.out"; fail "T4: the stripped objects of Corpus.vo differ in more than their positions, or keep one"; }
+    || { cat "$d/stripped.out"; fail "T4: what is written for Corpus.vo differs from it in more than its positions, or keeps one"; }
+  compile "$d" Corpus -write-interface || { fail "T4: Corpus.v does not compile with -write-interface"; return; }
+  rocqchk -silent -o -R "$d" Lib Lib.Corpus > "$d/rocqchk.out" 2>&1 \
+    || { cat "$d/rocqchk.out"; fail "T4: rocqchk refuses the Corpus.vo of -write-interface"; }
   while read -r kind; do
     n=$(awk -F '\t' -v k="$kind" '$1 == k { print $2 }' "$d/stripped.out")
     [ "${n:-0}" -gt 0 ] || fail "T4: Corpus.v holds no position in an object of kind $kind"
@@ -396,6 +411,171 @@ t11 () {
   refused T11 "$d" A '-write-interface is incompatible with -async-proofs' -async-proofs on
 }
 
+# T12
+noise_file () { # noise_file FILE PROOF: a lemma with this proof, and the corpus after it
+  {
+    printf '%s\n' 'Universes V1 V2 V3 V4.' 'Lemma edited : True.' 'Proof.' "$2" 'Qed.'
+    cat "$S/Corpus.v"
+    cat <<'EOF'
+Notation pno := plus_n_O.
+Definition uses_pno := plus_n_O.
+#[export] Hint Resolve plus_n_O eq_sym : corpus_db.
+Definition by_match (n : nat) := match n with 0 => 0 | S m => m end.
+Definition on_bool (b : bool) := match b with true => false | false => true end.
+Definition up := fun T : Type@{V1} => (T : Type@{V2}).
+Definition up2 := fun T : Type@{V3} => (T : Type@{V4}).
+Lemma later : forall n, n = n + 0. Proof. auto with corpus_db. Qed.
+EOF
+  } > "$1"
+}
+
+order_file () { # order_file FILE PROOF: a lemma with this proof, and one lemma for each constraint
+  local i j
+  {
+    printf '%s\n' 'Universes W1 W2 W3 W4 W5 W6 W7 W8.' 'Lemma edited : True.' 'Proof.' "$2" 'Qed.'
+    for i in 1 2 3 4 5 6 7; do
+      for j in $(seq $((i + 1)) 8); do
+        echo "Lemma l$i$j : True. Proof. exact (let _ := fun T : Type@{W$i} => (T : Type@{W$j}) in I). Qed."
+      done
+    done
+  } > "$1"
+}
+
+t12 () {
+  local d=$D/t12 p
+  mkdir -p "$d"
+  noise_file "$d/N.v" 'exact I.'
+  first T12 "$d" N || return
+  noise_file "$d/N.v" '
+  pose (f := fun n : nat => match n with 0 => n | S m => m + n end).
+  pose (h := fun b : bool => match b with true => 0 | false => 1 end).
+  pose (color := plus_n_O); pose (origin := eq_sym); pose (color_to_nat := Nat.add 0 0).
+  pose (l1 := fun T : Type@{V3} => (T : Type@{V4})); pose (l2 := fun T : Type@{V1} => (T : Type@{V2})).
+  assert (plus_zero : forall n, n = n + 0)
+    by (intros n; induction n as [|n IHn]; simpl; [reflexivity | rewrite <- IHn; reflexivity]).
+  assert (swap : forall a b : nat, a = b -> b = a) by (intros a b E; symmetry; assumption).
+  exact I.'
+  same_interface T12 "$d" N "a proof that uses what the file uses after it"
+  order_file "$d/O.v" 'exact I.'
+  first T12 "$d" O || return
+  for p in '7 8 5 8 1 8 3 4' '1 8 1 7 2 3' '4 5 4 6 4 7 3 8 2 8'; do
+    # shellcheck disable=SC2086
+    order_file "$d/O.v" "exact ($(printf 'let _ := fun T : Type@{W%s} => (T : Type@{W%s}) in ' $p)I)."
+    same_interface T12 "$d" O "a proof that asks first for the constraints $p"
+  done
+  local arrows; arrows=$(printf 'Type -> %.0s' $(seq 8))
+  local kept="refine (let a := ${arrows}Type in _)."
+  local dropped="let t := constr:(${arrows}Type) in idtac."
+  order_file "$d/L.v" "$kept exact I."
+  first T12 "$d" L || return
+  order_file "$d/L.v" "$kept $dropped exact (let n := 0 in I)."
+  same_interface T12 "$d" L "a proof that makes levels which it does not keep, beside those it keeps"
+  order_file "$d/A.v" "$kept exact (let b := ${arrows}Type in I)."
+  first T12 "$d" A || return
+  order_file "$d/A.v" "$kept abstract (exact (let b := ${arrows}Type in I))."
+  same_interface T12 "$d" A "a proof that keeps some of its levels in an abstract lemma"
+}
+
+# T13
+effects_file () { # effects_file FILE BEFORE BETWEEN AFTER: tactics or queries around the commands of a proof
+  local hint='#[export] Hint Extern 0 True => exact I : effects.'
+  cat > "$1" <<EOF
+Set Nested Proofs Allowed.
+Create HintDb effects.
+Lemma edited : True.
+Proof.
+$2
+$hint
+$3
+$hint
+Lemma inner : True. Proof. $3 $hint exact I. Qed.
+$4
+Qed.
+$hint
+Definition after := Type.
+EOF
+}
+
+undo_file () { # undo_file FILE AFTER END: a proof with a hint, a tactic or an Undo after it, and a hint after the proof
+  local hint='#[export] Hint Extern 0 True => exact I : effects.'
+  printf '%s\n' 'Create HintDb effects.' "Lemma edited : True. Proof. $hint $2 exact I. Qed." "$hint" \
+    'Definition after := Type.' "$3" > "$1"
+}
+
+t13 () {
+  local d=$D/t13 what before between after many
+  local levels='try (pose (f := fun A B C : Type => A); fail). assert (T : True) by auto. clear T.'
+  local failing='Fail Definition none := (0 : Type).'
+  mkdir -p "$d"
+  effects_file "$d/E.v" '' '' 'exact I.'
+  first T13 "$d" E || return
+  while IFS='|' read -r what before between after; do
+    effects_file "$d/E.v" "$before" "$between" "$after exact (let n := 0 in I)."
+    same_interface T13 "$d" E "$what"
+  done <<EOF
+tactics with more numbers before the commands|$levels||
+tactics with more numbers between the commands||$levels|
+tactics with more numbers after the commands|||$levels
+a failing command between the commands||$failing|
+failing commands and tactics with more numbers|$levels $failing|$levels $failing $levels|$failing $levels
+a failing hint between the commands||Fail Hint Resolve none : effects.|
+a hint under Succeed between the commands||Succeed Hint Resolve I : effects.|
+a query between the commands||Check (Type -> Type).|
+EOF
+
+  many=$(for _ in $(seq 600); do echo 'Local Set Printing All.'; done)
+  effects_file "$d/M.v" "$many" '' 'exact I.'
+  first T13 "$d" M || return
+  effects_file "$d/M.v" "$levels $many" "$levels" "$levels exact (let n := 0 in I)."
+  same_interface T13 "$d" M "tactics with more numbers in a proof with 600 commands"
+
+  local instance='Create HintDb effects. Class C : Prop := c : True. #[export] Instance edited : C.'
+  local after='#[export] Hint Extern 0 True => exact I : effects. Definition after := Type.'
+  echo "$instance Proof. exact I. Qed. $after" > "$d/I.v"
+  first T13 "$d" I || return
+  echo "$instance Proof (ltac:(${levels//./;} exact (let n := 0 in I))). $after" > "$d/I.v"
+  same_interface T13 "$d" I "a Proof term with more numbers in place of a script for an Instance"
+
+  local back='Definition gone := Type. Reset gone. Definition later := Type.'
+  echo "Lemma edited : True. Proof. exact I. Qed. $back" > "$d/R.v"
+  first T13 "$d" R || return
+  echo "Lemma edited : True. Proof. idtac. Undo. $levels exact (let n := 0 in I). Qed. $back" > "$d/R.v"
+  same_interface T13 "$d" R "a proof with Undo and more numbers before a Reset"
+  back="$back Set Printing Universes. Print after. Print later."
+  undo_file "$d/U.v" '' "$back"
+  local options='-write-interface -w -undo-batch-mode'
+  # shellcheck disable=SC2086
+  compile "$d" U $options || { fail "T13: U.v does not compile"; return; }
+  mv "$d/U.out" "$d/first.out"
+  undo_file "$d/U.v" "$levels idtac. Undo." "$back"
+  # shellcheck disable=SC2086
+  compile "$d" U $options || { fail "T13: U.v does not compile with Undo in the proof"; return; }
+  grep -q 'Type@{.*[0-9]}' "$d/first.out" || { cat "$d/first.out"; fail "T13: Print shows no level"; }
+  cmp -s "$d/first.out" "$d/U.out" \
+    || { diff "$d/first.out" "$d/U.out"; fail "T13: Undo in a proof with commands moves the levels after the proof"; }
+}
+
+# T14
+t14 () {
+  local d=$D/t14 option
+  mkdir -p "$d"
+  cat > "$d/S.v" <<'EOF'
+Universes U1 U2.
+Definition up := fun T : Type@{U1} => (T : Type@{U2}).
+Print Universes Subgraph (U1 U2).
+EOF
+  printf '%s\n' 'From Lib Require Import S.' 'Print Universes Subgraph (U1 U2).' > "$d/I.v"
+  for option in '' -write-interface; do
+    # shellcheck disable=SC2086
+    compile "$d" S $option && compile "$d" I $option || { fail "T14: S.v or I.v does not compile ($option)"; return; }
+    grep -q 'from up' "$d/S.out" || { cat "$d/S.out"; fail "T14: Print Universes does not name up in its file ($option)"; }
+    mv "$d/I.out" "$d/I.printed$option"
+  done
+  grep -q 'from up' "$d/I.printed" || { cat "$d/I.printed"; fail "T14: without the flag, Print Universes does not name up"; }
+  grep -q 'from library S' "$d/I.printed-write-interface" \
+    || { cat "$d/I.printed-write-interface"; fail "T14: with the flag, Print Universes does not name the library"; }
+}
+
 t1
 t2_layout
 t2_qed
@@ -408,5 +588,8 @@ t8
 t9
 t10
 t11
+t12
+t13
+t14
 
 exit $rc

@@ -5,9 +5,10 @@
    stores in its place, value by value. They may differ only where the first
    holds a [Loc.t option] and the second [None], or a [Loc.t] and the fixed
    location. Then checks that no stripped object holds the file name of a
-   position that was removed from any of them. Prints a line
-   "KIND<tab>POSITIONS REMOVED" for each kind of object, and exits 1 after a
-   line that starts with DIFFER or KEPT. *)
+   position that was removed from any of them, and that the canonical form of
+   the library is the library but for the trees of its levels and constraints.
+   Prints a line "KIND<tab>POSITIONS REMOVED" for each kind of object, and exits
+   1 after a line that starts with DIFFER or KEPT. *)
 
 open Libobject
 
@@ -74,6 +75,15 @@ let library_atoms (objs : Declaremods.library_objects) =
     Libobject.t list * keep_objects * escape_objects = Obj.magic objs in
   List.fold_right atoms (l @ keep_objects @ escape_objects) []
 
+let check_canonical lib =
+  let constraints lib = snd (Safe_typing.univs_of_library (Obj.obj (Obj.field lib 0))) in
+  let old = constraints lib in
+  let written = MarshalCanon.canonical_with ~old ~fresh:(Library.sorted_context_set old) lib in
+  let stored = constraints written in
+  if not (Univ.ContextSet.equal old stored) then say "DIFFER constraints";
+  if compare (MarshalCanon.canonical_with ~old:stored ~fresh:old written) lib <> 0 then
+    say "DIFFER library: its canonical form"
+
 let () =
   let file = ObjFile.open_in ~file:Sys.argv.(1) in
   let lib, _ = ObjFile.marshal_in_segment file ~segment:(ObjFile.make_id "library") in
@@ -88,5 +98,6 @@ let () =
       [1; 2]
   in
   List.iter check_none_kept after;
+  check_canonical lib;
   Hashtbl.iter (Printf.printf "%s\t%d\n") removed;
   if !bad then exit 1

@@ -29,12 +29,25 @@ stripper, and code that gives none still builds.
 - `Redexpr.User.create`, `Tac2entries.register_syntax_class` take `?strip`, and
   `Tac2env.define_ml_strip` registers the stripper of an Ltac2 ML object.
 
+### Values in library objects
+
+- Under `-write-interface`, `MarshalCanon` copies what a library stores, so that
+  its bytes depend on the values alone. Two equal values in library objects are
+  then one block, so an object must hold no value that is changed in place after
+  a `Require`. A cycle, a lazy value, an OCaml object or a custom block other
+  than an `Int64.t` makes the compilation fail.
+
+- A set or a map in an object is written as its tree, which depends on the order
+  in which it was filled. The library's own set of universe constraints is built
+  again in sorted order; a plugin does this for its own sets in its
+  `strip_function` or where it makes the object.
+
 ### Fresh numbers
 
 - `UnivGen` takes its numbers from `DeclCount`. A plugin that keeps its own
   counter, and stores the numbers in library objects, should use
   `DeclCount.next`: under `-write-interface`, an edit of an opaque proof then
-  moves no later number. `lib/declCount.mli` states the rule and its limits.
+  moves no later number. `lib/declCount.mli` states the rule.
 
 - `Synterp.EVernacLoad` holds the syntax of each loaded command, beside its
   entry and its state.

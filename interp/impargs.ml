@@ -656,19 +656,6 @@ type implicits_obj =
     implicit_discharge_request *
       (GlobRef.t * implicits_list list) list
 
-(* No location. The options make a new record of flags each time a state is
-   restored, so whether two objects share one, which their bytes show, would
-   depend on how the proofs between them ran. *)
-let unshare_flags (req, l) =
-  let copy flags = { flags with auto = flags.auto } in
-  let req = match req with
-    | ImplLocal -> ImplLocal
-    | ImplConstant flags -> ImplConstant (copy flags)
-    | ImplMutualInductive (kn, flags) -> ImplMutualInductive (kn, copy flags)
-    | ImplInteractive (flags, o) -> ImplInteractive (copy flags, o)
-  in
-  (req, l)
-
 let inImplicits : implicits_obj -> obj =
   declare_object {(default_object "IMPLICITS") with
     cache_function = cache_implicits;
@@ -676,8 +663,7 @@ let inImplicits : implicits_obj -> obj =
     subst_function = subst_implicits;
     classify_function = classify_implicits;
     discharge_function = discharge_implicits;
-    rebuild_function = rebuild_implicits;
-    strip_function = unshare_flags }
+    rebuild_function = rebuild_implicits }
 
 let is_local local ref = local || isVarRef ref && Global.is_in_section ref
 

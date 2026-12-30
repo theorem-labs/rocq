@@ -75,7 +75,11 @@ let compile opts stm_options injections copts ~echo ~f_in ~f_out =
   let long_f_dot_in, long_f_dot_out =
     ensure_exists_with_prefix ~src:f_in ~tgt:f_out ~src_ext:ext_in ~tgt_ext:ext_out in
   let () = if copts.record_timeouts then record_timeouts_at_exit ~target:long_f_dot_out in
-  let () = if copts.write_interface then DeclCount.enable () in
+  let () = if copts.write_interface then begin
+      DeclCount.enable ();
+      DeclareUniv.forget_constraint_sources ()
+    end
+  in
   match mode with
   | BuildVo | BuildVok ->
       let doc, sid = Topfmt.(in_phase ~phase:LoadingPrelude)

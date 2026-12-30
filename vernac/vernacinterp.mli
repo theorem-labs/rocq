@@ -25,13 +25,14 @@ val interp_entry
   -> Synterp.vernac_control_entry
   -> Vernacstate.Interp.t
 
-(** Start the numbers of a command (see [DeclCount]) before it runs.
-    [open_proofs] is how many proofs are open around it. *)
-val start_numbers
+(** The place of the numbers of a command (see [DeclCount]), to be asked for
+    once for each command, in the order of the file. [open_proofs] is how many
+    proofs are open around it. *)
+val place
   : open_proofs:int
   -> Vernacexpr.vernac_control
   -> Vernacextend.vernac_classification
-  -> unit
+  -> DeclCount.place
 
 (** Execute a Qed but with a proof_object which may contain a delayed
    proof and won't be forced *)

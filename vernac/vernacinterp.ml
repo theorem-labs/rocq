@@ -43,14 +43,17 @@ let interp_control_gen ~loc ~st ~unfreeze_transient control f =
   then noop
   else res
 
-let start_numbers ~open_proofs cmd cls =
+let place ~open_proofs cmd cls =
   let open Vernacextend in
-  if not (Vernacprop.has_query_control cmd) then
-    match cls with
-    | VtQed _ when open_proofs <= 1 -> DeclCount.start_part ()
-    | VtStartProof _ | VtSideff _ when open_proofs = 0 -> DeclCount.start_part ()
-    | VtQed _ | VtStartProof _ | VtSideff _ -> DeclCount.start_range ()
-    | VtProofStep _ | VtProofMode _ | VtQuery | VtMeta -> ()
+  let place ~outside =
+    if outside then DeclCount.start_part ();
+    DeclCount.new_place ()
+  in
+  if Vernacprop.has_query_control cmd then DeclCount.no_place
+  else match cls with
+    | VtQed _ -> place ~outside:(open_proofs <= 1)
+    | VtStartProof _ | VtSideff _ -> place ~outside:(open_proofs = 0)
+    | VtProofStep _ | VtProofMode _ | VtQuery | VtMeta -> DeclCount.no_place
 
 (* [loc] is the [Loc.t] of the vernacular command being interpreted. *)
 let rec interp_expr ?loc ~st cmd =
@@ -103,7 +106,7 @@ and vernac_load ~verbosely entries =
     if DeclCount.is_enabled () then begin
       let open_proofs =
         Option.cata (fun s -> List.length (Vernacstate.LemmaStack.get_all_proof_names s)) 0 stack in
-      start_numbers ~open_proofs syntax (Vernac_classifier.classify_vernac syntax)
+      DeclCount.enter (place ~open_proofs syntax (Vernac_classifier.classify_vernac syntax))
     end;
     let st = Vernacstate.{ synterp = synterp_st; interp = { st.interp with Interp.lemmas = stack; program = pm }} in
     v_mod (interp_control ~st) (CAst.make ?loc cmd)

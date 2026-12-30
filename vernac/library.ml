@@ -853,6 +853,33 @@ let save_library dir : library_t =
   let digest = Marshal.to_string md [] |> Digest.string in
   mk_library sd md (Dvo_or_vi digest) (Vmlibrary.inject vmlib)
 
+let sorted_context_set (levels, constraints) =
+  let open Univ in
+  Level.Set.fold Level.Set.add levels Level.Set.empty,
+  UnivConstraints.fold UnivConstraints.add constraints UnivConstraints.empty
+
+(* An opaque proof leaves traces in the segments that an interface shares with
+   its .vo although their value is the same without it: which equal parts are
+   one block in memory, and the trees of the library's levels and constraints,
+   which show the order in which they came. *)
+let canonical_segments ~file sd md vmlib =
+  let canonical segment make v =
+    try make v
+    with MarshalCanon.Unsupported what ->
+      user_err
+        (str "Cannot write the interface of " ++ str file ++ str ":" ++ spc () ++
+         str "the " ++ str segment ++ str " segment of the library holds " ++ str what ++ str ".")
+  in
+  let md =
+    { md with
+      md_objects = Declaremods.strip_locations md.md_objects;
+      md_syntax_objects = Declaremods.strip_locations md.md_syntax_objects }
+  in
+  let _, old = Safe_typing.univs_of_library md.md_compiled in
+  canonical "summary" MarshalCanon.canonical sd,
+  canonical "library" (MarshalCanon.canonical_with ~old ~fresh:(sorted_context_set old)) md,
+  canonical "vm" MarshalCanon.canonical vmlib
+
 let save_library_to ?interface todo_proofs ~output_native_objects dir f =
   assert(
     let expected_extension = match todo_proofs with
@@ -871,12 +898,9 @@ let save_library_to ?interface todo_proofs ~output_native_objects dir f =
     Safe_typing.is_joined_environment (Global.safe_env ()))
   in
   let sd, md, vmlib, ast = save_library_struct ~output_native_objects dir in
-  let md =
-    if Option.is_empty interface then md
-    else
-      { md with
-        md_objects = Declaremods.strip_locations md.md_objects;
-        md_syntax_objects = Declaremods.strip_locations md.md_syntax_objects }
+  let sd, md, vmlib =
+    if Option.is_empty interface then sd, md, vmlib
+    else canonical_segments ~file:f sd md vmlib
   in
   (* The structure is unmerged inside [Safe_typing.export]; the opaque table
      is written separately, so undo the merge here too. *)
