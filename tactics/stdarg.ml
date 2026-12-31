@@ -96,3 +96,32 @@ let () =
   register_grammar wit_constr Constr.constr;
   register_grammar wit_open_binders Constr.open_binders;
   ()
+
+(** Location strippers (see Genstrip). [wit_generic_tactic] is registered in
+    Gentactic. *)
+
+let () =
+  let open Genstrip in
+  let both wit f = register wit ~raw:f ~glob:f in
+  let no_loc x = x in
+  both wit_unit no_loc;
+  both wit_bool no_loc;
+  both wit_int no_loc;
+  both wit_nat no_loc;
+  both wit_string no_loc;
+  both wit_pre_ident no_loc;
+  both wit_int_or_var (GlobStrip.or_var no_loc);
+  both wit_nat_or_var (GlobStrip.or_var no_loc);
+  both wit_ident no_loc;
+  both wit_identref LocStrip.leaf;
+  both wit_hyp LocStrip.leaf;
+  let globref = GlobStrip.or_var (LocStrip.located no_loc) in
+  register wit_ref ~raw:LocStrip.leaf ~glob:globref;
+  register wit_smart_global ~raw:(ConstrStrip.or_by_notation LocStrip.leaf) ~glob:globref;
+  register wit_sort_quality_or_set ~raw:no_loc ~glob:no_loc;
+  let constr wit = register wit ~raw:ConstrStrip.constr_expr ~glob:ConstrStrip.glob_constr_and_expr in
+  constr wit_constr;
+  constr wit_uconstr;
+  constr wit_open_constr;
+  both wit_clause_dft_concl (GlobStrip.clause_expr LocStrip.leaf);
+  both wit_open_binders (List.map ConstrStrip.local_binder_expr)

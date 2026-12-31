@@ -70,6 +70,14 @@ val subst_red_expr : Mod_subst.substitution -> red_expr -> red_expr
 
 val wit_red_expr : (raw_red_expr, glob_red_expr, red_expr) Genarg.genarg_type
 
+val strip_glob_red_expr : glob_red_expr -> glob_red_expr
+(** Typed stripper of the source locations of a globalized reduction
+    expression (see [LocStrip]). Raises [LocStrip.Unknown] on a user
+    reduction created without a stripper. *)
+
+val strip_raw_red_expr : raw_red_expr -> raw_red_expr
+(** Same for a raw one. Raises [LocStrip.Unknown] on a user reduction. *)
+
 module Intern : sig
   open Libnames
   open Constrexpr
@@ -128,8 +136,11 @@ type ('raw, 'glb) user_red
 (** User-defined reductions are indexed by the kind of payload they contain at
     both raw and glob levels. *)
 
-val create : string -> ('raw, 'glb) user_red_spec -> ('raw, 'glb) user_red
-(** Create a new user-defined reduction. *)
+val create : ?strip:('glb -> 'glb) -> string -> ('raw, 'glb) user_red_spec -> ('raw, 'glb) user_red
+(** Create a new user-defined reduction. [strip] is the location stripper (see
+    [LocStrip]) of its globalized payload. Without it,
+    [rocq compile -write-interface] refuses a library that stores such a
+    reduction. *)
 
 val make : ('raw, 'glb) user_red -> 'raw -> Genarg.rlevel user_red_expr
 (** Inject the required data into a user reduction expression. *)

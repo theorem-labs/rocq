@@ -124,6 +124,7 @@ type aast = {
   indentation : int;
   strlen : int;
   mutable expr : vernac_control; (* mutable: Proof using hinted by aux file *)
+  place : DeclCount.place;
 }
 let pr_ast { expr; indentation } = Pp.(int indentation ++ str " " ++ Ppvernac.pr_vernac expr)
 
@@ -359,7 +360,7 @@ module VCS : sig
 
   val proof_nesting : unit -> int
   val checkout_shallowest_proof_branch : unit -> unit
-  val propagate_sideff : action:seff_t -> Stateid.t list
+  val propagate_sideff : action:(unit -> seff_t) -> Stateid.t list
   val propagate_qed : unit -> unit
 
   val gc : unit -> unit
@@ -634,7 +635,7 @@ end = struct (* {{{ *)
       checkout b;
       let proof_mode = get_proof_mode @@ get_branch_pos b in
       let id = new_node proof_mode () in
-      merge id ~ours:(Sideff action) ~into:b Branch.master;
+      merge id ~ours:(Sideff (action ())) ~into:b Branch.master;
       id)
     (List.filter (fun b -> not (Branch.equal b Branch.master)) (branches ()))
 
@@ -1017,12 +1018,13 @@ let stm_qed_delay_proof ?route ~proof ~id ~st ~loc ~control pending : Vernacstat
 (* Wrapper for Vernacentries.interp to set the feedback id *)
 (* It is currently called 19 times, this number should be certainly
    reduced... *)
-let stm_vernac_interp ?route id st { verbose; expr } : Vernacstate.t =
+let stm_vernac_interp ?route id st { verbose; expr; place } : Vernacstate.t =
   (* The Stm will gain the capability to interpret commmads affecting
      the whole document state, such as backtrack, etc... so we start
      to design the stm command interpreter now *)
   set_id_for_feedback ?route dummy_doc id;
   Aux_file.record_in_aux_set_at ?loc:expr.CAst.loc ();
+  DeclCount.enter place;
   (* We need to check if a command should be filtered from
    * vernac_entries, as it cannot handle it. This should go away in
    * future refactorings.
@@ -1946,7 +1948,7 @@ let known_state ~doc ?(redefine_qed=false) ~cache id =
                let st = Vernacstate.freeze_full_state () in
                Option.iter (fun expr -> ignore(stm_vernac_interp id st {
                   verbose = true; expr; indentation = 0;
-                  strlen = 0 } ))
+                  strlen = 0; place = DeclCount.no_place } ))
                recovery_command
            | _ -> assert false
         end
@@ -2117,6 +2119,7 @@ let known_state ~doc ?(redefine_qed=false) ~cache id =
                     if not delegate then ignore(Future.compute fp);
                     reach view.next;
                     let st = Vernacstate.freeze_full_state () in
+                    DeclCount.enter x.place;
                     ignore(stm_qed_delay_proof ~id ~st ~proof ~loc ~control pe);
                     feedback ~id:id Incomplete
                 | { VCS.kind = Master }, _ -> assert false
@@ -2171,6 +2174,7 @@ let known_state ~doc ?(redefine_qed=false) ~cache id =
                 let _st = match proof with
                   | None -> stm_vernac_interp id st x
                   | Some (control,pe,proof) ->
+                    DeclCount.enter x.place;
                     { st with interp = stm_qed_delay_proof ~id ~st ~proof ~loc ~control pe }
                 in
                 let wall_clock3 = Unix.gettimeofday () in
@@ -2527,9 +2531,10 @@ let process_transaction ~doc ?(newtip=Stateid.fresh ()) x c =
               VCS.commit id (mkTransCmd x l true MainQueue);
               (* We can't replay a Definition since universes may be differently
                * inferred.  This holds in Coq >= 8.5 *)
-              let action = match x.expr.CAst.v.expr with
+              let action () = match x.expr.CAst.v.expr with
                 | VernacSynPure (VernacDefinition(_, _, DefineBody _)) -> CherryPickEnv
-                | _ -> ReplayCommand x in
+                (* It runs beside the node on master, and both can take numbers. *)
+                | _ -> ReplayCommand { x with place = DeclCount.another_place x.place } in
               VCS.propagate_sideff ~action
           in
           VCS.checkout_shallowest_proof_branch ();
@@ -2636,7 +2641,8 @@ let add ~doc ~ontop ?newtip verb ast =
   let indentation, strlen = compute_indentation ?loc ontop in
   (* XXX: Classifiy vernac should be moved inside process transaction *)
   let clas = Vernac_classifier.classify_vernac ast in
-  let aast = { verbose = verb; indentation; strlen; expr = ast } in
+  let place = Vernacinterp.place ~open_proofs:(VCS.proof_nesting ()) ast clas in
+  let aast = { verbose = verb; indentation; strlen; expr = ast; place } in
   match process_transaction ~doc ?newtip aast clas with
   | Ok -> doc, VCS.cur_tip (), NewAddTip
   | Unfocus qed_id -> doc, qed_id, Unfocus (VCS.cur_tip ())
@@ -2662,7 +2668,7 @@ let query ~doc ~at ~route s =
           let st = State.get_cached at in
           let aast = {
             verbose = true; indentation; strlen;
-            expr = ast } in
+            expr = ast; place = DeclCount.no_place } in
           ignore(stm_vernac_interp ~route at st aast);
           loop ()
       in

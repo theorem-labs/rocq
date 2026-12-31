@@ -35,6 +35,10 @@ rocq compile specific options:\
 \n                         many timeouts this compilation armed and how many\
 \n                         fired, tactic workers included, and the sha256 of the\
 \n                         output file; refuses -async-proofs and -vos\
+\n  -write-interface       write f.vos beside f.vo: the library with its opaque\
+\n                         proofs left out; neither file stores a source position;\
+\n                         refuses -async-proofs, -vos and -vok, and an object\
+\n                         whose source positions it cannot remove\
 \n"
 }
 
@@ -64,6 +68,10 @@ let coqc_run copts ~opts injections =
     let exit_code = CErrors.exit_code exn in
     exit exit_code
 
+let incompatible option what why =
+  CErrors.user_err
+    Pp.(str option ++ str " is incompatible with " ++ str what ++ str ": " ++ str why ++ str ".")
+
 (* -record-timeouts reports the timeouts of this process, and the tactic
    workers of the par: selector send theirs back with each answer
    (Partac.TacTask). A delegated proof does not, so the two ways of asking
@@ -73,14 +81,37 @@ let coqc_run copts ~opts injections =
 let check_countable_timeouts opts stm_opts =
   let open Stm.AsyncOpts in
   let refuse what =
-    CErrors.user_err
-      Pp.(str "-record-timeouts is incompatible with " ++ str what ++
-          str ": a timeout armed in a delegated proof is not counted.") in
+    incompatible "-record-timeouts" what "a timeout armed in a delegated proof is not counted" in
   if stm_opts.async_proofs_mode <> APoff then refuse "-async-proofs";
   if opts.Coqcargs.compilation_mode = Coqcargs.BuildVos then refuse "-vos"
 
+(* -write-interface derives the interface from the .vo that the compilation
+   writes, and -vos and -vok write none. Both files must be a function of the
+   sources: a worker names the universe levels it makes after itself, and which
+   worker takes a proof or a goal of par: depends on the load of the machine.
+   So -async-proofs is refused, and par: runs in this process. *)
+let fix_interface_opts opts stm_opts =
+  let open Stm.AsyncOpts in
+  let refuse = incompatible "-write-interface" in
+  let () = match opts.Coqcargs.compilation_mode with
+    | Coqcargs.BuildVo -> ()
+    | Coqcargs.BuildVos | Coqcargs.BuildVok ->
+      refuse "-vos and -vok"
+        "the interface is written beside the .vo, which they do not write"
+  in
+  let () = if stm_opts.async_proofs_mode <> APoff then
+      refuse "-async-proofs"
+        "the universe levels of a delegated proof are named after the worker that ran it"
+  in
+  let () = if Sys.int_size < 63 then
+      refuse "a 32-bit machine" "the numbers of the universe levels need 63 bits"
+  in
+  { stm_opts with async_proofs_n_tacworkers = 0 }
+
 let fix_stm_opts opts stm_opts =
   let () = if opts.Coqcargs.record_timeouts then check_countable_timeouts opts stm_opts in
+  let stm_opts =
+    if opts.Coqcargs.write_interface then fix_interface_opts opts stm_opts else stm_opts in
   match opts.Coqcargs.compilation_mode with
   | BuildVos ->
     (* We need to disable error resiliency, otherwise some errors

@@ -802,6 +802,29 @@ let save_library_base f sum lib proofs vmlib =
     Sys.remove f;
     Exninfo.iraise iexn
 
+(* The interface of a library: the summary, library and vm segments of its
+   .vo [vo], byte for byte, and [proofs], an opaque table whose entries are
+   all empty. The library segment's digest, which an importer records, is
+   thus the .vo's, and an importer compiled against the interface loads
+   beside the .vo. *)
+let save_interface_to ~vo f proofs =
+  let vo = raw_intern_library vo in
+  let write () =
+    let open Memprof_coq.Resource_bind in
+    let& ch = Memprof_coq.Masking.with_resource ~acquire:raw_extern_library ~release:ObjFile.close_out f in
+    ObjFile.copy_segment vo ch ~segment:summary_seg;
+    ObjFile.copy_segment vo ch ~segment:library_seg;
+    ObjFile.marshal_out_segment ch ~segment:opaques_seg proofs;
+    ObjFile.copy_segment vo ch ~segment:vm_seg
+  in
+  match write () with
+  | () -> ObjFile.close_in vo
+  | exception exn ->
+    let iexn = Exninfo.capture exn in
+    ObjFile.close_in vo;
+    Sys.remove f;
+    Exninfo.iraise iexn
+
 (* This is the basic vo save structure *)
 let save_library_struct ~output_native_objects dir =
   let md_compiled, md_objects, md_syntax_objects, vmlib, ast, info =
@@ -830,7 +853,34 @@ let save_library dir : library_t =
   let digest = Marshal.to_string md [] |> Digest.string in
   mk_library sd md (Dvo_or_vi digest) (Vmlibrary.inject vmlib)
 
-let save_library_to todo_proofs ~output_native_objects dir f =
+let sorted_context_set (levels, constraints) =
+  let open Univ in
+  Level.Set.fold Level.Set.add levels Level.Set.empty,
+  UnivConstraints.fold UnivConstraints.add constraints UnivConstraints.empty
+
+(* An opaque proof leaves traces in the segments that an interface shares with
+   its .vo although their value is the same without it: which equal parts are
+   one block in memory, and the trees of the library's levels and constraints,
+   which show the order in which they came. *)
+let canonical_segments ~file sd md vmlib =
+  let canonical segment make v =
+    try make v
+    with MarshalCanon.Unsupported what ->
+      user_err
+        (str "Cannot write the interface of " ++ str file ++ str ":" ++ spc () ++
+         str "the " ++ str segment ++ str " segment of the library holds " ++ str what ++ str ".")
+  in
+  let md =
+    { md with
+      md_objects = Declaremods.strip_locations md.md_objects;
+      md_syntax_objects = Declaremods.strip_locations md.md_syntax_objects }
+  in
+  let _, old = Safe_typing.univs_of_library md.md_compiled in
+  canonical "summary" MarshalCanon.canonical sd,
+  canonical "library" (MarshalCanon.canonical_with ~old ~fresh:(sorted_context_set old)) md,
+  canonical "vm" MarshalCanon.canonical vmlib
+
+let save_library_to ?interface todo_proofs ~output_native_objects dir f =
   assert(
     let expected_extension = match todo_proofs with
       | ProofsTodoNone -> ".vo"
@@ -848,6 +898,10 @@ let save_library_to todo_proofs ~output_native_objects dir f =
     Safe_typing.is_joined_environment (Global.safe_env ()))
   in
   let sd, md, vmlib, ast = save_library_struct ~output_native_objects dir in
+  let sd, md, vmlib =
+    if Option.is_empty interface then sd, md, vmlib
+    else canonical_segments ~file:f sd md vmlib
+  in
   (* The structure is unmerged inside [Safe_typing.export]; the opaque table
      is written separately, so undo the merge here too. *)
   let opaque_table =
@@ -855,8 +909,12 @@ let save_library_to todo_proofs ~output_native_objects dir f =
     then Opaques.map_disk Indmerge.unmerge_constr opaque_table
     else opaque_table
   in
+  (* An interface of an earlier compilation must not outlive its .vo: under
+     -vok an importer loads a .vos file in preference to the .vo. *)
+  Option.iter (fun i -> if Sys.file_exists i then Sys.remove i) interface;
   (* Writing vo payload *)
   save_library_base f sd md opaque_table vmlib;
+  Option.iter (fun i -> save_interface_to ~vo:f i (Opaques.erase_disk opaque_table)) interface;
   (* Writing native code files *)
   if output_native_objects then
     let fn = Filename.dirname f ^"/"^ Nativecode.mod_uid_of_dirpath dir in

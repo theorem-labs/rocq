@@ -1,3 +1,57 @@
+## Changes between Rocq 9.2 and Rocq 9.3
+
+### Source locations in library objects
+
+`rocq compile -write-interface` stores no source location in a library, so
+each value that a library object holds needs a function that removes its
+locations, a *stripper* (see `lib/locStrip.mli`). A generic argument, a user
+reduction or an Ltac2 ML object or syntax class that has none makes that
+compilation fail where an object holds such a value. An object kind that has
+none does not: see `strip_function` below. No other compilation calls a
+stripper, and code that gives none still builds.
+
+- `Libobject.object_declaration` has a new field `strip_function`. Its default,
+  the identity, is right for an object that holds no location. **Give one for an
+  object that holds a location:** with the default it is stored with its
+  location, and nothing reports it. A declaration that writes out every field of
+  the record must add this one.
+
+- `ARGUMENT EXTEND` has a new clause `STRIPPED BY { f }`, after `SUBSTITUTED
+  BY`, where `f` is the stripper of the globalized value, and of the raw value
+  too where the argument has neither `TYPED AS` nor `GLOBALIZED BY`. An argument
+  that is `TYPED AS` another one and has no `GLOBALIZED BY` takes the other's
+  strippers. In ML, `Tacentries.argument_extend` takes `?strip`.
+
+- `Genstrip.register_strip0` registers the stripper of the globalized value of
+  a generic argument, `Genstrip.register_raw_strip0` that of its raw value,
+  which an object can hold inside a `constr_expr`, and `Genstrip.register` both.
+
+- `Redexpr.User.create`, `Tac2entries.register_syntax_class` take `?strip`, and
+  `Tac2env.define_ml_strip` registers the stripper of an Ltac2 ML object.
+
+### Values in library objects
+
+- Under `-write-interface`, `MarshalCanon` copies what a library stores, so that
+  its bytes depend on the values alone. Two equal values in library objects are
+  then one block, so an object must hold no value that is changed in place after
+  a `Require`. A cycle, a lazy value, an OCaml object or a custom block other
+  than an `Int64.t` makes the compilation fail.
+
+- A set or a map in an object is written as its tree, which depends on the order
+  in which it was filled. The library's own set of universe constraints is built
+  again in sorted order; a plugin does this for its own sets in its
+  `strip_function` or where it makes the object.
+
+### Fresh numbers
+
+- `UnivGen` takes its numbers from `DeclCount`. A plugin that keeps its own
+  counter, and stores the numbers in library objects, should use
+  `DeclCount.next`: under `-write-interface`, an edit of an opaque proof then
+  moves no later number. `lib/declCount.mli` states the rule.
+
+- `Synterp.EVernacLoad` holds the syntax of each loaded command, beside its
+  entry and its state.
+
 ## Changes between Coq 8.17 and Coq 8.18
 
 ### XML protocol

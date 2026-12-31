@@ -950,7 +950,10 @@ let vernac_start_proof ~atts kind l =
     assert (Option.is_empty pm);
     Option.get proof
 
-let vernac_end_proof ~lemma ~pm = let open Vernacexpr in function
+let vernac_end_proof ~lemma ~pm pe =
+  let open Vernacexpr in
+  let () = DeclCount.start_range () in
+  match pe with
   | Admitted ->
     Declare.Proof.save_admitted ~pm ~proof:lemma
   | Proved (opaque,idopt) ->
@@ -967,6 +970,7 @@ let vernac_exact_proof ~lemma ~pm c =
   (* spiwack: for simplicity I do not enforce that "Proof proof_term" is
      called only at the beginning of a proof. *)
   let lemma, status = Declare.Proof.by (Global.env ()) (Tactics.exact_proof c) lemma in
+  let () = DeclCount.start_range () in
   let pm, _ = Declare.Proof.save ~pm ~proof:lemma ~opaque:Opaque ~idopt:None in
   if not status then Feedback.feedback Feedback.AddedAxiom;
   pm

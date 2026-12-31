@@ -43,6 +43,18 @@ let interp_control_gen ~loc ~st ~unfreeze_transient control f =
   then noop
   else res
 
+let place ~open_proofs cmd cls =
+  let open Vernacextend in
+  let place ~outside =
+    if outside then DeclCount.start_part ();
+    DeclCount.new_place ()
+  in
+  if Vernacprop.has_query_control cmd then DeclCount.no_place
+  else match cls with
+    | VtQed _ -> place ~outside:(open_proofs <= 1)
+    | VtStartProof _ | VtSideff _ -> place ~outside:(open_proofs = 0)
+    | VtProofStep _ | VtProofMode _ | VtQuery | VtMeta -> DeclCount.no_place
+
 (* [loc] is the [Loc.t] of the vernacular command being interpreted. *)
 let rec interp_expr ?loc ~st cmd =
   let before_univs = Global.universes () in
@@ -89,8 +101,13 @@ and vernac_load ~verbosely entries =
   (* Note that no proof should be open here, so the state here is just token for now *)
   let st = Vernacstate.freeze_full_state () in
   let v_mod = if verbosely then Flags.verbosely else Flags.silently in
-  let interp_entry (stack, pm) (CAst.{ loc; v = cmd }, synterp_st) =
+  let interp_entry (stack, pm) (syntax, CAst.{ loc; v = cmd }, synterp_st) =
     Vernacstate.Synterp.unfreeze synterp_st;
+    if DeclCount.is_enabled () then begin
+      let open_proofs =
+        Option.cata (fun s -> List.length (Vernacstate.LemmaStack.get_all_proof_names s)) 0 stack in
+      DeclCount.enter (place ~open_proofs syntax (Vernac_classifier.classify_vernac syntax))
+    end;
     let st = Vernacstate.{ synterp = synterp_st; interp = { st.interp with Interp.lemmas = stack; program = pm }} in
     v_mod (interp_control ~st) (CAst.make ?loc cmd)
   in
@@ -186,6 +203,7 @@ end
 let fs_intern = Intern.fs_intern
 
 let interp_qed_delayed_proof ~proof ~st ~control (CAst.{loc; v = pe } as e) : Vernacstate.Interp.t =
+  DeclCount.start_range ();
   NewProfile.profile "interp-delayed-qed" (fun () ->
       interp_gen ~verbosely:false ~st
         ~interp_fn:(interp_qed_delayed_control ~proof ~control) e)

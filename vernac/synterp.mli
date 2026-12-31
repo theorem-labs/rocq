@@ -53,7 +53,7 @@ type synterp_entry =
       module_entry list
   | EVernacInclude of Declaremods.module_expr list
   | EVernacSetOption of { export : bool; key : Goptions.option_name; value : Vernacexpr.option_setting }
-  | EVernacLoad of Vernacexpr.verbose_flag * (vernac_control_entry * Vernacstate.Synterp.t) list
+  | EVernacLoad of Vernacexpr.verbose_flag * (Vernacexpr.vernac_control * vernac_control_entry * Vernacstate.Synterp.t) list
   | EVernacExtend of Vernactypes.typed_vernac
 
 and vernac_entry = synterp_entry Vernacexpr.vernac_expr_gen

@@ -270,13 +270,17 @@ let cache_constraint_source x = constraint_sources := x :: !constraint_sources
 
 let constraint_sources () = !constraint_sources
 
+let stored_constraint_sources = ref true
+
+let forget_constraint_sources () = stored_constraint_sources := false
+
 let constraint_obj =
   Libobject.declare_object {
     (Libobject.default_object "univ constraint sources") with
     cache_function = cache_constraint_source;
     load_function = (fun _ c -> cache_constraint_source c);
     discharge_function = (fun x -> Some x);
-    classify_function = (fun _ -> Escape);
+    classify_function = (fun _ -> if !stored_constraint_sources then Escape else Dispose);
   }
 
 (* XXX this seems like it could be merged with declare_univ_binders

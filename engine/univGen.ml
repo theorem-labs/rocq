@@ -122,8 +122,8 @@ let () = CErrors.register_handler (function
 
 (* Generator of levels *)
 let new_univ_id =
-  let cnt = ref 0 in
-  fun () -> incr cnt; !cnt
+  let cnt = DeclCount.make () in
+  fun () -> DeclCount.next cnt
 
 let new_univ_global () =
   let s = if Flags.async_proofs_is_worker() then !Flags.async_proofs_worker_id else "" in
@@ -133,8 +133,8 @@ let fresh_level () =
   Univ.Level.make (new_univ_global ())
 
 let new_sort_id =
-  let cnt = ref 0 in
-  fun () -> incr cnt; !cnt
+  let cnt = DeclCount.make () in
+  fun () -> DeclCount.next cnt
 
 let new_sort_global id =
   Sorts.QGlobal.make (Global.current_dirpath ()) id

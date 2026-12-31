@@ -40,3 +40,8 @@ val marshal_out_binary : out_handle -> segment:'a id -> out_channel * (unit -> u
     [Stdlib.output_*] APIs should be used on [oc]. [stop ()] must be invoked in
     order to signal that all data was written to [oc] (which should not be used
     afterwards). Only after calling [stop] the other API can be used on [oh]. *)
+
+val copy_segment : in_handle -> out_handle -> segment:'a id -> unit
+(** [copy_segment ih oh ~segment] writes to [oh] the bytes of [segment] as
+    [ih] holds them, byte for byte. Its hash is read back from [oh], as
+    {!marshal_out_segment} reads it. *)

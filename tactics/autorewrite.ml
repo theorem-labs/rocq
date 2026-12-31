@@ -437,8 +437,9 @@ let auto_multi_rewrite ?(conds=Naive) lems cl =
    rewrite hints. *)
 let fresh_key =
   let id = Summary.ref ~name:"REWHINT-COUNTER" 0 in
+  let cnt = DeclCount.make () in
   fun () ->
-    let cur = incr id; !id in
+    let cur = DeclCount.next_or_summary cnt id in
     let lbl = Id.of_string ("_" ^ string_of_int cur) in
     let kn = Lib.make_kn lbl in
     let (mp, _) = KerName.repr kn in
@@ -527,12 +528,19 @@ let subst_hintrewrite (subst,(rbase,list as node)) =
       (rbase,list')
 
 (* Declaration of the Hint Rewrite library object *)
+(* Only the tactic of a rewrite rule can hold a source location; the rest
+   are kernel names, kernel terms, universes and a flag. *)
+let strip_hintrewrite (local, (rbase, rules)) =
+  let strip_rule r = { r with rew_tac = Option.map (LocStrip.owned rbase Gentactic.strip) r.rew_tac } in
+  (local, (rbase, List.map strip_rule rules))
+
 let inHintRewrite : Libobject.locality * (string * rew_rule list) -> Libobject.obj =
   let open Libobject in
-  declare_object @@ object_with_locality ~cat:Hints.hint_cat "HINT_REWRITE_GLOBAL"
+  declare_object { (object_with_locality ~cat:Hints.hint_cat "HINT_REWRITE_GLOBAL"
     ~cache:cache_hintrewrite
     ~subst:(Some subst_hintrewrite)
-    ~discharge:(fun _ -> assert false)
+    ~discharge:(fun _ -> assert false))
+    with strip_function = strip_hintrewrite }
 
 type hypinfo = {
   hyp_ty : EConstr.types;

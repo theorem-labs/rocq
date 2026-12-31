@@ -70,6 +70,15 @@ open Mod_subst
      It is called in the state after the end of the section with any previous objects already present.
      Notably the global environment contains the discharged globals.
 
+   * a strip function, that returns the object with every source location
+     it holds removed, as a typed stripper of [LocStrip] does. A library
+     compiled with [rocq compile -write-interface] stores what it returns
+     (see [strip_locations]). The default, the identity, is for an object
+     that holds no source location: an object that holds one and keeps the
+     default is stored with it, and nothing reports it. A strip function that
+     reaches a value it cannot strip raises [LocStrip.Unknown], best within
+     [LocStrip.owned] so that the error names the object.
+
   Any type defined as a persistent object must be pure (e.g. no references) and
   marshallable by the OCaml Marshal module (e.g. no closures).
 
@@ -95,6 +104,7 @@ type ('a,'b,'discharged) object_declaration = {
   subst_function :  substitution * 'a -> 'a;
   discharge_function : 'a -> 'discharged option;
   rebuild_function : 'discharged -> 'a;
+  strip_function : 'a -> 'a;
 }
 
 val unfiltered : open_filter
@@ -240,6 +250,14 @@ val subst_object : substitution * obj -> obj
 val classify_object : obj -> substitutivity
 val object_name : obj -> string
 val object_stage : obj -> Summary.Stage.t
+
+val strip_locations : t -> t
+(** The objects with the source locations removed, each by the strip
+    function of its kind.
+    @raise CErrors.UserError when a strip function raises [LocStrip.Unknown],
+    as one that reaches a generic argument with no registered stripper does.
+    The error names the kind of the object, what was reached, and the object
+    where it has a name. *)
 
 type discharged_obj
 

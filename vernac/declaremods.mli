@@ -42,6 +42,10 @@ type library_name = DirPath.t
 
 type library_objects
 
+val strip_locations : library_objects -> library_objects
+(** The objects with their source locations removed
+    ([Libobject.strip_locations]). *)
+
 module Synterp : sig
 
 val declare_module :

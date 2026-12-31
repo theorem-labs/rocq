@@ -153,6 +153,22 @@ let marshal_out_binary h ~segment =
   in
   ch, finish
 
+let copy_segment ih oh ~segment =
+  let s = CString.Map.find segment.id ih.in_segments in
+  let ch, finish = marshal_out_binary oh ~segment in
+  let () = LargeFile.seek_in ih.in_channel s.pos in
+  let buf = Bytes.create 65536 in
+  let rec copy len =
+    if len > 0 then begin
+      let n = input ih.in_channel buf 0 (min len (Bytes.length buf)) in
+      if n = 0 then error_corrupted ih.in_filename "premature end of file";
+      output ch buf 0 n;
+      copy (len - n)
+    end
+  in
+  let () = copy (Int64.to_int s.len) in
+  finish ()
+
 let open_in ~file =
   try
     let ch = open_in_bin file in

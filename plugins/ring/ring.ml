@@ -410,10 +410,20 @@ let subst_th (subst,th) =
       ring_post_tac = posttac' }
 
 
+(* Only the four glob tactics can hold locations; the other fields are a
+   Names.Id.t and kernel terms. *)
+let strip_ring_info th =
+  let strip = LocStrip.owned (Id.to_string th.ring_name) Tacstrip.strip_tactic in
+  { th with
+    ring_cst_tac = strip th.ring_cst_tac;
+    ring_pow_tac = strip th.ring_pow_tac;
+    ring_pre_tac = strip th.ring_pre_tac;
+    ring_post_tac = strip th.ring_post_tac }
+
 let theory_to_obj : ring_info -> obj =
-  declare_object @@ global_object_nodischarge "tactic-new-ring-theory"
+  declare_object { (global_object_nodischarge "tactic-new-ring-theory"
     ~cache:add_entry
-    ~subst:(Some subst_th)
+    ~subst:(Some subst_th)) with strip_function = strip_ring_info }
 
 let setoid_of_relation env sigma a r =
   try
@@ -840,10 +850,18 @@ let subst_th (subst,th) =
       field_pre_tac = pretac';
       field_post_tac = posttac' }
 
+let strip_field_info th =
+  let strip = LocStrip.owned (Id.to_string th.field_name) Tacstrip.strip_tactic in
+  { th with
+    field_cst_tac = strip th.field_cst_tac;
+    field_pow_tac = strip th.field_pow_tac;
+    field_pre_tac = strip th.field_pre_tac;
+    field_post_tac = strip th.field_post_tac }
+
 let ftheory_to_obj : field_info -> obj =
-  declare_object @@ global_object_nodischarge "tactic-new-field-theory"
+  declare_object { (global_object_nodischarge "tactic-new-field-theory"
     ~cache:add_field_entry
-    ~subst:(Some subst_th)
+    ~subst:(Some subst_th)) with strip_function = strip_field_info }
 
 let field_equality env sigma r inv req =
   match EConstr.kind sigma req with

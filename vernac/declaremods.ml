@@ -1617,6 +1617,11 @@ type library_name = DirPath.t
 
 type library_objects = Libobject.t list * keep_objects * escape_objects
 
+let strip_locations ((objs, keep, escape) : library_objects) : library_objects =
+  (List.map Libobject.strip_locations objs,
+   { keep_objects = List.map Libobject.strip_locations keep.keep_objects },
+   { escape_objects = List.map Libobject.strip_locations escape.escape_objects })
+
 module Synterp = struct
 
 let start_module export id args res =
